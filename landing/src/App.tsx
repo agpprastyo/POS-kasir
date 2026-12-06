@@ -20,19 +20,19 @@ const PRODUCTS = [
 const SPECS = [
 	{
 		title: "Web Bluetooth ESC/POS",
-		body: "Cetak langsung ke printer thermal 58mm/80mm dari Chrome atau Edge tanpa driver atau aplikasi bridge.",
+		body: "Pengaturan printer Bluetooth 58mm atau 80mm tersedia di aplikasi. Cetak lewat Web Bluetooth di browser Chromium seperti Chrome atau Edge.",
 	},
 	{
 		title: "Sinkronisasi Multi-Kasir",
-		body: "Durable Objects menjaga konsistensi stok saat beberapa kasir bertransaksi bersamaan.",
+		body: "Durable Objects menyiarkan event order ke semua kasir yang terhubung lewat WebSocket.",
 	},
 	{
 		title: "Aset di R2, Data di D1",
-		body: "Foto produk disimpan tanpa biaya egress, transaksi dan katalog tercatat di SQLite edge.",
+		body: "Foto produk, logo toko, dan avatar disimpan di R2. Transaksi dan katalog disimpan di D1 (SQLite).",
 	},
 	{
 		title: "Akses 3 Peran",
-		body: "Pemisahan sesi Admin, Manager, Cashier dengan laporan omzet serta margin harian.",
+		body: "Admin, Manager, dan Cashier punya hak akses terpisah. Laporan penjualan dan stok menipis hanya untuk Manager ke atas.",
 	},
 ];
 
@@ -49,24 +49,37 @@ const ARCH = [
 const ROLES = ["Admin", "Manager", "Cashier"] as const;
 const PASSWORD = "passwordrahasia";
 
-const CLI = [
+const CLI_SETUP = [
 	"git clone https://github.com/agpprastyo/POS-kasir.git",
 	"cd POS-kasir/api && npm install --legacy-peer-deps",
+	"npx wrangler login",
 	"npx wrangler d1 create pos_kasir_db",
-	"npx wrangler d1 migrations apply pos_kasir_db --remote",
-	"npx wrangler secret put BETTER_AUTH_SECRET",
-	"npm run db:seed:remote",
-	"npx wrangler deploy",
+	"npx wrangler r2 bucket create pos-kasir-assets",
+	"npx wrangler kv namespace create KV",
+	"# salin database_id (D1) dan id (KV) ke wrangler.jsonc",
 ];
 
-const rupiah = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
+const CLI_DEPLOY = [
+	"npx wrangler secret put BETTER_AUTH_SECRET",
+	"npx wrangler d1 migrations apply pos_kasir_db --remote",
+	"npm run db:seed:remote",
+	"npx wrangler deploy",
+	"node scripts/create-admin.mjs --email EMAIL --password PASSWORD --remote",
+];
+
+const idr = new Intl.NumberFormat("id-ID", {
+	style: "currency",
+	currency: "IDR",
+	maximumFractionDigits: 0,
+});
+const rupiah = (n: number) => idr.format(n);
 
 async function copyText(text: string, label: string) {
 	try {
 		await navigator.clipboard.writeText(text);
-		toast.success(`${label} disalin`);
+		toast.success(`${label} disalin`, { id: "copy" });
 	} catch {
-		toast.error(`Gagal menyalin ${label.toLowerCase()}`);
+		toast.error(`Gagal menyalin ${label.toLowerCase()}`, { id: "copy" });
 	}
 }
 
@@ -189,17 +202,16 @@ function Workbench() {
 		});
 	const print = () => {
 		if (lines.length === 0) {
-			toast.error("Struk kosong. Tambah item dulu.");
+			toast.error("Struk kosong. Tambah item dulu.", { id: "print" });
 			return;
 		}
-		toast.success("Struk terkirim ke printer 58mm (simulasi)");
+		toast.success("Struk terkirim ke printer 58mm (simulasi)", {
+			id: "print",
+		});
 	};
 
 	return (
-		<div
-			id="workbench"
-			className="grid scroll-mt-14 border-b border-zinc-300 lg:grid-cols-12"
-		>
+		<div className="grid scroll-mt-14 border-b border-zinc-300 lg:grid-cols-12">
 			<div className="bg-[#EAE8E1] px-4 py-6 sm:px-6 lg:col-span-7 lg:py-10">
 				<div className="mb-4 flex items-center justify-between gap-3">
 					<h2 className="text-sm font-semibold text-zinc-950">Keypad produk</h2>
@@ -409,6 +421,34 @@ function Tabs() {
 	);
 }
 
+function CliBlock({ title, lines }: { title: string; lines: string[] }) {
+	return (
+		<div className="mt-4 first:mt-0">
+			<h3 className="text-sm font-semibold">{title}</h3>
+			<section
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard reachable
+				tabIndex={0}
+				aria-label={`Perintah ${title}`}
+				className="mt-2 overflow-x-auto border border-zinc-800 bg-zinc-950 p-4"
+			>
+				<pre className="font-mono text-xs leading-relaxed text-[#F4F4F5]">
+					{lines.map((c) => (
+						<span
+							key={c}
+							className={`block ${c.startsWith("#") ? "text-zinc-400" : ""}`}
+						>
+							{c.startsWith("#") ? null : (
+								<span className="select-none text-zinc-400">$ </span>
+							)}
+							{c}
+						</span>
+					))}
+				</pre>
+			</section>
+		</div>
+	);
+}
+
 function SelfHost() {
 	return (
 		<div className="min-w-0 px-4 py-8 sm:px-6 lg:py-12">
@@ -416,7 +456,9 @@ function SelfHost() {
 				<h2 className="text-sm font-semibold">Self-host</h2>
 				<button
 					type="button"
-					onClick={() => copyText(CLI.join("\n"), "Perintah")}
+					onClick={() =>
+						copyText([...CLI_SETUP, ...CLI_DEPLOY].join("\n"), "Perintah")
+					}
 					aria-label="Salin semua perintah"
 					className={darkCopy}
 				>
@@ -424,14 +466,8 @@ function SelfHost() {
 					Salin
 				</button>
 			</div>
-			<pre className="mt-4 overflow-x-auto border border-zinc-800 bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-[#F4F4F5]">
-				{CLI.map((c) => (
-					<div key={c}>
-						<span className="select-none text-zinc-400">$ </span>
-						{c}
-					</div>
-				))}
-			</pre>
+			<CliBlock title="Setup" lines={CLI_SETUP} />
+			<CliBlock title="Deploy" lines={CLI_DEPLOY} />
 			<a
 				href={DEPLOY_URL}
 				className={`${btn} mt-5 min-h-10 border border-zinc-700 text-zinc-200 hover:bg-zinc-800`}
@@ -445,7 +481,7 @@ function SelfHost() {
 
 function TechBand() {
 	return (
-		<section className="bg-[#0B0B0C] text-[#F4F4F5]">
+		<section className="on-dark bg-[#0B0B0C] text-[#F4F4F5]">
 			<dl className="grid grid-cols-1 border-b border-zinc-800 sm:grid-cols-2 lg:grid-cols-3">
 				{ARCH.map(([k, v]) => (
 					<div
@@ -461,7 +497,7 @@ function TechBand() {
 				id="self-host"
 				className="grid scroll-mt-14 grid-cols-[minmax(0,1fr)] divide-y divide-zinc-800 lg:grid-cols-2 lg:divide-x lg:divide-y-0"
 			>
-				<div id="demo" className="min-w-0 scroll-mt-14">
+				<div className="min-w-0">
 					<Tabs />
 				</div>
 				<SelfHost />
@@ -472,7 +508,7 @@ function TechBand() {
 
 function Footer() {
 	return (
-		<footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-zinc-800 bg-[#0B0B0C] px-4 py-4 text-sm text-zinc-300 sm:px-6">
+		<footer className="on-dark flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-zinc-800 bg-[#0B0B0C] px-4 py-4 text-sm text-zinc-300 sm:px-6">
 			<span className="font-semibold text-[#F4F4F5]">POS Kasir</span>
 			<span className="font-mono">kasir.agprastyo.com</span>
 			<span className="flex gap-5">

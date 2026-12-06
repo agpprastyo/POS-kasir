@@ -1,0 +1,67 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { ROUTE_ROLES } from "./permissions";
+import { hasApiAccess } from "./rbac";
+import { RBAC_RULES } from "./rbacRules";
+
+// Expected values are written out by hand from `api/src/routes/*` (`requireRole`), not derived from the code under test.
+describe("hasApiAccess mirrors Worker guards", () => {
+	const cases: [
+		string,
+		"GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+		string,
+		boolean,
+	][] = [
+		["cashier", "GET", "/reports/sales", false],
+		["cashier", "GET", "/reports/dashboard-summary", false],
+		["cashier", "GET", "/users", false],
+		["cashier", "POST", "/customers", false],
+		["cashier", "GET", "/products", true],
+		["cashier", "GET", "/customers", true],
+		["cashier", "POST", "/orders", true],
+		["cashier", "GET", "/settings/branding", true],
+		["manager", "GET", "/reports/sales", true],
+		["manager", "GET", "/users", true],
+		["manager", "POST", "/customers", true],
+		["manager", "GET", "/activity-logs", false],
+		["manager", "DELETE", "/products/{id}", false],
+		["admin", "GET", "/activity-logs", true],
+		["admin", "DELETE", "/products/{id}", true],
+		["guest", "GET", "/products", false],
+		[undefined as unknown as string, "GET", "/products", false],
+		["admin", "GET", "/not-in-rules", false],
+	];
+	for (const [role, method, path, allowed] of cases) {
+		it(`${role} ${method} ${path} -> ${allowed}`, () => {
+			expect(hasApiAccess(role, method, path)).toBe(allowed);
+		});
+	}
+
+	it("every /reports/* rule is manager+", () => {
+		const reports = Object.entries(RBAC_RULES).filter(([k]) =>
+			k.startsWith("GET /reports/"),
+		);
+		expect(reports.length).toBeGreaterThan(0);
+		for (const [, roles] of reports) {
+			expect(roles).toEqual(["admin", "manager"]);
+		}
+	});
+});
+
+describe("route coverage", () => {
+	it("every dashboard route file has an entry in ROUTE_ROLES", () => {
+		const dir = join(__dirname, "../../routes/$locale");
+		const files = readdirSync(dir).filter(
+			(f) => f.startsWith("_dashboard.") && f !== "_dashboard.tsx",
+		);
+		for (const f of files) {
+			const name = f.replace("_dashboard.", "").replace(".tsx", "");
+			if (name === "forbidden") continue;
+			const key = name === "index" ? "/$locale" : `/$locale/${name}`;
+			expect(ROUTE_ROLES[key], `${f} missing in ROUTE_ROLES`).toBeDefined();
+			const src = readFileSync(join(dir, f), "utf8");
+			expect(src, `${f} missing guardRoute`).toContain(`guardRoute("${key}")`);
+		}
+	});
+});

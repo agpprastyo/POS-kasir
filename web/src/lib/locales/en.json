@@ -27,6 +27,12 @@
 		"language_placeholder": "Language",
 		"language_id": "Bahasa (ID)",
 		"language_en": "English (EN)",
+		"forbidden": {
+			"title": "Access Denied",
+			"description": "Your role does not have permission to open this page. Contact an admin if you need access.",
+			"go_home": "Back to Home",
+			"toast": "You do not have permission to perform this action."
+		},
 		"error": {
 			"title": "Oops!",
 			"subtitle": "Something went wrong",

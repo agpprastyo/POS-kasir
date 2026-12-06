@@ -1,17 +1,16 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ActivityLogsFilters } from "@/components/activity-logs/ActivityLogsFilters";
 import { ActivityLogsHeader } from "@/components/activity-logs/ActivityLogsHeader";
 import { ActivityLogsTable } from "@/components/activity-logs/ActivityLogsTable";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { POSKasirInternalUserRepositoryUserRole } from "@/lib/api/generated";
 import {
 	type ActivityLogsSearch,
 	activityLogsListQueryOptions,
 	activityLogsSearchSchema,
 } from "@/lib/api/query/activity-logs";
-import { meQueryOptions } from "@/lib/api/query/auth";
+import { guardRoute } from "@/lib/auth/route-guard";
 
 export const Route = createFileRoute("/$locale/_dashboard/activity-logs")({
 	validateSearch: activityLogsSearchSchema,
@@ -21,22 +20,7 @@ export const Route = createFileRoute("/$locale/_dashboard/activity-logs")({
 	loader: ({ context: { queryClient }, deps }: any) => {
 		queryClient.ensureQueryData(activityLogsListQueryOptions(deps));
 	},
-	// biome-ignore lint/suspicious/noExplicitAny: legacy any
-	beforeLoad: async ({ context: { queryClient } }: any) => {
-		const user = await queryClient.ensureQueryData(meQueryOptions());
-		const allowedRoles: POSKasirInternalUserRepositoryUserRole[] = [
-			POSKasirInternalUserRepositoryUserRole.UserRoleAdmin,
-		];
-		if (!user || !user.role || !allowedRoles.includes(user.role)) {
-			throw redirect({
-				to: "/$locale/login",
-				params: { locale: "en" },
-				search: {
-					error: "Unauthorized",
-				},
-			});
-		}
-	},
+	beforeLoad: guardRoute("/$locale/activity-logs"),
 	component: ActivityLogsPage,
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 } as any);

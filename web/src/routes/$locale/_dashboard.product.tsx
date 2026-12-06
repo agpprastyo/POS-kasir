@@ -21,6 +21,7 @@ import {
 	useTrashProductsListQuery,
 	useUpdateProductMutation,
 } from "@/lib/api/query/products";
+import { guardRoute } from "@/lib/auth/route-guard";
 
 const productsSearchSchema = z.object({
 	page: z.number().catch(1),
@@ -31,6 +32,7 @@ const productsSearchSchema = z.object({
 });
 
 export const Route = createFileRoute("/$locale/_dashboard/product")({
+	beforeLoad: guardRoute("/$locale/product"),
 	validateSearch: (search) => productsSearchSchema.parse(search),
 
 	loaderDeps: ({ search }) => ({

@@ -10,12 +10,14 @@ import { PrinterSettingsCard } from "@/components/settings/PrinterSettingsCard.t
 import { SettingsHeader } from "@/components/settings/SettingsHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useRBAC } from "@/lib/auth/rbac";
+import { guardRoute } from "@/lib/auth/route-guard";
 
 const searchSchema = z.object({
 	tab: z.string().optional().default("cancellation"),
 });
 
 export const Route = createFileRoute("/$locale/_dashboard/settings")({
+	beforeLoad: guardRoute("/$locale/settings"),
 	validateSearch: (search) => searchSchema.parse(search),
 	component: SettingsPage,
 });

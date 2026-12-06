@@ -21,6 +21,7 @@ import { Route as LocaleDashboardReportsRouteImport } from './routes/$locale/_da
 import { Route as LocaleDashboardPromotionsRouteImport } from './routes/$locale/_dashboard.promotions'
 import { Route as LocaleDashboardProductRouteImport } from './routes/$locale/_dashboard.product'
 import { Route as LocaleDashboardOrderRouteImport } from './routes/$locale/_dashboard.order'
+import { Route as LocaleDashboardForbiddenRouteImport } from './routes/$locale/_dashboard.forbidden'
 import { Route as LocaleDashboardCustomersRouteImport } from './routes/$locale/_dashboard.customers'
 import { Route as LocaleDashboardActivityLogsRouteImport } from './routes/$locale/_dashboard.activity-logs'
 import { Route as LocaleDashboardAccountRouteImport } from './routes/$locale/_dashboard.account'
@@ -86,6 +87,12 @@ const LocaleDashboardOrderRoute = LocaleDashboardOrderRouteImport.update({
   path: '/order',
   getParentRoute: () => LocaleDashboardRoute,
 } as any)
+const LocaleDashboardForbiddenRoute =
+  LocaleDashboardForbiddenRouteImport.update({
+    id: '/forbidden',
+    path: '/forbidden',
+    getParentRoute: () => LocaleDashboardRoute,
+  } as any)
 const LocaleDashboardCustomersRoute =
   LocaleDashboardCustomersRouteImport.update({
     id: '/customers',
@@ -111,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/$locale/account': typeof LocaleDashboardAccountRoute
   '/$locale/activity-logs': typeof LocaleDashboardActivityLogsRoute
   '/$locale/customers': typeof LocaleDashboardCustomersRoute
+  '/$locale/forbidden': typeof LocaleDashboardForbiddenRoute
   '/$locale/order': typeof LocaleDashboardOrderRoute
   '/$locale/product': typeof LocaleDashboardProductRoute
   '/$locale/promotions': typeof LocaleDashboardPromotionsRoute
@@ -127,6 +135,7 @@ export interface FileRoutesByTo {
   '/$locale/account': typeof LocaleDashboardAccountRoute
   '/$locale/activity-logs': typeof LocaleDashboardActivityLogsRoute
   '/$locale/customers': typeof LocaleDashboardCustomersRoute
+  '/$locale/forbidden': typeof LocaleDashboardForbiddenRoute
   '/$locale/order': typeof LocaleDashboardOrderRoute
   '/$locale/product': typeof LocaleDashboardProductRoute
   '/$locale/promotions': typeof LocaleDashboardPromotionsRoute
@@ -144,6 +153,7 @@ export interface FileRoutesById {
   '/$locale/_dashboard/account': typeof LocaleDashboardAccountRoute
   '/$locale/_dashboard/activity-logs': typeof LocaleDashboardActivityLogsRoute
   '/$locale/_dashboard/customers': typeof LocaleDashboardCustomersRoute
+  '/$locale/_dashboard/forbidden': typeof LocaleDashboardForbiddenRoute
   '/$locale/_dashboard/order': typeof LocaleDashboardOrderRoute
   '/$locale/_dashboard/product': typeof LocaleDashboardProductRoute
   '/$locale/_dashboard/promotions': typeof LocaleDashboardPromotionsRoute
@@ -162,6 +172,7 @@ export interface FileRouteTypes {
     | '/$locale/account'
     | '/$locale/activity-logs'
     | '/$locale/customers'
+    | '/$locale/forbidden'
     | '/$locale/order'
     | '/$locale/product'
     | '/$locale/promotions'
@@ -178,6 +189,7 @@ export interface FileRouteTypes {
     | '/$locale/account'
     | '/$locale/activity-logs'
     | '/$locale/customers'
+    | '/$locale/forbidden'
     | '/$locale/order'
     | '/$locale/product'
     | '/$locale/promotions'
@@ -194,6 +206,7 @@ export interface FileRouteTypes {
     | '/$locale/_dashboard/account'
     | '/$locale/_dashboard/activity-logs'
     | '/$locale/_dashboard/customers'
+    | '/$locale/_dashboard/forbidden'
     | '/$locale/_dashboard/order'
     | '/$locale/_dashboard/product'
     | '/$locale/_dashboard/promotions'
@@ -295,6 +308,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleDashboardOrderRouteImport
       parentRoute: typeof LocaleDashboardRoute
     }
+    '/$locale/_dashboard/forbidden': {
+      id: '/$locale/_dashboard/forbidden'
+      path: '/forbidden'
+      fullPath: '/$locale/forbidden'
+      preLoaderRoute: typeof LocaleDashboardForbiddenRouteImport
+      parentRoute: typeof LocaleDashboardRoute
+    }
     '/$locale/_dashboard/customers': {
       id: '/$locale/_dashboard/customers'
       path: '/customers'
@@ -323,6 +343,7 @@ interface LocaleDashboardRouteChildren {
   LocaleDashboardAccountRoute: typeof LocaleDashboardAccountRoute
   LocaleDashboardActivityLogsRoute: typeof LocaleDashboardActivityLogsRoute
   LocaleDashboardCustomersRoute: typeof LocaleDashboardCustomersRoute
+  LocaleDashboardForbiddenRoute: typeof LocaleDashboardForbiddenRoute
   LocaleDashboardOrderRoute: typeof LocaleDashboardOrderRoute
   LocaleDashboardProductRoute: typeof LocaleDashboardProductRoute
   LocaleDashboardPromotionsRoute: typeof LocaleDashboardPromotionsRoute
@@ -337,6 +358,7 @@ const LocaleDashboardRouteChildren: LocaleDashboardRouteChildren = {
   LocaleDashboardAccountRoute: LocaleDashboardAccountRoute,
   LocaleDashboardActivityLogsRoute: LocaleDashboardActivityLogsRoute,
   LocaleDashboardCustomersRoute: LocaleDashboardCustomersRoute,
+  LocaleDashboardForbiddenRoute: LocaleDashboardForbiddenRoute,
   LocaleDashboardOrderRoute: LocaleDashboardOrderRoute,
   LocaleDashboardProductRoute: LocaleDashboardProductRoute,
   LocaleDashboardPromotionsRoute: LocaleDashboardPromotionsRoute,

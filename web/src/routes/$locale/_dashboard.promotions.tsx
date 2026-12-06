@@ -17,6 +17,7 @@ import {
 	useRestorePromotionMutation,
 	useUpdatePromotionMutation,
 } from "@/lib/api/query/promotions";
+import { guardRoute } from "@/lib/auth/route-guard";
 
 const promotionsSearchSchema = z.object({
 	page: z.number().catch(1),
@@ -24,6 +25,7 @@ const promotionsSearchSchema = z.object({
 });
 
 export const Route = createFileRoute("/$locale/_dashboard/promotions")({
+	beforeLoad: guardRoute("/$locale/promotions"),
 	validateSearch: (search) => promotionsSearchSchema.parse(search),
 	loaderDeps: ({ search }) => ({
 		page: search.page,

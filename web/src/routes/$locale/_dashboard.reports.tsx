@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CancellationReport } from "@/components/reports/CancellationReport";
@@ -11,8 +11,6 @@ import { SalesReport } from "@/components/reports/SalesReport";
 import { ShiftReport } from "@/components/reports/ShiftReport";
 import { StockReport } from "@/components/reports/StockReport";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { POSKasirInternalUserRepositoryUserRole } from "@/lib/api/generated";
-import { meQueryOptions } from "@/lib/api/query/auth";
 import {
 	useCancellationReportsQuery,
 	useCashierPerformanceQuery,
@@ -25,27 +23,11 @@ import {
 	useSalesReportQuery,
 	useShiftSummaryReportQuery,
 } from "@/lib/api/query/reports";
+import { guardRoute } from "@/lib/auth/route-guard";
 import { formatDate, formatRupiah } from "@/lib/utils";
 
 export const Route = createFileRoute("/$locale/_dashboard/reports")({
-	beforeLoad: async ({ context: { queryClient } }) => {
-		const user = await queryClient.ensureQueryData(meQueryOptions());
-
-		const allowedRoles: POSKasirInternalUserRepositoryUserRole[] = [
-			POSKasirInternalUserRepositoryUserRole.UserRoleAdmin,
-			POSKasirInternalUserRepositoryUserRole.UserRoleManager,
-		];
-
-		if (!user || !user.role || !allowedRoles.includes(user.role)) {
-			throw redirect({
-				to: "/$locale/login",
-				params: { locale: "en" },
-				search: {
-					error: "Unauthorized",
-				},
-			});
-		}
-	},
+	beforeLoad: guardRoute("/$locale/reports"),
 	component: ReportsPage,
 });
 

@@ -1,0 +1,181 @@
+import { expect, test } from "@playwright/test";
+import { mockApi, type Role } from "./support/mock-api";
+
+const MENU = {
+	Ringkasan: ["admin", "manager", "cashier"],
+	Kasir: ["admin", "manager", "cashier"],
+	Transaksi: ["admin", "manager", "cashier"],
+	Pelanggan: ["admin", "manager", "cashier"],
+	Akun: ["admin", "manager", "cashier"],
+	Produk: ["admin", "manager"],
+	Promosi: ["admin", "manager"],
+	Laporan: ["admin", "manager"],
+	Pengguna: ["admin", "manager"],
+	Pengaturan: ["admin", "manager"],
+	"Log Aktivitas": ["admin"],
+} as Record<string, Role[]>;
+
+const ADMIN_PAGES = [
+	"/id/product",
+	"/id/promotions",
+	"/id/settings",
+	"/id/users",
+	"/id/reports",
+	"/id/activity-logs",
+];
+
+test.describe("RBAC sidebar", () => {
+	for (const role of ["admin", "manager", "cashier"] as Role[]) {
+		test(`${role} sees only permitted menu items`, async ({ page }) => {
+			await mockApi(page, { signedInAs: role });
+			await page.goto("/id");
+			await expect(
+				page.getByRole("link", { name: "Kasir" }).first(),
+			).toBeVisible();
+			for (const [label, roles] of Object.entries(MENU)) {
+				const link = page.locator("nav a", { hasText: label });
+				if (roles.includes(role)) {
+					await expect(link.first()).toBeVisible();
+				} else {
+					await expect(link).toHaveCount(0);
+				}
+			}
+		});
+	}
+});
+
+test.describe("RBAC route guard", () => {
+	for (const path of ADMIN_PAGES) {
+		test(`cashier on ${path} sees access denied, not login`, async ({
+			page,
+		}) => {
+			await mockApi(page, { signedInAs: "cashier" });
+			await page.goto(path);
+			await expect(page).toHaveURL(/\/id\/forbidden$/);
+			await expect(page.getByRole("alert")).toContainText("Akses Ditolak");
+			await expect(page).not.toHaveURL(/login/);
+			await page.getByRole("link", { name: "Kembali ke Beranda" }).click();
+			await expect(page).toHaveURL(/\/id$/);
+		});
+	}
+
+	test("manager is denied activity logs only", async ({ page }) => {
+		await mockApi(page, { signedInAs: "manager" });
+		await page.goto("/id/activity-logs");
+		await expect(page).toHaveURL(/\/id\/forbidden$/);
+		await page.goto("/id/reports");
+		await expect(page).toHaveURL(/\/id\/reports$/);
+	});
+
+	test("admin opens activity logs", async ({ page }) => {
+		await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/activity-logs");
+		await expect(page).toHaveURL(/\/id\/activity-logs/);
+	});
+
+	test("API 403 renders the friendly page instead of a raw error", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "manager" });
+		await page.route("**/api/v1/users**", (route) =>
+			route.fulfill({
+				status: 403,
+				contentType: "application/json",
+				body: JSON.stringify({ message: "Forbidden: requires manager role" }),
+			}),
+		);
+		await page.goto("/id/users");
+		await expect(page.getByRole("alert")).toContainText("Akses Ditolak");
+		await expect(page.getByText("Request failed with status code")).toHaveCount(
+			0,
+		);
+	});
+});
+
+test.describe("Cashier on allowed pages", () => {
+	const toast = (page: import("@playwright/test").Page) =>
+		page.locator("[data-sonner-toast]");
+
+	for (const path of ["/id", "/id/transactions"]) {
+		test(`${path} makes no manager-only request and shows no 403 toast`, async ({
+			page,
+		}) => {
+			const api = await mockApi(page, { signedInAs: "cashier" });
+			await page.goto(path);
+			await page.waitForLoadState("networkidle");
+			await expect(page).toHaveURL(new RegExp(`${path}(\\?.*)?$`));
+			expect(api.forbidden).toEqual([]);
+			expect(api.requests.filter((r) => /\/(reports|users)\b/.test(r))).toEqual(
+				[],
+			);
+			await expect(toast(page)).toHaveCount(0);
+			await expect(page.getByText("Anda tidak memiliki izin")).toHaveCount(0);
+		});
+	}
+
+	for (const [path, text] of [
+		["/id/order", "Kasir"],
+		["/id/transactions", "Transaksi"],
+		["/id/customers", "Pelanggan"],
+		["/id/account", "Akun"],
+	]) {
+		test(`cashier can open ${path}`, async ({ page }) => {
+			await mockApi(page, { signedInAs: "cashier" });
+			await page.goto(path);
+			await expect(page).toHaveURL(new RegExp(`${path}`));
+			await expect(page).not.toHaveURL(/forbidden|login/);
+			await expect(page.getByText(text).first()).toBeVisible();
+		});
+	}
+
+	test("manager on /id still loads reports (mock enforces role)", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "manager" });
+		await page.goto("/id");
+		await page.waitForLoadState("networkidle");
+		expect(api.forbidden).toEqual([]);
+		expect(api.requests.some((r) => r.includes("/reports/"))).toBe(true);
+	});
+
+	test("duplicate 403s collapse into a single toast", async ({ page }) => {
+		await mockApi(page, { signedInAs: "manager" });
+		await page.route("**/api/v1/reports/**", (route) =>
+			route.fulfill({
+				status: 403,
+				contentType: "application/json",
+				body: JSON.stringify({ message: "Forbidden" }),
+			}),
+		);
+		await page.goto("/id");
+		await expect(
+			page.getByText("Anda tidak memiliki izin untuk tindakan ini."),
+		).toHaveCount(1);
+	});
+});
+
+test.describe("Session handling", () => {
+	test("unauthenticated deep link to an admin page goes to login", async ({
+		page,
+	}) => {
+		await mockApi(page);
+		await page.goto("/id/product");
+		await expect(page).toHaveURL(/\/id\/login$/);
+	});
+
+	test("401 from the API during a session returns to login", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await page.route("**/api/v1/products**", (route) =>
+			route.fulfill({
+				status: 401,
+				contentType: "application/json",
+				body: JSON.stringify({ message: "Unauthorized" }),
+			}),
+		);
+		await page.reload();
+		await expect(page).toHaveURL(/\/id\/login/);
+	});
+});

@@ -21,16 +21,8 @@ export function hasApiAccess(
 	const key = `${method.toUpperCase()} ${path}`;
 	const allowedRoles = RBAC_RULES[key];
 
-	if (!allowedRoles) {
-		// If no rules are defined for this endpoint, assume it's open or handle as needed.
-		// Based on our swagger, only secured endpoints have x-roles.
-		// However, we should be careful. If x-roles is missing in swagger, it might mean public.
-		// But if we are checking RBAC, we likely expect a rule.
-		// For now, let's assume if it's not in RBAC_RULES, it might be public OR we don't know it.
-		// But for strict RBAC, default deny is safer if we expect all protected routes to be listed.
-		// Let's check if the intent is to check "is this action allowed for this role".
-		return true;
-	}
+	// Default deny: a key missing from RBAC_RULES (mirror of the Worker guards) is not callable.
+	if (!allowedRoles) return false;
 
 	return allowedRoles.includes(role);
 }

@@ -29,6 +29,12 @@
 		"language_placeholder": "Bahasa",
 		"language_id": "Bahasa (ID)",
 		"language_en": "English (EN)",
+		"forbidden": {
+			"title": "Akses Ditolak",
+			"description": "Peran Anda tidak memiliki izin untuk membuka halaman ini. Hubungi admin bila perlu akses.",
+			"go_home": "Kembali ke Beranda",
+			"toast": "Anda tidak memiliki izin untuk tindakan ini."
+		},
 		"error": {
 			"title": "Aduh!",
 			"subtitle": "Terjadi kesalahan",

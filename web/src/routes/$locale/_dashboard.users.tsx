@@ -21,6 +21,7 @@ import {
 	useToggleUserStatusMutation,
 	useUpdateUserMutation,
 } from "@/lib/api/query/user";
+import { guardRoute } from "@/lib/auth/route-guard";
 
 const usersSearchSchema = z.object({
 	page: z.number().catch(1),
@@ -32,6 +33,7 @@ const usersSearchSchema = z.object({
 
 // --- ROUTE DEFINITION ---
 export const Route = createFileRoute("/$locale/_dashboard/users")({
+	beforeLoad: guardRoute("/$locale/users"),
 	validateSearch: (search) => usersSearchSchema.parse(search),
 
 	loaderDeps: ({ search }) => ({

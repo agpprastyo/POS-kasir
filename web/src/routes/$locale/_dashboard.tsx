@@ -18,6 +18,7 @@ import { useNavigationMenu } from "@/hooks/useNavigationMenu";
 import { meQueryOptions } from "@/lib/api/query/auth";
 import { useBrandingSettingsQuery } from "@/lib/api/query/settings";
 import { cn } from "@/lib/utils";
+import { ordersQueryKeyForEvent } from "@/lib/ws-events";
 
 export const Route = createFileRoute("/$locale/_dashboard")({
 	loader: async ({ context: { queryClient }, params }) => {
@@ -50,9 +51,8 @@ function DashboardLayout() {
 	const queryClient = useQueryClient();
 
 	useAppWebSocket((event) => {
-		if (event.type === "ORDER_CREATED" || event.type === "ORDER_UPDATED") {
-			queryClient.invalidateQueries({ queryKey: ["orders"] });
-		}
+		const queryKey = ordersQueryKeyForEvent(event.type);
+		if (queryKey) queryClient.invalidateQueries({ queryKey });
 	});
 
 	useEffect(() => {

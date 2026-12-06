@@ -43,7 +43,7 @@ const config = defineConfig({
 	},
 	server: {
 		proxy: {
-			"/api": "http://localhost:8787",
+			"/api": { target: "http://localhost:8787", ws: true },
 			"/swagger": "http://localhost:8787",
 			"/healthz": "http://localhost:8787",
 		},

@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { buildWsUrl } from "@/lib/ws-url";
+
+export const MAX_RECONNECT_ATTEMPTS = 6;
+export const STABLE_CONNECTION_MS = 5000;
+// Policy violation / app-defined unauthorized codes: retrying cannot help.
+const AUTH_CLOSE_CODES = [1008, 4401, 4403];
 
 type WebSocketEvent = {
 	type: string;
@@ -12,60 +18,72 @@ export const useAppWebSocket = (onMessage: (event: WebSocketEvent) => void) => {
 	const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
 		null,
 	);
+	const stableTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const reconnectCountRef = useRef(0);
+	const onMessageRef = useRef(onMessage);
+	onMessageRef.current = onMessage;
 
-	const connect = useCallback(() => {
-		// Determine the WS URL from the API URL
-		const apiUrl =
-			import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1";
-		const wsUrl = apiUrl.replace(/^http/, "ws") + "/ws";
-
-		try {
-			const ws = new WebSocket(wsUrl);
-			wsRef.current = ws;
-
-			ws.onopen = () => {
-				setIsConnected(true);
-				reconnectCountRef.current = 0; // Reset reconnect count on successful connection
-			};
-
-			ws.onmessage = (event) => {
-				try {
-					const data = JSON.parse(event.data) as WebSocketEvent;
-					onMessage(data);
-				} catch (error) {
-					console.error("[WebSocket] Error parsing message:", error);
-				}
-			};
-
-			ws.onclose = () => {
-				setIsConnected(false);
-				scheduleReconnect();
-			};
-
-			ws.onerror = (error) => {
-				console.error("[WebSocket] Error:", error);
-				ws.close();
-			};
-		} catch (error) {
-			console.error("[WebSocket] Connection failed:", error);
-			scheduleReconnect();
-		}
-	}, [onMessage]);
+	const connectRef = useRef<() => void>(() => {});
 
 	const scheduleReconnect = useCallback(() => {
 		if (reconnectTimeoutRef.current) {
 			clearTimeout(reconnectTimeoutRef.current);
 		}
 
-		// Exponential backoff: 1s, 2s, 4s, 8s, max 30s
+		if (reconnectCountRef.current >= MAX_RECONNECT_ATTEMPTS) {
+			console.warn("[WebSocket] Realtime unavailable, giving up reconnecting");
+			return;
+		}
+
+		// Exponential backoff: 1s, 2s, 4s, 8s, 16s, 30s
 		const delay = Math.min(1000 * 2 ** reconnectCountRef.current, 30000);
 		reconnectCountRef.current += 1;
 
-		reconnectTimeoutRef.current = setTimeout(() => {
-			connect();
-		}, delay);
-	}, [connect]);
+		reconnectTimeoutRef.current = setTimeout(() => connectRef.current(), delay);
+	}, []);
+
+	const connect = useCallback(() => {
+		try {
+			const wsUrl = buildWsUrl(
+				import.meta.env.VITE_API_BASE as string | undefined,
+				window.location.origin,
+			);
+			const ws = new WebSocket(wsUrl);
+			wsRef.current = ws;
+
+			ws.onopen = () => {
+				setIsConnected(true);
+				// Reset backoff only once the connection proves stable, so a server
+				// that accepts then immediately closes cannot cause an endless loop.
+				stableTimeoutRef.current = setTimeout(() => {
+					reconnectCountRef.current = 0;
+				}, STABLE_CONNECTION_MS);
+			};
+
+			ws.onmessage = (event) => {
+				try {
+					const data = JSON.parse(event.data) as WebSocketEvent;
+					onMessageRef.current(data);
+				} catch (error) {
+					console.error("[WebSocket] Error parsing message:", error);
+				}
+			};
+
+			ws.onclose = (event) => {
+				setIsConnected(false);
+				if (stableTimeoutRef.current) clearTimeout(stableTimeoutRef.current);
+				if (AUTH_CLOSE_CODES.includes(event.code)) return;
+				scheduleReconnect();
+			};
+
+			ws.onerror = () => {
+				ws.close();
+			};
+		} catch {
+			scheduleReconnect();
+		}
+	}, [scheduleReconnect]);
+	connectRef.current = connect;
 
 	useEffect(() => {
 		connect();
@@ -73,6 +91,9 @@ export const useAppWebSocket = (onMessage: (event: WebSocketEvent) => void) => {
 		return () => {
 			if (reconnectTimeoutRef.current) {
 				clearTimeout(reconnectTimeoutRef.current);
+			}
+			if (stableTimeoutRef.current) {
+				clearTimeout(stableTimeoutRef.current);
 			}
 			if (wsRef.current) {
 				// Prevent onclose from triggering reconnect during unmount cleanup

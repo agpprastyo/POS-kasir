@@ -8,6 +8,9 @@ Covers real-time order synchronization, ESC/POS receipt generation, rate limitin
 | --- | --- | --- | --- | --- |
 | WS-P01 | Positive | Real-time order sync across clients | Connect two authenticated POS clients to `OrderSyncDO`; create/pay order on client A | Client B receives real-time order update event |
 | WS-N01 | Negative | Unauthenticated WebSocket upgrade | Attempt WebSocket handshake without valid session/token | Connection rejected (`401`/`403`) |
+| WS-P02 | Positive | Web derives WS URL from API base | Web build with `VITE_API_BASE=/api/v1` served over HTTPS (staging/prod) | Client connects to `wss://<same-origin>/api/v1/ws`; no `localhost` URL; covered by `web/src/lib/ws-url.test.ts` |
+| WS-P03 | Positive | Order events refresh the UI | DO emits `order:created`/`updated`/`paid`/`cancelled`/`refunded`/`status_changed` | Web invalidates `["orders"]` queries; covered by `web/src/lib/ws-events.test.ts` |
+| WS-N02 | Negative | Realtime unreachable in web | WS connection fails repeatedly (e.g. `401`, API down) | UI keeps working; reconnect uses exponential backoff and stops after 6 attempts; at most one `[WebSocket]` app warning (native browser connection errors cannot be suppressed); no reconnect on auth close codes (`1008`/`4401`/`4403`); backoff resets only after a connection stays open 5s. Known limit: handshake `401` is not visible to browsers, so it retries up to the cap; no retry after giving up until reload |
 
 ## `print-data` (`GET /api/v1/orders/:id/print-data`)
 

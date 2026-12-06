@@ -27,7 +27,7 @@ jobs:
           cache-dependency-path: api/package-lock.json
       - name: Install API Dependencies
         working-directory: ./api
-        run: npm ci
+        run: npm ci --legacy-peer-deps
       - name: Typecheck API
         working-directory: ./api
         run: npm run typecheck

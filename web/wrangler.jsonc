@@ -18,8 +18,6 @@
 		"staging": {
 			"name": "pos-kasir-web-staging",
 			"main": "worker/index.ts",
-			"workers_dev": true,
-			"preview_urls": true,
 			"assets": {
 				"directory": "./dist",
 				"binding": "ASSETS",

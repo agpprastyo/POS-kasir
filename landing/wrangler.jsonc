@@ -15,7 +15,12 @@
 	"env": {
 		"staging": {
 			"name": "pos-kasir-landing-staging",
-			"routes": []
+			"routes": [
+				{
+					"pattern": "staging-kasir.agprastyo.com",
+					"custom_domain": true
+				}
+			]
 		},
 		"production": {
 			"name": "pos-kasir-landing",

@@ -8,7 +8,13 @@
 	},
 	"env": {
 		"staging": {
-			"name": "pos-kasir-web-staging"
+			"name": "pos-kasir-web-staging",
+			"routes": [
+				{
+					"pattern": "staging-app-kasir.agprastyo.com",
+					"custom_domain": true
+				}
+			]
 		},
 		"production": {
 			"name": "pos-kasir-web"

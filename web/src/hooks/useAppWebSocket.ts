@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { buildWsUrl } from "@/lib/ws-url";
+
+const MAX_RECONNECT_ATTEMPTS = 6;
 
 type WebSocketEvent = {
 	type: string;
@@ -13,14 +16,15 @@ export const useAppWebSocket = (onMessage: (event: WebSocketEvent) => void) => {
 		null,
 	);
 	const reconnectCountRef = useRef(0);
+	const onMessageRef = useRef(onMessage);
+	onMessageRef.current = onMessage;
 
 	const connect = useCallback(() => {
-		// Determine the WS URL from the API URL
-		const apiUrl =
-			import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1";
-		const wsUrl = apiUrl.replace(/^http/, "ws") + "/ws";
-
 		try {
+			const wsUrl = buildWsUrl(
+				import.meta.env.VITE_API_BASE as string | undefined,
+				window.location.origin,
+			);
 			const ws = new WebSocket(wsUrl);
 			wsRef.current = ws;
 
@@ -32,7 +36,7 @@ export const useAppWebSocket = (onMessage: (event: WebSocketEvent) => void) => {
 			ws.onmessage = (event) => {
 				try {
 					const data = JSON.parse(event.data) as WebSocketEvent;
-					onMessage(data);
+					onMessageRef.current(data);
 				} catch (error) {
 					console.error("[WebSocket] Error parsing message:", error);
 				}
@@ -43,19 +47,22 @@ export const useAppWebSocket = (onMessage: (event: WebSocketEvent) => void) => {
 				scheduleReconnect();
 			};
 
-			ws.onerror = (error) => {
-				console.error("[WebSocket] Error:", error);
+			ws.onerror = () => {
 				ws.close();
 			};
-		} catch (error) {
-			console.error("[WebSocket] Connection failed:", error);
+		} catch {
 			scheduleReconnect();
 		}
-	}, [onMessage]);
+	}, []);
 
 	const scheduleReconnect = useCallback(() => {
 		if (reconnectTimeoutRef.current) {
 			clearTimeout(reconnectTimeoutRef.current);
+		}
+
+		if (reconnectCountRef.current >= MAX_RECONNECT_ATTEMPTS) {
+			console.warn("[WebSocket] Realtime unavailable, giving up reconnecting");
+			return;
 		}
 
 		// Exponential backoff: 1s, 2s, 4s, 8s, max 30s

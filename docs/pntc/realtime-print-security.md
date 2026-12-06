@@ -8,6 +8,8 @@ Covers real-time order synchronization, ESC/POS receipt generation, rate limitin
 | --- | --- | --- | --- | --- |
 | WS-P01 | Positive | Real-time order sync across clients | Connect two authenticated POS clients to `OrderSyncDO`; create/pay order on client A | Client B receives real-time order update event |
 | WS-N01 | Negative | Unauthenticated WebSocket upgrade | Attempt WebSocket handshake without valid session/token | Connection rejected (`401`/`403`) |
+| WS-P02 | Positive | Web derives WS URL from API base | Web build with `VITE_API_BASE=/api/v1` served over HTTPS (staging/prod) | Client connects to `wss://<same-origin>/api/v1/ws`; no `localhost` URL; covered by `web/src/lib/ws-url.test.ts` |
+| WS-N02 | Negative | Realtime unreachable in web | WS connection fails repeatedly (e.g. `401`, API down) | UI keeps working; reconnect backoff stops after 6 attempts; at most one console warning, no error flood |
 
 ## `print-data` (`GET /api/v1/orders/:id/print-data`)
 

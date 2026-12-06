@@ -55,6 +55,12 @@
 	"env": {
 		"staging": {
 			"name": "pos-kasir-api-staging",
+			"routes": [
+				{
+					"pattern": "staging-api-kasir.agprastyo.com",
+					"custom_domain": true
+				}
+			],
 			"vars": {
 				"APP_NAME": "POS Kasir (Staging)",
 				"CORS_ORIGIN": "https://pos-kasir-web-staging.pages.dev",

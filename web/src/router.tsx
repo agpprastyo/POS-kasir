@@ -1,39 +1,37 @@
-import { createRouter as createTanStackRouter } from '@tanstack/react-router'
-import { NotFoundPage } from '@/components/NotFoundPage'
-import { ErrorPage } from '@/components/ErrorPage'
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createRouter as createTanStackRouter } from "@tanstack/react-router";
+import { ErrorPage } from "@/components/ErrorPage";
+import { NotFoundPage } from "@/components/NotFoundPage";
 
-import { routeTree } from './routeTree.gen'
-
-import { makeQueryClient } from './lib/queryClient'
-
-import { QueryClientProvider } from '@tanstack/react-query'
+import { makeQueryClient } from "./lib/queryClient";
+import { routeTree } from "./routeTree.gen";
 
 export function createRouter() {
-  const queryClient = makeQueryClient()
+	const queryClient = makeQueryClient();
 
-  const router = createTanStackRouter({
-    routeTree,
-    context: {
-      queryClient,
-    },
-    defaultNotFoundComponent: NotFoundPage,
-    defaultErrorComponent: ({ error, reset }) => <ErrorPage error={error} reset={reset} />,
-    scrollRestoration: true,
-    defaultPreloadStaleTime: 0,
-    Wrap: ({ children }) => (
-      <QueryClientProvider client={queryClient}>
-        {children}
-      </QueryClientProvider>
-    ),
-  })
+	const router = createTanStackRouter({
+		routeTree,
+		context: {
+			queryClient,
+		},
+		defaultNotFoundComponent: NotFoundPage,
+		defaultErrorComponent: ({ error, reset }) => (
+			<ErrorPage error={error} reset={reset} />
+		),
+		scrollRestoration: true,
+		defaultPreloadStaleTime: 0,
+		Wrap: ({ children }) => (
+			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		),
+	});
 
-  return router
+	return router;
 }
 
-export const getRouter = createRouter
+export const getRouter = createRouter;
 
-declare module '@tanstack/react-router' {
-  interface Register {
-    router: ReturnType<typeof createRouter>
-  }
+declare module "@tanstack/react-router" {
+	interface Register {
+		router: ReturnType<typeof createRouter>;
+	}
 }

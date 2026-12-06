@@ -11,53 +11,55 @@ export const customerRoutes = new Hono<AppEnv>();
 customerRoutes.use("*", requireAuth);
 
 customerRoutes.get("/", async (c) => {
-  const db = createDb(c.env.DB);
-  const rows = await db.select().from(schema.customers);
-  return ok(c, rows);
+	const db = createDb(c.env.DB);
+	const rows = await db.select().from(schema.customers);
+	return ok(c, rows);
 });
 
 const customerSchema = z.object({
-  name: z.string().min(1),
-  phone: z.string().optional(),
-  email: z.string().email().optional(),
-  address: z.string().optional(),
+	name: z.string().min(1),
+	phone: z.string().optional(),
+	email: z.string().email().optional(),
+	address: z.string().optional(),
 });
 
 customerRoutes.post("/", requireRole("manager"), async (c) => {
-  const body = await c.req.json().catch(() => null);
-  const parsed = customerSchema.safeParse(body);
-  if (!parsed.success) return fail(c, "Validation error", 400, parsed.error.flatten());
+	const body = await c.req.json().catch(() => null);
+	const parsed = customerSchema.safeParse(body);
+	if (!parsed.success)
+		return fail(c, "Validation error", 400, parsed.error.flatten());
 
-  const db = createDb(c.env.DB);
-  const [inserted] = await db
-    .insert(schema.customers)
-    .values({ id: crypto.randomUUID(), ...parsed.data })
-    .returning();
-  return created(c, inserted);
+	const db = createDb(c.env.DB);
+	const [inserted] = await db
+		.insert(schema.customers)
+		.values({ id: crypto.randomUUID(), ...parsed.data })
+		.returning();
+	return created(c, inserted);
 });
 
 customerRoutes.get("/:id", async (c) => {
-  const db = createDb(c.env.DB);
-  const [customer] = await db
-    .select()
-    .from(schema.customers)
-    .where(eq(schema.customers.id, c.req.param("id")))
-    .limit(1);
-  if (!customer) return fail(c, "Customer not found", 404);
-  return ok(c, customer);
+	const db = createDb(c.env.DB);
+	const [customer] = await db
+		.select()
+		.from(schema.customers)
+		.where(eq(schema.customers.id, c.req.param("id")))
+		.limit(1);
+	if (!customer) return fail(c, "Customer not found", 404);
+	return ok(c, customer);
 });
 
 customerRoutes.put("/:id", requireRole("manager"), async (c) => {
-  const body = await c.req.json().catch(() => null);
-  const parsed = customerSchema.partial().safeParse(body);
-  if (!parsed.success) return fail(c, "Validation error", 400, parsed.error.flatten());
+	const body = await c.req.json().catch(() => null);
+	const parsed = customerSchema.partial().safeParse(body);
+	if (!parsed.success)
+		return fail(c, "Validation error", 400, parsed.error.flatten());
 
-  const db = createDb(c.env.DB);
-  const [updated] = await db
-    .update(schema.customers)
-    .set({ ...parsed.data, updatedAt: new Date().toISOString() })
-    .where(eq(schema.customers.id, c.req.param("id")))
-    .returning();
-  if (!updated) return fail(c, "Customer not found", 404);
-  return ok(c, updated);
+	const db = createDb(c.env.DB);
+	const [updated] = await db
+		.update(schema.customers)
+		.set({ ...parsed.data, updatedAt: new Date().toISOString() })
+		.where(eq(schema.customers.id, c.req.param("id")))
+		.returning();
+	if (!updated) return fail(c, "Customer not found", 404);
+	return ok(c, updated);
 });

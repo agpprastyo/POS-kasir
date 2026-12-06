@@ -11,60 +11,64 @@ export const categoryRoutes = new Hono<AppEnv>();
 categoryRoutes.use("*", requireAuth);
 
 categoryRoutes.get("/", async (c) => {
-  const db = createDb(c.env.DB);
-  const rows = await db.select().from(schema.categories);
-  return ok(c, rows);
+	const db = createDb(c.env.DB);
+	const rows = await db.select().from(schema.categories);
+	return ok(c, rows);
 });
 
 categoryRoutes.get("/count", async (c) => {
-  const db = createDb(c.env.DB);
-  const [result] = await db.select({ total: count() }).from(schema.categories);
-  return ok(c, { count: result?.total ?? 0 });
+	const db = createDb(c.env.DB);
+	const [result] = await db.select({ total: count() }).from(schema.categories);
+	return ok(c, { count: result?.total ?? 0 });
 });
 
 const categorySchema = z.object({ name: z.string().min(1) });
 
 categoryRoutes.post("/", requireRole("manager"), async (c) => {
-  const body = await c.req.json().catch(() => null);
-  const parsed = categorySchema.safeParse(body);
-  if (!parsed.success) return fail(c, "Invalid category name", 400);
+	const body = await c.req.json().catch(() => null);
+	const parsed = categorySchema.safeParse(body);
+	if (!parsed.success) return fail(c, "Invalid category name", 400);
 
-  const db = createDb(c.env.DB);
-  const [inserted] = await db
-    .insert(schema.categories)
-    .values({ name: parsed.data.name })
-    .returning();
-  return created(c, inserted);
+	const db = createDb(c.env.DB);
+	const [inserted] = await db
+		.insert(schema.categories)
+		.values({ name: parsed.data.name })
+		.returning();
+	return created(c, inserted);
 });
 
 categoryRoutes.get("/:id", requireRole("manager"), async (c) => {
-  const id = Number(c.req.param("id"));
-  const db = createDb(c.env.DB);
-  const [cat] = await db.select().from(schema.categories).where(eq(schema.categories.id, id)).limit(1);
-  if (!cat) return fail(c, "Category not found", 404);
-  return ok(c, cat);
+	const id = Number(c.req.param("id"));
+	const db = createDb(c.env.DB);
+	const [cat] = await db
+		.select()
+		.from(schema.categories)
+		.where(eq(schema.categories.id, id))
+		.limit(1);
+	if (!cat) return fail(c, "Category not found", 404);
+	return ok(c, cat);
 });
 
 categoryRoutes.put("/:id", requireRole("manager"), async (c) => {
-  const id = Number(c.req.param("id"));
-  const body = await c.req.json().catch(() => null);
-  const parsed = categorySchema.safeParse(body);
-  if (!parsed.success) return fail(c, "Invalid category name", 400);
+	const id = Number(c.req.param("id"));
+	const body = await c.req.json().catch(() => null);
+	const parsed = categorySchema.safeParse(body);
+	if (!parsed.success) return fail(c, "Invalid category name", 400);
 
-  const db = createDb(c.env.DB);
-  const [updated] = await db
-    .update(schema.categories)
-    .set({ name: parsed.data.name, updatedAt: new Date().toISOString() })
-    .where(eq(schema.categories.id, id))
-    .returning();
+	const db = createDb(c.env.DB);
+	const [updated] = await db
+		.update(schema.categories)
+		.set({ name: parsed.data.name, updatedAt: new Date().toISOString() })
+		.where(eq(schema.categories.id, id))
+		.returning();
 
-  if (!updated) return fail(c, "Category not found", 404);
-  return ok(c, updated);
+	if (!updated) return fail(c, "Category not found", 404);
+	return ok(c, updated);
 });
 
 categoryRoutes.delete("/:id", requireRole("manager"), async (c) => {
-  const id = Number(c.req.param("id"));
-  const db = createDb(c.env.DB);
-  await db.delete(schema.categories).where(eq(schema.categories.id, id));
-  return ok(c, null, "Category deleted");
+	const id = Number(c.req.param("id"));
+	const db = createDb(c.env.DB);
+	await db.delete(schema.categories).where(eq(schema.categories.id, id));
+	return ok(c, null, "Category deleted");
 });

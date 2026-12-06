@@ -1,71 +1,93 @@
-import axios from "axios"
+import axios from "axios";
 import {
-    ActivityLogsApi,
-    AuthApi,
-    CancellationReasonsApi,
-    CategoriesApi,
-    Configuration,
-    OrdersApi,
-    PaymentMethodsApi,
-    ProductsApi,
-    PromotionsApi,
-    ReportsApi,
-    SettingsApi,
-    UsersApi,
-    PrinterApi,
-    CustomersApi
+	ActivityLogsApi,
+	AuthApi,
+	CancellationReasonsApi,
+	CategoriesApi,
+	Configuration,
+	CustomersApi,
+	OrdersApi,
+	PaymentMethodsApi,
+	PrinterApi,
+	ProductsApi,
+	PromotionsApi,
+	ReportsApi,
+	SettingsApi,
+	UsersApi,
 } from "@/lib/api/generated";
 
-const BASE_PATH = import.meta.env.VITE_API_BASE || '/api/v1'
-const AUTH_BASE_PATH = import.meta.env.VITE_AUTH_BASE || '/api/auth'
+const BASE_PATH = import.meta.env.VITE_API_BASE || "/api/v1";
+const AUTH_BASE_PATH = import.meta.env.VITE_AUTH_BASE || "/api/auth";
 
 export const axiosInstance = axios.create({
-    baseURL: BASE_PATH,
-    withCredentials: true,
-})
+	baseURL: BASE_PATH,
+	withCredentials: true,
+});
 
 export const authAxiosInstance = axios.create({
-    baseURL: AUTH_BASE_PATH,
-    withCredentials: true,
-})
+	baseURL: AUTH_BASE_PATH,
+	withCredentials: true,
+});
 
 axiosInstance.interceptors.response.use(
-    (response) => response,
-    async (error) => {
-        const originalRequest = error.config;
+	(response) => response,
+	async (error) => {
+		const originalRequest = error.config;
 
-        if (
-            error.response?.status === 401 &&
-            !window.location.pathname.includes('/login') &&
-            !originalRequest?.url?.includes('/sign-in')
-        ) {
-            const pathSegments = window.location.pathname.split('/').filter(Boolean);
-            const locale = (pathSegments.length > 0 && pathSegments[0].length === 2) ? pathSegments[0] : 'id';
-            window.location.href = `/${locale}/login`;
-        }
+		if (
+			error.response?.status === 401 &&
+			!window.location.pathname.includes("/login") &&
+			!originalRequest?.url?.includes("/sign-in")
+		) {
+			const pathSegments = window.location.pathname.split("/").filter(Boolean);
+			const locale =
+				pathSegments.length > 0 && pathSegments[0].length === 2
+					? pathSegments[0]
+					: "id";
+			window.location.href = `/${locale}/login`;
+		}
 
-        return Promise.reject(error)
-    }
-)
+		return Promise.reject(error);
+	},
+);
 
 const config = new Configuration({
-    basePath: BASE_PATH,
-    baseOptions: {
-        withCredentials: true,
-    },
-})
+	basePath: BASE_PATH,
+	baseOptions: {
+		withCredentials: true,
+	},
+});
 
-
-export const authApi = new AuthApi(config, undefined, axiosInstance)
-export const usersApi = new UsersApi(config, undefined, axiosInstance)
-export const cancellationReasonsApi = new CancellationReasonsApi(config, undefined, axiosInstance)
-export const categoriesApi = new CategoriesApi(config, undefined, axiosInstance)
-export const productsApi = new ProductsApi(config, undefined, axiosInstance)
-export const ordersApi = new OrdersApi(config, undefined, axiosInstance)
-export const paymentMethodsApi = new PaymentMethodsApi(config, undefined, axiosInstance)
-export const promotionsApi = new PromotionsApi(config, undefined, axiosInstance)
-export const reportsApi = new ReportsApi(config, undefined, axiosInstance)
-export const activityLogsApi = new ActivityLogsApi(config, undefined, axiosInstance)
-export const settingsApi = new SettingsApi(config, undefined, axiosInstance)
-export const printerApi = new PrinterApi(config, undefined, axiosInstance)
-export const customersApi = new CustomersApi(config, undefined, axiosInstance)
+export const authApi = new AuthApi(config, undefined, axiosInstance);
+export const usersApi = new UsersApi(config, undefined, axiosInstance);
+export const cancellationReasonsApi = new CancellationReasonsApi(
+	config,
+	undefined,
+	axiosInstance,
+);
+export const categoriesApi = new CategoriesApi(
+	config,
+	undefined,
+	axiosInstance,
+);
+export const productsApi = new ProductsApi(config, undefined, axiosInstance);
+export const ordersApi = new OrdersApi(config, undefined, axiosInstance);
+export const paymentMethodsApi = new PaymentMethodsApi(
+	config,
+	undefined,
+	axiosInstance,
+);
+export const promotionsApi = new PromotionsApi(
+	config,
+	undefined,
+	axiosInstance,
+);
+export const reportsApi = new ReportsApi(config, undefined, axiosInstance);
+export const activityLogsApi = new ActivityLogsApi(
+	config,
+	undefined,
+	axiosInstance,
+);
+export const settingsApi = new SettingsApi(config, undefined, axiosInstance);
+export const printerApi = new PrinterApi(config, undefined, axiosInstance);
+export const customersApi = new CustomersApi(config, undefined, axiosInstance);

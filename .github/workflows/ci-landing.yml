@@ -1,0 +1,51 @@
+name: CI - Landing
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "landing/**"
+      - ".github/workflows/ci-landing.yml"
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "landing/**"
+      - ".github/workflows/ci-landing.yml"
+
+jobs:
+  landing:
+    name: Typecheck, Lint & Build (Landing)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.5"
+
+      - name: Install Landing Dependencies
+        working-directory: ./landing
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck Landing
+        working-directory: ./landing
+        run: bunx tsc --noEmit
+
+      - name: Lint Landing (Biome)
+        working-directory: ./landing
+        run: bunx biome ci .
+
+      - name: Build Landing
+        working-directory: ./landing
+        run: bun run build

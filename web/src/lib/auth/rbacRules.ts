@@ -2,341 +2,82 @@
 // Do not edit manually.
 
 export const RBAC_RULES: Record<string, string[]> = {
-    "GET /activity-logs": [
-        "admin"
-    ],
-    "POST /auth/add": [
-        "admin"
-    ],
-    "POST /auth/logout": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /auth/me": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "PUT /auth/me/avatar": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "PUT /auth/me/password": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /cancellation-reasons": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /categories": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /categories": [
-        "admin",
-        "manager"
-    ],
-    "GET /categories/count": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /categories/{id}": [
-        "admin",
-        "manager"
-    ],
-    "PUT /categories/{id}": [
-        "admin",
-        "manager"
-    ],
-    "DELETE /categories/{id}": [
-        "admin",
-        "manager"
-    ],
-    "GET /customers": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /customers": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /customers/{id}": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "PUT /customers/{id}": [
-        "admin",
-        "manager"
-    ],
-    "DELETE /customers/{id}": [
-        "admin",
-        "manager"
-    ],
-    "GET /orders": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /orders": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /orders/{id}": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /orders/{id}/apply-promotion": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /orders/{id}/cancel": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "PATCH /orders/{id}/items": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /orders/{id}/pay/manual": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /orders/{id}/pay/midtrans": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /orders/{id}/print": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /orders/{id}/print-data": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /orders/{id}/update-status": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /payment-methods": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /products": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /products": [
-        "admin",
-        "manager"
-    ],
-    "GET /products/trash": [
-        "admin"
-    ],
-    "POST /products/trash/restore-bulk": [
-        "admin"
-    ],
-    "GET /products/trash/{id}": [
-        "admin"
-    ],
-    "POST /products/trash/{id}/restore": [
-        "admin"
-    ],
-    "GET /products/{id}": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "DELETE /products/{id}": [
-        "admin"
-    ],
-    "PATCH /products/{id}": [
-        "admin",
-        "manager"
-    ],
-    "POST /products/{id}/image": [
-        "admin",
-        "manager"
-    ],
-    "GET /products/{id}/stock-history": [
-        "admin",
-        "manager"
-    ],
-    "POST /products/{product_id}/options": [
-        "admin",
-        "manager"
-    ],
-    "PATCH /products/{product_id}/options/{option_id}": [
-        "admin",
-        "manager"
-    ],
-    "POST /products/{product_id}/options/{option_id}/image": [
-        "admin",
-        "manager"
-    ],
-    "GET /promotions": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /promotions": [
-        "admin",
-        "manager"
-    ],
-    "GET /promotions/{id}": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "PUT /promotions/{id}": [
-        "admin",
-        "manager"
-    ],
-    "DELETE /promotions/{id}": [
-        "admin",
-        "manager"
-    ],
-    "POST /promotions/{id}/restore": [
-        "admin",
-        "manager"
-    ],
-    "GET /reports/cancellations": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /reports/cashier-performance": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /reports/dashboard-summary": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /reports/low-stock": [
-        "admin",
-        "manager"
-    ],
-    "GET /reports/payment-methods": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /reports/products": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /reports/profit-products": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /reports/profit-summary": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /reports/promotions": [
-        "admin",
-        "manager"
-    ],
-    "GET /reports/sales": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /reports/shift-summary": [
-        "admin",
-        "manager"
-    ],
-    "GET /settings/branding": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "PUT /settings/branding": [
-        "admin"
-    ],
-    "POST /settings/branding/logo": [
-        "admin"
-    ],
-    "GET /settings/printer": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "PUT /settings/printer": [
-        "admin"
-    ],
-    "GET /settings/printer/discover": [
-        "admin"
-    ],
-    "POST /settings/printer/test": [
-        "admin"
-    ],
-    "POST /shifts/cash-transaction": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /shifts/current": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /shifts/end": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /shifts/start": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "GET /users": [
-        "admin",
-        "manager",
-        "cashier"
-    ],
-    "POST /users": [
-        "admin"
-    ],
-    "GET /users/{id}": [
-        "admin",
-        "manager"
-    ],
-    "PUT /users/{id}": [
-        "admin"
-    ],
-    "DELETE /users/{id}": [
-        "admin"
-    ],
-    "POST /users/{id}/toggle-status": [
-        "admin"
-    ]
+	"GET /activity-logs": ["admin"],
+	"POST /auth/add": ["admin"],
+	"POST /auth/logout": ["admin", "manager", "cashier"],
+	"GET /auth/me": ["admin", "manager", "cashier"],
+	"PUT /auth/me/avatar": ["admin", "manager", "cashier"],
+	"PUT /auth/me/password": ["admin", "manager", "cashier"],
+	"GET /cancellation-reasons": ["admin", "manager", "cashier"],
+	"GET /categories": ["admin", "manager", "cashier"],
+	"POST /categories": ["admin", "manager"],
+	"GET /categories/count": ["admin", "manager", "cashier"],
+	"GET /categories/{id}": ["admin", "manager"],
+	"PUT /categories/{id}": ["admin", "manager"],
+	"DELETE /categories/{id}": ["admin", "manager"],
+	"GET /customers": ["admin", "manager", "cashier"],
+	"POST /customers": ["admin", "manager", "cashier"],
+	"GET /customers/{id}": ["admin", "manager", "cashier"],
+	"PUT /customers/{id}": ["admin", "manager"],
+	"DELETE /customers/{id}": ["admin", "manager"],
+	"GET /orders": ["admin", "manager", "cashier"],
+	"POST /orders": ["admin", "manager", "cashier"],
+	"GET /orders/{id}": ["admin", "manager", "cashier"],
+	"POST /orders/{id}/apply-promotion": ["admin", "manager", "cashier"],
+	"POST /orders/{id}/cancel": ["admin", "manager", "cashier"],
+	"PATCH /orders/{id}/items": ["admin", "manager", "cashier"],
+	"POST /orders/{id}/pay/manual": ["admin", "manager", "cashier"],
+	"POST /orders/{id}/pay/midtrans": ["admin", "manager", "cashier"],
+	"POST /orders/{id}/print": ["admin", "manager", "cashier"],
+	"GET /orders/{id}/print-data": ["admin", "manager", "cashier"],
+	"POST /orders/{id}/update-status": ["admin", "manager", "cashier"],
+	"GET /payment-methods": ["admin", "manager", "cashier"],
+	"GET /products": ["admin", "manager", "cashier"],
+	"POST /products": ["admin", "manager"],
+	"GET /products/trash": ["admin"],
+	"POST /products/trash/restore-bulk": ["admin"],
+	"GET /products/trash/{id}": ["admin"],
+	"POST /products/trash/{id}/restore": ["admin"],
+	"GET /products/{id}": ["admin", "manager", "cashier"],
+	"DELETE /products/{id}": ["admin"],
+	"PATCH /products/{id}": ["admin", "manager"],
+	"POST /products/{id}/image": ["admin", "manager"],
+	"GET /products/{id}/stock-history": ["admin", "manager"],
+	"POST /products/{product_id}/options": ["admin", "manager"],
+	"PATCH /products/{product_id}/options/{option_id}": ["admin", "manager"],
+	"POST /products/{product_id}/options/{option_id}/image": ["admin", "manager"],
+	"GET /promotions": ["admin", "manager", "cashier"],
+	"POST /promotions": ["admin", "manager"],
+	"GET /promotions/{id}": ["admin", "manager", "cashier"],
+	"PUT /promotions/{id}": ["admin", "manager"],
+	"DELETE /promotions/{id}": ["admin", "manager"],
+	"POST /promotions/{id}/restore": ["admin", "manager"],
+	"GET /reports/cancellations": ["admin", "manager", "cashier"],
+	"GET /reports/cashier-performance": ["admin", "manager", "cashier"],
+	"GET /reports/dashboard-summary": ["admin", "manager", "cashier"],
+	"GET /reports/low-stock": ["admin", "manager"],
+	"GET /reports/payment-methods": ["admin", "manager", "cashier"],
+	"GET /reports/products": ["admin", "manager", "cashier"],
+	"GET /reports/profit-products": ["admin", "manager", "cashier"],
+	"GET /reports/profit-summary": ["admin", "manager", "cashier"],
+	"GET /reports/promotions": ["admin", "manager"],
+	"GET /reports/sales": ["admin", "manager", "cashier"],
+	"GET /reports/shift-summary": ["admin", "manager"],
+	"GET /settings/branding": ["admin", "manager", "cashier"],
+	"PUT /settings/branding": ["admin"],
+	"POST /settings/branding/logo": ["admin"],
+	"GET /settings/printer": ["admin", "manager", "cashier"],
+	"PUT /settings/printer": ["admin"],
+	"GET /settings/printer/discover": ["admin"],
+	"POST /settings/printer/test": ["admin"],
+	"POST /shifts/cash-transaction": ["admin", "manager", "cashier"],
+	"GET /shifts/current": ["admin", "manager", "cashier"],
+	"POST /shifts/end": ["admin", "manager", "cashier"],
+	"POST /shifts/start": ["admin", "manager", "cashier"],
+	"GET /users": ["admin", "manager", "cashier"],
+	"POST /users": ["admin"],
+	"GET /users/{id}": ["admin", "manager"],
+	"PUT /users/{id}": ["admin"],
+	"DELETE /users/{id}": ["admin"],
+	"POST /users/{id}/toggle-status": ["admin"],
 };

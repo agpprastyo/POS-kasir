@@ -46,7 +46,7 @@ jobs:
 
       - name: Lint API (Biome)
         working-directory: ./api
-        run: npm run lint
+        run: npx biome ci .
 
       - name: Run API Tests (Vitest)
         working-directory: ./api

@@ -3,6 +3,7 @@
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/agprastyo/POS-kasir/tree/feat/cloudflare-revamp/api)
 
 Backend POS-Kasir **single-tenant** (1 deployment = 1 bisnis UMKM) yang berjalan 100% di atas **Cloudflare Developer Platform**:
+
 - **Hono** + **Cloudflare Workers** (API & routing)
 - **Better Auth** (`better-auth` + Drizzle D1 adapter) dengan role `admin`, `manager`, `cashier` (`/api/auth/*`)
 - **Cloudflare D1** + **Drizzle ORM** (Database SQLite terkelola)
@@ -18,10 +19,12 @@ Backend POS-Kasir **single-tenant** (1 deployment = 1 bisnis UMKM) yang berjalan
 ## Panduan Setup & Deploy untuk UMKM
 
 ### 1. Prasyarat
+
 - Akun Cloudflare (Free Tier sudah cukup untuk UMKM)
 - Node.js 20+ dan npm
 
 ### 2. Setup Otomatis
+
 ```bash
 cd api
 npm install --legacy-peer-deps
@@ -31,6 +34,7 @@ npm run setup
 Salin `database_id` (D1) dan `id` (KV) yang muncul ke dalam file `wrangler.jsonc`.
 
 ### 3. Set Secret Better Auth (Wajib) & Midtrans (Opsional)
+
 ```bash
 npx wrangler secret put BETTER_AUTH_SECRET
 # Opsional, jika ingin mengaktifkan Midtrans Snap:
@@ -38,6 +42,7 @@ npx wrangler secret put BETTER_AUTH_SECRET
 ```
 
 ### 4. Deploy ke Cloudflare
+
 ```bash
 npm run db:migrate:remote
 npm run db:seed:remote
@@ -47,6 +52,7 @@ npm run deploy
 ---
 
 ## Perintah Pengembangan
+
 - `npm run dev` — Menjalankan `wrangler dev` secara lokal
 - `npm run typecheck` — Validasi TypeScript (`tsc --noEmit`)
 - `npm run test` — Menjalankan test dengan Vitest (`@cloudflare/vitest-pool-workers`)

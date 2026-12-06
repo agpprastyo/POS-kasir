@@ -4,180 +4,198 @@ type PrintMethod = "BE" | "FE";
 
 // Minimal Web Bluetooth types to avoid build errors if @types/web-bluetooth is missing
 interface BluetoothDevice extends EventTarget {
-    id: string;
-    name?: string;
-    gatt?: BluetoothRemoteGATTServer;
-    addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
-    removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+	id: string;
+	name?: string;
+	gatt?: BluetoothRemoteGATTServer;
+	addEventListener(
+		type: string,
+		listener: EventListenerOrEventListenerObject,
+		options?: boolean | AddEventListenerOptions,
+	): void;
+	removeEventListener(
+		type: string,
+		listener: EventListenerOrEventListenerObject,
+		options?: boolean | EventListenerOptions,
+	): void;
 }
 
 interface BluetoothRemoteGATTServer {
-    device: BluetoothDevice;
-    connected: boolean;
-    connect(): Promise<BluetoothRemoteGATTServer>;
-    disconnect(): void;
-    getPrimaryService(service: BluetoothServiceUUID): Promise<BluetoothRemoteGATTService>;
+	device: BluetoothDevice;
+	connected: boolean;
+	connect(): Promise<BluetoothRemoteGATTServer>;
+	disconnect(): void;
+	getPrimaryService(
+		service: BluetoothServiceUUID,
+	): Promise<BluetoothRemoteGATTService>;
 }
 
 interface BluetoothRemoteGATTService {
-    uuid: string;
-    device: BluetoothDevice;
-    getCharacteristic(characteristic: BluetoothCharacteristicUUID): Promise<BluetoothRemoteGATTCharacteristic>;
+	uuid: string;
+	device: BluetoothDevice;
+	getCharacteristic(
+		characteristic: BluetoothCharacteristicUUID,
+	): Promise<BluetoothRemoteGATTCharacteristic>;
 }
 
 interface BluetoothRemoteGATTCharacteristic {
-    uuid: string;
-    service: BluetoothRemoteGATTService;
-    writeValue(value: BufferSource): Promise<void>;
+	uuid: string;
+	service: BluetoothRemoteGATTService;
+	writeValue(value: BufferSource): Promise<void>;
 }
 
 type BluetoothServiceUUID = number | string;
 type BluetoothCharacteristicUUID = number | string;
 
 interface NavigatorBluetooth {
-    bluetooth: {
-        requestDevice(options?: RequestDeviceOptions): Promise<BluetoothDevice>;
-    }
+	bluetooth: {
+		requestDevice(options?: RequestDeviceOptions): Promise<BluetoothDevice>;
+	};
 }
 
 interface RequestDeviceOptions {
-    filters?: BluetoothLEScanFilter[];
-    optionalServices?: BluetoothServiceUUID[];
-    acceptAllDevices?: boolean;
+	filters?: BluetoothLEScanFilter[];
+	optionalServices?: BluetoothServiceUUID[];
+	acceptAllDevices?: boolean;
 }
 
 interface BluetoothLEScanFilter {
-    services?: BluetoothServiceUUID[];
-    name?: string;
-    namePrefix?: string;
+	services?: BluetoothServiceUUID[];
+	name?: string;
+	namePrefix?: string;
 }
 
 class PrinterService {
-    private device: BluetoothDevice | null = null;
-    private characteristic: BluetoothRemoteGATTCharacteristic | null = null;
+	private device: BluetoothDevice | null = null;
+	private characteristic: BluetoothRemoteGATTCharacteristic | null = null;
 
-    async getSettings(): Promise<{ method: PrintMethod, connection: string }> {
-        try {
-            const response = await settingsApi.settingsPrinterGet();
-            const data = (response.data as any).data;
-            return {
-                method: (data?.print_method as PrintMethod) || "BE",
-                connection: data?.connection || ""
-            };
-        } catch (error) {
-            console.error("Failed to fetch printer settings:", error);
-            return { method: "BE", connection: "" };
-        }
-    }
+	async getSettings(): Promise<{ method: PrintMethod; connection: string }> {
+		try {
+			const response = await settingsApi.settingsPrinterGet();
+			// biome-ignore lint/suspicious/noExplicitAny: legacy any
+			const data = (response.data as any).data;
+			return {
+				method: (data?.print_method as PrintMethod) || "BE",
+				connection: data?.connection || "",
+			};
+		} catch (error) {
+			console.error("Failed to fetch printer settings:", error);
+			return { method: "BE", connection: "" };
+		}
+	}
 
-    async printInvoice(orderId: string): Promise<void> {
-        const { method } = await this.getSettings();
+	async printInvoice(orderId: string): Promise<void> {
+		const { method } = await this.getSettings();
 
-        if (method === "BE") {
-            // Backend Printing (LAN/Network/Local)
-            await this.printBackend(orderId);
-        } else {
-            // Frontend Printing (Bluetooth)
-            await this.printFrontendBluetooth(orderId);
-        }
-    }
+		if (method === "BE") {
+			// Backend Printing (LAN/Network/Local)
+			await this.printBackend(orderId);
+		} else {
+			// Frontend Printing (Bluetooth)
+			await this.printFrontendBluetooth(orderId);
+		}
+	}
 
-    private async printBackend(orderId: string): Promise<void> {
-        await printerApi.ordersIdPrintPost(orderId);
-    }
+	private async printBackend(orderId: string): Promise<void> {
+		await printerApi.ordersIdPrintPost(orderId);
+	}
 
-    private async getPrintData(orderId: string): Promise<Uint8Array> {
-        const response = await printerApi.ordersIdPrintDataGet(orderId);
-        const base64Data = (response.data as any).data?.data;
+	private async getPrintData(orderId: string): Promise<Uint8Array> {
+		const response = await printerApi.ordersIdPrintDataGet(orderId);
+		// biome-ignore lint/suspicious/noExplicitAny: legacy any
+		const base64Data = (response.data as any).data?.data;
 
-        if (!base64Data) {
-            throw new Error("No print data received");
-        }
+		if (!base64Data) {
+			throw new Error("No print data received");
+		}
 
-        const binaryString = window.atob(base64Data as unknown as string);
-        const len = binaryString.length;
-        const bytes = new Uint8Array(len);
-        for (let i = 0; i < len; i++) {
-            bytes[i] = binaryString.charCodeAt(i);
-        }
-        return bytes;
-    }
+		const binaryString = window.atob(base64Data as unknown as string);
+		const len = binaryString.length;
+		const bytes = new Uint8Array(len);
+		for (let i = 0; i < len; i++) {
+			bytes[i] = binaryString.charCodeAt(i);
+		}
+		return bytes;
+	}
 
+	private async printFrontendBluetooth(orderId: string): Promise<void> {
+		try {
+			// 1. Get raw data
+			const bytes = await this.getPrintData(orderId);
 
-    private async printFrontendBluetooth(orderId: string): Promise<void> {
-        try {
-            // 1. Get raw data
-            const bytes = await this.getPrintData(orderId);
+			// 2. Connect if needed
+			if (!this.device || !this.device.gatt?.connected) {
+				await this.connect();
+			}
 
-            // 2. Connect if needed
-            if (!this.device || !this.device.gatt?.connected) {
-                await this.connect();
-            }
+			// 3. Send data
+			if (this.characteristic) {
+				// ESC/POS printers usually use chunks to avoid buffer overflow
+				const chunkSize = 512;
+				for (let i = 0; i < bytes.length; i += chunkSize) {
+					const chunk = bytes.slice(i, i + chunkSize);
+					await this.characteristic.writeValue(chunk);
+					// Small delay between chunks to prevent buffer overflow on printer
+					await new Promise((resolve) => setTimeout(resolve, 50));
+				}
+			} else {
+				throw new Error("Printer not connected");
+			}
+		} catch (error) {
+			console.error("Frontend printing failed:", error);
+			alert("Printing failed. Please check printer connection."); // Simple user feedback
+			throw error;
+		}
+	}
 
-            // 3. Send data
-            if (this.characteristic) {
-                // ESC/POS printers usually use chunks to avoid buffer overflow
-                const chunkSize = 512;
-                for (let i = 0; i < bytes.length; i += chunkSize) {
-                    const chunk = bytes.slice(i, i + chunkSize);
-                    await this.characteristic.writeValue(chunk);
-                    // Small delay between chunks to prevent buffer overflow on printer
-                    await new Promise(resolve => setTimeout(resolve, 50));
-                }
-            } else {
-                throw new Error("Printer not connected");
-            }
+	async connect(): Promise<void> {
+		const nav = navigator as unknown as NavigatorBluetooth;
+		if (!nav.bluetooth) {
+			throw new Error("Web Bluetooth API not supported in this browser");
+		}
 
-        } catch (error) {
-            console.error("Frontend printing failed:", error);
-            alert("Printing failed. Please check printer connection."); // Simple user feedback
-            throw error;
-        }
-    }
+		try {
+			this.device = await nav.bluetooth.requestDevice({
+				filters: [
+					{ services: ["000018f0-0000-1000-8000-00805f9b34fb"] }, // Standard UUID for 18f0 service usually found in thermal printers
+				],
+				optionalServices: ["000018f0-0000-1000-8000-00805f9b34fb"],
+			});
 
-    async connect(): Promise<void> {
-        const nav = navigator as unknown as NavigatorBluetooth;
-        if (!nav.bluetooth) {
-            throw new Error("Web Bluetooth API not supported in this browser");
-        }
+			if (!this.device.gatt) {
+				throw new Error("Device does not support GATT");
+			}
 
-        try {
-            this.device = await nav.bluetooth.requestDevice({
-                filters: [
-                    { services: ['000018f0-0000-1000-8000-00805f9b34fb'] } // Standard UUID for 18f0 service usually found in thermal printers
-                ],
-                optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb']
-            });
+			const server = await this.device.gatt.connect();
+			const service = await server.getPrimaryService(
+				"000018f0-0000-1000-8000-00805f9b34fb",
+			);
+			this.characteristic = await service.getCharacteristic(
+				"00002af1-0000-1000-8000-00805f9b34fb",
+			); // Write characteristic
 
-            if (!this.device.gatt) {
-                throw new Error("Device does not support GATT");
-            }
+			this.device.addEventListener(
+				"gattserverdisconnected",
+				this.onDisconnected,
+			);
+		} catch (error) {
+			console.error("Bluetooth connection failed:", error);
+			throw error;
+		}
+	}
 
-            const server = await this.device.gatt.connect();
-            const service = await server.getPrimaryService('000018f0-0000-1000-8000-00805f9b34fb');
-            this.characteristic = await service.getCharacteristic('00002af1-0000-1000-8000-00805f9b34fb'); // Write characteristic
+	private onDisconnected = () => {
+		console.log("Printer disconnected");
+		this.device = null;
+		this.characteristic = null;
+	};
 
-            this.device.addEventListener('gattserverdisconnected', this.onDisconnected);
+	isConnected(): boolean {
+		return !!(this.device && this.device.gatt && this.device.gatt.connected);
+	}
 
-        } catch (error) {
-            console.error("Bluetooth connection failed:", error);
-            throw error;
-        }
-    }
-
-    private onDisconnected = () => {
-        console.log("Printer disconnected");
-        this.device = null;
-        this.characteristic = null;
-    }
-
-    isConnected(): boolean {
-        return !!(this.device && this.device.gatt && this.device.gatt.connected);
-    }
-
-    getDeviceName(): string | undefined {
-        return this.device?.name;
-    }
+	getDeviceName(): string | undefined {
+		return this.device?.name;
+	}
 }
 
 export const printerService = new PrinterService();

@@ -22,6 +22,13 @@
       "when": 1796551566908,
       "tag": "0002_products_stock_non_negative",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796552437690,
+      "tag": "0003_idempotency_keys",
+      "breakpoints": true
     }
   ]
 }

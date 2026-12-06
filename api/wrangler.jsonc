@@ -63,15 +63,15 @@
 			"d1_databases": [
 				{
 					"binding": "DB",
-					"database_name": "pos_kasir_db_staging",
-					"database_id": "00000000-0000-0000-0000-000000000000",
+					"database_name": "pos-kasir-db-staging",
+					"database_id": "0a186152-5d06-4ef3-89b1-c0c46bdae4c0",
 					"migrations_dir": "drizzle"
 				}
 			],
 			"kv_namespaces": [
 				{
 					"binding": "KV",
-					"id": "00000000000000000000000000000000"
+					"id": "887c4472f8fd47d3ac362ed24431f59c"
 				}
 			],
 			"r2_buckets": [
@@ -105,21 +105,21 @@
 			"d1_databases": [
 				{
 					"binding": "DB",
-					"database_name": "pos_kasir_db",
-					"database_id": "00000000-0000-0000-0000-000000000000",
+					"database_name": "pos-kasir-db-prod",
+					"database_id": "f0f2edeb-c505-4c5a-a24e-dd581a75dfd9",
 					"migrations_dir": "drizzle"
 				}
 			],
 			"kv_namespaces": [
 				{
 					"binding": "KV",
-					"id": "00000000000000000000000000000000"
+					"id": "3fa8aa756b2846f29cd60b68c9833f46"
 				}
 			],
 			"r2_buckets": [
 				{
 					"binding": "R2",
-					"bucket_name": "pos-kasir-assets"
+					"bucket_name": "pos-kasir-assets-prod"
 				}
 			],
 			"durable_objects": {

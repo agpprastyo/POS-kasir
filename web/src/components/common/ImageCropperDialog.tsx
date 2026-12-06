@@ -1,4 +1,4 @@
-import Cropper, { Area } from "react-easy-crop"
+import Cropper, { type Area } from "react-easy-crop"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"

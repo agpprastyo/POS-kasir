@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { productsApi } from "../../api/client"
-import {
+import type {
     POSKasirInternalCommonErrorResponse,
     InternalProductsCreateProductOptionRequestStandalone,
     InternalProductsCreateProductRequest,
@@ -13,7 +13,7 @@ import {
 } from "../generated"
 import { toast } from "sonner"
 import { useTranslation } from "react-i18next"
-import { AxiosError } from "axios"
+import type { AxiosError } from "axios"
 import { useRBAC } from '@/lib/auth/rbac'
 
 

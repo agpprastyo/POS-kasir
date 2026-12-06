@@ -1,5 +1,5 @@
 import {useCallback, useState} from 'react'
-import {Area} from 'react-easy-crop'
+import type {Area} from 'react-easy-crop'
 import {getCroppedImg, readFile} from '@/lib/utils'
 
 export function useImageCropper() {

@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import { useForm } from "@tanstack/react-form";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";

@@ -10,7 +10,7 @@ import {
     useUpdatePromotionMutation,
     useRestorePromotionMutation,
     useCreatePromotionMutation,
-    Promotion
+    type Promotion
 } from '@/lib/api/query/promotions'
 import { PromotionFormDialog } from '@/components/promotions/PromotionFormDialog'
 import { NewPagination } from "@/components/pagination"

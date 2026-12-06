@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, queryOptions, keepPreviousData } from '@tanstack/react-query'
 import { usersApi } from "../../api/client.ts"
-import {
+import type {
     InternalUserCreateUserRequest,
     InternalUserUpdateUserRequest,
     InternalUserUsersResponse,
@@ -12,7 +12,7 @@ import {
     POSKasirInternalCommonErrorResponse,
 } from "../generated"
 import { toast } from "sonner";
-import { AxiosError } from "axios";
+import type { AxiosError } from "axios";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from '@/lib/i18n';
 

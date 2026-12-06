@@ -3,7 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useState } from 'react'
 import { usersListQueryOptions, useCreateUserMutation, useUpdateUserMutation, useDeleteUserMutation, useToggleUserStatusMutation } from '@/lib/api/query/user'
-import { InternalUserProfileResponse, UsersGetRoleEnum, UsersGetStatusEnum } from '@/lib/api/generated'
+import { type InternalUserProfileResponse, UsersGetRoleEnum, UsersGetStatusEnum } from '@/lib/api/generated'
 import { NewPagination } from "@/components/pagination.tsx";
 import { useTranslation } from 'react-i18next'
 import { UsersHeader } from "@/components/users/UsersHeader"

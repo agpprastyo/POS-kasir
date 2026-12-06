@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, queryOptions } from '@tanstack/react-query'
 import { authApi, authAxiosInstance } from "../../api/client.ts";
-import {
+import type {
     InternalUserLoginRequest,
     InternalUserUpdatePasswordRequest,
     InternalUserProfileResponse,

@@ -1,12 +1,12 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { categoriesApi } from "../../api/client"
-import {
+import type {
     POSKasirInternalCommonErrorResponse,
     InternalCategoriesCategoryResponse,
     InternalCategoriesCreateCategoryRequest
 } from "../generated"
 import { toast } from "sonner"
-import { AxiosError } from "axios"
+import type { AxiosError } from "axios"
 import { useRBAC } from '@/lib/auth/rbac'
 import i18n from '@/lib/i18n'
 

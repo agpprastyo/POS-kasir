@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight, ChevronsUpDown } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { formatDateTime } from '@/lib/utils'
-import { InternalActivitylogActivityLogResponse } from '@/lib/api/generated'
+import type { InternalActivitylogActivityLogResponse } from '@/lib/api/generated'
 
 interface ActivityLogsTableProps {
     t: any

@@ -55,7 +55,7 @@ export const useAppWebSocket = (onMessage: (event: WebSocketEvent) => void) => {
     }
     
     // Exponential backoff: 1s, 2s, 4s, 8s, max 30s
-    const delay = Math.min(1000 * Math.pow(2, reconnectCountRef.current), 30000);
+    const delay = Math.min(1000 * 2 ** reconnectCountRef.current, 30000);
     reconnectCountRef.current += 1;
     
     reconnectTimeoutRef.current = setTimeout(() => {

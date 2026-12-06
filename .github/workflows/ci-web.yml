@@ -35,6 +35,10 @@ jobs:
         working-directory: ./web
         run: bunx tsc --noEmit
 
+      - name: Lint Frontend (Biome)
+        working-directory: ./web
+        run: bun run lint
+
       - name: Run Frontend Tests (Vitest)
         working-directory: ./web
         run: bun run test
@@ -42,3 +46,11 @@ jobs:
       - name: Build Frontend (SPA)
         working-directory: ./web
         run: bun run build
+
+      - name: Install Playwright Browsers
+        working-directory: ./web
+        run: bunx playwright install --with-deps chromium
+
+      - name: Run E2E Tests (Playwright)
+        working-directory: ./web
+        run: bun run test:e2e

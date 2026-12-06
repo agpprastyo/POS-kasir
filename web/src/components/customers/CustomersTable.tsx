@@ -1,5 +1,5 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { InternalCustomersCustomerResponse } from '@/lib/api/generated'
+import type { InternalCustomersCustomerResponse } from '@/lib/api/generated'
 
 interface CustomersTableProps {
     customers: InternalCustomersCustomerResponse[]

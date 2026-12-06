@@ -32,7 +32,7 @@ import {
 } from '@/components/ui/popover'
 import { cn, formatDate } from '@/lib/utils'
 import {
-    Promotion,
+    type Promotion,
     useCreatePromotionMutation,
     useUpdatePromotionMutation
 } from '@/lib/api/query/promotions'

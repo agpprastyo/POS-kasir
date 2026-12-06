@@ -1,10 +1,10 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
-import {
+import type {
     InternalCancellationReasonsCancellationReasonResponse,
     POSKasirInternalCommonErrorResponse
 } from "../generated"
-import { AxiosError } from "axios"
+import type { AxiosError } from "axios"
 import { cancellationReasonsApi } from "@/lib/api/client.ts";
 import { useRBAC } from '@/lib/auth/rbac';
 

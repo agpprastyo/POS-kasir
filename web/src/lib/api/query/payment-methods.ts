@@ -1,10 +1,10 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { paymentMethodsApi } from "../client"
-import {
+import type {
     POSKasirInternalCommonErrorResponse,
     InternalPaymentMethodsPaymentMethodResponse,
 } from "../generated"
-import { AxiosError } from "axios"
+import type { AxiosError } from "axios"
 import { useRBAC } from "@/lib/auth/rbac"
 
 export const paymentMethodsListQueryOptions = () =>

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, queryOptions, keepPreviousData } from '@tanstack/react-query'
 import { useTranslation } from "react-i18next";
 import { customersApi } from "../../api/client.ts"
-import {
+import type {
     InternalCustomersCreateCustomerRequest,
     InternalCustomersUpdateCustomerRequest,
     InternalCustomersCustomerResponse,
@@ -9,7 +9,7 @@ import {
     POSKasirInternalCommonErrorResponse,
 } from "../generated"
 import { toast } from "sonner";
-import { AxiosError } from "axios";
+import type { AxiosError } from "axios";
 import { useRBAC } from "@/lib/auth/rbac";
 
 export type CustomersListParams = {

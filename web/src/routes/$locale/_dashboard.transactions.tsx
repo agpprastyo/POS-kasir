@@ -6,7 +6,7 @@ import { usersListQueryOptions } from '@/lib/api/query/user'
 import { useCancellationReasonsListQuery } from '@/lib/api/query/cancel-reason'
 import { useState, useMemo } from 'react'
 import { toast } from 'sonner'
-import { InternalOrdersOrderListResponse, POSKasirInternalOrdersRepositoryOrderStatus } from '@/lib/api/generated'
+import { type InternalOrdersOrderListResponse, POSKasirInternalOrdersRepositoryOrderStatus } from '@/lib/api/generated'
 import { useTranslation } from 'react-i18next'
 import { NewPagination } from "@/components/pagination.tsx";
 import { PaymentDialog } from "@/components/payment/PaymentDialog"

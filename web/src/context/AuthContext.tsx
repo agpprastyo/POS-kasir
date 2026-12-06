@@ -4,7 +4,7 @@ import {
     type ReactNode,
     useMemo,
 } from 'react'
-import { InternalUserLoginRequest, InternalUserProfileResponse } from "@/lib/api/generated";
+import type { InternalUserLoginRequest, InternalUserProfileResponse } from "@/lib/api/generated";
 import { useLoginMutation, useLogoutMutation, useMeQuery } from "@/lib/api/query/auth.ts";
 import { useQueryClient } from "@tanstack/react-query";
 

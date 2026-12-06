@@ -2,8 +2,8 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useState } from 'react'
-import { customersListQueryOptions, CustomersListParams, useCreateCustomerMutation, useUpdateCustomerMutation, useDeleteCustomerMutation } from '@/lib/api/query/customers'
-import { InternalCustomersCustomerResponse } from '@/lib/api/generated'
+import { customersListQueryOptions, type CustomersListParams, useCreateCustomerMutation, useUpdateCustomerMutation, useDeleteCustomerMutation } from '@/lib/api/query/customers'
+import type { InternalCustomersCustomerResponse } from '@/lib/api/generated'
 import { NewPagination } from "@/components/pagination.tsx";
 import { useTranslation } from 'react-i18next'
 import { CustomersHeader } from "@/components/customers/CustomersHeader"

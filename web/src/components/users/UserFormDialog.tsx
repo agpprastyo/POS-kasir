@@ -1,8 +1,8 @@
 // --- FORM DIALOG (CREATE / EDIT) ---
 import {
-    InternalUserCreateUserRequest,
-    InternalUserProfileResponse,
-    InternalUserUpdateUserRequest,
+    type InternalUserCreateUserRequest,
+    type InternalUserProfileResponse,
+    type InternalUserUpdateUserRequest,
     UsersGetRoleEnum
 } from "@/lib/api/generated";
 import { useTranslation } from "react-i18next";

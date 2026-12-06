@@ -3,7 +3,7 @@ import { formatRupiah } from "@/lib/utils"
 import { Package, RotateCcw } from "lucide-react"
 import { ProductActions } from "./ProductActions"
 import { Button } from "@/components/ui/button"
-import { Product } from "@/lib/api/query/products"
+import type { Product } from "@/lib/api/query/products"
 import { cn } from "@/lib/utils"
 import { useTranslation } from 'react-i18next';
 

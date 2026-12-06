@@ -1,6 +1,6 @@
-import { ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useUpdatePasswordMutation } from "@/lib/api/query/auth.ts";
-import { InternalUserUpdatePasswordRequest } from "@/lib/api/generated";
+import type { InternalUserUpdatePasswordRequest } from "@/lib/api/generated";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card.tsx";
 import { KeyRound, Loader2, Save } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";

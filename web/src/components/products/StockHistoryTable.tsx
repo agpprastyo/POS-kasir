@@ -7,7 +7,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
-import { InternalProductsStockHistoryResponse } from "@/lib/api/generated"
+import type { InternalProductsStockHistoryResponse } from "@/lib/api/generated"
 import { useStockHistoryQuery } from "@/lib/api/query/products"
 import { cn, formatDateTime } from "@/lib/utils"
 import { useState } from "react"

@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ordersApi, printerApi } from "../../api/client"
-import {
+import type {
     POSKasirInternalCommonErrorResponse,
     InternalOrdersApplyPromotionRequest,
     InternalOrdersCancelOrderRequest,
@@ -13,7 +13,7 @@ import {
     InternalOrdersRefundOrderRequest,
 } from "../generated"
 import { toast } from "sonner"
-import { AxiosError } from "axios"
+import type { AxiosError } from "axios"
 import { useRBAC } from "@/lib/auth/rbac"
 import i18n from '@/lib/i18n'
 
@@ -66,7 +66,7 @@ export const orderDetailQueryOptions = (id: string) =>
         enabled: !!id,
     })
 
-import { UseQueryOptions } from '@tanstack/react-query'
+import type { UseQueryOptions } from '@tanstack/react-query'
 
 export const useOrderDetailQuery = (id: string, options?: Omit<UseQueryOptions<any, AxiosError<POSKasirInternalCommonErrorResponse>>, 'queryKey' | 'queryFn'>) => {
     const { canAccessApi } = useRBAC();

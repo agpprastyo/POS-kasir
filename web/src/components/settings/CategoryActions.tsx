@@ -1,4 +1,4 @@
-import { Category, useDeleteCategoryMutation, useUpdateCategoryMutation } from "@/lib/api/query/categories"
+import { type Category, useDeleteCategoryMutation, useUpdateCategoryMutation } from "@/lib/api/query/categories"
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog"
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem } from "@radix-ui/react-dropdown-menu"
 import { MoreHorizontal, Pencil, Trash2, Loader2 } from "lucide-react"

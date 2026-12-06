@@ -1,5 +1,6 @@
-import { Product, useDeleteProductMutation, useUpdateProductMutation } from "@/lib/api/query/products.ts";
-import React, { useState } from "react";
+import { type Product, useDeleteProductMutation, useUpdateProductMutation } from "@/lib/api/query/products.ts";
+import type React from "react";
+import { useState } from "react";
 import {
     DropdownMenu,
     DropdownMenuContent,

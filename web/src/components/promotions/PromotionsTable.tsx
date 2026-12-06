@@ -11,7 +11,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Promotion } from '@/lib/api/query/promotions'
+import type { Promotion } from '@/lib/api/query/promotions'
 import { POSKasirInternalPromotionsRepositoryDiscountType } from '@/lib/api/generated'
 
 interface PromotionsTableProps {

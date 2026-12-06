@@ -1,7 +1,8 @@
-import { InternalUserProfileResponse } from "@/lib/api/generated";
+import type { InternalUserProfileResponse } from "@/lib/api/generated";
 import { useTranslation } from "react-i18next";
 import { useDeleteUserMutation, useToggleUserStatusMutation } from "@/lib/api/query/user.ts";
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
 import {
     DropdownMenu,
     DropdownMenuContent,

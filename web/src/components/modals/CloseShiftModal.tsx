@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useShiftContext } from "@/context/ShiftContext";
 import { useEndShift } from "@/hooks/useShift";
 import * as z from "zod";
-import { InternalShiftShiftResponse } from "@/lib/api/generated";
+import type { InternalShiftShiftResponse } from "@/lib/api/generated";
 
 const endShiftSchema = z.object({
     actualCashEnd: z.number().min(0, "Actual cash must be non-negative"),

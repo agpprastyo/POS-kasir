@@ -2,7 +2,7 @@ import * as React from "react"
 import { format, subDays, startOfDay, endOfDay } from "date-fns"
 import { id as localeId, enUS as localeEn } from "date-fns/locale"
 import { Calendar as CalendarIcon, Check } from "lucide-react"
-import { DateRange } from "react-day-picker"
+import type { DateRange } from "react-day-picker"
 
 import { cn, formatDate } from "@/lib/utils"
 import { Button } from "@/components/ui/button"

@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState } from "react";
+import type React from "react";
+import { createContext, useContext, useState } from "react";
 import { useGetCurrentShift } from "@/hooks/useShift";
-import { InternalShiftShiftResponse } from "@/lib/api/generated";
+import type { InternalShiftShiftResponse } from "@/lib/api/generated";
 import { useAuth } from "@/context/AuthContext";
 
 interface ShiftContextType {

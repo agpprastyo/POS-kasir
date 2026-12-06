@@ -1,4 +1,4 @@
-import { ReactNode, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useUpdateAvatarMutation } from "@/lib/api/query/auth.ts";
 import { useImageCropper } from "@/hooks/use-image-cropper";
 import { ImageCropperDialog } from "@/components/common/ImageCropperDialog";

@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
-import { Area } from "react-easy-crop"
+import type { Area } from "react-easy-crop"
 
 import { format } from "date-fns"
 

@@ -1,7 +1,8 @@
-import { InternalCustomersCustomerResponse } from "@/lib/api/generated";
+import type { InternalCustomersCustomerResponse } from "@/lib/api/generated";
 import { useTranslation } from "react-i18next";
 import { useDeleteCustomerMutation } from "@/lib/api/query/customers.ts";
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
 import {
     DropdownMenu,
     DropdownMenuContent,

@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     POSKasirInternalUserRepositoryUserRole,
 } from '@/lib/api/generated';
-import { activityLogsListQueryOptions, activityLogsSearchSchema, ActivityLogsSearch } from '@/lib/api/query/activity-logs';
+import { activityLogsListQueryOptions, activityLogsSearchSchema, type ActivityLogsSearch } from '@/lib/api/query/activity-logs';
 import { meQueryOptions } from '@/lib/api/query/auth';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';

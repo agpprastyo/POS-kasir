@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { settingsApi, printerApi } from '@/lib/api/client'
-import { InternalSettingsUpdateBrandingRequest, InternalSettingsUpdatePrinterSettingsRequest } from '../generated'
+import type { InternalSettingsUpdateBrandingRequest, InternalSettingsUpdatePrinterSettingsRequest } from '../generated'
 import { useRBAC } from '@/lib/auth/rbac'
 
 export const brandingSettingsQueryKey = ['branding-settings']

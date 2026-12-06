@@ -3,7 +3,7 @@ import { Search } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DateRangePicker } from '@/components/ui/date-range-picker'
 import { ActivityLogsGetActionTypeEnum, ActivityLogsGetEntityTypeEnum } from '@/lib/api/generated'
-import { ActivityLogsSearch } from '@/lib/api/query/activity-logs'
+import type { ActivityLogsSearch } from '@/lib/api/query/activity-logs'
 
 interface ActivityLogsFiltersProps {
     t: any

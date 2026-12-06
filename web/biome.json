@@ -1,0 +1,64 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
+	"files": {
+		"includes": ["**", "!!**/dist", "!src/lib/api/generated", "!src/routeTree.gen.ts", "!public"]
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab"
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"correctness": {
+				"noChildrenProp": "off",
+				"useExhaustiveDependencies": "warn",
+				"noComponentHookFactories": "warn",
+				"noInnerDeclarations": "warn"
+			},
+			"suspicious": {
+				"noArrayIndexKey": "warn",
+				"noAssignInExpressions": "warn",
+				"useIterableCallbackReturn": "warn",
+				"noImplicitAnyLet": "warn",
+				"noDoubleEquals": "warn"
+			},
+			"security": {
+				"noDangerouslySetInnerHtml": "warn"
+			},
+			"a11y": {
+				"noStaticElementInteractions": "warn",
+				"useFocusableInteractive": "warn",
+				"useKeyWithClickEvents": "warn",
+				"noLabelWithoutControl": "warn",
+				"useSemanticElements": "warn",
+				"noRedundantRoles": "warn",
+				"useAltText": "warn"
+			}
+		}
+	},
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double"
+		}
+	},
+	"assist": {
+		"enabled": true,
+		"actions": {
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	}
+}

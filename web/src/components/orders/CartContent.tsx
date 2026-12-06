@@ -4,8 +4,8 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { formatRupiah } from '@/lib/utils'
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Product } from '@/lib/api/query/products'
-import { InternalProductsProductOptionResponse, POSKasirInternalOrdersRepositoryOrderType } from '@/lib/api/generated'
+import type { Product } from '@/lib/api/query/products'
+import { type InternalProductsProductOptionResponse, POSKasirInternalOrdersRepositoryOrderType } from '@/lib/api/generated'
 
 export interface CartItem {
     product: Product

@@ -1,6 +1,6 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { reportsApi } from "../../api/client"
-import {
+import type {
     POSKasirInternalCommonErrorResponse,
     InternalReportCancellationReportResponse,
     InternalReportCashierPerformanceResponse,
@@ -14,7 +14,7 @@ import {
     InternalReportShiftSummaryResponse,
     InternalPromotionsPromotionResponse
 } from "../generated"
-import { AxiosError } from "axios"
+import type { AxiosError } from "axios"
 import { useRBAC } from '@/lib/auth/rbac'
 
 export const dashboardSummaryQueryOptions = (startDate: string, endDate: string) =>

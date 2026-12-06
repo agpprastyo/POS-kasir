@@ -8,8 +8,8 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog"
 import { formatRupiah } from '@/lib/utils'
-import { Product } from '@/lib/api/query/products'
-import { InternalProductsProductOptionResponse } from '@/lib/api/generated'
+import type { Product } from '@/lib/api/query/products'
+import type { InternalProductsProductOptionResponse } from '@/lib/api/generated'
 
 interface VariantSelectionDialogProps {
     open: boolean

@@ -1,6 +1,6 @@
 import { activityLogsApi } from "../client";
 import {
-    InternalActivitylogActivityLogListResponse,
+    type InternalActivitylogActivityLogListResponse,
     ActivityLogsGetEntityTypeEnum,
     ActivityLogsGetActionTypeEnum
 } from "@/lib/api/generated";

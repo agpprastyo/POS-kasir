@@ -1,7 +1,7 @@
 import { Loader2 } from 'lucide-react'
 
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
-import { Product } from '@/lib/api/query/products'
+import type { Product } from '@/lib/api/query/products'
 import { ProductCard } from '../products/ProductCard'
 
 interface ProductGridProps {

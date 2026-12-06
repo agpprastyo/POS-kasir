@@ -1,5 +1,5 @@
-import { InternalCategoriesCreateCategoryRequest } from "@/lib/api/generated"
-import { Category, useCreateCategoryMutation, useUpdateCategoryMutation } from "@/lib/api/query/categories"
+import type { InternalCategoriesCreateCategoryRequest } from "@/lib/api/generated"
+import { type Category, useCreateCategoryMutation, useUpdateCategoryMutation } from "@/lib/api/query/categories"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@radix-ui/react-dialog"
 import { Loader2 } from "lucide-react"
 import { useForm } from '@tanstack/react-form'

@@ -1,5 +1,62 @@
 # **POS Kasir (Point of Sales System)**
 
+[![CI - API](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-api.yml/badge.svg)](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-api.yml)
+[![CI - Web](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-web.yml/badge.svg)](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-web.yml)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20D1%20%2B%20R2-F38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/agpprastyo/POS-kasir)
+
+## Overview
+
+**POS Kasir** is a modern, serverless-ready Point of Sales application designed for UMKM (Usaha Mikro, Kecil, dan Menengah) and retail operations. It provides a complete solution for managing products, processing orders, handling payments, managing cashier shifts, and analyzing sales performance — running on **Cloudflare's edge network** with zero server maintenance.
+
+## Live Demo
+
+- **Landing & Demo:** https://agprastyo.com
+- **App:** https://pos-kasir.agprastyo.me
+
+## Cloudflare Architecture
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│                     Cloudflare Edge Network                      │
+│                                                                  │
+│  landing/  ──▶ Cloudflare Pages (Landing & Documentation)        │
+│  web/      ──▶ Cloudflare Pages (React 19 SPA)                   │
+│  api/      ──▶ Cloudflare Workers (Hono + Better Auth + Drizzle) │
+│                  ├── D1 Database (SQLite + Drizzle migrations)   │
+│                  ├── KV Namespace (Caching & sessions)           │
+│                  ├── R2 Bucket (Product & variant images)        │
+│                  └── Durable Objects (OrderSyncDO real-time)     │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+| Directory | Stack | Deployment Target |
+|-----------|-------|-------------------|
+| `api/` | Hono, Drizzle ORM, Better Auth, Zod | Cloudflare Workers (`wrangler deploy`) |
+| `web/` | React 19, Vite, TanStack Router/Query, Tailwind CSS 4 | Cloudflare Pages (`web/dist`) |
+| `landing/` | Static / Landing Page | Cloudflare Pages (`landing/`) |
+
+## Panduan Setup untuk UMKM (Self-Hosting Gratis di Cloudflare)
+
+UMKM dapat menjalankan POS Kasir sendiri secara gratis menggunakan **Cloudflare Free Tier**:
+
+1. **Fork Repository**
+   Klik tombol **Fork** di pojok kanan atas repository ini ke akun GitHub Anda.
+2. **Siapkan Akun Cloudflare & API Token**
+   - Buat akun di [dash.cloudflare.com](https://dash.cloudflare.com).
+   - Buka **My Profile → API Tokens → Create Token** (gunakan template *Edit Cloudflare Workers* atau pastikan memiliki izin untuk **Workers Scripts**, **D1**, **KV**, **R2**, dan **Cloudflare Pages**).
+   - Catat **Account ID** Anda dari dashboard Cloudflare.
+3. **Tambahkan GitHub Secrets**
+   Di repository fork Anda, buka **Settings → Secrets and variables → Actions**, lalu tambahkan:
+   - `CLOUDFLARE_API_TOKEN`: API Token dari langkah 2.
+   - `CLOUDFLARE_ACCOUNT_ID`: Account ID Cloudflare Anda.
+4. **Jalankan Workflow Deploy**
+   - Buka tab **Actions → Deploy to Cloudflare → Run workflow**.
+   - Workflow akan otomatis menjalankan migrasi D1 (`wrangler d1 migrations apply`), men-deploy `api/` ke Cloudflare Workers, serta men-deploy `web/` dan `landing/` (jika tersedia) ke Cloudflare Pages.
+
 [![CI/CD](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-cd.yml)
 ![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)

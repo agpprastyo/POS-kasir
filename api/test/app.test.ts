@@ -258,6 +258,127 @@ describe("POS-Kasir Worker", () => {
 		expect(rowAfterFail?.stock).toBe(3);
 	});
 
+	it("never oversells under parallel order creation and leaves no partial order", async () => {
+		const db = (env as TestEnv).DB;
+		await db
+			.prepare(
+				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)",
+			)
+			.bind("prod-race", "Race Item", 10000, 4000, 2)
+			.run();
+		await db
+			.prepare(
+				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)",
+			)
+			.bind("prod-plenty", "Plenty Item", 10000, 4000, 100)
+			.run();
+		await seedUser({
+			id: "u-race-cashier",
+			email: "race-cashier@example.com",
+			password: "password123",
+			role: "cashier",
+		});
+		const cookie = await signIn("race-cashier@example.com", "password123");
+		const post = (key: string, items: unknown[]) =>
+			SELF.fetch("http://localhost:8787/api/v1/orders", {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"Idempotency-Key": key,
+					Cookie: cookie,
+					Origin: "http://localhost:5173",
+				},
+				body: JSON.stringify({ type: "dine_in", items }),
+			});
+
+		// Positive: only as many parallel orders succeed as stock allows
+		const results = await Promise.all(
+			Array.from({ length: 6 }, (_, i) =>
+				post(`race-${i}`, [{ productId: "prod-race", quantity: 2 }]),
+			),
+		);
+		const statuses = results.map((r) => r.status);
+		expect(statuses.filter((s) => s === 201)).toHaveLength(1);
+		expect(statuses.filter((s) => s === 400 || s === 409)).toHaveLength(5);
+
+		const stock = await db
+			.prepare("SELECT stock FROM products WHERE id = ?")
+			.bind("prod-race")
+			.first<{ stock: number }>();
+		expect(stock?.stock).toBe(0);
+		const sold = await db
+			.prepare(
+				"SELECT COALESCE(SUM(quantity), 0) AS n FROM order_items WHERE product_id = ?",
+			)
+			.bind("prod-race")
+			.first<{ n: number }>();
+		expect(sold?.n).toBe(2);
+		const history = await db
+			.prepare("SELECT COUNT(*) AS n FROM stock_history WHERE product_id = ?")
+			.bind("prod-race")
+			.first<{ n: number }>();
+		expect(history?.n).toBe(1);
+
+		// Negative: a multi-item order that fails on one item rolls back everything
+		const ordersBefore = await db
+			.prepare("SELECT COUNT(*) AS n FROM orders")
+			.first<{ n: number }>();
+		const itemsBefore = await db
+			.prepare("SELECT COUNT(*) AS n FROM order_items")
+			.first<{ n: number }>();
+		const fail = await post("race-mixed", [
+			{ productId: "prod-plenty", quantity: 5 },
+			{ productId: "prod-race", quantity: 1 },
+		]);
+		expect(fail.status).toBe(400);
+		const plenty = await db
+			.prepare("SELECT stock FROM products WHERE id = ?")
+			.bind("prod-plenty")
+			.first<{ stock: number }>();
+		expect(plenty?.stock).toBe(100);
+		expect(
+			(
+				await db
+					.prepare("SELECT COUNT(*) AS n FROM orders")
+					.first<{ n: number }>()
+			)?.n,
+		).toBe(ordersBefore?.n);
+		expect(
+			(
+				await db
+					.prepare("SELECT COUNT(*) AS n FROM order_items")
+					.first<{ n: number }>()
+			)?.n,
+		).toBe(itemsBefore?.n);
+
+		// Batch that hits the stock guard rolls back earlier statements too
+		await expect(
+			db.batch([
+				db.prepare(
+					"UPDATE products SET stock = stock - 5 WHERE id = 'prod-plenty'",
+				),
+				db.prepare(
+					"UPDATE products SET stock = stock - 1 WHERE id = 'prod-race'",
+				),
+			]),
+		).rejects.toThrow();
+		expect(
+			(
+				await db
+					.prepare("SELECT stock FROM products WHERE id = 'prod-plenty'")
+					.first<{ stock: number }>()
+			)?.stock,
+		).toBe(100);
+
+		// DB-level guard: stock can never be driven negative
+		await expect(
+			db
+				.prepare("UPDATE products SET stock = stock - 1 WHERE id = ?")
+				.bind("prod-race")
+				.run(),
+		).rejects.toThrow();
+	});
+
 	it("returns 200 on products, orders, and reports endpoints for authenticated manager", async () => {
 		const db = (env as TestEnv).DB;
 		await seedUser({

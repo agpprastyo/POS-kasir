@@ -15,6 +15,13 @@
       "when": 1796537667024,
       "tag": "0001_short_loki",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796551566908,
+      "tag": "0002_products_stock_non_negative",
+      "breakpoints": true
     }
   ]
 }

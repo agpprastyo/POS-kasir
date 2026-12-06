@@ -19,4 +19,4 @@ Covers product/category catalog, CRUD permissions, and atomic oversell preventio
 | --- | --- | --- | --- | --- |
 | STK-P01 | Positive | Stock decrements on completed order | Checkout 2 units of product with stock `10` | Order succeeds; product stock atomically becomes `8` |
 | STK-N01 | Negative | Out-of-stock product in POS UI | Click product with stock `0` (e.g. `Roti Bakar`) | Card is `cursor-not-allowed`; item is not added to cart |
-| STK-N02 | Negative | Concurrent checkout exceeds stock | Two concurrent `POST /orders` requests each requesting `2` units when stock is `2` | Exactly one request succeeds; the second fails with `409 Conflict` / insufficient stock (no negative stock) |
+| STK-N02 | Negative | Concurrent checkout exceeds stock | Two concurrent `POST /orders` requests each requesting `2` units when stock is `2` | Exactly one request succeeds; the second fails with `409 Conflict` / insufficient stock (no negative stock). Failed order leaves no `orders`/`order_items`/`stock_history` rows and no stock change (DB trigger aborts the D1 batch when `stock < 0`); verified by Vitest with 6 parallel requests |

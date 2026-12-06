@@ -1,0 +1,200 @@
+import type { Page, Route } from "@playwright/test";
+
+export type Role = "admin" | "cashier";
+
+export const USERS: Record<
+	Role,
+	{ email: string; password: string; name: string; role: Role }
+> = {
+	admin: {
+		email: "admin@example.com",
+		password: "passwordrahasia",
+		name: "Admin",
+		role: "admin",
+	},
+	cashier: {
+		email: "cashier@example.com",
+		password: "kasirrahasia",
+		name: "Kasir",
+		role: "cashier",
+	},
+};
+
+export const PRODUCTS = [
+	{ id: "p-1", name: "Kopi Susu", price: 15000, stock: 10, categories: [] },
+	{ id: "p-2", name: "Teh Manis", price: 8000, stock: 10, categories: [] },
+	{ id: "p-3", name: "Roti Bakar", price: 12000, stock: 0, categories: [] },
+];
+
+export const PAYMENT_METHODS = [
+	{ id: 1, name: "Cash" },
+	{ id: 2, name: "QRIS" },
+	{ id: 3, name: "QRIS Static" },
+];
+
+const TAX_RATE = 0.11;
+
+type MockOrder = {
+	id: string;
+	status: "open" | "paid";
+	gross_total: number;
+	discount_amount: number;
+	net_total: number;
+	version: number;
+};
+
+export type MockApi = {
+	orders: Map<string, MockOrder>;
+	createOrderBodies: unknown[];
+	createOrderHeaders: Record<string, string>[];
+	payManualBodies: unknown[];
+	midtransCalls: string[];
+};
+
+const json = (route: Route, data: unknown, status = 200) =>
+	route.fulfill({
+		status,
+		contentType: "application/json",
+		body: JSON.stringify(data),
+	});
+
+/**
+ * Stubs the Better Auth (`/api/auth/*`) and POS (`/api/v1/*`) backends so the
+ * E2E suite runs against the built SPA only, without a live API.
+ */
+export async function mockApi(
+	page: Page,
+	opts: { signedInAs?: Role } = {},
+): Promise<MockApi> {
+	let session: Role | null = opts.signedInAs ?? null;
+	const state: MockApi = {
+		orders: new Map(),
+		createOrderBodies: [],
+		createOrderHeaders: [],
+		payManualBodies: [],
+		midtransCalls: [],
+	};
+	let orderSeq = 0;
+
+	await page.route("**/api/auth/**", async (route) => {
+		const req = route.request();
+		const path = new URL(req.url()).pathname.replace(/^.*\/api\/auth/, "");
+
+		if (path === "/get-session") {
+			if (!session) return json(route, null);
+			const u = USERS[session];
+			return json(route, {
+				user: { id: `u-${u.role}`, email: u.email, name: u.name, role: u.role },
+			});
+		}
+		if (path === "/sign-in/email") {
+			const body = req.postDataJSON() as { email: string; password: string };
+			const match = Object.values(USERS).find(
+				(u) => u.email === body.email && u.password === body.password,
+			);
+			if (!match) {
+				return json(route, { message: "Invalid email or password" }, 401);
+			}
+			session = match.role;
+			return json(route, { token: "t", user: { email: match.email } });
+		}
+		if (path === "/sign-out") {
+			session = null;
+			return json(route, { success: true });
+		}
+		return json(route, {});
+	});
+
+	await page.route("**/api/v1/**", async (route) => {
+		const req = route.request();
+		const method = req.method();
+		const path = new URL(req.url()).pathname.replace(/^.*\/api\/v1/, "");
+
+		if (!session) return json(route, { message: "Unauthorized" }, 401);
+
+		if (path === "/shifts/current") {
+			return json(route, {
+				data: { id: "s-1", start_time: new Date().toISOString() },
+			});
+		}
+		if (path === "/payment-methods")
+			return json(route, { data: PAYMENT_METHODS });
+		if (path === "/customers") {
+			return json(route, { data: { customers: [], total: 0 } });
+		}
+		if (path === "/promotions") {
+			return json(route, { data: { promotions: [], total: 0 } });
+		}
+		if (path === "/settings/branding") {
+			return json(route, { data: { app_name: "POS Kasir" } });
+		}
+		if (path === "/settings/printer") {
+			return json(route, { data: { auto_print: false } });
+		}
+		if (path === "/products" && method === "GET") {
+			return json(route, {
+				data: { products: PRODUCTS, total: PRODUCTS.length },
+			});
+		}
+		const productId = path.match(/^\/products\/([^/]+)$/)?.[1];
+		if (productId && method === "GET") {
+			return json(route, {
+				data: PRODUCTS.find((p) => p.id === productId) ?? null,
+			});
+		}
+
+		if (path === "/orders" && method === "POST") {
+			const body = req.postDataJSON() as {
+				items: { product_id: string; quantity: number }[];
+			};
+			state.createOrderBodies.push(body);
+			state.createOrderHeaders.push(req.headers());
+			const gross = body.items.reduce(
+				(sum, i) =>
+					sum +
+					(PRODUCTS.find((p) => p.id === i.product_id)?.price ?? 0) *
+						i.quantity,
+				0,
+			);
+			const order: MockOrder = {
+				id: `o-${++orderSeq}`,
+				status: "open",
+				gross_total: gross,
+				discount_amount: 0,
+				net_total: gross + Math.floor(gross * TAX_RATE),
+				version: 1,
+			};
+			state.orders.set(order.id, order);
+			return json(route, { data: order }, 201);
+		}
+		const orderMatch = path.match(/^\/orders\/([^/]+)(\/.*)?$/);
+		if (orderMatch) {
+			const order = state.orders.get(orderMatch[1]);
+			if (!order) return json(route, { message: "not found" }, 404);
+			const sub = orderMatch[2];
+			if (!sub && method === "GET") return json(route, { data: order });
+			if (sub === "/pay/manual" && method === "POST") {
+				state.payManualBodies.push(req.postDataJSON());
+				order.status = "paid";
+				return json(route, { data: order });
+			}
+			if (sub === "/pay/midtrans" && method === "POST") {
+				state.midtransCalls.push(order.id);
+				return json(route, {
+					data: {
+						actions: [
+							{
+								name: "generate-qr-code",
+								url: "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==",
+							},
+						],
+					},
+				});
+			}
+		}
+
+		return json(route, { data: {} });
+	});
+
+	return state;
+}

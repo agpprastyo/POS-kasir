@@ -24,7 +24,7 @@ import {
 
 const LIVE_DEMO_URL = 'https://app-kasir.agprastyo.com'
 const REPO_URL = 'https://github.com/agpprastyo/POS-kasir'
-const DEPLOY_URL = `https://deploy.workers.cloudflare.com/?url=${encodeURIComponent(REPO_URL)}`
+const DEPLOY_URL = `https://deploy.workers.cloudflare.com/?url=${encodeURIComponent(`${REPO_URL}/tree/master/api`)}`
 
 const FEATURES = [
   {
@@ -123,8 +123,8 @@ const DEMO_ACCOUNTS = [
     badge: 'Full Access',
     accent: 'border-emerald-500/30 bg-emerald-500/5',
     badgeColor: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-    email: 'admin@kasir.agprastyo.com',
-    password: 'password123',
+    email: 'admin@example.com',
+    password: 'passwordrahasia',
     permissions: 'Kelola user, pengaturan toko, produk, stok, transaksi, dan semua laporan.',
   },
   {
@@ -132,8 +132,8 @@ const DEMO_ACCOUNTS = [
     badge: 'Operasional',
     accent: 'border-sky-500/30 bg-sky-500/5',
     badgeColor: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-    email: 'manager@kasir.agprastyo.com',
-    password: 'password123',
+    email: 'manager@example.com',
+    password: 'passwordrahasia',
     permissions: 'Kelola inventaris produk, pantau stok masuk/keluar, dan lihat laporan penjualan.',
   },
   {
@@ -141,8 +141,8 @@ const DEMO_ACCOUNTS = [
     badge: 'Point of Sale',
     accent: 'border-amber-500/30 bg-amber-500/5',
     badgeColor: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-    email: 'cashier@kasir.agprastyo.com',
-    password: 'password123',
+    email: 'cashier@example.com',
+    password: 'passwordrahasia',
     permissions: 'Akses layar kasir, proses pembayaran pelanggan, dan cetak struk Bluetooth.',
   },
 ]
@@ -197,7 +197,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
       {copied ? (
         <>
           <Check className="h-3.5 w-3.5 text-emerald-400" />
-          <span className="text-emerald-300">Tersalin</span>
+          <span className="text-emerald-300" aria-live="polite">Tersalin</span>
         </>
       ) : (
         <>
@@ -439,7 +439,7 @@ export default function App() {
                   <div className="mt-5 space-y-3 rounded-xl border border-slate-800/90 bg-slate-950/70 p-3.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-slate-500 uppercase">Email</p>
+                        <p className="text-[11px] font-medium text-slate-400 uppercase">Email</p>
                         <p className="truncate font-mono text-xs text-slate-200">{account.email}</p>
                       </div>
                       <CopyButton value={account.email} label={`email ${account.role}`} />
@@ -447,7 +447,7 @@ export default function App() {
 
                     <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-slate-500 uppercase">Password</p>
+                        <p className="text-[11px] font-medium text-slate-400 uppercase">Password</p>
                         <p className="flex items-center gap-1.5 font-mono text-xs text-slate-200">
                           <Lock className="h-3 w-3 text-slate-400" />
                           {account.password}

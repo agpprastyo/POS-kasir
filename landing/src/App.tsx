@@ -7,13 +7,11 @@ import {
 	Printer,
 	X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const LIVE_DEMO_URL = "https://app-kasir.agprastyo.com";
 const REPO_URL = "https://github.com/agpprastyo/POS-kasir";
 const DEPLOY_URL = `https://deploy.workers.cloudflare.com/?url=${encodeURIComponent(`${REPO_URL}/tree/master/api`)}`;
-
-const PAPER = "bg-[#F4F3EF]";
 
 type MenuItem = {
 	id: string;
@@ -52,9 +50,9 @@ const FEATURES = [
 			"Struk ESC/POS 58/80mm dikirim langsung dari Chrome atau Edge.",
 	},
 	{
-		title: "Stok real-time",
+		title: "Order real-time",
 		description:
-			"Durable Objects menyinkronkan stok antar kasir dalam satu toko.",
+			"Durable Objects menyiarkan event order ke semua kasir lewat WebSocket.",
 	},
 	{
 		title: "Katalog & foto",
@@ -65,8 +63,8 @@ const FEATURES = [
 		description: "Admin, Manager, dan Cashier punya hak akses terpisah.",
 	},
 	{
-		title: "Laporan harian",
-		description: "Cron Triggers merekap omzet dan margin otomatis setiap hari.",
+		title: "Laporan penjualan",
+		description: "Omzet dan margin bisa dibuka dari browser mana saja.",
 	},
 ];
 
@@ -89,17 +87,17 @@ const ARCHITECTURE_ROWS = [
 	{
 		component: "Edge Cache",
 		service: "Cloudflare KV",
-		role: "Cache latensi rendah untuk konfigurasi toko dan session state.",
+		role: "Rate limiting, idempotency key, dan cache pengaturan toko.",
 	},
 	{
 		component: "Real-Time State",
 		service: "Durable Objects",
-		role: "Koordinasi state real-time antar kasir dan konsistensi stok.",
+		role: "OrderSyncDO menyiarkan event order real-time lewat WebSocket Hibernation.",
 	},
 	{
 		component: "Scheduled Jobs",
 		service: "Cron Triggers",
-		role: "Rekap tutup buku harian dan pembersihan data sementara otomatis.",
+		role: "Auto-close shift yang terbuka lebih dari 12 jam, setiap hari pukul 03:00 UTC.",
 	},
 	{
 		component: "Hardware Bridge",
@@ -132,14 +130,16 @@ const DEMO_ACCOUNTS = [
 
 // Resource names mirror api/wrangler.jsonc (top-level env).
 const CLI_SETUP_SNIPPET = `git clone ${REPO_URL}.git
-cd POS-kasir/api && npm install
+cd POS-kasir/api && npm install --legacy-peer-deps
 npx wrangler login
 npx wrangler d1 create pos_kasir_db
 npx wrangler r2 bucket create pos-kasir-assets
 npx wrangler kv namespace create KV
 # salin database_id & id KV ke wrangler.jsonc
-npx wrangler secret put JWT_SECRET
+npx wrangler secret put BETTER_AUTH_SECRET
 npx wrangler d1 migrations apply pos_kasir_db --remote
+npm run db:seed:remote
+node scripts/create-admin.mjs --email EMAIL --password PASSWORD --remote
 npx wrangler deploy`;
 
 function formatRupiah(amount: number): string {
@@ -151,16 +151,20 @@ function formatRupiah(amount: number): string {
 }
 
 function CopyButton({ value, label }: { value: string; label: string }) {
-	const [copied, setCopied] = useState(false);
+	const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+	const timer = useRef<number | undefined>(undefined);
+
+	useEffect(() => () => window.clearTimeout(timer.current), []);
 
 	const handleCopy = async () => {
 		try {
 			await navigator.clipboard.writeText(value);
-			setCopied(true);
-			setTimeout(() => setCopied(false), 1800);
+			setStatus("copied");
 		} catch {
-			// Ignore if clipboard permission is unavailable
+			setStatus("failed");
 		}
+		window.clearTimeout(timer.current);
+		timer.current = window.setTimeout(() => setStatus("idle"), 1800);
 	};
 
 	return (
@@ -170,12 +174,18 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 			aria-label={`Salin ${label}`}
 			className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-sm border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-700"
 		>
-			{copied ? (
+			{status === "copied" ? (
 				<Check className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" />
 			) : (
 				<Copy className="h-3.5 w-3.5" aria-hidden="true" />
 			)}
-			<span aria-live="polite">{copied ? "Tersalin" : "Salin"}</span>
+			<span aria-live="polite">
+				{status === "copied"
+					? "Tersalin"
+					: status === "failed"
+						? "Gagal menyalin"
+						: "Salin"}
+			</span>
 		</button>
 	);
 }
@@ -252,24 +262,24 @@ function ReceiptUnit() {
 											<button
 												type="button"
 												onClick={() => updateQty(item.id, -1)}
-												aria-label={`Kurangi ${item.name}`}
-												className="cursor-pointer p-0.5 hover:bg-zinc-200"
+												aria-label={`Kurangi 1 ${item.name} di struk`}
+												className="inline-flex h-6 w-6 cursor-pointer items-center justify-center hover:bg-zinc-200"
 											>
 												<Minus className="h-3 w-3" aria-hidden="true" />
 											</button>
 											<button
 												type="button"
 												onClick={() => updateQty(item.id, 1)}
-												aria-label={`Tambah ${item.name}`}
-												className="cursor-pointer p-0.5 hover:bg-zinc-200"
+												aria-label={`Tambah 1 ${item.name} di struk`}
+												className="inline-flex h-6 w-6 cursor-pointer items-center justify-center hover:bg-zinc-200"
 											>
 												<Plus className="h-3 w-3" aria-hidden="true" />
 											</button>
 											<button
 												type="button"
 												onClick={() => updateQty(item.id, -qty)}
-												aria-label={`Hapus ${item.name}`}
-												className="cursor-pointer p-0.5 hover:bg-zinc-200"
+												aria-label={`Hapus ${item.name} dari struk`}
+												className="inline-flex h-6 w-6 cursor-pointer items-center justify-center hover:bg-zinc-200"
 											>
 												<X className="h-3 w-3" aria-hidden="true" />
 											</button>
@@ -289,7 +299,10 @@ function ReceiptUnit() {
 					</ul>
 				)}
 				<hr className="my-1.5 border-0 border-t border-dashed border-zinc-700" />
-				<div className="flex justify-between text-xs font-semibold">
+				<div
+					aria-live="polite"
+					className="flex justify-between text-xs font-semibold"
+				>
 					<span>TOTAL</span>
 					<span>{formatRupiah(total)}</span>
 				</div>
@@ -300,7 +313,7 @@ function ReceiptUnit() {
 				type="button"
 				onClick={handlePrint}
 				disabled={lines.length === 0}
-				className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-orange-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-orange-700 disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-300"
+				className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-orange-700 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-orange-800 disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-300"
 			>
 				<Printer className="h-3.5 w-3.5" aria-hidden="true" />
 				Cetak struk
@@ -381,7 +394,7 @@ function AppPreview() {
 							<span>Total</span>
 							<span className="font-mono">{formatRupiah(total)}</span>
 						</div>
-						<div className="mt-3 bg-orange-600 py-2 text-center text-xs font-semibold text-white">
+						<div className="mt-3 bg-orange-700 py-2 text-center text-xs font-semibold text-white">
 							Bayar
 						</div>
 					</div>
@@ -398,15 +411,33 @@ export function App() {
 	const [activeRole, setActiveRole] =
 		useState<(typeof DEMO_ACCOUNTS)[number]["role"]>("Admin");
 
+	const handleTabKeys = (e: React.KeyboardEvent<HTMLDivElement>) => {
+		const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+		if (!keys.includes(e.key)) return;
+		e.preventDefault();
+		const last = DEMO_ACCOUNTS.length - 1;
+		const current = DEMO_ACCOUNTS.findIndex((a) => a.role === activeRole);
+		const next =
+			e.key === "Home"
+				? 0
+				: e.key === "End"
+					? last
+					: e.key === "ArrowRight"
+						? (current + 1) % DEMO_ACCOUNTS.length
+						: (current - 1 + DEMO_ACCOUNTS.length) % DEMO_ACCOUNTS.length;
+		setActiveRole(DEMO_ACCOUNTS[next].role);
+		e.currentTarget
+			.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+			[next]?.focus();
+	};
+
 	const selectedAccount =
 		DEMO_ACCOUNTS.find((account) => account.role === activeRole) ??
 		DEMO_ACCOUNTS[0];
 
 	return (
 		<div className="min-h-screen bg-[#F4F3EF] text-zinc-950 antialiased selection:bg-orange-600/20 selection:text-zinc-950">
-			<header
-				className={`sticky top-0 z-30 border-b border-zinc-300/70 ${PAPER}`}
-			>
+			<header className="sticky top-0 z-30 border-b border-zinc-300/70 bg-[#F4F3EF]">
 				<div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
 					<a
 						href="#top"
@@ -441,7 +472,7 @@ export function App() {
 			</header>
 
 			<main id="top">
-				<section className={`${PAPER} pt-14 pb-20 sm:pt-20 sm:pb-28`}>
+				<section className="pt-14 pb-20 sm:pt-20 sm:pb-28">
 					<div className="mx-auto grid max-w-6xl gap-14 px-4 sm:px-6 lg:grid-cols-12 lg:items-center">
 						<div className="lg:col-span-7">
 							<h1 className="text-4xl font-semibold leading-[1.03] tracking-[-0.03em] sm:text-6xl">
@@ -456,7 +487,7 @@ export function App() {
 									href={LIVE_DEMO_URL}
 									target="_blank"
 									rel="noreferrer"
-									className="inline-flex items-center gap-1.5 rounded-sm bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700"
+									className="inline-flex items-center gap-1.5 rounded-sm bg-orange-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-800"
 								>
 									Coba Live Demo
 									<ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -467,7 +498,7 @@ export function App() {
 									rel="noreferrer"
 									className="inline-flex items-center rounded-sm border border-zinc-950 px-4 py-2.5 text-sm font-semibold hover:bg-zinc-950 hover:text-white"
 								>
-									Deploy ke Cloudflare
+									Deploy to Cloudflare
 								</a>
 							</div>
 						</div>
@@ -479,7 +510,7 @@ export function App() {
 
 				<section
 					id="fitur"
-					className={`${PAPER} border-t border-zinc-300/70 pt-12 pb-16 sm:pt-16`}
+					className="scroll-mt-16 border-t border-zinc-300/70 pt-12 pb-16 sm:pt-16"
 				>
 					<div className="mx-auto max-w-6xl px-4 sm:px-6">
 						<h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -501,7 +532,7 @@ export function App() {
 
 				<section
 					id="arsitektur"
-					className="bg-zinc-950 py-24 text-zinc-100 sm:py-32"
+					className="scroll-mt-16 bg-zinc-950 py-24 text-zinc-100 sm:py-32"
 				>
 					<div className="mx-auto max-w-6xl px-4 sm:px-6">
 						<h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -536,7 +567,7 @@ export function App() {
 
 				<section
 					id="demo"
-					className="border-t border-zinc-800 bg-zinc-950 py-16 text-zinc-100 sm:py-20"
+					className="scroll-mt-16 border-t border-zinc-800 bg-zinc-950 py-16 text-zinc-100 sm:py-20"
 				>
 					<div className="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-2">
 						<div className="min-w-0">
@@ -546,6 +577,7 @@ export function App() {
 							<div
 								role="tablist"
 								aria-label="Pilih peran akun demo"
+								onKeyDown={handleTabKeys}
 								className="mt-6 inline-flex border border-zinc-700"
 							>
 								{DEMO_ACCOUNTS.map((account) => {
@@ -557,6 +589,7 @@ export function App() {
 											role="tab"
 											id={`tab-${account.role}`}
 											aria-selected={isActive}
+											tabIndex={isActive ? 0 : -1}
 											aria-controls="demo-panel"
 											onClick={() => setActiveRole(account.role)}
 											className={`cursor-pointer px-3.5 py-1.5 text-xs font-medium ${
@@ -588,6 +621,7 @@ export function App() {
 											{selectedAccount[field]}
 										</code>
 										<CopyButton
+											key={`${selectedAccount.role}-${field}`}
 											value={selectedAccount[field]}
 											label={`${field} ${selectedAccount.role}`}
 										/>
@@ -630,7 +664,7 @@ export function App() {
 								href={DEPLOY_URL}
 								target="_blank"
 								rel="noreferrer"
-								className="mt-6 inline-flex items-center gap-1.5 rounded-sm bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700"
+								className="mt-6 inline-flex items-center gap-1.5 rounded-sm bg-orange-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-800"
 							>
 								Deploy to Cloudflare
 								<ArrowUpRight className="h-4 w-4" aria-hidden="true" />

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 const timestamp = () =>
   text("created_at")
@@ -84,7 +84,9 @@ export const products = sqliteTable("products", {
   deletedAt: text("deleted_at"),
   createdAt: timestamp(),
   updatedAt: updatedTimestamp(),
-});
+}, (table) => [
+  index("idx_products_deleted_at").on(table.deletedAt),
+]);
 
 export const productOptions = sqliteTable("product_options", {
   id: text("id").primaryKey(),
@@ -97,7 +99,9 @@ export const productOptions = sqliteTable("product_options", {
   deletedAt: text("deleted_at"),
   createdAt: timestamp(),
   updatedAt: updatedTimestamp(),
-});
+}, (table) => [
+  index("idx_products_deleted_at").on(table.deletedAt),
+]);
 
 export const stockHistory = sqliteTable("stock_history", {
   id: text("id").primaryKey(),
@@ -110,7 +114,9 @@ export const stockHistory = sqliteTable("stock_history", {
   newStock: integer("new_stock").notNull(),
   reason: text("reason").notNull(),
   createdAt: timestamp(),
-});
+}, (table) => [
+  index("idx_stock_history_product_id").on(table.productId),
+]);
 
 export const paymentMethods = sqliteTable("payment_methods", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -143,7 +149,9 @@ export const promotions = sqliteTable("promotions", {
   deletedAt: text("deleted_at"),
   createdAt: timestamp(),
   updatedAt: updatedTimestamp(),
-});
+}, (table) => [
+  index("idx_products_deleted_at").on(table.deletedAt),
+]);
 
 export const customers = sqliteTable("customers", {
   id: text("id").primaryKey(),
@@ -174,7 +182,9 @@ export const shifts = sqliteTable("shifts", {
   notes: text("notes"),
   createdAt: timestamp(),
   updatedAt: updatedTimestamp(),
-});
+}, (table) => [
+  index("idx_shifts_user_status").on(table.userId, table.status),
+]);
 
 export const cashTransactions = sqliteTable("cash_transactions", {
   id: text("id").primaryKey(),
@@ -218,7 +228,9 @@ export const orders = sqliteTable("orders", {
   cancellationNotes: text("cancellation_notes"),
   createdAt: timestamp(),
   updatedAt: updatedTimestamp(),
-});
+}, (table) => [
+  index("idx_orders_status_created_at").on(table.status, table.createdAt),
+]);
 
 export const orderItems = sqliteTable("order_items", {
   id: text("id").primaryKey(),
@@ -235,7 +247,9 @@ export const orderItems = sqliteTable("order_items", {
   subtotal: integer("subtotal").notNull(),
   discountAmount: integer("discount_amount").notNull().default(0),
   netSubtotal: integer("net_subtotal").notNull(),
-});
+}, (table) => [
+  index("idx_order_items_order_id").on(table.orderId),
+]);
 
 export const orderItemOptions = sqliteTable("order_item_options", {
   id: text("id").primaryKey(),
@@ -247,7 +261,9 @@ export const orderItemOptions = sqliteTable("order_item_options", {
     .references(() => productOptions.id),
   optionName: text("option_name").notNull(),
   priceAtSale: integer("price_at_sale").notNull(),
-});
+}, (table) => [
+  index("idx_order_item_options_order_item_id").on(table.orderItemId),
+]);
 
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),

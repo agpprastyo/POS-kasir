@@ -11,5 +11,19 @@
       "pattern": "kasir.agprastyo.com",
       "custom_domain": true
     }
-  ]
+  ],
+  "env": {
+    "staging": {
+      "name": "pos-kasir-landing-staging"
+    },
+    "production": {
+      "name": "pos-kasir-landing",
+      "routes": [
+        {
+          "pattern": "kasir.agprastyo.com",
+          "custom_domain": true
+        }
+      ]
+    }
+  }
 }

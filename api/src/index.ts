@@ -9,9 +9,16 @@ import type { AppEnv } from "./types";
 const app = new Hono<AppEnv>();
 
 app.use("*", async (c, next) => {
-  const origin = c.env.CORS_ORIGIN || "*";
+  const rawOrigin: string | undefined = c.env.CORS_ORIGIN;
+  if (!rawOrigin || rawOrigin === "*") {
+    return fail(c, "Server misconfigured: CORS_ORIGIN must be an explicit origin", 500);
+  }
+  const allowedOrigins = rawOrigin
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
   const middleware = cors({
-    origin,
+    origin: (origin) => (allowedOrigins.includes(origin) ? origin : ""),
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
     credentials: true,

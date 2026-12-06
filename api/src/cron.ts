@@ -1,4 +1,4 @@
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { createDb, schema } from "./db";
 
 export async function handleScheduled(
@@ -7,18 +7,18 @@ export async function handleScheduled(
   _ctx: ExecutionContext
 ): Promise<void> {
   const db = createDb(env.DB);
-  const cutoff = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
 
   // Auto-close shifts that have been open for more than 12 hours
+  // Use SQLite datetime('now', '-12 hours') to match shifts.startTime format (YYYY-MM-DD HH:MM:SS)
   const closed = await db
     .update(schema.shifts)
     .set({
       status: "closed",
-      endTime: new Date().toISOString(),
+      endTime: sql`datetime('now')`,
       notes: "Auto-closed by daily cron",
-      updatedAt: new Date().toISOString(),
+      updatedAt: sql`datetime('now')`,
     })
-    .where(and(eq(schema.shifts.status, "open"), lt(schema.shifts.startTime, cutoff)))
+    .where(and(eq(schema.shifts.status, "open"), lt(schema.shifts.startTime, sql`datetime('now', '-12 hours')`)))
     .returning({ id: schema.shifts.id });
 
   console.log(

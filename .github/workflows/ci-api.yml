@@ -1,0 +1,46 @@
+name: CI - API
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "api/**"
+      - ".github/workflows/ci-api.yml"
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "api/**"
+      - ".github/workflows/ci-api.yml"
+
+jobs:
+  api:
+    name: Typecheck & Test (API)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: api/package-lock.json
+
+      - name: Install API Dependencies
+        working-directory: ./api
+        run: npm ci --legacy-peer-deps
+
+      - name: Typecheck API
+        working-directory: ./api
+        run: npm run typecheck
+
+      - name: Lint API (Biome)
+        working-directory: ./api
+        run: npm run lint
+
+      - name: Run API Tests (Vitest)
+        working-directory: ./api
+        run: npm run test

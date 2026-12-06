@@ -14,7 +14,15 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
     return fail(c, "Unauthorized: invalid or missing session", 401);
   }
 
-  const role = (session.user.role as UserRole | undefined) ?? "cashier";
+  if ((session.user as { isActive?: boolean }).isActive === false) {
+    return fail(c, "Forbidden: account is deactivated", 403);
+  }
+
+  const rawRole = session.user.role;
+  if (typeof rawRole !== "string" || !(rawRole in ROLE_RANK)) {
+    return fail(c, "Forbidden: invalid user role", 403);
+  }
+  const role = rawRole as UserRole;
   c.set("user", {
     id: session.user.id,
     name: session.user.name,
@@ -37,7 +45,8 @@ export function requireRole(minRole: UserRole) {
     if (!user) {
       return fail(c, "Unauthorized", 401);
     }
-    if (ROLE_RANK[user.role] < ROLE_RANK[minRole]) {
+    const rank = ROLE_RANK[user.role];
+    if (rank === undefined || rank < ROLE_RANK[minRole]) {
       return fail(c, `Forbidden: requires ${minRole} role`, 403);
     }
     await next();

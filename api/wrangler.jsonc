@@ -1,0 +1,55 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pos-kasir-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-05-25",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  // Non-secret environment variables.
+  // For secrets (JWT_SECRET), run: npx wrangler secret put JWT_SECRET
+  "vars": {
+    "APP_NAME": "POS Kasir",
+    "CORS_ORIGIN": "*",
+    "ENABLE_DEMO_RESET": "false"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pos_kasir_db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "00000000000000000000000000000000"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "R2",
+      "bucket_name": "pos-kasir-assets"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ORDER_SYNC_DO",
+        "class_name": "OrderSyncDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["OrderSyncDO"]
+    }
+  ],
+  "triggers": {
+    "crons": ["0 3 * * *"]
+  }
+}

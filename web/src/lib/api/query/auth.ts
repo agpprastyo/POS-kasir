@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, queryOptions } from '@tanstack/react-query'
-import { authApi } from "../../api/client.ts";
+import { authApi, authAxiosInstance } from "../../api/client.ts";
 import {
     InternalUserLoginRequest,
     InternalUserUpdatePasswordRequest,
@@ -11,7 +11,21 @@ import { AxiosError } from "axios";
 import { toast } from "sonner";
 import i18n from "@/lib/i18n";
 
-// --- QUERY: current user (/auth/me) ---
+function mapBetterAuthUser(user: any): InternalUserProfileResponse {
+    return {
+        id: user.id,
+        name: user.name ?? user.email,
+        username: user.username ?? user.email,
+        email: user.email,
+        role: user.role ?? 'cashier',
+        avatar: user.image ?? user.avatar ?? '',
+        is_active: user.isActive ?? user.is_active ?? true,
+        created_at: user.createdAt ?? '',
+        updated_at: user.updatedAt ?? '',
+    } as InternalUserProfileResponse;
+}
+
+// --- QUERY: current user (/api/auth/get-session) ---
 export const meQueryOptions = () =>
     queryOptions<
         InternalUserProfileResponse,
@@ -19,8 +33,18 @@ export const meQueryOptions = () =>
     >({
         queryKey: ['auth', 'me'],
         queryFn: async () => {
-            const res = await authApi.authMeGet()
-            return (res.data as any).data;
+            const res = await authAxiosInstance.get('/get-session')
+            const user = res.data?.user
+            if (!user) {
+                throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', undefined, undefined, {
+                    status: 401,
+                    statusText: 'Unauthorized',
+                    headers: {},
+                    config: res.config,
+                    data: { error: 'Unauthorized' },
+                })
+            }
+            return mapBetterAuthUser(user)
         },
         retry: false,
         staleTime: 1000 * 60 * 5,
@@ -31,7 +55,7 @@ export const useMeQuery = () => {
 }
 
 
-// --- MUTATION: login (/auth/login) ---
+// --- MUTATION: login (/api/auth/sign-in/email) ---
 export const useLoginMutation = () => {
     const qc = useQueryClient()
 
@@ -42,9 +66,11 @@ export const useLoginMutation = () => {
     >({
         mutationKey: ['auth', 'login'],
         mutationFn: async (body) => {
-            const res = await authApi.authLoginPost(body)
-
-            return (res.data as any).data;
+            const res = await authAxiosInstance.post('/sign-in/email', {
+                email: body.email,
+                password: body.password,
+            })
+            return res.data;
         },
         onSuccess: async () => {
             await qc.invalidateQueries({ queryKey: ['auth', 'me'] })
@@ -53,7 +79,7 @@ export const useLoginMutation = () => {
 }
 
 
-// --- MUTATION: logout (/auth/logout) ---
+// --- MUTATION: logout (/api/auth/sign-out) ---
 export const useLogoutMutation = () => {
     const qc = useQueryClient()
 
@@ -64,8 +90,8 @@ export const useLogoutMutation = () => {
     >({
         mutationKey: ['auth', 'logout'],
         mutationFn: async () => {
-            const res = await authApi.authLogoutPost()
-            return (res.data as any).data;
+            const res = await authAxiosInstance.post('/sign-out', {})
+            return res.data;
         },
         onSuccess: async () => {
             qc.setQueryData(['auth', 'me'], null);
@@ -105,7 +131,7 @@ export const useUpdateAvatarMutation = () => {
 }
 
 
-// --- MUTATION: Update Password (/auth/update-password) ---
+// --- MUTATION: Update Password (/api/auth/change-password) ---
 export const useUpdatePasswordMutation = () => {
     return useMutation<
         any,
@@ -114,8 +140,11 @@ export const useUpdatePasswordMutation = () => {
     >({
         mutationKey: ['auth', 'update-password'],
         mutationFn: async (payload) => {
-            const res = await authApi.authMePasswordPut(payload)
-            return (res.data as any).data;
+            const res = await authAxiosInstance.post('/change-password', {
+                currentPassword: (payload as any).currentPassword ?? (payload as any).old_password ?? (payload as any).oldPassword,
+                newPassword: (payload as any).newPassword ?? (payload as any).new_password,
+            })
+            return res.data;
         },
         onSuccess: async () => {
             toast.success(i18n.t('auth.update_password_success'))

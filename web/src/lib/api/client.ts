@@ -17,9 +17,15 @@ import {
 } from "@/lib/api/generated";
 
 const BASE_PATH = import.meta.env.VITE_API_BASE || '/api/v1'
+const AUTH_BASE_PATH = import.meta.env.VITE_AUTH_BASE || '/api/auth'
 
 export const axiosInstance = axios.create({
     baseURL: BASE_PATH,
+    withCredentials: true,
+})
+
+export const authAxiosInstance = axios.create({
+    baseURL: AUTH_BASE_PATH,
     withCredentials: true,
 })
 
@@ -28,30 +34,14 @@ axiosInstance.interceptors.response.use(
     async (error) => {
         const originalRequest = error.config;
 
-        if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.url?.includes('/auth/refresh') && !originalRequest.url?.includes('/auth/login')) {
-            originalRequest._retry = true;
-
-            try {
-                await axiosInstance.post('/auth/refresh');
-                return axiosInstance(originalRequest);
-            } catch (refreshError) {
-                console.error("Token refresh failed. Redirecting to login...", refreshError);
-                if (!window.location.pathname.includes('/login')) {
-                    const pathSegments = window.location.pathname.split('/').filter(Boolean);
-                    const locale = (pathSegments.length > 0 && pathSegments[0].length === 2) ? pathSegments[0] : 'id';
-                    window.location.href = `/${locale}/login`;
-                }
-                return Promise.reject(refreshError);
-            }
-        }
-
-        if (error.response?.status === 401 && !window.location.pathname.includes('/login') && !originalRequest.url?.includes('/auth/login')) {
-
-            if (!originalRequest.url?.includes('/auth/refresh')) {
-                const pathSegments = window.location.pathname.split('/').filter(Boolean);
-                const locale = (pathSegments.length > 0 && pathSegments[0].length === 2) ? pathSegments[0] : 'id';
-                window.location.href = `/${locale}/login`;
-            }
+        if (
+            error.response?.status === 401 &&
+            !window.location.pathname.includes('/login') &&
+            !originalRequest?.url?.includes('/sign-in')
+        ) {
+            const pathSegments = window.location.pathname.split('/').filter(Boolean);
+            const locale = (pathSegments.length > 0 && pathSegments[0].length === 2) ? pathSegments[0] : 'id';
+            window.location.href = `/${locale}/login`;
         }
 
         return Promise.reject(error)

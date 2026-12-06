@@ -1,0 +1,19 @@
+# PNTC: Shifts, Cron & Reports
+
+Covers shift lifecycle, scheduled cron jobs, and sales/revenue reporting.
+
+## Shifts & Cron
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| SHF-P01 | Positive | Open and close shift | Cashier opens shift with starting cash, processes orders, closes shift | Shift summary records expected vs actual cash and variance |
+| SHF-P02 | Positive | Scheduled cron job execution | Trigger/wait for scheduled cron (e.g. expired pending order cleanup) | Stale pending orders are expired/cleaned up without errors |
+| SHF-N01 | Negative | Open second active shift | Cashier attempts to open a new shift while one is already open | Rejected with `409 Conflict` / `400 Bad Request` |
+
+## Reports
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| RPT-P01 | Positive | View sales & revenue report | `admin` or `manager` requests report for valid date range | Returns `200 OK` with accurate totals matching paid orders |
+| RPT-N01 | Negative | `cashier` accesses reports | `cashier` navigates to `/id/reports` or calls report API | UI menu hidden; API returns `403 Forbidden` |
+| RPT-N02 | Negative | Invalid date range | `start_date > end_date` | Rejected with `400 Bad Request` |

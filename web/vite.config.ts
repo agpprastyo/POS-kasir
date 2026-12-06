@@ -38,9 +38,9 @@ const config = defineConfig({
   },
   server: {
     proxy: {
-      '/api': 'http://localhost:8080',
-      '/swagger': 'http://localhost:8080',
-      '/healthz': 'http://localhost:8080',
+      '/api': 'http://localhost:8787',
+      '/swagger': 'http://localhost:8787',
+      '/healthz': 'http://localhost:8787',
     },
   },
 })

@@ -130,7 +130,7 @@ jobs:
         if: steps.check_landing.outputs.exists == 'true'
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.2.5"
+          bun-version: "1.4.5"
 
       - name: Install Landing Dependencies
         if: steps.check_landing.outputs.exists == 'true'

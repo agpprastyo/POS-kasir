@@ -1,0 +1,64 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { handleScheduled } from "./cron";
+import { OrderSyncDO } from "./durable-objects/OrderSyncDO";
+import { createAuth } from "./lib/betterAuth";
+import { fail } from "./lib/response";
+import { rateLimit } from "./middleware/rateLimit";
+import { categoryRoutes } from "./routes/categories";
+import { customerRoutes } from "./routes/customers";
+import { healthRoutes } from "./routes/health";
+import { miscRoutes } from "./routes/misc";
+import { orderRoutes } from "./routes/orders";
+import { productRoutes } from "./routes/products";
+import { promotionRoutes } from "./routes/promotions";
+import { reportRoutes } from "./routes/reports";
+import { settingRoutes } from "./routes/settings";
+import { shiftRoutes } from "./routes/shifts";
+import { userRoutes } from "./routes/users";
+import type { AppEnv } from "./types";
+
+const app = new Hono<AppEnv>();
+
+app.use("*", async (c, next) => {
+  const origin = c.env.CORS_ORIGIN || "*";
+  const middleware = cors({
+    origin,
+    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
+    credentials: true,
+  });
+  return middleware(c, next);
+});
+
+app.use("/api/*", rateLimit(120, 60));
+
+app.onError((err, c) => {
+  console.error(JSON.stringify({ event: "unhandled_error", message: err.message }));
+  return fail(c, "Internal server error", 500);
+});
+
+// Better Auth handler (/api/auth/*)
+app.on(["POST", "GET"], "/api/auth/*", (c) => {
+  const auth = createAuth(c.env);
+  return auth.handler(c.req.raw);
+});
+
+app.route("/", healthRoutes);
+app.route("/", miscRoutes);
+app.route("/api/v1/users", userRoutes);
+app.route("/api/v1/categories", categoryRoutes);
+app.route("/api/v1/products", productRoutes);
+app.route("/api/v1/orders", orderRoutes);
+app.route("/api/v1/promotions", promotionRoutes);
+app.route("/api/v1/shifts", shiftRoutes);
+app.route("/api/v1/customers", customerRoutes);
+app.route("/api/v1/reports", reportRoutes);
+app.route("/api/v1/settings", settingRoutes);
+
+export { OrderSyncDO };
+
+export default {
+  fetch: app.fetch,
+  scheduled: handleScheduled,
+};

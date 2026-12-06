@@ -100,7 +100,7 @@
 			"vars": {
 				"APP_NAME": "POS Kasir",
 				"CORS_ORIGIN": "https://app-kasir.agprastyo.com",
-				"ENABLE_DEMO_RESET": "true"
+				"ENABLE_DEMO_RESET": "false"
 			},
 			"d1_databases": [
 				{

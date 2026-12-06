@@ -1,14 +1,14 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "pos-kasir-web",
-  "compatibility_date": "2025-05-25",
-  "pages_build_output_dir": "./dist",
-  "env": {
-    "staging": {
-      "name": "pos-kasir-web-staging"
-    },
-    "production": {
-      "name": "pos-kasir-web"
-    }
-  }
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "pos-kasir-web",
+	"compatibility_date": "2025-05-25",
+	"pages_build_output_dir": "./dist",
+	"env": {
+		"preview": {
+			"name": "pos-kasir-web-staging"
+		},
+		"production": {
+			"name": "pos-kasir-web"
+		}
+	}
 }

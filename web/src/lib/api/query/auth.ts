@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, queryOptions } from '@tanstack/react-query'
-import { authApi, authAxiosInstance } from "../../api/client.ts";
+import { authAxiosInstance } from "../../api/client.ts";
 import {
     InternalUserLoginRequest,
     InternalUserUpdatePasswordRequest,
@@ -105,7 +105,7 @@ export const useLogoutMutation = () => {
 }
 
 
-// --- MUTATION: Update Avatar (/auth/me/avatar) ---
+// --- MUTATION: Update Avatar (Better Auth /update-user) ---
 export const useUpdateAvatarMutation = () => {
     const qc = useQueryClient()
 
@@ -116,8 +116,14 @@ export const useUpdateAvatarMutation = () => {
     >({
         mutationKey: ['auth', 'update-avatar'],
         mutationFn: async (file) => {
-            const res = await authApi.authMeAvatarPut(file)
-            return (res.data as any).data;
+            const dataUrl = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result));
+                reader.onerror = () => reject(reader.error);
+                reader.readAsDataURL(file);
+            });
+            const res = await authAxiosInstance.post('/update-user', { image: dataUrl });
+            return mapBetterAuthUser(res.data?.user ?? res.data);
         },
         onSuccess: (newData) => {
             qc.setQueryData(['auth', 'me'], newData);

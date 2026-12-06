@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 
-export type Role = "admin" | "cashier";
+export type Role = "admin" | "manager" | "cashier";
 
 export const USERS: Record<
 	Role,
@@ -11,6 +11,12 @@ export const USERS: Record<
 		password: "passwordrahasia",
 		name: "Admin",
 		role: "admin",
+	},
+	manager: {
+		email: "manager@example.com",
+		password: "managerrahasia",
+		name: "Manajer",
+		role: "manager",
 	},
 	cashier: {
 		email: "cashier@example.com",

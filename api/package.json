@@ -15,7 +15,8 @@
     "db:seed:local": "wrangler d1 execute pos_kasir_db --local --file=./scripts/seed.sql",
     "db:seed:remote": "wrangler d1 execute pos_kasir_db --remote --file=./scripts/seed.sql",
     "setup": "node scripts/setup.mjs",
-    "setup:local": "npm run db:migrate:local && npm run db:seed:local"
+    "setup:local": "npm run db:migrate:local && npm run db:seed:local",
+    "create-admin": "node scripts/create-admin.mjs"
   },
   "dependencies": {
     "better-auth": "^1.7.29",

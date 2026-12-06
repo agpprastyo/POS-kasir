@@ -58,10 +58,24 @@ jobs:
           filters: |
             api:
               - 'api/**'
+              - '!api/**/*.md'
+              - '!api/**/*.txt'
+              - '!api/**/LICENSE*'
+              - '!api/**/.gitignore'
+              - '!api/test/**'
             web:
               - 'web/**'
+              - '!web/**/*.md'
+              - '!web/**/*.txt'
+              - '!web/**/LICENSE*'
+              - '!web/**/.gitignore'
+              - '!web/tests/**'
             landing:
               - 'landing/**'
+              - '!landing/**/*.md'
+              - '!landing/**/*.txt'
+              - '!landing/**/LICENSE*'
+              - '!landing/**/.gitignore'
 
   deploy-api:
     name: Deploy API (Workers + D1)

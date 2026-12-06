@@ -19,3 +19,7 @@ web/.env.*
 .dev.vars*
 
 lighthouse-results/
+
+# Playwright
+test-results/
+playwright-report/

@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { createDb, schema } from "../db";
@@ -11,6 +11,101 @@ import { requireIdempotency } from "../middleware/idempotency";
 import type { AppEnv } from "../types";
 
 export const orderRoutes = new Hono<AppEnv>();
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function sha512Hex(input: string): Promise<string> {
+  const data = new TextEncoder().encode(input);
+  const hashBuffer = await crypto.subtle.digest("SHA-512", data);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
+ * Midtrans payment notification webhook (unauthenticated, verified via SHA-512 signature_key).
+ */
+orderRoutes.post("/midtrans-notification", async (c) => {
+  const serverKey = c.env.MIDTRANS_SERVER_KEY;
+  if (!serverKey) {
+    return fail(c, "Midtrans is not configured", 501);
+  }
+
+  const body = (await c.req.json().catch(() => null)) as {
+    order_id?: string;
+    status_code?: string;
+    gross_amount?: string;
+    signature_key?: string;
+    transaction_status?: string;
+    fraud_status?: string;
+  } | null;
+
+  if (
+    !body?.order_id ||
+    !body.status_code ||
+    !body.gross_amount ||
+    !body.signature_key ||
+    !body.transaction_status
+  ) {
+    return fail(c, "Invalid Midtrans notification payload", 400);
+  }
+
+  const expectedSig = await sha512Hex(
+    `${body.order_id}${body.status_code}${body.gross_amount}${serverKey}`
+  );
+  if (!constantTimeEqual(expectedSig, body.signature_key.toLowerCase())) {
+    return fail(c, "Invalid Midtrans signature", 403);
+  }
+
+  const db = createDb(c.env.DB);
+  const [order] = await db
+    .select()
+    .from(schema.orders)
+    .where(eq(schema.orders.orderNumber, body.order_id))
+    .limit(1);
+  if (!order) return fail(c, "Order not found", 404);
+
+  if (Math.round(Number(body.gross_amount)) !== order.netTotal) {
+    return fail(c, "Gross amount mismatch", 400);
+  }
+
+  const isSettled =
+    body.transaction_status === "settlement" ||
+    (body.transaction_status === "capture" && body.fraud_status === "accept");
+
+  if (isSettled && order.status !== "paid") {
+    const [updated] = await db
+      .update(schema.orders)
+      .set({ status: "paid", updatedAt: new Date().toISOString() })
+      .where(
+        and(
+          eq(schema.orders.id, order.id),
+          inArray(schema.orders.status, ["open", "in_progress", "ready"])
+        )
+      )
+      .returning();
+
+    if (updated) {
+      broadcastOrder(c.env, c.executionCtx, {
+        type: "order:paid",
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        status: "paid",
+        payload: updated,
+        timestamp: new Date().toISOString(),
+      });
+    }
+  }
+
+  return ok(c, { received: true }, "Notification processed");
+});
 
 orderRoutes.use("*", requireAuth);
 
@@ -44,12 +139,29 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
   if (!parsed.success) return fail(c, "Validation error", 400, parsed.error.flatten());
 
   const db = createDb(c.env.DB);
+  if (parsed.data.customerId) {
+    const [customer] = await db
+      .select({ id: schema.customers.id })
+      .from(schema.customers)
+      .where(eq(schema.customers.id, parsed.data.customerId))
+      .limit(1);
+    if (!customer) {
+      return fail(c, `Customer ${parsed.data.customerId} not found`, 404);
+    }
+  }
+
   const orderId = crypto.randomUUID();
-  const orderNumber = `ORD-${Date.now().toString(36).toUpperCase()}`;
+  const orderNumber = `ORD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const now = new Date().toISOString();
 
   let grossTotal = 0;
   const itemRows: Array<typeof schema.orderItems.$inferInsert> = [];
   const optionRows: Array<typeof schema.orderItemOptions.$inferInsert> = [];
+  const stockDeductions: Array<{
+    productId: string;
+    quantity: number;
+    previousStock: number;
+  }> = [];
 
   for (const item of parsed.data.items) {
     const [product] = await db
@@ -73,18 +185,24 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
         const [opt] = await db
           .select()
           .from(schema.productOptions)
-          .where(eq(schema.productOptions.id, optId))
+          .where(
+            and(
+              eq(schema.productOptions.id, optId),
+              eq(schema.productOptions.productId, product.id)
+            )
+          )
           .limit(1);
-        if (opt) {
-          optionsPrice += opt.additionalPrice;
-          optionRows.push({
-            id: crypto.randomUUID(),
-            orderItemId,
-            productOptionId: opt.id,
-            optionName: opt.name,
-            priceAtSale: opt.additionalPrice,
-          });
+        if (!opt || opt.deletedAt) {
+          return fail(c, `Product option ${optId} not found for product ${product.id}`, 400);
         }
+        optionsPrice += opt.additionalPrice;
+        optionRows.push({
+          id: crypto.randomUUID(),
+          orderItemId,
+          productOptionId: opt.id,
+          optionName: opt.name,
+          priceAtSale: opt.additionalPrice,
+        });
       }
     }
 
@@ -105,21 +223,10 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
       netSubtotal: subtotal,
     });
 
-    // Deduct stock & record history
-    const newStock = product.stock - item.quantity;
-    await db
-      .update(schema.products)
-      .set({ stock: newStock, updatedAt: new Date().toISOString() })
-      .where(eq(schema.products.id, product.id));
-
-    await db.insert(schema.stockHistory).values({
-      id: crypto.randomUUID(),
+    stockDeductions.push({
       productId: product.id,
-      userId: user.id,
-      changeAmount: -item.quantity,
+      quantity: item.quantity,
       previousStock: product.stock,
-      newStock,
-      reason: `Order ${orderNumber}`,
     });
   }
 
@@ -129,9 +236,25 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
     .where(eq(schema.shifts.status, "open"))
     .limit(1);
 
-  const [order] = await db
-    .insert(schema.orders)
-    .values({
+  const batchOps = [
+    ...stockDeductions.map((d) =>
+      db
+        .update(schema.products)
+        .set({ stock: sql`${schema.products.stock} - ${d.quantity}`, updatedAt: now })
+        .where(and(eq(schema.products.id, d.productId), gte(schema.products.stock, d.quantity)))
+    ),
+    ...stockDeductions.map((d) =>
+      db.insert(schema.stockHistory).values({
+        id: crypto.randomUUID(),
+        productId: d.productId,
+        userId: user.id,
+        changeAmount: -d.quantity,
+        previousStock: d.previousStock,
+        newStock: d.previousStock - d.quantity,
+        reason: `Order ${orderNumber}`,
+      })
+    ),
+    db.insert(schema.orders).values({
       id: orderId,
       orderNumber,
       userId: user.id,
@@ -142,13 +265,15 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
       grossTotal,
       discountAmount: 0,
       netTotal: grossTotal,
-    })
-    .returning();
+    }),
+    db.insert(schema.orderItems).values(itemRows),
+    ...(optionRows.length > 0 ? [db.insert(schema.orderItemOptions).values(optionRows)] : []),
+  ];
 
-  await db.insert(schema.orderItems).values(itemRows);
-  if (optionRows.length > 0) {
-    await db.insert(schema.orderItemOptions).values(optionRows);
-  }
+  // D1 batch executes all statements atomically in a single transaction
+  await db.batch(batchOps as [typeof batchOps[0], ...typeof batchOps]);
+
+  const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, orderId)).limit(1);
 
   broadcastOrder(c.env, c.executionCtx, {
     type: "order:created",
@@ -178,18 +303,25 @@ orderRoutes.get("/:id", async (c) => {
   return ok(c, { ...order, items });
 });
 
+const payManualSchema = z.object({
+  paymentMethodId: z.number().int().positive().optional(),
+  cashReceived: z.number().int().nonnegative().optional(),
+});
+
 orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
   const id = c.req.param("id");
-  const body: { paymentMethodId?: number; cashReceived?: number } = await c.req
-    .json()
-    .catch(() => ({}));
+  const rawBody = await c.req.json().catch(() => ({}));
+  const parsed = payManualSchema.safeParse(rawBody);
+  if (!parsed.success) return fail(c, "Validation error", 400, parsed.error.flatten());
 
   const db = createDb(c.env.DB);
   const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, id)).limit(1);
   if (!order) return fail(c, "Order not found", 404);
-  if (order.status === "paid") return fail(c, "Order already paid", 400);
+  if (order.status === "paid" || order.status === "cancelled" || order.status === "refunded") {
+    return fail(c, `Order cannot be paid in status '${order.status}'`, 400);
+  }
 
-  const cashReceived = body.cashReceived ?? order.netTotal;
+  const cashReceived = parsed.data.cashReceived ?? order.netTotal;
   if (cashReceived < order.netTotal) {
     return fail(c, "Cash received is less than net total", 400);
   }
@@ -199,13 +331,20 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
     .update(schema.orders)
     .set({
       status: "paid",
-      paymentMethodId: body.paymentMethodId ?? 1,
+      paymentMethodId: parsed.data.paymentMethodId ?? 1,
       cashReceived,
       changeDue,
       updatedAt: new Date().toISOString(),
     })
-    .where(eq(schema.orders.id, id))
+    .where(
+      and(
+        eq(schema.orders.id, id),
+        inArray(schema.orders.status, ["open", "in_progress", "ready"])
+      )
+    )
     .returning();
+
+  if (!updated) return fail(c, "Order payment conflict", 409);
 
   broadcastOrder(c.env, c.executionCtx, {
     type: "order:paid",
@@ -248,6 +387,7 @@ orderRoutes.post("/:id/pay/midtrans", async (c) => {
   const authHeader = `Basic ${btoa(`${serverKey}:`)}`;
   const res = await fetch(snapUrl, {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     headers: {
       "Content-Type": "application/json",
       Authorization: authHeader,
@@ -268,26 +408,54 @@ orderRoutes.post("/:id/pay/midtrans", async (c) => {
   return ok(c, snapData, "Midtrans Snap token created");
 });
 
+const ORDER_TRANSITIONS: Record<string, string[]> = {
+  open: ["in_progress", "ready", "cancelled"],
+  in_progress: ["ready", "cancelled"],
+  ready: ["cancelled"],
+  paid: ["refunded"],
+  cancelled: [],
+  refunded: [],
+};
+
+const updateStatusSchema = z.object({
+  status: z.enum(["open", "in_progress", "ready", "paid", "cancelled", "refunded"]),
+});
+
 orderRoutes.post("/:id/update-status", async (c) => {
   const id = c.req.param("id");
-  const body: { status?: "open" | "in_progress" | "ready" | "paid" | "cancelled" | "refunded" } = await c.req
-    .json()
-    .catch(() => ({}));
-  if (!body.status) return fail(c, "status is required", 400);
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = updateStatusSchema.safeParse(rawBody);
+  if (!parsed.success) return fail(c, "Validation error", 400, parsed.error.flatten());
+
+  const targetStatus = parsed.data.status;
+  if (targetStatus === "refunded") {
+    const user = c.get("user");
+    if (user.role !== "manager" && user.role !== "admin") {
+      return fail(c, "Forbidden: requires manager role to refund", 403);
+    }
+  }
 
   const db = createDb(c.env.DB);
+  const [existing] = await db.select().from(schema.orders).where(eq(schema.orders.id, id)).limit(1);
+  if (!existing) return fail(c, "Order not found", 404);
+
+  const allowed = ORDER_TRANSITIONS[existing.status] ?? [];
+  if (!allowed.includes(targetStatus)) {
+    return fail(c, `Invalid status transition from '${existing.status}' to '${targetStatus}'`, 400);
+  }
+
   const [updated] = await db
     .update(schema.orders)
-    .set({ status: body.status, updatedAt: new Date().toISOString() })
-    .where(eq(schema.orders.id, id))
+    .set({ status: targetStatus, updatedAt: new Date().toISOString() })
+    .where(and(eq(schema.orders.id, id), eq(schema.orders.status, existing.status)))
     .returning();
-  if (!updated) return fail(c, "Order not found", 404);
+  if (!updated) return fail(c, "Order status conflict", 409);
 
   broadcastOrder(c.env, c.executionCtx, {
     type: "order:status_changed",
     orderId: id,
     orderNumber: updated.orderNumber,
-    status: body.status,
+    status: targetStatus,
     timestamp: new Date().toISOString(),
   });
 
@@ -301,24 +469,50 @@ orderRoutes.post("/:id/cancel", async (c) => {
     .catch(() => ({}));
 
   const db = createDb(c.env.DB);
+  const [existing] = await db.select().from(schema.orders).where(eq(schema.orders.id, id)).limit(1);
+  if (!existing) return fail(c, "Order not found", 404);
+
+  if (existing.status === "cancelled" || existing.status === "refunded") {
+    return fail(c, `Order is already '${existing.status}'`, 400);
+  }
+  if (existing.status === "paid") {
+    const user = c.get("user");
+    if (user.role !== "manager" && user.role !== "admin") {
+      return fail(c, "Forbidden: requires manager role to cancel a paid order", 403);
+    }
+  }
+
+  const items = await db
+    .select()
+    .from(schema.orderItems)
+    .where(eq(schema.orderItems.orderId, id));
+  const now = new Date().toISOString();
+
   const [updated] = await db
     .update(schema.orders)
     .set({
       status: "cancelled",
       cancellationReasonId: body.cancellationReasonId,
       cancellationNotes: body.cancellationNotes,
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     })
-    .where(eq(schema.orders.id, id))
+    .where(and(eq(schema.orders.id, id), eq(schema.orders.status, existing.status)))
     .returning();
-  if (!updated) return fail(c, "Order not found", 404);
+  if (!updated) return fail(c, "Order status conflict", 409);
+
+  for (const item of items) {
+    await db
+      .update(schema.products)
+      .set({ stock: sql`${schema.products.stock} + ${item.quantity}`, updatedAt: now })
+      .where(eq(schema.products.id, item.productId));
+  }
 
   broadcastOrder(c.env, c.executionCtx, {
     type: "order:cancelled",
     orderId: id,
     orderNumber: updated.orderNumber,
     status: "cancelled",
-    timestamp: new Date().toISOString(),
+    timestamp: now,
   });
 
   return ok(c, updated, "Order cancelled");

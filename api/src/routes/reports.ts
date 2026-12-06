@@ -2,12 +2,12 @@ import { and, count, eq, isNull, lte, sum } from "drizzle-orm";
 import { Hono } from "hono";
 import { createDb, schema } from "../db";
 import { ok } from "../lib/response";
-import { requireAuth } from "../middleware/auth";
+import { requireAuth, requireRole } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 export const reportRoutes = new Hono<AppEnv>();
 
-reportRoutes.use("*", requireAuth);
+reportRoutes.use("*", requireAuth, requireRole("manager"));
 
 reportRoutes.get("/dashboard-summary", async (c) => {
   const db = createDb(c.env.DB);
@@ -32,7 +32,8 @@ reportRoutes.get("/dashboard-summary", async (c) => {
 });
 
 reportRoutes.get("/low-stock", async (c) => {
-  const threshold = Number(c.req.query("threshold") ?? 10);
+  const rawThreshold = Number(c.req.query("threshold") ?? 10);
+  const threshold = Number.isFinite(rawThreshold) && rawThreshold >= 0 ? Math.floor(rawThreshold) : 10;
   const db = createDb(c.env.DB);
   const rows = await db
     .select()

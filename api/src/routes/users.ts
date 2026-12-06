@@ -9,7 +9,7 @@ export const userRoutes = new Hono<AppEnv>();
 
 userRoutes.use("*", requireAuth);
 
-userRoutes.get("/", async (c) => {
+userRoutes.get("/", requireRole("manager"), async (c) => {
   const db = createDb(c.env.DB);
   const rows = await db
     .select({
@@ -47,6 +47,10 @@ userRoutes.get("/:id", requireRole("manager"), async (c) => {
 
 userRoutes.post("/:id/toggle-status", requireRole("admin"), async (c) => {
   const id = c.req.param("id");
+  const currentUser = c.get("user");
+  if (currentUser?.id === id) {
+    return fail(c, "Cannot toggle your own status", 400);
+  }
   const db = createDb(c.env.DB);
   const [found] = await db.select().from(schema.user).where(eq(schema.user.id, id)).limit(1);
   if (!found) return fail(c, "User not found", 404);
@@ -57,11 +61,24 @@ userRoutes.post("/:id/toggle-status", requireRole("admin"), async (c) => {
     .set({ isActive: nextStatus, updatedAt: new Date() })
     .where(eq(schema.user.id, id));
 
+  if (!nextStatus) {
+    await db.delete(schema.session).where(eq(schema.session.userId, id));
+  }
+
   return ok(c, { id, isActive: nextStatus }, "User status toggled");
 });
 
 userRoutes.delete("/:id", requireRole("admin"), async (c) => {
+  const id = c.req.param("id");
+  const currentUser = c.get("user");
+  if (currentUser?.id === id) {
+    return fail(c, "Cannot delete your own account", 400);
+  }
   const db = createDb(c.env.DB);
-  await db.delete(schema.user).where(eq(schema.user.id, c.req.param("id")));
-  return ok(c, null, "User deleted");
+  await db
+    .update(schema.user)
+    .set({ isActive: false, updatedAt: new Date() })
+    .where(eq(schema.user.id, id));
+  await db.delete(schema.session).where(eq(schema.session.userId, id));
+  return ok(c, null, "User deactivated");
 });

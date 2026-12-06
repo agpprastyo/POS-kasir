@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { createDb, schema } from "../db";
 import { getCachedJson, setCachedJson } from "../lib/cache";
 import { fail, ok } from "../lib/response";
-import { uploadAsset } from "../lib/storage";
+import { uploadAsset, validateImageUpload } from "../lib/storage";
 import { requireAuth, requireRole } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
@@ -49,9 +49,11 @@ settingRoutes.post("/branding/logo", requireRole("admin"), async (c) => {
   const formData = await c.req.formData().catch(() => null);
   const file = formData?.get("logo");
   if (!(file instanceof File)) return fail(c, "logo file is required", 400);
+  const validationError = validateImageUpload(file);
+  if (validationError) return fail(c, validationError, 400);
 
-  const key = `branding/logo-${Date.now()}`;
-  const logoUrl = await uploadAsset(c.env.R2, key, await file.arrayBuffer(), file.type || "image/png");
+  const key = `branding/logo-${crypto.randomUUID()}`;
+  const logoUrl = await uploadAsset(c.env.R2, key, await file.arrayBuffer(), file.type);
   return ok(c, { logoUrl }, "Logo uploaded");
 });
 

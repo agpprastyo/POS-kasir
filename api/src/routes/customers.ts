@@ -23,7 +23,7 @@ const customerSchema = z.object({
   address: z.string().optional(),
 });
 
-customerRoutes.post("/", async (c) => {
+customerRoutes.post("/", requireRole("manager"), async (c) => {
   const body = await c.req.json().catch(() => null);
   const parsed = customerSchema.safeParse(body);
   if (!parsed.success) return fail(c, "Validation error", 400, parsed.error.flatten());

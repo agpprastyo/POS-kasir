@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createDb, schema } from "../db";
 import { created, fail, ok } from "../lib/response";
-import { uploadAsset } from "../lib/storage";
+import { uploadAsset, validateImageUpload } from "../lib/storage";
 import { requireAuth, requireRole } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
@@ -122,9 +122,11 @@ productRoutes.post("/:id/image", requireRole("manager"), async (c) => {
   const formData = await c.req.formData().catch(() => null);
   const file = formData?.get("image");
   if (!(file instanceof File)) return fail(c, "image file is required", 400);
+  const validationError = validateImageUpload(file);
+  if (validationError) return fail(c, validationError, 400);
 
-  const key = `products/${id}-${Date.now()}`;
-  const imageUrl = await uploadAsset(c.env.R2, key, await file.arrayBuffer(), file.type || "image/png");
+  const key = `products/${id}-${crypto.randomUUID()}`;
+  const imageUrl = await uploadAsset(c.env.R2, key, await file.arrayBuffer(), file.type);
 
   const db = createDb(c.env.DB);
   await db

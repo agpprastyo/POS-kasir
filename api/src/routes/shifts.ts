@@ -81,11 +81,27 @@ shiftRoutes.post("/cash-transaction", async (c) => {
     description?: string;
   } = await c.req.json().catch(() => ({}));
 
-  if (!body.shiftId || !body.amount || !body.type || !body.category) {
-    return fail(c, "shiftId, amount, type, and category are required", 400);
+  if (
+    !body.shiftId ||
+    typeof body.amount !== "number" ||
+    !Number.isInteger(body.amount) ||
+    body.amount <= 0 ||
+    (body.type !== "in" && body.type !== "out") ||
+    !body.category
+  ) {
+    return fail(c, "shiftId, positive integer amount, type (in/out), and category are required", 400);
   }
 
   const db = createDb(c.env.DB);
+  const [shift] = await db
+    .select()
+    .from(schema.shifts)
+    .where(and(eq(schema.shifts.id, body.shiftId), eq(schema.shifts.userId, user.id), eq(schema.shifts.status, "open")))
+    .limit(1);
+
+  if (!shift) {
+    return fail(c, "Open shift not found for current user", 404);
+  }
   const [tx] = await db
     .insert(schema.cashTransactions)
     .values({

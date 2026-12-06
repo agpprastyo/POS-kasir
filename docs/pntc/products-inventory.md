@@ -1,0 +1,20 @@
+# PNTC: Products, Categories & Stock/Inventory
+
+Covers product/category catalog, CRUD permissions, and atomic oversell prevention.
+
+## Products & Categories
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| PROD-P01 | Positive | List active products & categories | Open `/id/order` as `cashier` or `admin` | Active products and categories render with prices and stock |
+| PROD-P02 | Positive | Create/update product & category | `admin` or `manager` submits valid product/category payload | Returns `201`/`200`; item appears in catalog |
+| PROD-N01 | Negative | `cashier` creates/deletes product | `cashier` sends `POST`/`DELETE` to products endpoint | Rejected with `403 Forbidden` |
+| PROD-N02 | Negative | Invalid product payload | Negative price or missing required name/category | Rejected with `400 Bad Request` |
+
+## Stock / Inventory (Atomic Oversell Prevention)
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| STK-P01 | Positive | Stock decrements on completed order | Checkout 2 units of product with stock `10` | Order succeeds; product stock atomically becomes `8` |
+| STK-N01 | Negative | Out-of-stock product in POS UI | Click product with stock `0` (e.g. `Roti Bakar`) | Card is `cursor-not-allowed`; item is not added to cart |
+| STK-N02 | Negative | Concurrent checkout exceeds stock | Two concurrent `POST /orders` requests each requesting `2` units when stock is `2` | Exactly one request succeeds; the second fails with `409 Conflict` / insufficient stock (no negative stock) |

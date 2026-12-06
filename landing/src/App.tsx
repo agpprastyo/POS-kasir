@@ -1,704 +1,518 @@
-import {
-	ArrowUpRight,
-	Check,
-	Copy,
-	Minus,
-	Plus,
-	Printer,
-	X,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight, Copy, Printer } from "lucide-react";
+import type { KeyboardEvent } from "react";
+import { useRef, useState } from "react";
+import { Toaster, toast } from "sonner";
 
-const LIVE_DEMO_URL = "https://app-kasir.agprastyo.com";
+const DEMO_URL = "https://app-kasir.agprastyo.com";
 const REPO_URL = "https://github.com/agpprastyo/POS-kasir";
-const DEPLOY_URL = `https://deploy.workers.cloudflare.com/?url=${encodeURIComponent(`${REPO_URL}/tree/master/api`)}`;
+const DEPLOY_URL =
+	"https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fagpprastyo%2FPOS-kasir%2Ftree%2Fmaster%2Fapi";
 
-type MenuItem = {
-	id: string;
-	name: string;
-	short: string;
-	price: number;
-};
-
-const SAMPLE_MENU: MenuItem[] = [
-	{ id: "kopi", name: "Kopi Susu Aren", short: "KOPI", price: 18000 },
-	{ id: "croissant", name: "Butter Croissant", short: "ROTI", price: 22000 },
-	{ id: "teh", name: "Es Teh Leci", short: "TEH", price: 14000 },
+const PRODUCTS = [
+	{ sku: "KP-001", name: "Kopi Susu", price: 18000 },
+	{ sku: "KP-002", name: "Americano", price: 15000 },
+	{ sku: "RT-014", name: "Roti Bakar", price: 22000 },
+	{ sku: "RT-021", name: "Croissant", price: 20000 },
+	{ sku: "MN-007", name: "Nasi Goreng", price: 28000 },
+	{ sku: "MN-012", name: "Teh Tarik", price: 12000 },
 ];
 
-const PREVIEW_PRODUCTS = [
-	{ name: "Kopi Susu Aren", price: 18000, stock: 42 },
-	{ name: "Americano", price: 16000, stock: 57 },
-	{ name: "Butter Croissant", price: 22000, stock: 9 },
-	{ name: "Es Teh Leci", price: 14000, stock: 31 },
-	{ name: "Matcha Latte", price: 24000, stock: 18 },
-	{ name: "Pisang Goreng", price: 12000, stock: 0 },
-	{ name: "Roti Bakar", price: 20000, stock: 14 },
-	{ name: "Air Mineral", price: 6000, stock: 80 },
-];
-
-const PREVIEW_CART = [
-	{ name: "Kopi Susu Aren", qty: 2, price: 18000 },
-	{ name: "Butter Croissant", qty: 1, price: 22000 },
-	{ name: "Es Teh Leci", qty: 1, price: 14000 },
-];
-
-const FEATURES = [
+const SPECS = [
 	{
-		title: "Cetak Bluetooth",
-		description:
-			"Struk ESC/POS 58/80mm dikirim langsung dari Chrome atau Edge.",
+		title: "Web Bluetooth ESC/POS",
+		body: "Cetak langsung ke printer thermal 58mm/80mm dari Chrome atau Edge tanpa driver atau aplikasi bridge.",
 	},
 	{
-		title: "Order real-time",
-		description:
-			"Durable Objects menyiarkan event order ke semua kasir lewat WebSocket.",
+		title: "Sinkronisasi Multi-Kasir",
+		body: "Durable Objects menjaga konsistensi stok saat beberapa kasir bertransaksi bersamaan.",
 	},
 	{
-		title: "Katalog & foto",
-		description: "Harga modal, harga jual, dan foto produk tersimpan di R2.",
+		title: "Aset di R2, Data di D1",
+		body: "Foto produk disimpan tanpa biaya egress, transaksi dan katalog tercatat di SQLite edge.",
 	},
 	{
-		title: "Multi-role",
-		description: "Admin, Manager, dan Cashier punya hak akses terpisah.",
-	},
-	{
-		title: "Laporan penjualan",
-		description: "Omzet dan margin bisa dibuka dari browser mana saja.",
+		title: "Akses 3 Peran",
+		body: "Pemisahan sesi Admin, Manager, Cashier dengan laporan omzet serta margin harian.",
 	},
 ];
 
-const ARCHITECTURE_ROWS = [
-	{
-		component: "Hono",
-		service: "Cloudflare Workers",
-		role: "REST API, validasi request, dan middleware autentikasi di edge.",
-	},
-	{
-		component: "SQLite Edge",
-		service: "Cloudflare D1",
-		role: "Penyimpanan relasional untuk produk, transaksi, user, dan laporan.",
-	},
-	{
-		component: "Object Storage",
-		service: "Cloudflare R2",
-		role: "Penyimpanan foto produk dan aset struk dengan zero egress fee.",
-	},
-	{
-		component: "Edge Cache",
-		service: "Cloudflare KV",
-		role: "Rate limiting, idempotency key, dan cache pengaturan toko.",
-	},
-	{
-		component: "Real-Time State",
-		service: "Durable Objects",
-		role: "OrderSyncDO menyiarkan event order real-time lewat WebSocket Hibernation.",
-	},
-	{
-		component: "Scheduled Jobs",
-		service: "Cron Triggers",
-		role: "Auto-close shift yang terbuka lebih dari 12 jam, setiap hari pukul 03:00 UTC.",
-	},
-	{
-		component: "Hardware Bridge",
-		service: "Web Bluetooth API",
-		role: "Koneksi langsung browser ke printer thermal ESC/POS 58mm/80mm.",
-	},
+const ARCH = [
+	["Hono / Workers", "API & routing"],
+	["D1", "SQLite edge"],
+	["R2", "Foto produk"],
+	["KV", "Cache, rate limit, idempotency"],
+	["Durable Objects", "State real-time antar kasir"],
+	["Cron", "Auto-close shift"],
+	["Web Bluetooth", "Printer thermal"],
 ];
 
-const DEMO_ACCOUNTS = [
-	{
-		role: "Admin",
-		email: "admin@example.com",
-		password: "passwordrahasia",
-		permissions:
-			"Kelola user, pengaturan toko, produk, stok, transaksi, dan seluruh laporan.",
-	},
-	{
-		role: "Manager",
-		email: "manager@example.com",
-		password: "passwordrahasia",
-		permissions: "Kelola produk dan stok, serta lihat laporan penjualan.",
-	},
-	{
-		role: "Cashier",
-		email: "cashier@example.com",
-		password: "passwordrahasia",
-		permissions: "Proses transaksi di layar kasir dan cetak struk Bluetooth.",
-	},
-] as const;
+const ROLES = ["Admin", "Manager", "Cashier"] as const;
+const PASSWORD = "passwordrahasia";
 
-// Resource names mirror api/wrangler.jsonc (top-level env).
-const CLI_SETUP_SNIPPET = `git clone ${REPO_URL}.git
-cd POS-kasir/api && npm install --legacy-peer-deps
-npx wrangler login
-npx wrangler d1 create pos_kasir_db
-npx wrangler r2 bucket create pos-kasir-assets
-npx wrangler kv namespace create KV
-# salin database_id & id KV ke wrangler.jsonc
-npx wrangler secret put BETTER_AUTH_SECRET
-npx wrangler d1 migrations apply pos_kasir_db --remote
-npm run db:seed:remote
-node scripts/create-admin.mjs --email EMAIL --password PASSWORD --remote
-npx wrangler deploy`;
+const CLI = [
+	"git clone https://github.com/agpprastyo/POS-kasir.git",
+	"cd POS-kasir/api && npm install --legacy-peer-deps",
+	"npx wrangler d1 create pos_kasir_db",
+	"npx wrangler d1 migrations apply pos_kasir_db --remote",
+	"npx wrangler secret put BETTER_AUTH_SECRET",
+	"npm run db:seed:remote",
+	"npx wrangler deploy",
+];
 
-function formatRupiah(amount: number): string {
-	return new Intl.NumberFormat("id-ID", {
-		style: "currency",
-		currency: "IDR",
-		maximumFractionDigits: 0,
-	}).format(amount);
+const rupiah = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
+
+async function copyText(text: string, label: string) {
+	try {
+		await navigator.clipboard.writeText(text);
+		toast.success(`${label} disalin`);
+	} catch {
+		toast.error(`Gagal menyalin ${label.toLowerCase()}`);
+	}
 }
 
-function CopyButton({ value, label }: { value: string; label: string }) {
-	const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
-	const timer = useRef<number | undefined>(undefined);
+const btn =
+	"inline-flex min-h-8 items-center justify-center gap-1.5 rounded-none px-3 text-sm font-medium transition-colors duration-150";
+const darkCopy = `${btn} border border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800`;
 
-	useEffect(() => () => window.clearTimeout(timer.current), []);
-
-	const handleCopy = async () => {
-		try {
-			await navigator.clipboard.writeText(value);
-			setStatus("copied");
-		} catch {
-			setStatus("failed");
-		}
-		window.clearTimeout(timer.current);
-		timer.current = window.setTimeout(() => setStatus("idle"), 1800);
-	};
-
+function TopBar() {
 	return (
-		<button
-			type="button"
-			onClick={handleCopy}
-			aria-label={`Salin ${label}`}
-			className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-sm border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-700"
-		>
-			{status === "copied" ? (
-				<Check className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" />
-			) : (
-				<Copy className="h-3.5 w-3.5" aria-hidden="true" />
-			)}
-			<span aria-live="polite">
-				{status === "copied"
-					? "Tersalin"
-					: status === "failed"
-						? "Gagal menyalin"
-						: "Salin"}
+		<header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-3 border-b border-zinc-300 bg-[#F2F1EC] px-4 sm:px-6">
+			<span className="font-mono text-xs font-semibold uppercase tracking-widest text-zinc-950">
+				POS KASIR
 			</span>
-		</button>
-	);
-}
-
-function ReceiptUnit() {
-	const [cart, setCart] = useState<Record<string, number>>({
-		kopi: 2,
-		croissant: 1,
-	});
-	const [printedAt, setPrintedAt] = useState<string | null>(null);
-
-	const updateQty = (id: string, delta: number) => {
-		setPrintedAt(null);
-		setCart((prev) => ({
-			...prev,
-			[id]: Math.max(0, (prev[id] ?? 0) + delta),
-		}));
-	};
-
-	const lines = SAMPLE_MENU.filter((item) => (cart[item.id] ?? 0) > 0);
-	const total = lines.reduce(
-		(sum, item) => sum + item.price * (cart[item.id] ?? 0),
-		0,
-	);
-
-	const handlePrint = () => {
-		setPrintedAt(
-			new Date().toLocaleTimeString("id-ID", {
-				hour: "2-digit",
-				minute: "2-digit",
-				second: "2-digit",
-			}),
-		);
-	};
-
-	return (
-		<div className="mx-auto w-full max-w-[320px] border border-zinc-950 bg-zinc-900 p-3">
-			<div className="grid grid-cols-3 gap-2">
-				{SAMPLE_MENU.map((item) => (
-					<button
-						key={item.id}
-						type="button"
-						onClick={() => updateQty(item.id, 1)}
-						aria-label={`Tambah ${item.name}`}
-						className="cursor-pointer rounded-sm border-b-4 border-zinc-400 bg-zinc-100 px-2 py-2.5 text-left transition-[transform,border-width] duration-75 hover:bg-white active:translate-y-0.5 active:border-b-2"
-					>
-						<span className="block font-mono text-xs font-semibold text-zinc-950">
-							{item.short}
-						</span>
-						<span className="block font-mono text-[10px] text-zinc-700">
-							{item.price / 1000}K
-						</span>
-					</button>
-				))}
-			</div>
-
-			<div className="receipt-zigzag mx-auto mt-3 w-[232px] bg-white px-3 pt-3 pb-6 font-mono text-[11px] leading-tight text-zinc-950">
-				<p className="text-center font-semibold">KOPI & ROTI NUSANTARA</p>
-				<p className="text-center text-zinc-700">
-					{printedAt ? `#TRX-0428 ${printedAt}` : "#TRX-0428"}
-				</p>
-				<hr className="my-1.5 border-0 border-t border-dashed border-zinc-700" />
-				{lines.length === 0 ? (
-					<p className="py-2 text-center text-zinc-700">Tekan tombol produk</p>
-				) : (
-					<ul className="space-y-1">
-						{lines.map((item) => {
-							const qty = cart[item.id] ?? 0;
-							return (
-								<li key={item.id}>
-									<div className="flex items-center justify-between gap-1">
-										<span className="truncate">{item.name}</span>
-										<span className="flex shrink-0">
-											<button
-												type="button"
-												onClick={() => updateQty(item.id, -1)}
-												aria-label={`Kurangi 1 ${item.name} di struk`}
-												className="inline-flex h-6 w-6 cursor-pointer items-center justify-center hover:bg-zinc-200"
-											>
-												<Minus className="h-3 w-3" aria-hidden="true" />
-											</button>
-											<button
-												type="button"
-												onClick={() => updateQty(item.id, 1)}
-												aria-label={`Tambah 1 ${item.name} di struk`}
-												className="inline-flex h-6 w-6 cursor-pointer items-center justify-center hover:bg-zinc-200"
-											>
-												<Plus className="h-3 w-3" aria-hidden="true" />
-											</button>
-											<button
-												type="button"
-												onClick={() => updateQty(item.id, -qty)}
-												aria-label={`Hapus ${item.name} dari struk`}
-												className="inline-flex h-6 w-6 cursor-pointer items-center justify-center hover:bg-zinc-200"
-											>
-												<X className="h-3 w-3" aria-hidden="true" />
-											</button>
-										</span>
-									</div>
-									<div className="flex justify-between text-zinc-700">
-										<span>
-											{qty} x {item.price.toLocaleString("id-ID")}
-										</span>
-										<span className="text-zinc-950">
-											{(item.price * qty).toLocaleString("id-ID")}
-										</span>
-									</div>
-								</li>
-							);
-						})}
-					</ul>
-				)}
-				<hr className="my-1.5 border-0 border-t border-dashed border-zinc-700" />
-				<div
-					aria-live="polite"
-					className="flex justify-between text-xs font-semibold"
+			<span className="hidden font-mono text-xs uppercase tracking-widest text-zinc-700 md:block">
+				CF WORKERS · D1 · WEB BLUETOOTH
+			</span>
+			<nav className="flex items-center gap-3 sm:gap-5">
+				<a
+					href={REPO_URL}
+					className="inline-flex min-h-6 items-center text-sm font-medium text-zinc-950 underline-offset-4 hover:underline"
 				>
-					<span>TOTAL</span>
-					<span>{formatRupiah(total)}</span>
-				</div>
-				<p className="mt-2 text-center text-zinc-700">TERIMA KASIH</p>
-			</div>
-
-			<button
-				type="button"
-				onClick={handlePrint}
-				disabled={lines.length === 0}
-				className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-orange-700 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-orange-800 disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-300"
-			>
-				<Printer className="h-3.5 w-3.5" aria-hidden="true" />
-				Cetak struk
-			</button>
-			<p
-				aria-live="polite"
-				className="mt-2 h-4 text-center font-mono text-[11px] text-zinc-300"
-			>
-				{printedAt ? `Terkirim ke printer 58mm · ${printedAt}` : ""}
-			</p>
-		</div>
+					GitHub
+				</a>
+				<a
+					href={DEMO_URL}
+					className={`${btn} bg-zinc-950 text-white hover:bg-zinc-800`}
+				>
+					Buka Live Demo ↗
+				</a>
+			</nav>
+		</header>
 	);
 }
 
-function AppPreview() {
-	const total = PREVIEW_CART.reduce((sum, i) => sum + i.qty * i.price, 0);
-
+function Receipt({
+	lines,
+	total,
+	onPrint,
+}: {
+	lines: { sku: string; name: string; price: number; qty: number }[];
+	total: number;
+	onPrint: () => void;
+}) {
+	const [stamp] = useState(() =>
+		new Date().toLocaleString("id-ID", {
+			dateStyle: "short",
+			timeStyle: "short",
+		}),
+	);
 	return (
-		<figure className="border border-zinc-950 bg-white">
-			<div className="flex items-center gap-3 border-b border-zinc-300/70 bg-zinc-100 px-3 py-2">
-				<span aria-hidden="true" className="flex gap-1">
-					<span className="h-2 w-2 bg-zinc-400" />
-					<span className="h-2 w-2 bg-zinc-400" />
-					<span className="h-2 w-2 bg-zinc-400" />
-				</span>
-				<span className="flex-1 border border-zinc-300/70 bg-white px-2 py-0.5 font-mono text-[11px] text-zinc-700">
-					app-kasir.agprastyo.com/pos
-				</span>
-			</div>
-			<div aria-hidden="true" className="grid md:grid-cols-[1fr_260px]">
-				<div className="p-3 sm:p-4">
-					<div className="border border-zinc-300/70 px-2.5 py-1.5 text-xs text-zinc-700">
-						Cari produk atau scan SKU…
-					</div>
-					<div className="mt-3 flex gap-4 border-b border-zinc-300/70 text-xs">
-						<span className="border-b-2 border-orange-600 pb-1.5 font-semibold text-zinc-950">
-							Semua
-						</span>
-						<span className="pb-1.5 text-zinc-700">Minuman</span>
-						<span className="pb-1.5 text-zinc-700">Makanan</span>
-					</div>
-					<div className="mt-3 grid grid-cols-2 border-t border-l border-zinc-300/70 sm:grid-cols-4">
-						{PREVIEW_PRODUCTS.map((p) => (
-							<div
-								key={p.name}
-								className={`border-r border-b border-zinc-300/70 p-2.5 ${p.stock === 0 ? "bg-zinc-100" : ""}`}
-							>
-								<div className="aspect-[3/1] bg-zinc-200" />
-								<p className="mt-2 truncate text-xs font-medium text-zinc-950">
-									{p.name}
-								</p>
-								<div className="mt-0.5 flex justify-between font-mono text-[11px] text-zinc-700">
-									<span>{formatRupiah(p.price)}</span>
-									<span>{p.stock === 0 ? "habis" : `stok ${p.stock}`}</span>
-								</div>
-							</div>
-						))}
-					</div>
-				</div>
-				<div className="flex flex-col border-t border-zinc-300/70 p-3 sm:p-4 md:border-t-0 md:border-l">
-					<p className="text-xs font-semibold text-zinc-950">
-						Keranjang · Meja 4
+		<div className="flex flex-col items-center gap-6">
+			<div className="receipt-zigzag w-full max-w-[272px] bg-white px-4 pb-6 pt-5 font-mono text-[11px] leading-snug text-zinc-950">
+				<p className="text-center font-semibold uppercase tracking-wider">
+					Kedai Contoh
+				</p>
+				<p className="text-center text-zinc-700">Jl. Edge No. 1</p>
+				<p className="mt-2 flex justify-between text-zinc-700">
+					<span>{stamp}</span>
+					<span>Kasir: Cashier</span>
+				</p>
+				<hr className="my-2 border-t border-dashed border-zinc-950" />
+				{lines.length === 0 ? (
+					<p className="py-3 text-center text-zinc-700">
+						Belum ada item. Pilih produk.
 					</p>
-					<ul className="mt-2 divide-y divide-zinc-300/70 text-xs">
-						{PREVIEW_CART.map((i) => (
-							<li key={i.name} className="flex justify-between py-2">
-								<span className="text-zinc-950">
-									{i.qty}× {i.name}
-								</span>
-								<span className="font-mono text-zinc-700">
-									{(i.qty * i.price).toLocaleString("id-ID")}
-								</span>
+				) : (
+					<ul>
+						{lines.map((l) => (
+							<li key={l.sku} className="mb-1">
+								<div className="uppercase">{l.name}</div>
+								<div className="flex justify-between text-zinc-700">
+									<span>
+										{l.qty} x {l.price.toLocaleString("id-ID")}
+									</span>
+									<span className="text-zinc-950">
+										{(l.qty * l.price).toLocaleString("id-ID")}
+									</span>
+								</div>
 							</li>
 						))}
 					</ul>
-					<div className="mt-auto border-t border-zinc-950 pt-2">
-						<div className="flex justify-between text-sm font-semibold text-zinc-950">
-							<span>Total</span>
-							<span className="font-mono">{formatRupiah(total)}</span>
-						</div>
-						<div className="mt-3 bg-orange-700 py-2 text-center text-xs font-semibold text-white">
-							Bayar
-						</div>
-					</div>
-				</div>
+				)}
+				<hr className="my-2 border-t border-dashed border-zinc-950" />
+				<p
+					aria-live="polite"
+					className="flex justify-between text-xs font-semibold uppercase"
+				>
+					<span>Total</span>
+					<span>{rupiah(total)}</span>
+				</p>
+				<p className="mt-3 text-center text-zinc-700">
+					Terima kasih. Simpan struk ini.
+				</p>
 			</div>
-			<figcaption className="sr-only">
-				Pratinjau layar kasir: grid produk, keranjang, total, dan tombol bayar.
-			</figcaption>
-		</figure>
-	);
-}
-
-export function App() {
-	const [activeRole, setActiveRole] =
-		useState<(typeof DEMO_ACCOUNTS)[number]["role"]>("Admin");
-
-	const handleTabKeys = (e: React.KeyboardEvent<HTMLDivElement>) => {
-		const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
-		if (!keys.includes(e.key)) return;
-		e.preventDefault();
-		const last = DEMO_ACCOUNTS.length - 1;
-		const current = DEMO_ACCOUNTS.findIndex((a) => a.role === activeRole);
-		const next =
-			e.key === "Home"
-				? 0
-				: e.key === "End"
-					? last
-					: e.key === "ArrowRight"
-						? (current + 1) % DEMO_ACCOUNTS.length
-						: (current - 1 + DEMO_ACCOUNTS.length) % DEMO_ACCOUNTS.length;
-		setActiveRole(DEMO_ACCOUNTS[next].role);
-		e.currentTarget
-			.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-			[next]?.focus();
-	};
-
-	const selectedAccount =
-		DEMO_ACCOUNTS.find((account) => account.role === activeRole) ??
-		DEMO_ACCOUNTS[0];
-
-	return (
-		<div className="min-h-screen bg-[#F4F3EF] text-zinc-950 antialiased selection:bg-orange-600/20 selection:text-zinc-950">
-			<header className="sticky top-0 z-30 border-b border-zinc-300/70 bg-[#F4F3EF]">
-				<div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-					<a
-						href="#top"
-						className="flex items-center gap-2 text-sm font-semibold tracking-tight"
-					>
-						<span aria-hidden="true" className="h-2.5 w-2.5 bg-orange-600" />
-						POS Kasir
-					</a>
-					<nav
-						aria-label="Navigasi utama"
-						className="hidden items-center gap-6 text-sm text-zinc-700 md:flex"
-					>
-						<a href="#fitur" className="hover:text-zinc-950">
-							Fitur
-						</a>
-						<a href="#arsitektur" className="hover:text-zinc-950">
-							Arsitektur
-						</a>
-						<a href="#demo" className="hover:text-zinc-950">
-							Demo
-						</a>
-					</nav>
-					<a
-						href={REPO_URL}
-						target="_blank"
-						rel="noreferrer"
-						className="border border-zinc-950 px-3 py-1.5 text-xs font-medium hover:bg-zinc-950 hover:text-white"
-					>
-						GitHub
-					</a>
-				</div>
-			</header>
-
-			<main id="top">
-				<section className="pt-14 pb-20 sm:pt-20 sm:pb-28">
-					<div className="mx-auto grid max-w-6xl gap-14 px-4 sm:px-6 lg:grid-cols-12 lg:items-center">
-						<div className="lg:col-span-7">
-							<h1 className="text-4xl font-semibold leading-[1.03] tracking-[-0.03em] sm:text-6xl">
-								Kasir di browser. Struk langsung ke printer.
-							</h1>
-							<p className="mt-6 max-w-lg text-lg text-zinc-700">
-								POS open-source untuk UMKM di Cloudflare Workers, cetak struk
-								thermal lewat Web Bluetooth.
-							</p>
-							<div className="mt-8 flex flex-wrap gap-3">
-								<a
-									href={LIVE_DEMO_URL}
-									target="_blank"
-									rel="noreferrer"
-									className="inline-flex items-center gap-1.5 rounded-sm bg-orange-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-800"
-								>
-									Coba Live Demo
-									<ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-								</a>
-								<a
-									href={DEPLOY_URL}
-									target="_blank"
-									rel="noreferrer"
-									className="inline-flex items-center rounded-sm border border-zinc-950 px-4 py-2.5 text-sm font-semibold hover:bg-zinc-950 hover:text-white"
-								>
-									Deploy to Cloudflare
-								</a>
-							</div>
-						</div>
-						<div className="lg:col-span-5">
-							<ReceiptUnit />
-						</div>
-					</div>
-				</section>
-
-				<section
-					id="fitur"
-					className="scroll-mt-16 border-t border-zinc-300/70 pt-12 pb-16 sm:pt-16"
-				>
-					<div className="mx-auto max-w-6xl px-4 sm:px-6">
-						<h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-							Layar kasir yang dipakai sehari-hari
-						</h2>
-						<div className="mt-8">
-							<AppPreview />
-						</div>
-						<ul className="mt-10 flex flex-col divide-y divide-zinc-300/70 border-y border-zinc-300/70 lg:flex-row lg:divide-x lg:divide-y-0">
-							{FEATURES.map((f) => (
-								<li key={f.title} className="flex-1 py-4 lg:px-4 lg:first:pl-0">
-									<h3 className="text-sm font-semibold">{f.title}</h3>
-									<p className="mt-1 text-sm text-zinc-700">{f.description}</p>
-								</li>
-							))}
-						</ul>
-					</div>
-				</section>
-
-				<section
-					id="arsitektur"
-					className="scroll-mt-16 bg-zinc-950 py-24 text-zinc-100 sm:py-32"
-				>
-					<div className="mx-auto max-w-6xl px-4 sm:px-6">
-						<h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-							Spesifikasi arsitektur
-						</h2>
-						<div className="mt-10 overflow-x-auto border-y border-zinc-800">
-							<table className="w-full min-w-[640px] border-collapse text-left text-sm">
-								<thead>
-									<tr className="border-b border-zinc-800 font-mono text-xs uppercase tracking-wider text-zinc-400">
-										<th className="py-3 pr-6 font-medium">Komponen</th>
-										<th className="py-3 pr-6 font-medium">Layanan</th>
-										<th className="py-3 font-medium">Peran</th>
-									</tr>
-								</thead>
-								<tbody className="divide-y divide-zinc-800">
-									{ARCHITECTURE_ROWS.map((row) => (
-										<tr key={row.component}>
-											<td className="whitespace-nowrap py-3 pr-6 font-medium">
-												{row.component}
-											</td>
-											<td className="whitespace-nowrap py-3 pr-6 font-mono text-xs text-orange-500">
-												{row.service}
-											</td>
-											<td className="py-3 text-zinc-300">{row.role}</td>
-										</tr>
-									))}
-								</tbody>
-							</table>
-						</div>
-					</div>
-				</section>
-
-				<section
-					id="demo"
-					className="scroll-mt-16 border-t border-zinc-800 bg-zinc-950 py-16 text-zinc-100 sm:py-20"
-				>
-					<div className="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-2">
-						<div className="min-w-0">
-							<h2 className="text-2xl font-semibold tracking-tight">
-								Live demo
-							</h2>
-							<div
-								role="tablist"
-								aria-label="Pilih peran akun demo"
-								onKeyDown={handleTabKeys}
-								className="mt-6 inline-flex border border-zinc-700"
-							>
-								{DEMO_ACCOUNTS.map((account) => {
-									const isActive = account.role === selectedAccount.role;
-									return (
-										<button
-											key={account.role}
-											type="button"
-											role="tab"
-											id={`tab-${account.role}`}
-											aria-selected={isActive}
-											tabIndex={isActive ? 0 : -1}
-											aria-controls="demo-panel"
-											onClick={() => setActiveRole(account.role)}
-											className={`cursor-pointer px-3.5 py-1.5 text-xs font-medium ${
-												isActive
-													? "bg-zinc-100 text-zinc-950"
-													: "text-zinc-300 hover:bg-zinc-800"
-											}`}
-										>
-											{account.role}
-										</button>
-									);
-								})}
-							</div>
-							<div
-								id="demo-panel"
-								role="tabpanel"
-								aria-labelledby={`tab-${selectedAccount.role}`}
-								className="mt-4 border-y border-zinc-800 font-mono text-xs"
-							>
-								{(["email", "password"] as const).map((field) => (
-									<div
-										key={field}
-										className="flex items-center justify-between gap-3 border-b border-zinc-800 py-2.5"
-									>
-										<span className="w-14 shrink-0 text-zinc-400 sm:w-20">
-											{field}
-										</span>
-										<code className="min-w-0 flex-1 truncate text-zinc-100">
-											{selectedAccount[field]}
-										</code>
-										<CopyButton
-											key={`${selectedAccount.role}-${field}`}
-											value={selectedAccount[field]}
-											label={`${field} ${selectedAccount.role}`}
-										/>
-									</div>
-								))}
-								<p className="py-2.5 font-sans text-sm text-zinc-300">
-									{selectedAccount.permissions}
-								</p>
-							</div>
-							<a
-								href={LIVE_DEMO_URL}
-								target="_blank"
-								rel="noreferrer"
-								className="mt-6 inline-flex items-center gap-1.5 rounded-sm bg-zinc-100 px-4 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-white"
-							>
-								Buka app-kasir.agprastyo.com
-								<ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-							</a>
-						</div>
-
-						<div id="setup" className="min-w-0">
-							<h2 className="text-2xl font-semibold tracking-tight">
-								Self-host
-							</h2>
-							<div className="mt-6 border border-zinc-800 bg-black">
-								<div className="flex items-center justify-between border-b border-zinc-800 px-3 py-2">
-									<span className="font-mono text-xs text-zinc-300">
-										wrangler-setup.sh
-									</span>
-									<CopyButton
-										value={CLI_SETUP_SNIPPET}
-										label="perintah setup"
-									/>
-								</div>
-								<pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-zinc-200">
-									<code>{CLI_SETUP_SNIPPET}</code>
-								</pre>
-							</div>
-							<a
-								href={DEPLOY_URL}
-								target="_blank"
-								rel="noreferrer"
-								className="mt-6 inline-flex items-center gap-1.5 rounded-sm bg-orange-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-800"
-							>
-								Deploy to Cloudflare
-								<ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-							</a>
-						</div>
-					</div>
-				</section>
-			</main>
-
-			<footer className="border-t border-zinc-800 bg-zinc-950 py-8 text-zinc-400">
-				<div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 text-xs sm:flex-row sm:items-center sm:px-6">
-					<p>POS Kasir — open-source point of sale di Cloudflare Workers.</p>
-					<div className="flex items-center gap-5">
-						<a
-							href={LIVE_DEMO_URL}
-							target="_blank"
-							rel="noreferrer"
-							className="hover:text-zinc-100"
-						>
-							Live Demo
-						</a>
-						<a
-							href={REPO_URL}
-							target="_blank"
-							rel="noreferrer"
-							className="hover:text-zinc-100"
-						>
-							GitHub
-						</a>
-					</div>
-				</div>
-			</footer>
+			<button
+				type="button"
+				onClick={onPrint}
+				className={`${btn} min-h-10 bg-zinc-950 text-white hover:bg-zinc-800`}
+			>
+				<Printer size={16} aria-hidden="true" />
+				Test Print 58mm (ESC/POS)
+			</button>
 		</div>
 	);
 }
 
-export default App;
+function Workbench() {
+	const [qty, setQty] = useState<Record<string, number>>({});
+	const lines = PRODUCTS.filter((p) => qty[p.sku]).map((p) => ({
+		...p,
+		qty: qty[p.sku],
+	}));
+	const total = lines.reduce((s, l) => s + l.qty * l.price, 0);
+	const add = (sku: string) =>
+		setQty((q) => ({ ...q, [sku]: (q[sku] ?? 0) + 1 }));
+	const sub = (sku: string) =>
+		setQty((q) => {
+			const { [sku]: cur = 0, ...rest } = q;
+			return cur > 1 ? { ...rest, [sku]: cur - 1 } : rest;
+		});
+	const print = () => {
+		if (lines.length === 0) {
+			toast.error("Struk kosong. Tambah item dulu.");
+			return;
+		}
+		toast.success("Struk terkirim ke printer 58mm (simulasi)");
+	};
+
+	return (
+		<div
+			id="workbench"
+			className="grid scroll-mt-14 border-b border-zinc-300 lg:grid-cols-12"
+		>
+			<div className="bg-[#EAE8E1] px-4 py-6 sm:px-6 lg:col-span-7 lg:py-10">
+				<div className="mb-4 flex items-center justify-between gap-3">
+					<h2 className="text-sm font-semibold text-zinc-950">Keypad produk</h2>
+					<button
+						type="button"
+						onClick={() => setQty({})}
+						className={`${btn} border border-zinc-950 text-zinc-950 hover:bg-zinc-950 hover:text-white`}
+					>
+						Reset
+					</button>
+				</div>
+				<div className="grid grid-cols-2 gap-px border border-zinc-300 bg-zinc-300 sm:grid-cols-3">
+					{PRODUCTS.map((p) => {
+						const n = qty[p.sku] ?? 0;
+						return (
+							<div key={p.sku} className="relative bg-[#F2F1EC]">
+								<button
+									type="button"
+									onClick={() => add(p.sku)}
+									aria-label={`Tambah ${p.name}, ${rupiah(p.price)}, jumlah ${n}`}
+									className="flex min-h-32 w-full flex-col sm:min-h-40 justify-between p-3 text-left transition-colors duration-150 hover:bg-white active:bg-zinc-200"
+								>
+									<span className="font-mono text-xs text-zinc-700">
+										{p.sku}
+									</span>
+									<span>
+										<span className="block text-base font-medium leading-tight text-zinc-950">
+											{p.name}
+										</span>
+										<span className="mt-1 block font-mono text-sm text-zinc-950">
+											{rupiah(p.price)}
+										</span>
+									</span>
+								</button>
+								<span
+									aria-hidden="true"
+									className={`pointer-events-none absolute right-2 top-2 min-w-6 border px-1 text-center font-mono text-xs ${
+										n
+											? "border-zinc-950 bg-zinc-950 text-white"
+											: "border-zinc-300 text-zinc-700"
+									}`}
+								>
+									×{n}
+								</span>
+								<button
+									type="button"
+									onClick={() => sub(p.sku)}
+									disabled={!n}
+									aria-label={`Kurangi ${p.name}`}
+									className="absolute bottom-2 right-2 inline-flex size-7 items-center justify-center border border-zinc-950 bg-[#F2F1EC] font-mono text-sm text-zinc-950 hover:bg-zinc-950 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#F2F1EC] disabled:hover:text-zinc-950"
+								>
+									-
+								</button>
+							</div>
+						);
+					})}
+				</div>
+			</div>
+			<div className="border-t border-zinc-300 bg-[#F2F1EC] px-4 py-10 sm:px-6 lg:col-span-5 lg:border-l lg:border-t-0 lg:px-12 lg:py-14">
+				<Receipt lines={lines} total={total} onPrint={print} />
+			</div>
+		</div>
+	);
+}
+
+function Hero() {
+	return (
+		<section>
+			<div className="grid border-b border-zinc-300 lg:grid-cols-12">
+				<div className="px-4 pb-10 pt-12 sm:px-6 sm:pt-16 lg:col-span-8 lg:pb-16 lg:pt-24">
+					<h1 className="text-4xl font-medium leading-[0.98] tracking-[-0.04em] text-zinc-950 sm:text-6xl lg:text-7xl">
+						Kasir browser. Cetak struk langsung.
+					</h1>
+				</div>
+				<div className="flex flex-col justify-end gap-6 border-t border-zinc-300 px-4 py-8 sm:px-6 lg:col-span-4 lg:border-l lg:border-t-0">
+					<p className="text-base text-zinc-950">
+						POS untuk UMKM yang berjalan di Cloudflare edge. Buka di browser,
+						sambungkan printer Bluetooth, langsung jualan.
+					</p>
+					<div className="flex flex-wrap gap-3">
+						<a
+							href={DEMO_URL}
+							className={`${btn} min-h-10 bg-[#EA580C] px-4 font-semibold text-zinc-950 hover:bg-orange-500`}
+						>
+							Coba Demo
+						</a>
+						<a
+							href="#self-host"
+							className={`${btn} min-h-10 border border-zinc-950 px-4 text-zinc-950 hover:bg-zinc-950 hover:text-white`}
+						>
+							Deploy Worker
+						</a>
+					</div>
+				</div>
+			</div>
+			<Workbench />
+		</section>
+	);
+}
+
+function SpecStrip() {
+	return (
+		<section className="grid grid-cols-1 divide-y divide-zinc-300 border-b border-zinc-300 sm:grid-cols-2 sm:divide-y-0 sm:divide-x lg:grid-cols-4">
+			{SPECS.map((s) => (
+				<div key={s.title} className="px-4 py-6 sm:px-6 sm:py-8">
+					<h2 className="text-sm font-semibold text-zinc-950">{s.title}</h2>
+					<p className="mt-2 text-sm text-zinc-700">{s.body}</p>
+				</div>
+			))}
+		</section>
+	);
+}
+
+function DemoRow({ label, value }: { label: string; value: string }) {
+	return (
+		<div className="flex items-center justify-between gap-3 border-b border-zinc-800 py-3">
+			<div className="min-w-0">
+				<div className="text-xs text-zinc-300">{label}</div>
+				<div className="break-all font-mono text-sm text-[#F4F4F5]">
+					{value}
+				</div>
+			</div>
+			<button
+				type="button"
+				onClick={() => copyText(value, label)}
+				aria-label={`Salin ${label}`}
+				className={`${darkCopy} shrink-0`}
+			>
+				<Copy size={14} aria-hidden="true" />
+				Salin
+			</button>
+		</div>
+	);
+}
+
+function Tabs() {
+	const [role, setRole] = useState(0);
+	const refs = useRef<(HTMLButtonElement | null)[]>([]);
+	const email = `${ROLES[role].toLowerCase()}@example.com`;
+
+	const onKey = (e: KeyboardEvent) => {
+		const next =
+			e.key === "ArrowRight"
+				? (role + 1) % ROLES.length
+				: e.key === "ArrowLeft"
+					? (role + ROLES.length - 1) % ROLES.length
+					: e.key === "Home"
+						? 0
+						: e.key === "End"
+							? ROLES.length - 1
+							: -1;
+		if (next < 0) return;
+		e.preventDefault();
+		setRole(next);
+		refs.current[next]?.focus();
+	};
+
+	return (
+		<div className="min-w-0 px-4 py-8 sm:px-6 lg:py-12">
+			<h2 className="text-sm font-semibold">Akun demo</h2>
+			<div
+				role="tablist"
+				aria-label="Peran akun demo"
+				className="mt-4 flex border border-zinc-800"
+			>
+				{ROLES.map((r, i) => (
+					<button
+						key={r}
+						ref={(el) => {
+							refs.current[i] = el;
+						}}
+						type="button"
+						role="tab"
+						id={`tab-${r}`}
+						aria-selected={role === i}
+						aria-controls="demo-panel"
+						tabIndex={role === i ? 0 : -1}
+						onClick={() => setRole(i)}
+						onKeyDown={onKey}
+						className={`min-h-10 flex-1 border-b-2 text-sm font-medium transition-colors duration-150 ${
+							role === i
+								? "border-[#EA580C] bg-zinc-900 text-white"
+								: "border-transparent text-zinc-300 hover:bg-zinc-900"
+						}`}
+					>
+						{r}
+					</button>
+				))}
+			</div>
+			<div
+				role="tabpanel"
+				id="demo-panel"
+				aria-labelledby={`tab-${ROLES[role]}`}
+				className="mt-2"
+			>
+				<DemoRow label="Email" value={email} />
+				<DemoRow label="Password" value={PASSWORD} />
+			</div>
+			<a
+				href={DEMO_URL}
+				className={`${btn} mt-5 min-h-10 border border-zinc-700 text-zinc-200 hover:bg-zinc-800`}
+			>
+				Buka app-kasir.agprastyo.com
+				<ArrowUpRight size={14} aria-hidden="true" />
+			</a>
+		</div>
+	);
+}
+
+function SelfHost() {
+	return (
+		<div className="min-w-0 px-4 py-8 sm:px-6 lg:py-12">
+			<div className="flex items-center justify-between gap-3">
+				<h2 className="text-sm font-semibold">Self-host</h2>
+				<button
+					type="button"
+					onClick={() => copyText(CLI.join("\n"), "Perintah")}
+					aria-label="Salin semua perintah"
+					className={darkCopy}
+				>
+					<Copy size={14} aria-hidden="true" />
+					Salin
+				</button>
+			</div>
+			<pre className="mt-4 overflow-x-auto border border-zinc-800 bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-[#F4F4F5]">
+				{CLI.map((c) => (
+					<div key={c}>
+						<span className="select-none text-zinc-400">$ </span>
+						{c}
+					</div>
+				))}
+			</pre>
+			<a
+				href={DEPLOY_URL}
+				className={`${btn} mt-5 min-h-10 border border-zinc-700 text-zinc-200 hover:bg-zinc-800`}
+			>
+				Deploy to Cloudflare
+				<ArrowUpRight size={14} aria-hidden="true" />
+			</a>
+		</div>
+	);
+}
+
+function TechBand() {
+	return (
+		<section className="bg-[#0B0B0C] text-[#F4F4F5]">
+			<dl className="grid grid-cols-1 border-b border-zinc-800 sm:grid-cols-2 lg:grid-cols-3">
+				{ARCH.map(([k, v]) => (
+					<div
+						key={k}
+						className="flex flex-col gap-1 border-b border-zinc-800 px-4 py-4 last:border-b-0 sm:border-r sm:px-6 sm:[&:nth-child(2n)]:border-r-0 lg:[&:nth-child(2n)]:border-r lg:[&:nth-child(3n)]:border-r-0"
+					>
+						<dt className="font-mono text-sm font-semibold">{k}</dt>
+						<dd className="text-sm text-zinc-300">{v}</dd>
+					</div>
+				))}
+			</dl>
+			<div
+				id="self-host"
+				className="grid scroll-mt-14 grid-cols-[minmax(0,1fr)] divide-y divide-zinc-800 lg:grid-cols-2 lg:divide-x lg:divide-y-0"
+			>
+				<div id="demo" className="min-w-0 scroll-mt-14">
+					<Tabs />
+				</div>
+				<SelfHost />
+			</div>
+		</section>
+	);
+}
+
+function Footer() {
+	return (
+		<footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-zinc-800 bg-[#0B0B0C] px-4 py-4 text-sm text-zinc-300 sm:px-6">
+			<span className="font-semibold text-[#F4F4F5]">POS Kasir</span>
+			<span className="font-mono">kasir.agprastyo.com</span>
+			<span className="flex gap-5">
+				<a
+					href={DEMO_URL}
+					className="inline-flex min-h-6 items-center hover:text-white hover:underline"
+				>
+					Live Demo
+				</a>
+				<a
+					href={REPO_URL}
+					className="inline-flex min-h-6 items-center hover:text-white hover:underline"
+				>
+					GitHub
+				</a>
+			</span>
+		</footer>
+	);
+}
+
+export default function App() {
+	return (
+		<>
+			<TopBar />
+			<main>
+				<Hero />
+				<SpecStrip />
+				<TechBand />
+			</main>
+			<Footer />
+			<Toaster
+				position="bottom-right"
+				toastOptions={{
+					style: {
+						borderRadius: 0,
+						boxShadow: "none",
+						border: "1px solid #09090b",
+					},
+				}}
+			/>
+		</>
+	);
+}

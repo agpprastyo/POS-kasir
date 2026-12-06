@@ -1,0 +1,44 @@
+name: CI - Web
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "web/**"
+      - ".github/workflows/ci-web.yml"
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "web/**"
+      - ".github/workflows/ci-web.yml"
+
+jobs:
+  web:
+    name: Typecheck, Test & Build (Web)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v1
+        with:
+          bun-version: "latest"
+
+      - name: Install Frontend Dependencies
+        working-directory: ./web
+        run: bun install
+
+      - name: Typecheck Frontend
+        working-directory: ./web
+        run: bunx tsc --noEmit
+
+      - name: Run Frontend Tests (Vitest)
+        working-directory: ./web
+        run: bun run test
+
+      - name: Build Frontend (SPA)
+        working-directory: ./web
+        run: bun run build

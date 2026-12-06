@@ -75,7 +75,7 @@ const json = (route: Route, data: unknown, status = 200) =>
  */
 export async function mockApi(
 	page: Page,
-	opts: { signedInAs?: Role } = {},
+	opts: { signedInAs?: Role; promotions?: unknown[]; orders?: unknown[] } = {},
 ): Promise<MockApi> {
 	let session: Role | null = opts.signedInAs ?? null;
 	const state: MockApi = {
@@ -133,8 +133,9 @@ export async function mockApi(
 		if (path === "/customers") {
 			return json(route, { data: [] });
 		}
+		if (path === "/cancellation-reasons") return json(route, { data: [] });
 		if (path === "/promotions") {
-			return json(route, { data: [] });
+			return json(route, { data: opts.promotions ?? [] });
 		}
 		if (path === "/settings/branding") {
 			return json(route, { data: { app_name: "POS Kasir" } });
@@ -176,6 +177,9 @@ export async function mockApi(
 			};
 			state.orders.set(order.id, order);
 			return json(route, { data: order }, 201);
+		}
+		if (path === "/orders" && method === "GET" && opts.orders) {
+			return json(route, { data: opts.orders });
 		}
 		const orderMatch = path.match(/^\/orders\/([^/]+)(\/.*)?$/);
 		if (orderMatch) {

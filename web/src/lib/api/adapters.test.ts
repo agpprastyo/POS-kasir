@@ -13,6 +13,7 @@ import {
 	toSalesReport,
 	toStockHistory,
 	toUserList,
+	utc,
 } from "./adapters";
 
 const cats = [{ id: 1, name: "Drinks" }];
@@ -167,5 +168,32 @@ describe("worker adapters (negative)", () => {
 			);
 		expect(await emptyOn404(err(404), "empty")).toBe("empty");
 		await expect(emptyOn404(err(500), "empty")).rejects.toThrow();
+	});
+});
+
+describe("worker adapters (dates)", () => {
+	it("utc parses SQLite datetime('now') as UTC, not local time", () => {
+		expect(utc("2026-12-06 10:30:00")).toBe("2026-12-06T10:30:00Z");
+		expect(new Date(utc("2026-12-06 10:30:00")).toISOString()).toBe(
+			"2026-12-06T10:30:00.000Z",
+		);
+		expect(utc("2026-12-06T10:30:00.000Z")).toBe("2026-12-06T10:30:00.000Z");
+		expect(utc(null)).toBeUndefined();
+		expect(utc(undefined)).toBeUndefined();
+	});
+
+	it("applies utc to created_at of mapped orders", () => {
+		const r = toOrderList([
+			{ id: "o", status: "open", createdAt: "2026-12-06 23:30:00" },
+		]);
+		expect(r.orders[0].created_at).toBe("2026-12-06T23:30:00Z");
+	});
+
+	it("keeps null promotion dates undefined (no empty string)", () => {
+		const p = toPromotionList([
+			{ id: "x", name: "P", startDate: null, endDate: null },
+		]).promotions[0];
+		expect(p.start_date).toBeUndefined();
+		expect(p.end_date).toBeUndefined();
 	});
 });

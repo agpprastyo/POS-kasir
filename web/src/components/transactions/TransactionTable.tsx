@@ -1,6 +1,5 @@
 import {
 	Banknote,
-	CheckCircle,
 	Loader2,
 	ShoppingBag,
 	Utensils,
@@ -25,6 +24,11 @@ import {
 import { POSKasirInternalOrdersRepositoryOrderStatus } from "@/lib/api/generated";
 import { formatRupiah } from "@/lib/utils";
 
+// Terminal states in the Worker (`ORDER_TRANSITIONS` in api/src/routes/orders.ts):
+// nothing can be paid or cancelled from these.
+const isFinalStatus = (status?: string) =>
+	status === "paid" || status === "cancelled" || status === "refunded";
+
 interface TransactionTableProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	orders: any[];
@@ -42,7 +46,6 @@ interface TransactionTableProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	handleOpenRefund: (order: any) => void;
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
-	handleFinish: (order: any) => void;
 	canUpdateStatus: boolean;
 	canCancel: boolean;
 	canRefund: boolean;
@@ -60,7 +63,6 @@ export function TransactionTable({
 	handleOpenPayment,
 	handleOpenCancel,
 	handleOpenRefund,
-	handleFinish,
 	canUpdateStatus,
 	canCancel,
 	canRefund,
@@ -171,9 +173,11 @@ export function TransactionTable({
 											{t("transactions.status_badge.paid")}
 										</Badge>
 									) : (
-										<Badge variant="secondary" className="text-xs h-5">
-											{t("transactions.status_badge.unpaid")}
-										</Badge>
+										!isFinalStatus(order.status) && (
+											<Badge variant="secondary" className="text-xs h-5">
+												{t("transactions.status_badge.unpaid")}
+											</Badge>
+										)
 									)}
 								</div>
 							</TableCell>
@@ -186,7 +190,8 @@ export function TransactionTable({
 										order.status ===
 											POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusPaid ||
 										order.status ===
-											POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusCancelled
+											POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusCancelled ||
+										order.status === "refunded"
 									}
 									onValueChange={(val) => {
 										if (
@@ -241,83 +246,36 @@ export function TransactionTable({
 										>
 											{t("transactions.status.in_progress")}
 										</SelectItem>
-										<SelectItem
-											value={
-												POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusServed
-											}
-										>
-											{t("transactions.status.served")}
+										<SelectItem value="ready">
+											{t("transactions.status.ready")}
 										</SelectItem>
 									</SelectContent>
 								</Select>
 							</TableCell>
 							<TableCell className="text-right">
 								<div className="flex items-center justify-end gap-2">
-									{canPay &&
-										!order.is_paid &&
-										order.status !==
-											POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusCancelled && (
-											<Button
-												size="sm"
-												variant="default"
-												className="h-8 gap-1"
-												onClick={() => handleOpenPayment(order)}
-											>
-												<Banknote className="h-3.5 w-3.5" />
-												{t("transactions.actions_button.pay")}
-											</Button>
-										)}
-									{canUpdateStatus &&
-										order.is_paid &&
-										order.status ===
-											POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusInProgress && (
-											<Button
-												size="sm"
-												variant="outline"
-												className="h-8 gap-1 border-primary text-primary hover:bg-primary/10"
-												onClick={() =>
-													handleStatusUpdate(
-														order.id!,
-														POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusServed,
-													)
-												}
-												disabled={mutatingOrderId === order.id}
-											>
-												<Utensils className="h-3.5 w-3.5" />
-												{t("transactions.status.served")}
-											</Button>
-										)}
-									{canUpdateStatus &&
-										order.is_paid &&
-										order.status ===
-											POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusServed && (
-											<Button
-												size="sm"
-												variant="default"
-												className="h-8 gap-1"
-												onClick={() => handleFinish(order)}
-												disabled={mutatingOrderId === order.id}
-											>
-												<CheckCircle className="h-3.5 w-3.5" />
-												{t("transactions.actions_button.complete")}
-											</Button>
-										)}
-									{canCancel &&
-										!order.is_paid &&
-										order.status !==
-											POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusCancelled &&
-										order.status !==
-											POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusPaid && (
-											<Button
-												size="sm"
-												variant="destructive"
-												className="h-8 gap-1"
-												onClick={() => handleOpenCancel(order)}
-											>
-												<XCircle className="h-3.5 w-3.5" />
-												{t("transactions.actions_button.cancel")}
-											</Button>
-										)}
+									{canPay && !isFinalStatus(order.status) && (
+										<Button
+											size="sm"
+											variant="default"
+											className="h-8 gap-1"
+											onClick={() => handleOpenPayment(order)}
+										>
+											<Banknote className="h-3.5 w-3.5" />
+											{t("transactions.actions_button.pay")}
+										</Button>
+									)}
+									{canCancel && !isFinalStatus(order.status) && (
+										<Button
+											size="sm"
+											variant="destructive"
+											className="h-8 gap-1"
+											onClick={() => handleOpenCancel(order)}
+										>
+											<XCircle className="h-3.5 w-3.5" />
+											{t("transactions.actions_button.cancel")}
+										</Button>
+									)}
 									{canRefund &&
 										order.is_paid &&
 										order.status !==

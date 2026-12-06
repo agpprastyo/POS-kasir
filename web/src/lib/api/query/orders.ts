@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { ordersApi, printerApi } from "../../api/client";
-import { toOrderList } from "../adapters";
+import { toOrderList, unwrap } from "../adapters";
 import type {
 	InternalOrdersApplyPromotionRequest,
 	InternalOrdersCancelOrderRequest,
@@ -40,8 +40,7 @@ export const ordersListQueryOptions = (params?: OrdersListParams) =>
 		queryKey: ["orders", "list", params],
 		queryFn: async () => {
 			const res = await ordersApi.ordersGet();
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return toOrderList((res.data as any).data, params);
+			return toOrderList(unwrap(res), params);
 		},
 		placeholderData: keepPreviousData,
 	});
@@ -65,8 +64,7 @@ export const orderDetailQueryOptions = (id: string) =>
 		queryKey: ["orders", "detail", id],
 		queryFn: async () => {
 			const res = await ordersApi.ordersIdGet(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		enabled: !!id,
 	});
@@ -109,8 +107,7 @@ export const useApplyPromotionMutation = () => {
 		mutationKey: ["orders", "apply-promotion"],
 		mutationFn: async ({ id, body }) => {
 			const res = await ordersApi.ordersIdApplyPromotionPost(id, body);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: (_, variables) => {
 			qc.invalidateQueries({ queryKey: ["orders", "list"] });
@@ -140,8 +137,7 @@ export const useCancelOrderMutation = () => {
 		mutationKey: ["orders", "cancel"],
 		mutationFn: async ({ id, body }) => {
 			const res = await ordersApi.ordersIdCancelPost(id, body);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: (_, variables) => {
 			qc.invalidateQueries({ queryKey: ["orders", "list"] });
@@ -174,8 +170,7 @@ export const useConfirmManualPaymentMutation = () => {
 					"X-Idempotency-Key": crypto.randomUUID(),
 				},
 			});
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: (_, variables) => {
 			qc.invalidateQueries({ queryKey: ["orders", "list"] });
@@ -205,8 +200,7 @@ export const useInitiateMidtransPaymentMutation = () => {
 		mutationKey: ["orders", "process-payment"],
 		mutationFn: async ({ id }) => {
 			const res = await ordersApi.ordersIdPayMidtransPost(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: (_, variables) => {
 			qc.invalidateQueries({ queryKey: ["orders", "list"] });
@@ -235,8 +229,7 @@ export const useUpdateOrderStatusMutation = () => {
 		mutationKey: ["orders", "update-status"],
 		mutationFn: async ({ id, body }) => {
 			const res = await ordersApi.ordersIdUpdateStatusPost(id, body);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: (_, variables) => {
 			qc.invalidateQueries({ queryKey: ["orders", "list"] });
@@ -270,8 +263,7 @@ export const useCreateOrderMutation = () => {
 					"X-Idempotency-Key": crypto.randomUUID(),
 				},
 			});
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["orders", "list"] });
@@ -300,8 +292,7 @@ export const useUpdateOrderItemsMutation = () => {
 		mutationFn: async ({ id, body }) => {
 			// biome-ignore lint/suspicious/noExplicitAny: legacy any
 			const res = await ordersApi.ordersIdItemsPatch(id, body as any);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: (_, variables) => {
 			qc.invalidateQueries({ queryKey: ["orders", "list"] });
@@ -331,8 +322,7 @@ export const usePrintInvoiceMutation = () => {
 		mutationKey: ["orders", "print"],
 		mutationFn: async ({ id }) => {
 			const res = await printerApi.ordersIdPrintPost(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: () => {
 			toast.success(i18n.t("order.printing_invoice"));
@@ -360,8 +350,7 @@ export const useRefundOrderMutation = () => {
 		mutationKey: ["orders", "refund"],
 		mutationFn: async ({ id, body }) => {
 			const res = await ordersApi.ordersIdRefundPost(id, body);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: (_, variables) => {
 			qc.invalidateQueries({ queryKey: ["orders", "list"] });

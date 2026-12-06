@@ -7,11 +7,11 @@ Covers product/category catalog, CRUD permissions, and atomic oversell preventio
 | ID | Type | Scenario | Input / Steps | Expected Result |
 | --- | --- | --- | --- | --- |
 | PROD-P01 | Positive | List active products & categories | Open `/id/order` as `cashier` or `admin` | Active products and categories render with prices and stock |
-| PROD-P03 | Positive | Product list reads Worker response shape | Open `/id/product` and `/id/order` after seeding 4 products; `GET /api/v1/products` returns flat camelCase `data: [...]` | Web adapts the array (client-side search/category filter/pagination); all 4 products render |
-| PROD-N03 | Negative | Empty product list | `GET /api/v1/products` returns `data: []` | Page shows the empty state ("Tidak ada produk ditemukan."), no crash |
 | PROD-P02 | Positive | Create/update product & category | `admin` or `manager` submits valid product/category payload | Returns `201`/`200`; item appears in catalog |
+| PROD-P03 | Positive | Product list reads Worker response shape | Open `/id/product` and `/id/order` after seeding 4 products; `GET /api/v1/products` returns flat camelCase `data: [...]` | Web adapts the array (client-side search/category filter/pagination); all 4 products render |
 | PROD-N01 | Negative | `cashier` creates/deletes product | `cashier` sends `POST`/`DELETE` to products endpoint | Rejected with `403 Forbidden` |
 | PROD-N02 | Negative | Invalid product payload | Negative price or missing required name/category | Rejected with `400 Bad Request` |
+| PROD-N03 | Negative | Empty product list | `GET /api/v1/products` returns `data: []` | Page shows the empty state ("Tidak ada produk ditemukan."), no crash |
 
 ## Stock / Inventory (Atomic Oversell Prevention)
 

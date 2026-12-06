@@ -8,6 +8,7 @@ import {
 	toDashboardSummary,
 	toLowStock,
 	toSalesReport,
+	unwrap,
 } from "../adapters";
 import type {
 	InternalPromotionsPromotionResponse,
@@ -36,13 +37,12 @@ export const dashboardSummaryQueryOptions = (
 		queryFn: async () => {
 			const [res, products] = await Promise.all([
 				reportsApi.reportsDashboardSummaryGet(startDate, endDate),
-				productsApi.productsGet().catch(() => undefined),
+				emptyOn404(productsApi.productsGet(), null),
 			]);
 			return toDashboardSummary(
-				// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-				(res.data as any).data,
-				// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-				asArray((products?.data as any)?.data).length,
+				unwrap(res),
+				// undefined (shown as "-") when the product list is unavailable (404)
+				products ? asArray(unwrap(products)).length : undefined,
 			);
 		},
 		enabled: !!startDate && !!endDate,
@@ -70,8 +70,7 @@ export const salesReportQueryOptions = (startDate: string, endDate: string) =>
 		queryKey: ["reports", "sales", startDate, endDate],
 		queryFn: async () => {
 			const res = await reportsApi.reportsSalesGet(startDate, endDate);
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return toSalesReport((res.data as any).data, startDate, endDate);
+			return toSalesReport(unwrap(res), startDate, endDate);
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -102,8 +101,7 @@ export const productPerformanceQueryOptions = (
 				reportsApi.reportsProductsGet(startDate, endDate),
 				null,
 			);
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return (res?.data as any)?.data ?? { products: [] };
+			return unwrap(res) ?? { products: [] };
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -137,8 +135,7 @@ export const paymentMethodPerformanceQueryOptions = (
 				reportsApi.reportsPaymentMethodsGet(startDate, endDate),
 				null,
 			);
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return (res?.data as any)?.data ?? [];
+			return unwrap(res) ?? [];
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -175,8 +172,7 @@ export const cashierPerformanceQueryOptions = (
 				reportsApi.reportsCashierPerformanceGet(startDate, endDate),
 				null,
 			);
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return (res?.data as any)?.data ?? [];
+			return unwrap(res) ?? [];
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -210,8 +206,7 @@ export const cancellationReportsQueryOptions = (
 				reportsApi.reportsCancellationsGet(startDate, endDate),
 				null,
 			);
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return (res?.data as any)?.data ?? [];
+			return unwrap(res) ?? [];
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -242,8 +237,7 @@ export const profitSummaryQueryOptions = (startDate: string, endDate: string) =>
 				reportsApi.reportsProfitSummaryGet(startDate, endDate),
 				null,
 			);
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return (res?.data as any)?.data ?? [];
+			return unwrap(res) ?? [];
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -274,8 +268,7 @@ export const productProfitReportsQueryOptions = (
 				reportsApi.reportsProfitProductsGet(startDate, endDate),
 				null,
 			);
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return (res?.data as any)?.data ?? { products: [] };
+			return unwrap(res) ?? { products: [] };
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -302,8 +295,7 @@ export const lowStockReportQueryOptions = (threshold?: number) =>
 		queryKey: ["reports", "low-stock", threshold],
 		queryFn: async () => {
 			const res = await reportsApi.reportsLowStockGet(threshold);
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return toLowStock((res.data as any).data);
+			return toLowStock(unwrap(res));
 		},
 	});
 
@@ -333,8 +325,7 @@ export const promotionsReportQueryOptions = (
 				reportsApi.reportsPromotionsGet(startDate, endDate),
 				null,
 			);
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return (res?.data as any)?.data ?? [];
+			return unwrap(res) ?? [];
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -368,8 +359,7 @@ export const shiftSummaryReportQueryOptions = (
 				reportsApi.reportsShiftSummaryGet(startDate, endDate),
 				null,
 			);
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return (res?.data as any)?.data ?? [];
+			return unwrap(res) ?? [];
 		},
 		enabled: !!startDate && !!endDate,
 	});

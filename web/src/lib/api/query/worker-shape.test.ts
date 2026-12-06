@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
 	categoriesGet: vi.fn(),
 	reportsProductsGet: vi.fn(),
 	reportsPaymentMethodsGet: vi.fn(),
+	reportsDashboardSummaryGet: vi.fn(),
 	ordersGet: vi.fn(),
 }));
 
@@ -16,6 +17,7 @@ vi.mock("../client", () => ({
 	reportsApi: {
 		reportsProductsGet: m.reportsProductsGet,
 		reportsPaymentMethodsGet: m.reportsPaymentMethodsGet,
+		reportsDashboardSummaryGet: m.reportsDashboardSummaryGet,
 	},
 	ordersApi: { ordersGet: m.ordersGet },
 }));
@@ -25,6 +27,7 @@ vi.mock("@/lib/i18n", () => ({ default: { t: (k: string) => k } }));
 import { ordersListQueryOptions } from "./orders";
 import { productsListQueryOptions } from "./products";
 import {
+	dashboardSummaryQueryOptions,
 	paymentMethodPerformanceQueryOptions,
 	productPerformanceQueryOptions,
 } from "./reports";
@@ -82,5 +85,29 @@ describe("query layer reads Worker responses", () => {
 				paymentMethodPerformanceQueryOptions("2026-01-01", "2026-01-31"),
 			),
 		).toEqual([]);
+	});
+
+	it("dashboard summary: products 404 gives empty total, other errors surface", async () => {
+		m.reportsDashboardSummaryGet.mockResolvedValue(envelope({}));
+		m.productsGet.mockRejectedValueOnce(notFound());
+		expect(
+			(await fetchQ(dashboardSummaryQueryOptions("2026-01-01", "2026-01-31")))
+				.total_products,
+		).toBeUndefined();
+
+		m.productsGet.mockResolvedValueOnce(envelope([{ id: "p1" }, { id: "p2" }]));
+		expect(
+			(await fetchQ(dashboardSummaryQueryOptions("2026-01-01", "2026-01-31")))
+				.total_products,
+		).toBe(2);
+
+		m.productsGet.mockRejectedValueOnce(
+			new AxiosError("500", "ERR", undefined, undefined, {
+				status: 500,
+			} as never),
+		);
+		await expect(
+			fetchQ(dashboardSummaryQueryOptions("2026-01-01", "2026-01-31")),
+		).rejects.toThrow("500");
 	});
 });

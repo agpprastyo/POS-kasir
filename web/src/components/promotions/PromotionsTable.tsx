@@ -110,8 +110,8 @@ export function PromotionsTable({
 								</TableCell>
 								<TableCell>
 									<div className="text-sm">
-										{formatDate(promo.start_date)} -{" "}
-										{formatDate(promo.end_date)}
+										{promo.start_date ? formatDate(promo.start_date) : "-"} -{" "}
+										{promo.end_date ? formatDate(promo.end_date) : "-"}
 									</div>
 								</TableCell>
 								<TableCell>

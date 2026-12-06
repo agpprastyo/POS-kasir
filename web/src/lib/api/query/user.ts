@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { usersApi } from "../../api/client.ts";
-import { toUser, toUserList } from "../adapters";
+import { toUser, toUserList, unwrap } from "../adapters";
 import type {
 	InternalUserCreateUserRequest,
 	InternalUserProfileResponse,
@@ -43,8 +43,7 @@ export const usersListQueryOptions = (params?: UsersListParams) =>
 		queryKey: ["users", "list", params],
 		queryFn: async () => {
 			const res = await usersApi.usersGet();
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return toUserList((res.data as any).data, params);
+			return toUserList(unwrap(res), params);
 		},
 		placeholderData: keepPreviousData,
 	});
@@ -68,8 +67,7 @@ export const userDetailQueryOptions = (id: string) =>
 		queryKey: ["users", "detail", id],
 		queryFn: async () => {
 			const res = await usersApi.usersIdGet(id);
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return toUser((res.data as any).data);
+			return toUser(unwrap(res));
 		},
 		enabled: !!id,
 	});
@@ -95,8 +93,7 @@ export const useCreateUserMutation = () => {
 			mutationKey: ["users", "create"],
 			mutationFn: async (body: InternalUserCreateUserRequest) => {
 				const res = await usersApi.usersPost(body);
-				// biome-ignore lint/suspicious/noExplicitAny: legacy any
-				return (res.data as any).data as InternalUserProfileResponse;
+				return unwrap(res) as InternalUserProfileResponse;
 			},
 			onSuccess: async () => {
 				await qc.invalidateQueries({ queryKey: ["users", "list"] });
@@ -127,8 +124,7 @@ export const useUpdateUserMutation = () => {
 				body: InternalUserUpdateUserRequest;
 			}) => {
 				const res = await usersApi.usersIdPut(id, body);
-				// biome-ignore lint/suspicious/noExplicitAny: legacy any
-				return (res.data as any).data as InternalUserProfileResponse;
+				return unwrap(res) as InternalUserProfileResponse;
 			},
 			onSuccess: async (data) => {
 				await qc.invalidateQueries({ queryKey: ["users", "list"] });
@@ -154,8 +150,7 @@ export const useDeleteUserMutation = () => {
 			mutationKey: ["users", "delete"],
 			mutationFn: async (id: string) => {
 				const res = await usersApi.usersIdDelete(id);
-				// biome-ignore lint/suspicious/noExplicitAny: legacy any
-				return (res.data as any).data;
+				return unwrap(res);
 			},
 			onSuccess: async () => {
 				await qc.invalidateQueries({ queryKey: ["users", "list"] });
@@ -180,8 +175,7 @@ export const useToggleUserStatusMutation = () => {
 			mutationKey: ["users", "toggle"],
 			mutationFn: async (id: string) => {
 				const res = await usersApi.usersIdToggleStatusPost(id);
-				// biome-ignore lint/suspicious/noExplicitAny: legacy any
-				return (res.data as any).data;
+				return unwrap(res);
 			},
 			onSuccess: async (_, id) => {
 				await qc.invalidateQueries({ queryKey: ["users", "list"] });

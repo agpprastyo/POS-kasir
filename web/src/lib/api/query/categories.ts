@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { categoriesApi } from "../../api/client";
-import { asArray, toCategory } from "../adapters";
+import { asArray, toCategory, unwrap } from "../adapters";
 import type {
 	InternalCategoriesCategoryResponse,
 	InternalCategoriesCreateCategoryRequest,
@@ -31,8 +31,7 @@ export const categoriesListQueryOptions = (params?: CategoriesListParams) =>
 		queryKey: ["categories", "list", params],
 		queryFn: async () => {
 			const res = await categoriesApi.categoriesGet();
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			const rows = asArray((res.data as any).data).map(toCategory);
+			const rows = asArray(unwrap(res)).map(toCategory);
 			const offset = params?.offset ?? 0;
 			return rows.slice(
 				offset,
@@ -58,8 +57,7 @@ export const categoryDetailQueryOptions = (id: number) =>
 		queryKey: ["categories", "detail", id],
 		queryFn: async () => {
 			const res = await categoriesApi.categoriesIdGet(id);
-			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
-			return toCategory((res.data as any).data);
+			return toCategory(unwrap(res));
 		},
 		enabled: !!id,
 	});
@@ -88,8 +86,7 @@ export const useCreateCategoryMutation = () => {
 		mutationKey: ["categories", "create"],
 		mutationFn: async (body) => {
 			const res = await categoriesApi.categoriesPost(body);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["categories", "list"] });
@@ -119,8 +116,7 @@ export const useUpdateCategoryMutation = () => {
 		mutationKey: ["categories", "update"],
 		mutationFn: async ({ id, body }) => {
 			const res = await categoriesApi.categoriesIdPut(id, body);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["categories", "list"] });
@@ -151,8 +147,7 @@ export const useDeleteCategoryMutation = () => {
 		mutationKey: ["categories", "delete"],
 		mutationFn: async (id) => {
 			const res = await categoriesApi.categoriesIdDelete(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["categories", "list"] });

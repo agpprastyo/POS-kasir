@@ -99,7 +99,7 @@
 			"open": "Open",
 			"in_progress": "Process",
 			"ready": "Ready",
-			"served": "Served",
+			"refunded": "Refunded",
 			"paid": "Paid",
 			"cancelled": "Cancel",
 			"all": "All"

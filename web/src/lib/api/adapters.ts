@@ -14,6 +14,20 @@ export type Pagination = {
 // biome-ignore lint/suspicious/noExplicitAny: Worker rows are untyped on the web side
 type Row = Record<string, any>;
 
+/** Body of the Worker envelope `{ success, message, data }`. */
+// biome-ignore lint/suspicious/noExplicitAny: single typed-ish entry point for envelope data
+export const unwrap = (res: { data?: unknown } | null | undefined): any =>
+	(res?.data as { data?: unknown } | undefined)?.data;
+
+const SQLITE_UTC = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
+
+/** Worker stores `datetime('now')` (UTC, no zone): make it parse as UTC, not local. */
+export function utc(v: string): string;
+export function utc(v: string | null | undefined): string | undefined;
+export function utc(v: string | null | undefined) {
+	return v && SQLITE_UTC.test(v) ? `${v.replace(" ", "T")}Z` : (v ?? undefined);
+}
+
 export const asArray = (v: unknown): Row[] => (Array.isArray(v) ? v : []);
 
 export function paginate<T>(
@@ -58,8 +72,8 @@ export async function emptyOn404<T>(request: Promise<T>, empty: T): Promise<T> {
 export const toCategory = (c: Row) => ({
 	id: c.id,
 	name: c.name,
-	created_at: c.createdAt,
-	updated_at: c.updatedAt,
+	created_at: utc(c.createdAt),
+	updated_at: utc(c.updatedAt),
 });
 
 export function toProduct(p: Row, categories: Row[] = [], options?: Row[]) {
@@ -71,9 +85,9 @@ export function toProduct(p: Row, categories: Row[] = [], options?: Row[]) {
 		stock: p.stock,
 		cost_price: p.costPrice,
 		image_url: p.imageUrl ?? undefined,
-		deleted_at: p.deletedAt ?? undefined,
-		created_at: p.createdAt,
-		updated_at: p.updatedAt,
+		deleted_at: utc(p.deletedAt),
+		created_at: utc(p.createdAt),
+		updated_at: utc(p.updatedAt),
 		categories: cat ? [{ id: cat.id, name: cat.name }] : [],
 		...(options && {
 			options: options.map((o) => ({
@@ -122,6 +136,8 @@ export function toDashboardSummary(
 }
 
 /** `/reports/sales` returns paid order rows; group them per day for the chart. */
+// ponytail: groups by the UTC date prefix (like the UI range, built with toISOString),
+// so late-evening local orders may land on the next day; add a tz setting if needed.
 export function toSalesReport(data: unknown, start?: string, end?: string) {
 	const byDate = new Map<
 		string,
@@ -171,7 +187,7 @@ export function toOrderList(
 			status: o.status,
 			is_paid: o.status === "paid",
 			net_total: o.netTotal,
-			created_at: o.createdAt,
+			created_at: utc(o.createdAt),
 			items: asArray(o.items).map((i) => ({
 				product_name: i.productName,
 				quantity: i.quantity,
@@ -188,8 +204,8 @@ export const toCustomer = (c: Row) => ({
 	phone: c.phone ?? undefined,
 	email: c.email ?? undefined,
 	address: c.address ?? undefined,
-	created_at: c.createdAt,
-	updated_at: c.updatedAt,
+	created_at: utc(c.createdAt),
+	updated_at: utc(c.updatedAt),
 });
 
 export function toCustomerList(
@@ -214,12 +230,13 @@ export const toPromotion = (p: Row) => ({
 			: ("percentage" as const),
 	discount_value: p.discountValue,
 	max_discount_amount: p.maxDiscountAmount ?? undefined,
-	start_date: p.startDate ?? "",
-	end_date: p.endDate ?? "",
+	// Worker promotions have no dates (null): keep undefined, views render a fallback.
+	start_date: utc(p.startDate),
+	end_date: utc(p.endDate),
 	is_active: !!p.isActive,
-	created_at: p.createdAt,
-	updated_at: p.updatedAt,
-	deleted_at: p.deletedAt ?? undefined,
+	created_at: utc(p.createdAt),
+	updated_at: utc(p.updatedAt),
+	deleted_at: utc(p.deletedAt),
 	rules: [],
 	targets: [],
 });
@@ -241,7 +258,7 @@ export const toUser = (u: Row) => ({
 	role: u.role,
 	avatar: u.image ?? undefined,
 	is_active: !!u.isActive,
-	created_at: u.createdAt,
+	created_at: utc(u.createdAt),
 });
 
 export function toUserList(
@@ -282,7 +299,7 @@ export function toStockHistory(
 			current_stock: h.newStock,
 			note: h.reason,
 			created_by: h.userId ?? undefined,
-			created_at: h.createdAt,
+			created_at: utc(h.createdAt),
 		})),
 		pagination,
 	};

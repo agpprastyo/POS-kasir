@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { createDb, schema } from "../db";
@@ -161,7 +161,6 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 	const stockDeductions: Array<{
 		productId: string;
 		quantity: number;
-		previousStock: number;
 	}> = [];
 
 	for (const item of parsed.data.items) {
@@ -175,7 +174,7 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 			return fail(c, `Product ${item.productId} not found`, 404);
 		}
 		if (product.stock < item.quantity) {
-			return fail(c, `Insufficient stock for ${product.name}`, 400);
+			return fail(c, `Insufficient stock for ${product.name}`, 409);
 		}
 
 		let optionsPrice = 0;
@@ -231,7 +230,6 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 		stockDeductions.push({
 			productId: product.id,
 			quantity: item.quantity,
-			previousStock: product.stock,
 		});
 	}
 
@@ -242,31 +240,25 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 		.limit(1);
 
 	const batchOps = [
-		...stockDeductions.map((d) =>
+		// Interleave UPDATE + history so repeated products get cumulative prev/new
+		...stockDeductions.flatMap((d) => [
 			db
 				.update(schema.products)
 				.set({
 					stock: sql`${schema.products.stock} - ${d.quantity}`,
 					updatedAt: now,
 				})
-				.where(
-					and(
-						eq(schema.products.id, d.productId),
-						gte(schema.products.stock, d.quantity),
-					),
-				),
-		),
-		...stockDeductions.map((d) =>
+				.where(eq(schema.products.id, d.productId)),
 			db.insert(schema.stockHistory).values({
 				id: crypto.randomUUID(),
 				productId: d.productId,
 				userId: user.id,
 				changeAmount: -d.quantity,
-				previousStock: d.previousStock,
-				newStock: d.previousStock - d.quantity,
+				previousStock: sql`(SELECT stock FROM products WHERE id = ${d.productId}) + ${d.quantity}`,
+				newStock: sql`(SELECT stock FROM products WHERE id = ${d.productId})`,
 				reason: `Order ${orderNumber}`,
 			}),
-		),
+		]),
 		db.insert(schema.orders).values({
 			id: orderId,
 			orderNumber,
@@ -285,8 +277,20 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 			: []),
 	];
 
-	// D1 batch executes all statements atomically in a single transaction
-	await db.batch(batchOps as [(typeof batchOps)[0], ...typeof batchOps]);
+	// D1 batch is one transaction: the DB trigger on products.stock < 0 aborts
+	// and rolls back the whole batch (order, items, history, other deductions)
+	// when a concurrent order already took the stock.
+	try {
+		await db.batch(batchOps as [(typeof batchOps)[0], ...typeof batchOps]);
+	} catch (err) {
+		if (
+			String(err).includes("insufficient stock") ||
+			String((err as Error)?.cause).includes("insufficient stock")
+		) {
+			return fail(c, "Insufficient stock", 409);
+		}
+		throw err;
+	}
 
 	const [order] = await db
 		.select()

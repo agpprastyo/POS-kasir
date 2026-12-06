@@ -1,16 +1,16 @@
-## Ringkasan
-<!-- Jelaskan secara singkat perubahan yang dilakukan pada PR ini -->
+## Summary
+<!-- Briefly describe the changes made in this PR -->
 
 ## Linked Issue
-Closes #<!-- nomor issue -->
+Closes #<!-- issue number -->
 
-## Jenis Perubahan
-- [ ] Feat (fitur baru)
-- [ ] Fix (perbaikan bug)
+## Type of Change
+- [ ] Feat (new feature)
+- [ ] Fix (bug fix)
 - [ ] Chore / Refactor / Docs
 
 ## Checklist
-- [ ] Lint (`npm run lint` / linter berjalan tanpa error)
-- [ ] Typecheck (`npm run typecheck` / `tsc --noEmit` lulus)
-- [ ] Test (`npm test` / unit & integration test lulus)
-- [ ] Self-review kode sudah dilakukan sesuai standar `.github/REVIEW_TEMPLATE.md`
+- [ ] Lint (`npm run lint` / linter runs without errors)
+- [ ] Typecheck (`npm run typecheck` / `tsc --noEmit` passes)
+- [ ] Test (`npm test` / unit & integration tests pass)
+- [ ] Self-review completed according to `.github/REVIEW_TEMPLATE.md` standards

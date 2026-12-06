@@ -1,18 +1,18 @@
 ## Code Review
 
 ### Blocker
-<!-- Masalah kritis yang wajib diperbaiki sebelum merge (bug, security, breaking change, test gagal) -->
+<!-- Critical issues that must be fixed before merging (bugs, security, breaking changes, failing tests) -->
 - None
 
 ### Major
-<!-- Masalah signifikan terkait arsitektur, performa, atau maintainability -->
+<!-- Significant issues related to architecture, performance, or maintainability -->
 - None
 
 ### Minor
-<!-- Saran perbaikan kecil, naming, formatting, atau nitpick -->
+<!-- Small improvement suggestions, naming, formatting, or nitpicks -->
 - None
 
 ### Verdict
-- [ ] **Approve** — Siap di-merge
-- [ ] **Request Changes** — Perlu perbaikan pada item Blocker/Major di atas
-- [ ] **Comment** — Catatan/diskusi tanpa memblokir merge
+- [ ] **Approve** — Ready to merge
+- [ ] **Request Changes** — Requires fixes for the Blocker/Major items above
+- [ ] **Comment** — Notes/discussion without blocking merge

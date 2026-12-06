@@ -1,23 +1,23 @@
 ---
 name: Feature Request
-about: Usulkan fitur atau peningkatan baru untuk POS-kasir
+about: Suggest a new feature or enhancement for POS-kasir
 title: "[FEAT] "
 labels: enhancement
 assignees: ''
 ---
 
-## Ringkasan Fitur
-<!-- Jelaskan secara singkat fitur atau peningkatan yang diusulkan -->
+## Feature Summary
+<!-- Briefly describe the proposed feature or enhancement -->
 
-## Latar Belakang / Masalah
-<!-- Mengapa fitur ini dibutuhkan? Masalah apa yang diselesaikan? -->
+## Background / Problem
+<!-- Why is this feature needed? What problem does it solve? -->
 
-## Usulan Solusi
-<!-- Jelaskan bagaimana fitur ini sebaiknya bekerja (UI, API, database, dll.) -->
+## Proposed Solution
+<!-- Describe how this feature should work (UI, API, database, etc.) -->
 
-## Kriteria Penerimaan (Acceptance Criteria)
+## Acceptance Criteria
 - [ ] ...
 - [ ] ...
 
-## Konteks Tambahan
-<!-- Screenshot, referensi, atau catatan tambahan jika ada -->
+## Additional Context
+<!-- Screenshots, references, or additional notes if any -->

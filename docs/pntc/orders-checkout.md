@@ -10,3 +10,5 @@ Covers cart operations, cash payments, static QRIS, optional Midtrans dynamic QR
 | ORD-N01 | Negative | Insufficient cash payment | Enter cash `< total` and submit | Payment rejected with validation error; order remains unpaid |
 | ORD-N02 | Negative | Duplicate order with same idempotency key | Replay `POST /orders` with identical `x-idempotency-key` | Server prevents duplicate order creation |
 | ORD-N03 | Negative | Empty cart checkout | Attempt checkout with 0 items | `Bayar` button is disabled; API rejects empty items with `400` |
+| ORD-P04 | Positive | Transactions history reads Worker response shape | Open `/id/transactions` (tab Riwayat) after at least one paid order; `GET /api/v1/orders` returns flat `data: [...]` | Paid orders listed (status filter applied client-side) |
+| ORD-N04 | Negative | No orders match the tab filter | `GET /api/v1/orders` returns `data: []` or no `paid` rows | Empty table, no crash |

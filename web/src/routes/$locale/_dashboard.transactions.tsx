@@ -84,7 +84,8 @@ function TransactionsPage() {
 
 	// Map tab to API statuses
 	const statusesFilter = useMemo(() => {
-		if (selectedTab === "active") return ["open", "in_progress", "served"];
+		if (selectedTab === "active")
+			return ["open", "in_progress", "ready", "served"];
 		if (selectedTab === "paid") return ["paid"];
 		if (selectedTab === "cancelled") return ["cancelled"];
 		return undefined; // 'all'

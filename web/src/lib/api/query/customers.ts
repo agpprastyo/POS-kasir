@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import { customersApi } from "../../api/client.ts";
+import { toCustomer, toCustomerList } from "../adapters";
 import type {
 	InternalCustomersCreateCustomerRequest,
 	InternalCustomersCustomerResponse,
@@ -32,13 +33,9 @@ export const customersListQueryOptions = (params?: CustomersListParams) =>
 	>({
 		queryKey: ["customers", "list", params],
 		queryFn: async () => {
-			const res = await customersApi.customersGet(
-				params?.page,
-				params?.limit,
-				params?.search,
-			);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const res = await customersApi.customersGet();
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return toCustomerList((res.data as any).data, params);
 		},
 		placeholderData: keepPreviousData,
 	});
@@ -62,8 +59,8 @@ export const customerDetailQueryOptions = (id: string) =>
 		queryKey: ["customers", "detail", id],
 		queryFn: async () => {
 			const res = await customersApi.customersIdGet(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return toCustomer((res.data as any).data);
 		},
 		enabled: !!id,
 	});

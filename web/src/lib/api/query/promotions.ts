@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { promotionsApi } from "../../api/client";
+import { toPromotionList } from "../adapters";
 import type {
 	InternalPromotionsCreatePromotionRequest,
 	InternalPromotionsUpdatePromotionRequest,
@@ -74,13 +75,9 @@ export const promotionsListQueryOptions = (params?: PromotionsListParams) =>
 	>({
 		queryKey: ["promotions", "list", params],
 		queryFn: async () => {
-			const res = await promotionsApi.promotionsGet(
-				params?.page ? params.page : undefined,
-				params?.limit ? params.limit : undefined,
-				params?.trash ? params.trash : undefined,
-			);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const res = await promotionsApi.promotionsGet();
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return toPromotionList((res.data as any).data, params);
 		},
 		placeholderData: keepPreviousData,
 	});

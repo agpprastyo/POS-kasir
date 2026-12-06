@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { categoriesApi } from "../../api/client";
+import { asArray, toCategory } from "../adapters";
 import type {
 	InternalCategoriesCategoryResponse,
 	InternalCategoriesCreateCategoryRequest,
@@ -29,13 +30,14 @@ export const categoriesListQueryOptions = (params?: CategoriesListParams) =>
 	queryOptions<Category[], AxiosError<POSKasirInternalCommonErrorResponse>>({
 		queryKey: ["categories", "list", params],
 		queryFn: async () => {
-			const res = await categoriesApi.categoriesGet(
-				params?.limit,
-				params?.offset,
+			const res = await categoriesApi.categoriesGet();
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			const rows = asArray((res.data as any).data).map(toCategory);
+			const offset = params?.offset ?? 0;
+			return rows.slice(
+				offset,
+				params?.limit ? offset + params.limit : undefined,
 			);
-			// Unwrapping data
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
 		},
 		placeholderData: keepPreviousData,
 	});
@@ -56,8 +58,8 @@ export const categoryDetailQueryOptions = (id: number) =>
 		queryKey: ["categories", "detail", id],
 		queryFn: async () => {
 			const res = await categoriesApi.categoriesIdGet(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return toCategory((res.data as any).data);
 		},
 		enabled: !!id,
 	});

@@ -52,7 +52,8 @@ export function DashboardStats({
 		{
 			...statConfig[2],
 			title: t("dashboard.active_cashiers"),
-			value: String(summary?.unique_cashier ?? 0),
+			value:
+				summary?.unique_cashier == null ? "-" : String(summary.unique_cashier),
 			sub: t("dashboard.stats.active_today"),
 		},
 		{

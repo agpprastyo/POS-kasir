@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { usersApi } from "../../api/client.ts";
+import { toUser, toUserList } from "../adapters";
 import type {
 	InternalUserCreateUserRequest,
 	InternalUserProfileResponse,
@@ -41,18 +42,9 @@ export const usersListQueryOptions = (params?: UsersListParams) =>
 	>({
 		queryKey: ["users", "list", params],
 		queryFn: async () => {
-			const res = await usersApi.usersGet(
-				params?.page,
-				params?.limit,
-				params?.search,
-				params?.role,
-				params?.isActive,
-				params?.status,
-				params?.sortBy,
-				params?.sortOrder,
-			);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const res = await usersApi.usersGet();
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return toUserList((res.data as any).data, params);
 		},
 		placeholderData: keepPreviousData,
 	});
@@ -76,8 +68,8 @@ export const userDetailQueryOptions = (id: string) =>
 		queryKey: ["users", "detail", id],
 		queryFn: async () => {
 			const res = await usersApi.usersIdGet(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return toUser((res.data as any).data);
 		},
 		enabled: !!id,
 	});

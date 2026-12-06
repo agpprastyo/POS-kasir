@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { ordersApi, printerApi } from "../../api/client";
+import { toOrderList } from "../adapters";
 import type {
 	InternalOrdersApplyPromotionRequest,
 	InternalOrdersCancelOrderRequest,
@@ -38,16 +39,9 @@ export const ordersListQueryOptions = (params?: OrdersListParams) =>
 	>({
 		queryKey: ["orders", "list", params],
 		queryFn: async () => {
-			const res = await ordersApi.ordersGet(
-				params?.page ? params.page : undefined,
-				params?.limit ? params.limit : undefined,
-				// biome-ignore lint/suspicious/noExplicitAny: legacy any
-				params?.statuses ? (params.statuses as any) : undefined,
-				params?.userId ? params.userId : undefined,
-			);
-
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const res = await ordersApi.ordersGet();
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return toOrderList((res.data as any).data, params);
 		},
 		placeholderData: keepPreviousData,
 	});

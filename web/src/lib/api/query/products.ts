@@ -9,7 +9,8 @@ import type { AxiosError } from "axios";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
-import { productsApi } from "../../api/client";
+import { categoriesApi, productsApi } from "../../api/client";
+import { asArray, toProduct, toProductList, toStockHistory } from "../adapters";
 import type {
 	InternalProductsCreateProductOptionRequestStandalone,
 	InternalProductsCreateProductRequest,
@@ -39,15 +40,18 @@ export const productsListQueryOptions = (params?: ProductsListParams) =>
 	>({
 		queryKey: ["products", "list", params],
 		queryFn: async () => {
-			const res = await productsApi.productsGet(
-				params?.page ? params.page : undefined,
-				params?.limit ? params.limit : undefined,
-				params?.search ? params.search : undefined,
-				params?.category ? params.category : undefined,
+			// Worker ignores page/limit/search/category: filter client-side.
+			const [res, cats] = await Promise.all([
+				productsApi.productsGet(),
+				categoriesApi.categoriesGet(),
+			]);
+			return toProductList(
+				// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+				(res.data as any).data,
+				// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+				asArray((cats.data as any).data),
+				params,
 			);
-
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
 		},
 		placeholderData: keepPreviousData,
 	});
@@ -66,9 +70,18 @@ export const productDetailQueryOptions = (id: string) =>
 	queryOptions<Product, AxiosError<POSKasirInternalCommonErrorResponse>>({
 		queryKey: ["products", "detail", id],
 		queryFn: async () => {
-			const res = await productsApi.productsIdGet(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const [res, cats] = await Promise.all([
+				productsApi.productsIdGet(id),
+				categoriesApi.categoriesGet(),
+			]);
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			const { options, ...product } = (res.data as any).data;
+			return toProduct(
+				product,
+				// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+				asArray((cats.data as any).data),
+				asArray(options),
+			);
 		},
 		enabled: !!id,
 	});
@@ -352,15 +365,17 @@ export const trashProductsListQueryOptions = (
 	>({
 		queryKey: ["products", "trash", params],
 		queryFn: async () => {
-			const res = await productsApi.productsTrashGet(
-				params?.page ? params.page : undefined,
-				params?.limit ? params.limit : undefined,
-				params?.search ? params.search : undefined,
-				params?.category ? params.category : undefined,
+			const [res, cats] = await Promise.all([
+				productsApi.productsTrashGet(),
+				categoriesApi.categoriesGet(),
+			]);
+			return toProductList(
+				// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+				(res.data as any).data,
+				// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+				asArray((cats.data as any).data),
+				params,
 			);
-
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
 		},
 		placeholderData: keepPreviousData,
 		enabled,
@@ -454,13 +469,9 @@ export const stockHistoryQueryOptions = (
 	>({
 		queryKey: ["products", "stock-history", productId, params],
 		queryFn: async () => {
-			const res = await productsApi.productsIdStockHistoryGet(
-				productId,
-				params?.page,
-				params?.limit,
-			);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const res = await productsApi.productsIdStockHistoryGet(productId);
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return toStockHistory((res.data as any).data, params);
 		},
 		enabled: !!productId,
 		placeholderData: keepPreviousData,

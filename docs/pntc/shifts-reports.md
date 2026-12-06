@@ -17,3 +17,5 @@ Covers shift lifecycle, scheduled cron jobs, and sales/revenue reporting.
 | RPT-P01 | Positive | View sales & revenue report | `admin` or `manager` requests report for valid date range | Returns `200 OK` with accurate totals matching paid orders |
 | RPT-N01 | Negative | `cashier` accesses reports | `cashier` navigates to `/id/reports` or calls report API | UI menu hidden; API returns `403 Forbidden` |
 | RPT-N02 | Negative | Invalid date range | `start_date > end_date` | Rejected with `400 Bad Request` |
+| RPT-P02 | Positive | Dashboard reads Worker summary | `admin` opens `/id` after one paid order; `GET /reports/dashboard-summary` returns `{totalOrders, totalRevenue, lowStockCount}` | Total Pendapatan / Total Pesanan / Total Produk show real values; sales chart is grouped per day from `/reports/sales` |
+| RPT-N03 | Negative | Report endpoint missing in Worker | `GET /reports/products` or `/reports/payment-methods` returns `404` | Widget shows its empty state; no error toast or crash (follow-up: implement these endpoints in the Worker) |

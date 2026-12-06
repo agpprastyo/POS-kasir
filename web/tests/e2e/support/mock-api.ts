@@ -32,6 +32,17 @@ export const PAYMENT_METHODS = [
 	{ id: 3, name: "QRIS Static" },
 ];
 
+// Worker API shape (`api/src/routes/products.ts`): flat camelCase rows.
+const workerProduct = (p: (typeof PRODUCTS)[number]) => ({
+	id: p.id,
+	name: p.name,
+	price: p.price,
+	stock: p.stock,
+	categoryId: null,
+	imageUrl: null,
+	deletedAt: null,
+});
+
 const TAX_RATE = 0.11;
 
 type MockOrder = {
@@ -120,10 +131,10 @@ export async function mockApi(
 		if (path === "/payment-methods")
 			return json(route, { data: PAYMENT_METHODS });
 		if (path === "/customers") {
-			return json(route, { data: { customers: [], total: 0 } });
+			return json(route, { data: [] });
 		}
 		if (path === "/promotions") {
-			return json(route, { data: { promotions: [], total: 0 } });
+			return json(route, { data: [] });
 		}
 		if (path === "/settings/branding") {
 			return json(route, { data: { app_name: "POS Kasir" } });
@@ -131,16 +142,15 @@ export async function mockApi(
 		if (path === "/settings/printer") {
 			return json(route, { data: { auto_print: false } });
 		}
+		if (path === "/categories") return json(route, { data: [] });
 		if (path === "/products" && method === "GET") {
-			return json(route, {
-				data: { products: PRODUCTS, total: PRODUCTS.length },
-			});
+			return json(route, { data: PRODUCTS.map(workerProduct) });
 		}
 		const productId = path.match(/^\/products\/([^/]+)$/)?.[1];
 		if (productId && method === "GET") {
-			return json(route, {
-				data: PRODUCTS.find((p) => p.id === productId) ?? null,
-			});
+			const found = PRODUCTS.find((p) => p.id === productId);
+			if (!found) return json(route, { message: "Product not found" }, 404);
+			return json(route, { data: { ...workerProduct(found), options: [] } });
 		}
 
 		if (path === "/orders" && method === "POST") {

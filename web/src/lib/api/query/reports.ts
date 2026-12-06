@@ -1,7 +1,14 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import { useRBAC } from "@/lib/auth/rbac";
-import { reportsApi } from "../../api/client";
+import { productsApi, reportsApi } from "../../api/client";
+import {
+	asArray,
+	emptyOn404,
+	toDashboardSummary,
+	toLowStock,
+	toSalesReport,
+} from "../adapters";
 import type {
 	InternalPromotionsPromotionResponse,
 	InternalReportCancellationReportResponse,
@@ -27,12 +34,16 @@ export const dashboardSummaryQueryOptions = (
 	>({
 		queryKey: ["reports", "dashboard-summary", startDate, endDate],
 		queryFn: async () => {
-			const res = await reportsApi.reportsDashboardSummaryGet(
-				startDate,
-				endDate,
+			const [res, products] = await Promise.all([
+				reportsApi.reportsDashboardSummaryGet(startDate, endDate),
+				productsApi.productsGet().catch(() => undefined),
+			]);
+			return toDashboardSummary(
+				// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+				(res.data as any).data,
+				// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+				asArray((products?.data as any)?.data).length,
 			);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -59,8 +70,8 @@ export const salesReportQueryOptions = (startDate: string, endDate: string) =>
 		queryKey: ["reports", "sales", startDate, endDate],
 		queryFn: async () => {
 			const res = await reportsApi.reportsSalesGet(startDate, endDate);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return toSalesReport((res.data as any).data, startDate, endDate);
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -86,9 +97,13 @@ export const productPerformanceQueryOptions = (
 	>({
 		queryKey: ["reports", "products", startDate, endDate],
 		queryFn: async () => {
-			const res = await reportsApi.reportsProductsGet(startDate, endDate);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// Not implemented in the Worker (404): empty state.
+			const res = await emptyOn404(
+				reportsApi.reportsProductsGet(startDate, endDate),
+				null,
+			);
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return (res?.data as any)?.data ?? { products: [] };
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -117,9 +132,13 @@ export const paymentMethodPerformanceQueryOptions = (
 	>({
 		queryKey: ["reports", "payment-methods", startDate, endDate],
 		queryFn: async () => {
-			const res = await reportsApi.reportsPaymentMethodsGet(startDate, endDate);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// Not implemented in the Worker (404): empty state.
+			const res = await emptyOn404(
+				reportsApi.reportsPaymentMethodsGet(startDate, endDate),
+				null,
+			);
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return (res?.data as any)?.data ?? [];
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -151,12 +170,13 @@ export const cashierPerformanceQueryOptions = (
 	>({
 		queryKey: ["reports", "cashier-performance", startDate, endDate],
 		queryFn: async () => {
-			const res = await reportsApi.reportsCashierPerformanceGet(
-				startDate,
-				endDate,
+			// Not implemented in the Worker (404): empty state.
+			const res = await emptyOn404(
+				reportsApi.reportsCashierPerformanceGet(startDate, endDate),
+				null,
 			);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return (res?.data as any)?.data ?? [];
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -185,9 +205,13 @@ export const cancellationReportsQueryOptions = (
 	>({
 		queryKey: ["reports", "cancellations", startDate, endDate],
 		queryFn: async () => {
-			const res = await reportsApi.reportsCancellationsGet(startDate, endDate);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// Not implemented in the Worker (404): empty state.
+			const res = await emptyOn404(
+				reportsApi.reportsCancellationsGet(startDate, endDate),
+				null,
+			);
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return (res?.data as any)?.data ?? [];
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -213,9 +237,13 @@ export const profitSummaryQueryOptions = (startDate: string, endDate: string) =>
 	>({
 		queryKey: ["reports", "profit-summary", startDate, endDate],
 		queryFn: async () => {
-			const res = await reportsApi.reportsProfitSummaryGet(startDate, endDate);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// Not implemented in the Worker (404): empty state.
+			const res = await emptyOn404(
+				reportsApi.reportsProfitSummaryGet(startDate, endDate),
+				null,
+			);
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return (res?.data as any)?.data ?? [];
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -241,9 +269,13 @@ export const productProfitReportsQueryOptions = (
 	>({
 		queryKey: ["reports", "profit-products", startDate, endDate],
 		queryFn: async () => {
-			const res = await reportsApi.reportsProfitProductsGet(startDate, endDate);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// Not implemented in the Worker (404): empty state.
+			const res = await emptyOn404(
+				reportsApi.reportsProfitProductsGet(startDate, endDate),
+				null,
+			);
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return (res?.data as any)?.data ?? { products: [] };
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -270,8 +302,8 @@ export const lowStockReportQueryOptions = (threshold?: number) =>
 		queryKey: ["reports", "low-stock", threshold],
 		queryFn: async () => {
 			const res = await reportsApi.reportsLowStockGet(threshold);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return toLowStock((res.data as any).data);
 		},
 	});
 
@@ -296,9 +328,13 @@ export const promotionsReportQueryOptions = (
 	>({
 		queryKey: ["reports", "promotions", startDate, endDate],
 		queryFn: async () => {
-			const res = await reportsApi.reportsPromotionsGet(startDate, endDate);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// Not implemented in the Worker (404): empty state.
+			const res = await emptyOn404(
+				reportsApi.reportsPromotionsGet(startDate, endDate),
+				null,
+			);
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return (res?.data as any)?.data ?? [];
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -327,9 +363,13 @@ export const shiftSummaryReportQueryOptions = (
 	>({
 		queryKey: ["reports", "shift-summary", startDate, endDate],
 		queryFn: async () => {
-			const res = await reportsApi.reportsShiftSummaryGet(startDate, endDate);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// Not implemented in the Worker (404): empty state.
+			const res = await emptyOn404(
+				reportsApi.reportsShiftSummaryGet(startDate, endDate),
+				null,
+			);
+			// biome-ignore lint/suspicious/noExplicitAny: Worker envelope
+			return (res?.data as any)?.data ?? [];
 		},
 		enabled: !!startDate && !!endDate,
 	});

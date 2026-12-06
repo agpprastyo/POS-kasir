@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import { customersApi } from "../../api/client.ts";
+import { toCustomer, toCustomerList, unwrap } from "../adapters";
 import type {
 	InternalCustomersCreateCustomerRequest,
 	InternalCustomersCustomerResponse,
@@ -32,13 +33,8 @@ export const customersListQueryOptions = (params?: CustomersListParams) =>
 	>({
 		queryKey: ["customers", "list", params],
 		queryFn: async () => {
-			const res = await customersApi.customersGet(
-				params?.page,
-				params?.limit,
-				params?.search,
-			);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const res = await customersApi.customersGet();
+			return toCustomerList(unwrap(res), params);
 		},
 		placeholderData: keepPreviousData,
 	});
@@ -62,8 +58,7 @@ export const customerDetailQueryOptions = (id: string) =>
 		queryKey: ["customers", "detail", id],
 		queryFn: async () => {
 			const res = await customersApi.customersIdGet(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return toCustomer(unwrap(res));
 		},
 		enabled: !!id,
 	});
@@ -90,8 +85,7 @@ export const useCreateCustomerMutation = () => {
 			mutationKey: ["customers", "create"],
 			mutationFn: async (body: InternalCustomersCreateCustomerRequest) => {
 				const res = await customersApi.customersPost(body);
-				// biome-ignore lint/suspicious/noExplicitAny: legacy any
-				return (res.data as any).data as InternalCustomersCustomerResponse;
+				return unwrap(res) as InternalCustomersCustomerResponse;
 			},
 			onSuccess: async () => {
 				await qc.invalidateQueries({ queryKey: ["customers", "list"] });
@@ -123,8 +117,7 @@ export const useUpdateCustomerMutation = () => {
 				body: InternalCustomersUpdateCustomerRequest;
 			}) => {
 				const res = await customersApi.customersIdPut(id, body);
-				// biome-ignore lint/suspicious/noExplicitAny: legacy any
-				return (res.data as any).data as InternalCustomersCustomerResponse;
+				return unwrap(res) as InternalCustomersCustomerResponse;
 			},
 			onSuccess: async (variables) => {
 				await qc.invalidateQueries({ queryKey: ["customers", "list"] });
@@ -153,8 +146,7 @@ export const useDeleteCustomerMutation = () => {
 			mutationKey: ["customers", "delete"],
 			mutationFn: async (id: string) => {
 				const res = await customersApi.customersIdDelete(id);
-				// biome-ignore lint/suspicious/noExplicitAny: legacy any
-				return (res.data as any).data;
+				return unwrap(res);
 			},
 			onSuccess: async () => {
 				await qc.invalidateQueries({ queryKey: ["customers", "list"] });

@@ -45,6 +45,12 @@ import {
 } from "@/lib/api/query/promotions";
 import { cn, formatDate } from "@/lib/utils";
 
+// Worker promotions have no dates (null): fall back to today instead of Invalid Date.
+const dateOrToday = (v?: string) => {
+	const d = v ? new Date(v) : new Date();
+	return Number.isNaN(d.getTime()) ? new Date() : d;
+};
+
 const promotionSchema = z.object({
 	name: z.string().min(1, "Name is required"),
 	description: z.string().optional(),
@@ -160,8 +166,8 @@ export function PromotionFormDialog({
 					discount_type: promotionToEdit.discount_type,
 					discount_value: promotionToEdit.discount_value,
 					max_discount_amount: promotionToEdit.max_discount_amount || 0,
-					start_date: new Date(promotionToEdit.start_date),
-					end_date: new Date(promotionToEdit.end_date),
+					start_date: dateOrToday(promotionToEdit.start_date),
+					end_date: dateOrToday(promotionToEdit.end_date),
 					is_active: promotionToEdit.is_active,
 					rules: promotionToEdit.rules.map((r) => ({
 						rule_type: r.rule_type,

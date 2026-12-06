@@ -104,7 +104,8 @@
 		"status": {
 			"open": "Buka",
 			"in_progress": "Proses",
-			"served": "Disajikan",
+			"ready": "Siap",
+			"refunded": "Dikembalikan",
 			"paid": "Dibayar",
 			"cancelled": "Batal",
 			"all": "Semua"

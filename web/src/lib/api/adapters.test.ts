@@ -1,0 +1,199 @@
+import { AxiosError } from "axios";
+import { describe, expect, it } from "vitest";
+import {
+	emptyOn404,
+	paginate,
+	toCustomerList,
+	toDashboardSummary,
+	toLowStock,
+	toOrderList,
+	toProduct,
+	toProductList,
+	toPromotionList,
+	toSalesReport,
+	toStockHistory,
+	toUserList,
+	utc,
+} from "./adapters";
+
+const cats = [{ id: 1, name: "Drinks" }];
+const products = [
+	{ id: "p1", name: "Coffee", price: 18000, stock: 5, categoryId: 1 },
+	{ id: "p2", name: "Tea", price: 12000, stock: 0, categoryId: null },
+];
+
+describe("worker adapters (positive)", () => {
+	it("maps flat camelCase products to the shape components read", () => {
+		const r = toProductList(products, cats);
+		expect(r.products).toHaveLength(2);
+		expect(r.products[0]).toMatchObject({
+			id: "p1",
+			price: 18000,
+			categories: [{ id: 1, name: "Drinks" }],
+		});
+		expect(r.products[1].categories).toEqual([]);
+		expect(r.pagination.total_data).toBe(2);
+	});
+
+	it("filters and paginates client-side", () => {
+		expect(
+			toProductList(products, cats, { search: "tea" }).products,
+		).toHaveLength(1);
+		expect(toProductList(products, cats, { category: 1 }).products[0].id).toBe(
+			"p1",
+		);
+		const r = toProductList(products, cats, { limit: 1, page: 2 });
+		expect(r.products[0].id).toBe("p2");
+		expect(r.pagination).toMatchObject({ current_page: 2, total_page: 2 });
+	});
+
+	it("maps product detail options", () => {
+		const p = toProduct(products[0], cats, [
+			{ id: "o1", name: "Large", additionalPrice: 3000 },
+		]);
+		expect(p.options?.[0]).toMatchObject({ id: "o1", additional_price: 3000 });
+	});
+
+	it("maps dashboard summary", () => {
+		expect(
+			toDashboardSummary(
+				{ totalOrders: 1, totalRevenue: 36000, lowStockCount: 3 },
+				4,
+			),
+		).toMatchObject({ total_orders: 1, total_sales: 36000, total_products: 4 });
+	});
+
+	it("groups paid orders per day and respects range", () => {
+		const rows = [
+			{ createdAt: "2026-12-01 10:00:00", netTotal: 100 },
+			{ createdAt: "2026-12-01 12:00:00", netTotal: 50 },
+			{ createdAt: "2026-11-01 12:00:00", netTotal: 7 },
+		];
+		expect(toSalesReport(rows, "2026-12-01", "2026-12-31")).toEqual([
+			{ date: "2026-12-01", order_count: 2, total_sales: 150 },
+		]);
+	});
+
+	it("maps orders and filters by status", () => {
+		const rows = [
+			{
+				id: "o1",
+				orderNumber: "A1",
+				status: "paid",
+				netTotal: 36000,
+				userId: "u1",
+				createdAt: "x",
+			},
+			{
+				id: "o2",
+				orderNumber: "A2",
+				status: "open",
+				netTotal: 1,
+				userId: "u1",
+				createdAt: "x",
+			},
+		];
+		const r = toOrderList(rows, { statuses: ["paid"] });
+		expect(r.orders).toHaveLength(1);
+		expect(r.orders[0]).toMatchObject({
+			queue_number: "A1",
+			is_paid: true,
+			net_total: 36000,
+		});
+	});
+
+	it("maps customers, promotions, users, low stock, stock history", () => {
+		expect(
+			toCustomerList([{ id: "c", name: "Ann", phone: null }]).customers[0],
+		).toMatchObject({ name: "Ann" });
+		expect(
+			toPromotionList([
+				{
+					id: "x",
+					name: "P",
+					discountType: "fixed",
+					discountValue: 5,
+					isActive: true,
+				},
+			]).promotions[0],
+		).toMatchObject({ discount_type: "fixed_amount", is_active: true });
+		expect(
+			toUserList([
+				{ id: "u", name: "Adm", email: "a@b", role: "admin", isActive: true },
+			]).users[0],
+		).toMatchObject({ username: "Adm", is_active: true });
+		expect(toLowStock(products)[0]).toEqual({
+			product_id: "p1",
+			product_name: "Coffee",
+			stock: 5,
+		});
+		expect(
+			toStockHistory([
+				{
+					id: "h",
+					changeAmount: -1,
+					previousStock: 5,
+					newStock: 4,
+					reason: "sale",
+				},
+			]).history[0],
+		).toMatchObject({ current_stock: 4, note: "sale" });
+	});
+});
+
+describe("worker adapters (negative)", () => {
+	it("empty or malformed data yields empty lists, no throw", () => {
+		for (const bad of [[], undefined, null, {}]) {
+			expect(toProductList(bad, []).products).toEqual([]);
+			expect(toOrderList(bad).orders).toEqual([]);
+			expect(toCustomerList(bad).customers).toEqual([]);
+			expect(toUserList(bad).users).toEqual([]);
+			expect(toPromotionList(bad).promotions).toEqual([]);
+			expect(toSalesReport(bad)).toEqual([]);
+		}
+		expect(paginate([]).pagination.total_page).toBe(1);
+		expect(toDashboardSummary(undefined).total_sales).toBe(0);
+	});
+
+	it("promotion trash tab is empty", () => {
+		expect(
+			toPromotionList([{ id: "x", name: "P" }], { trash: true }).promotions,
+		).toEqual([]);
+	});
+
+	it("emptyOn404 swallows 404 only", async () => {
+		const err = (status: number) =>
+			Promise.reject(
+				new AxiosError("x", "E", undefined, undefined, { status } as never),
+			);
+		expect(await emptyOn404(err(404), "empty")).toBe("empty");
+		await expect(emptyOn404(err(500), "empty")).rejects.toThrow();
+	});
+});
+
+describe("worker adapters (dates)", () => {
+	it("utc parses SQLite datetime('now') as UTC, not local time", () => {
+		expect(utc("2026-12-06 10:30:00")).toBe("2026-12-06T10:30:00Z");
+		expect(new Date(utc("2026-12-06 10:30:00")).toISOString()).toBe(
+			"2026-12-06T10:30:00.000Z",
+		);
+		expect(utc("2026-12-06T10:30:00.000Z")).toBe("2026-12-06T10:30:00.000Z");
+		expect(utc(null)).toBeUndefined();
+		expect(utc(undefined)).toBeUndefined();
+	});
+
+	it("applies utc to created_at of mapped orders", () => {
+		const r = toOrderList([
+			{ id: "o", status: "open", createdAt: "2026-12-06 23:30:00" },
+		]);
+		expect(r.orders[0].created_at).toBe("2026-12-06T23:30:00Z");
+	});
+
+	it("keeps null promotion dates undefined (no empty string)", () => {
+		const p = toPromotionList([
+			{ id: "x", name: "P", startDate: null, endDate: null },
+		]).promotions[0];
+		expect(p.start_date).toBeUndefined();
+		expect(p.end_date).toBeUndefined();
+	});
+});

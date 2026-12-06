@@ -98,7 +98,8 @@
 		"status": {
 			"open": "Open",
 			"in_progress": "Process",
-			"served": "Served",
+			"ready": "Ready",
+			"refunded": "Refunded",
 			"paid": "Paid",
 			"cancelled": "Cancel",
 			"all": "All"

@@ -9,7 +9,14 @@ import type { AxiosError } from "axios";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
-import { productsApi } from "../../api/client";
+import { categoriesApi, productsApi } from "../../api/client";
+import {
+	asArray,
+	toProduct,
+	toProductList,
+	toStockHistory,
+	unwrap,
+} from "../adapters";
 import type {
 	InternalProductsCreateProductOptionRequestStandalone,
 	InternalProductsCreateProductRequest,
@@ -39,15 +46,12 @@ export const productsListQueryOptions = (params?: ProductsListParams) =>
 	>({
 		queryKey: ["products", "list", params],
 		queryFn: async () => {
-			const res = await productsApi.productsGet(
-				params?.page ? params.page : undefined,
-				params?.limit ? params.limit : undefined,
-				params?.search ? params.search : undefined,
-				params?.category ? params.category : undefined,
-			);
-
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			// Worker ignores page/limit/search/category: filter client-side.
+			const [res, cats] = await Promise.all([
+				productsApi.productsGet(),
+				categoriesApi.categoriesGet(),
+			]);
+			return toProductList(unwrap(res), asArray(unwrap(cats)), params);
 		},
 		placeholderData: keepPreviousData,
 	});
@@ -66,9 +70,12 @@ export const productDetailQueryOptions = (id: string) =>
 	queryOptions<Product, AxiosError<POSKasirInternalCommonErrorResponse>>({
 		queryKey: ["products", "detail", id],
 		queryFn: async () => {
-			const res = await productsApi.productsIdGet(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const [res, cats] = await Promise.all([
+				productsApi.productsIdGet(id),
+				categoriesApi.categoriesGet(),
+			]);
+			const { options, ...product } = unwrap(res);
+			return toProduct(product, asArray(unwrap(cats)), asArray(options));
 		},
 		enabled: !!id,
 	});
@@ -98,8 +105,7 @@ export const useCreateProductMutation = () => {
 		mutationKey: ["products", "create"],
 		mutationFn: async (body) => {
 			const res = await productsApi.productsPost(body);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["products", "list"] });
@@ -129,8 +135,7 @@ export const useUpdateProductMutation = () => {
 		mutationKey: ["products", "update"],
 		mutationFn: async ({ id, body }) => {
 			const res = await productsApi.productsIdPatch(id, body);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: (data) => {
 			qc.invalidateQueries({ queryKey: ["products", "list"] });
@@ -162,8 +167,7 @@ export const useDeleteProductMutation = () => {
 		mutationKey: ["products", "delete"],
 		mutationFn: async (id) => {
 			const res = await productsApi.productsIdDelete(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["products", "list"] });
@@ -193,8 +197,7 @@ export const useUploadProductImageMutation = () => {
 		mutationKey: ["products", "upload-image"],
 		mutationFn: async ({ id, file }) => {
 			const res = await productsApi.productsIdImagePost(id, file);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: (data) => {
 			qc.invalidateQueries({ queryKey: ["products", "list"] });
@@ -233,8 +236,7 @@ export const useCreateProductOptionMutation = () => {
 				productId,
 				body,
 			);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: (_, variables) => {
 			qc.invalidateQueries({
@@ -280,8 +282,7 @@ export const useUpdateProductOptionMutation = () => {
 				optionId,
 				body,
 			);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: (_, variables) => {
 			qc.invalidateQueries({
@@ -322,8 +323,7 @@ export const useUploadProductOptionImageMutation = () => {
 				optionId,
 				file,
 			);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: (_, variables) => {
 			qc.invalidateQueries({
@@ -352,15 +352,11 @@ export const trashProductsListQueryOptions = (
 	>({
 		queryKey: ["products", "trash", params],
 		queryFn: async () => {
-			const res = await productsApi.productsTrashGet(
-				params?.page ? params.page : undefined,
-				params?.limit ? params.limit : undefined,
-				params?.search ? params.search : undefined,
-				params?.category ? params.category : undefined,
-			);
-
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const [res, cats] = await Promise.all([
+				productsApi.productsTrashGet(),
+				categoriesApi.categoriesGet(),
+			]);
+			return toProductList(unwrap(res), asArray(unwrap(cats)), params);
 		},
 		placeholderData: keepPreviousData,
 		enabled,
@@ -389,8 +385,7 @@ export const useRestoreProductMutation = () => {
 		mutationKey: ["products", "restore"],
 		mutationFn: async (id) => {
 			const res = await productsApi.productsTrashIdRestorePost(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["products", "list"] });
@@ -422,8 +417,7 @@ export const useRestoreBulkProductMutation = () => {
 		mutationKey: ["products", "restore-bulk"],
 		mutationFn: async (body) => {
 			const res = await productsApi.productsTrashRestoreBulkPost(body);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["products", "list"] });
@@ -454,13 +448,8 @@ export const stockHistoryQueryOptions = (
 	>({
 		queryKey: ["products", "stock-history", productId, params],
 		queryFn: async () => {
-			const res = await productsApi.productsIdStockHistoryGet(
-				productId,
-				params?.page,
-				params?.limit,
-			);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const res = await productsApi.productsIdStockHistoryGet(productId);
+			return toStockHistory(unwrap(res), params);
 		},
 		enabled: !!productId,
 		placeholderData: keepPreviousData,

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { promotionsApi } from "../../api/client";
+import { toPromotionList, unwrap } from "../adapters";
 import type {
 	InternalPromotionsCreatePromotionRequest,
 	InternalPromotionsUpdatePromotionRequest,
@@ -41,8 +42,8 @@ export interface Promotion {
 	discount_type: POSKasirInternalPromotionsRepositoryDiscountType;
 	discount_value: number;
 	max_discount_amount?: number;
-	start_date: string;
-	end_date: string;
+	start_date?: string;
+	end_date?: string;
 	is_active: boolean;
 	created_at: string;
 	updated_at: string;
@@ -74,13 +75,8 @@ export const promotionsListQueryOptions = (params?: PromotionsListParams) =>
 	>({
 		queryKey: ["promotions", "list", params],
 		queryFn: async () => {
-			const res = await promotionsApi.promotionsGet(
-				params?.page ? params.page : undefined,
-				params?.limit ? params.limit : undefined,
-				params?.trash ? params.trash : undefined,
-			);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const res = await promotionsApi.promotionsGet();
+			return toPromotionList(unwrap(res), params);
 		},
 		placeholderData: keepPreviousData,
 	});
@@ -111,8 +107,7 @@ export const useRestorePromotionMutation = () => {
 		mutationKey: ["promotions", "restore"],
 		mutationFn: async (id) => {
 			const res = await promotionsApi.promotionsIdRestorePost(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["promotions", "list"] });
@@ -132,8 +127,7 @@ export const promotionDetailQueryOptions = (id: string) =>
 		queryKey: ["promotions", "detail", id],
 		queryFn: async () => {
 			const res = await promotionsApi.promotionsIdGet(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		enabled: !!id,
 	});
@@ -162,8 +156,7 @@ export const useCreatePromotionMutation = () => {
 		mutationKey: ["promotions", "create"],
 		mutationFn: async (body) => {
 			const res = await promotionsApi.promotionsPost(body);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["promotions", "list"] });
@@ -191,8 +184,7 @@ export const useUpdatePromotionMutation = () => {
 		mutationKey: ["promotions", "update"],
 		mutationFn: async ({ id, body }) => {
 			const res = await promotionsApi.promotionsIdPut(id, body);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: (data) => {
 			qc.invalidateQueries({ queryKey: ["promotions", "list"] });
@@ -222,8 +214,7 @@ export const useDeletePromotionMutation = () => {
 		mutationKey: ["promotions", "delete"],
 		mutationFn: async (id) => {
 			const res = await promotionsApi.promotionsIdDelete(id);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			return unwrap(res);
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["promotions", "list"] });

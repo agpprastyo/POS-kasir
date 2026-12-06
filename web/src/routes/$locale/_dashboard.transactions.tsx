@@ -11,8 +11,8 @@ import { RefundDialog } from "@/components/transactions/RefundDialog";
 import { TransactionFilters } from "@/components/transactions/TransactionFilters";
 import { TransactionTable } from "@/components/transactions/TransactionTable";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-	type InternalOrdersOrderListResponse,
+import type {
+	InternalOrdersOrderListResponse,
 	POSKasirInternalOrdersRepositoryOrderStatus,
 } from "@/lib/api/generated";
 import { useCancellationReasonsListQuery } from "@/lib/api/query/cancel-reason";
@@ -84,7 +84,7 @@ function TransactionsPage() {
 
 	// Map tab to API statuses
 	const statusesFilter = useMemo(() => {
-		if (selectedTab === "active") return ["open", "in_progress", "served"];
+		if (selectedTab === "active") return ["open", "in_progress", "ready"];
 		if (selectedTab === "paid") return ["paid"];
 		if (selectedTab === "cancelled") return ["cancelled"];
 		return undefined; // 'all'
@@ -221,14 +221,6 @@ function TransactionsPage() {
 		}
 	};
 
-	const handleFinish = async (order: OrderWithItems) => {
-		if (!order.id) return;
-		handleStatusUpdate(
-			order.id,
-			POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusPaid,
-		);
-	};
-
 	const handleTabChange = (value: string) => {
 		navigate({
 			// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -293,7 +285,6 @@ function TransactionsPage() {
 						handleOpenPayment={handleOpenPayment}
 						handleOpenCancel={handleOpenCancel}
 						handleOpenRefund={handleOpenRefund}
-						handleFinish={handleFinish}
 						canUpdateStatus={canUpdateStatus}
 						canCancel={canCancel}
 						canRefund={canRefund}

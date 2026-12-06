@@ -52,13 +52,15 @@ export function DashboardStats({
 		{
 			...statConfig[2],
 			title: t("dashboard.active_cashiers"),
-			value: String(summary?.unique_cashier ?? 0),
+			value:
+				summary?.unique_cashier == null ? "-" : String(summary.unique_cashier),
 			sub: t("dashboard.stats.active_today"),
 		},
 		{
 			...statConfig[3],
 			title: t("dashboard.total_products"),
-			value: String(summary?.total_products ?? 0),
+			value:
+				summary?.total_products == null ? "-" : String(summary.total_products),
 			sub: t("dashboard.stats.all_time"),
 		},
 	];

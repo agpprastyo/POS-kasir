@@ -1,0 +1,113 @@
+import { QueryClient } from "@tanstack/react-query";
+import { AxiosError } from "axios";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const m = vi.hoisted(() => ({
+	productsGet: vi.fn(),
+	categoriesGet: vi.fn(),
+	reportsProductsGet: vi.fn(),
+	reportsPaymentMethodsGet: vi.fn(),
+	reportsDashboardSummaryGet: vi.fn(),
+	ordersGet: vi.fn(),
+}));
+
+vi.mock("../client", () => ({
+	productsApi: { productsGet: m.productsGet },
+	categoriesApi: { categoriesGet: m.categoriesGet },
+	reportsApi: {
+		reportsProductsGet: m.reportsProductsGet,
+		reportsPaymentMethodsGet: m.reportsPaymentMethodsGet,
+		reportsDashboardSummaryGet: m.reportsDashboardSummaryGet,
+	},
+	ordersApi: { ordersGet: m.ordersGet },
+}));
+vi.mock("@/lib/auth/rbac", () => ({ useRBAC: () => ({}) }));
+vi.mock("@/lib/i18n", () => ({ default: { t: (k: string) => k } }));
+
+import { ordersListQueryOptions } from "./orders";
+import { productsListQueryOptions } from "./products";
+import {
+	dashboardSummaryQueryOptions,
+	paymentMethodPerformanceQueryOptions,
+	productPerformanceQueryOptions,
+} from "./reports";
+
+const envelope = (data: unknown) => ({
+	data: { success: true, message: "ok", data },
+});
+const notFound = () =>
+	new AxiosError("404", "ERR", undefined, undefined, { status: 404 } as never);
+// biome-ignore lint/suspicious/noExplicitAny: test helper accepts any queryOptions
+const fetchQ = (o: any): Promise<any> => new QueryClient().fetchQuery(o);
+
+beforeEach(() => vi.resetAllMocks());
+
+describe("query layer reads Worker responses", () => {
+	it("products list shows Worker flat array", async () => {
+		m.productsGet.mockResolvedValue(
+			envelope([
+				{ id: "p1", name: "Kopi", price: 18000, stock: 100, categoryId: 1 },
+			]),
+		);
+		m.categoriesGet.mockResolvedValue(envelope([{ id: 1, name: "Minuman" }]));
+		const r = await fetchQ(productsListQueryOptions({ limit: 100 }));
+		expect(r.products[0]).toMatchObject({
+			name: "Kopi",
+			categories: [{ name: "Minuman" }],
+		});
+	});
+
+	it("products list: empty array gives empty list", async () => {
+		m.productsGet.mockResolvedValue(envelope([]));
+		m.categoriesGet.mockResolvedValue(envelope([]));
+		const r = await fetchQ(productsListQueryOptions());
+		expect(r.products).toEqual([]);
+	});
+
+	it("orders history shows paid orders", async () => {
+		m.ordersGet.mockResolvedValue(
+			envelope([
+				{ id: "o1", orderNumber: "A1", status: "paid", netTotal: 36000 },
+			]),
+		);
+		const r = await fetchQ(ordersListQueryOptions({ statuses: ["paid"] }));
+		expect(r.orders).toHaveLength(1);
+	});
+
+	it("report endpoints missing in Worker (404) resolve empty", async () => {
+		m.reportsProductsGet.mockRejectedValue(notFound());
+		m.reportsPaymentMethodsGet.mockRejectedValue(notFound());
+		expect(
+			await fetchQ(productPerformanceQueryOptions("2026-01-01", "2026-01-31")),
+		).toEqual({ products: [] });
+		expect(
+			await fetchQ(
+				paymentMethodPerformanceQueryOptions("2026-01-01", "2026-01-31"),
+			),
+		).toEqual([]);
+	});
+
+	it("dashboard summary: products 404 gives empty total, other errors surface", async () => {
+		m.reportsDashboardSummaryGet.mockResolvedValue(envelope({}));
+		m.productsGet.mockRejectedValueOnce(notFound());
+		expect(
+			(await fetchQ(dashboardSummaryQueryOptions("2026-01-01", "2026-01-31")))
+				.total_products,
+		).toBeUndefined();
+
+		m.productsGet.mockResolvedValueOnce(envelope([{ id: "p1" }, { id: "p2" }]));
+		expect(
+			(await fetchQ(dashboardSummaryQueryOptions("2026-01-01", "2026-01-31")))
+				.total_products,
+		).toBe(2);
+
+		m.productsGet.mockRejectedValueOnce(
+			new AxiosError("500", "ERR", undefined, undefined, {
+				status: 500,
+			} as never),
+		);
+		await expect(
+			fetchQ(dashboardSummaryQueryOptions("2026-01-01", "2026-01-31")),
+		).rejects.toThrow("500");
+	});
+});

@@ -69,7 +69,7 @@ jobs:
           if [ "${{ needs.determine-env.outputs.environment }}" = "production" ]; then
             npx wrangler d1 migrations apply pos_kasir_db --env production --remote
           else
-            npx wrangler d1 migrations apply pos_kasir_db_staging --env staging --remote
+            npx wrangler d1 migrations apply pos-kasir-db-staging --env staging --remote
           fi
 
       - name: Deploy Worker
@@ -109,7 +109,7 @@ jobs:
         run: npx wrangler deploy --env ${{ needs.determine-env.outputs.environment }}
 
   deploy-landing:
-    name: Deploy Landing (Cloudflare Pages)
+    name: Deploy Landing (Workers Static Assets)
     needs: determine-env
     runs-on: ubuntu-latest
     environment: ${{ needs.determine-env.outputs.environment }}
@@ -126,14 +126,26 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Deploy Landing to Cloudflare Pages
+      - name: Set up Bun
         if: steps.check_landing.outputs.exists == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.5"
+
+      - name: Install Landing Dependencies
+        if: steps.check_landing.outputs.exists == 'true'
+        working-directory: ./landing
+        run: bun install --frozen-lockfile
+
+      - name: Build Landing
+        if: steps.check_landing.outputs.exists == 'true'
+        working-directory: ./landing
+        run: bun run build
+
+      - name: Deploy Landing to Cloudflare Workers
+        if: steps.check_landing.outputs.exists == 'true'
+        working-directory: ./landing
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ "${{ needs.determine-env.outputs.environment }}" = "production" ]; then
-            npx wrangler pages deploy landing --project-name=pos-kasir-landing
-          else
-            npx wrangler pages deploy landing --project-name=pos-kasir-landing-staging
-          fi
+        run: npx wrangler deploy --env ${{ needs.determine-env.outputs.environment }}

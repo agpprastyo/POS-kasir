@@ -80,7 +80,7 @@ jobs:
         run: npx wrangler deploy --env ${{ needs.determine-env.outputs.environment }}
 
   deploy-web:
-    name: Deploy Web (Cloudflare Pages)
+    name: Deploy Web (Workers Static Assets)
     needs: determine-env
     runs-on: ubuntu-latest
     environment: ${{ needs.determine-env.outputs.environment }}
@@ -101,17 +101,12 @@ jobs:
         working-directory: ./web
         run: bun run build
 
-      - name: Deploy Web to Cloudflare Pages
+      - name: Deploy Web to Cloudflare Workers
         working-directory: ./web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ "${{ needs.determine-env.outputs.environment }}" = "production" ]; then
-            npx wrangler pages deploy dist --project-name=pos-kasir-web
-          else
-            npx wrangler pages deploy dist --project-name=pos-kasir-web-staging
-          fi
+        run: npx wrangler deploy --env ${{ needs.determine-env.outputs.environment }}
 
   deploy-landing:
     name: Deploy Landing (Cloudflare Pages)

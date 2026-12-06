@@ -15,6 +15,10 @@
 	"env": {
 		"staging": {
 			"name": "pos-kasir-landing-staging",
+			"assets": {
+				"directory": "./dist",
+				"not_found_handling": "single-page-application"
+			},
 			"routes": [
 				{
 					"pattern": "staging-kasir.agprastyo.com",
@@ -24,6 +28,10 @@
 		},
 		"production": {
 			"name": "pos-kasir-landing",
+			"assets": {
+				"directory": "./dist",
+				"not_found_handling": "single-page-application"
+			},
 			"routes": [
 				{
 					"pattern": "kasir.agprastyo.com",

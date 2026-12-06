@@ -17,6 +17,12 @@
 	"env": {
 		"staging": {
 			"name": "pos-kasir-web-staging",
+			"main": "worker/index.ts",
+			"assets": {
+				"directory": "./dist",
+				"binding": "ASSETS",
+				"not_found_handling": "single-page-application"
+			},
 			"routes": [
 				{
 					"pattern": "staging-app-kasir.agprastyo.com",
@@ -32,6 +38,12 @@
 		},
 		"production": {
 			"name": "pos-kasir-web",
+			"main": "worker/index.ts",
+			"assets": {
+				"directory": "./dist",
+				"binding": "ASSETS",
+				"not_found_handling": "single-page-application"
+			},
 			"services": [
 				{
 					"binding": "API",

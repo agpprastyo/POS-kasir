@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
 	index,
 	integer,
+	primaryKey,
 	real,
 	sqliteTable,
 	text,
@@ -295,6 +296,20 @@ export const orderItemOptions = sqliteTable(
 	(table) => [
 		index("idx_order_item_options_order_item_id").on(table.orderItemId),
 	],
+);
+
+export const idempotencyKeys = sqliteTable(
+	"idempotency_keys",
+	{
+		userId: text("user_id").notNull(),
+		route: text("route").notNull(),
+		key: text("key").notNull(),
+		status: text("status", { enum: ["in_progress", "done"] }).notNull(),
+		responseStatus: integer("response_status"),
+		responseBody: text("response_body"),
+		createdAt: integer("created_at").notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.route, table.key] })],
 );
 
 export const settings = sqliteTable("settings", {

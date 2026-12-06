@@ -504,6 +504,122 @@ describe("POS-Kasir Worker", () => {
 		).rejects.toThrow();
 	});
 
+	it("collapses parallel and replayed requests with the same Idempotency-Key", async () => {
+		const db = (env as TestEnv).DB;
+		await db
+			.prepare(
+				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)",
+			)
+			.bind("prod-idem", "Idem Item", 10000, 4000, 20)
+			.run();
+		await seedUser({
+			id: "u-idem-cashier",
+			email: "idem-cashier@example.com",
+			password: "password123",
+			role: "cashier",
+		});
+		const cookie = await signIn("idem-cashier@example.com", "password123");
+		const post = (path: string, key: string, body: unknown) =>
+			SELF.fetch(`http://localhost:8787/api/v1${path}`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"Idempotency-Key": key,
+					Cookie: cookie,
+					Origin: "http://localhost:5173",
+				},
+				body: JSON.stringify(body),
+			});
+		const order = {
+			type: "dine_in",
+			items: [{ productId: "prod-idem", quantity: 2 }],
+		};
+		const count = async (sqlText: string) =>
+			(await db.prepare(sqlText).first<{ n: number }>())?.n;
+		const stockOf = async () =>
+			(
+				await db
+					.prepare("SELECT stock FROM products WHERE id = 'prod-idem'")
+					.first<{ stock: number }>()
+			)?.stock;
+
+		// 5 parallel requests per key, 4 keys at once: one order per key, one stock
+		// deduction per key, every response for a key carries the same order id
+		const keys = ["idem-par", "idem-par-b", "idem-par-c", "idem-par-d"];
+		const all = await Promise.all(
+			keys.flatMap((k) =>
+				Array.from({ length: 5 }, async () => {
+					const r = await post("/orders", k, order);
+					return {
+						k,
+						status: r.status,
+						id: (await r.json<{ data: { id: string } }>()).data?.id,
+					};
+				}),
+			),
+		);
+		expect(all.every((r) => r.status === 201)).toBe(true);
+		for (const k of keys) {
+			expect(new Set(all.filter((r) => r.k === k).map((r) => r.id)).size).toBe(
+				1,
+			);
+		}
+		const orderId = all[0]?.id;
+		expect(await count("SELECT COUNT(*) AS n FROM orders")).toBe(4);
+		expect(await stockOf()).toBe(12);
+
+		// Replay after completion returns the stored response
+		const replay = await post("/orders", "idem-par", order);
+		expect(replay.status).toBe(201);
+		expect((await replay.json<{ data: { id: string } }>()).data.id).toBe(
+			orderId,
+		);
+		expect(await count("SELECT COUNT(*) AS n FROM orders")).toBe(4);
+		expect(await stockOf()).toBe(12);
+
+		// Different key creates a different order
+		const other = await post("/orders", "idem-other", order);
+		expect(other.status).toBe(201);
+		expect((await other.json<{ data: { id: string } }>()).data.id).not.toBe(
+			orderId,
+		);
+		expect(await stockOf()).toBe(10);
+
+		// Failed (non-2xx) responses are not cached: same key can retry
+		const bad = {
+			type: "dine_in",
+			items: [{ productId: "prod-idem", quantity: 999 }],
+		};
+		expect((await post("/orders", "idem-fail", bad)).status).toBe(409);
+		await db
+			.prepare("UPDATE products SET stock = 1000 WHERE id = 'prod-idem'")
+			.run();
+		expect((await post("/orders", "idem-fail", bad)).status).toBe(201);
+
+		// pay/manual: parallel with same key pays once, all get the same response
+		await db
+			.prepare(
+				"INSERT OR IGNORE INTO payment_methods (id, name) VALUES (1, 'Cash')",
+			)
+			.run();
+		const pays = await Promise.all(
+			Array.from({ length: 5 }, () =>
+				post(`/orders/${orderId}/pay/manual`, "idem-pay", {
+					cashReceived: 50000,
+				}),
+			),
+		);
+		expect(pays.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+		const paidBodies = await Promise.all(
+			pays.map((r) => r.json<{ data: { id: string; status: string } }>()),
+		);
+		expect(
+			paidBodies.every(
+				(b) => b.data.id === orderId && b.data.status === "paid",
+			),
+		).toBe(true);
+	});
+
 	it("returns 200 on products, orders, and reports endpoints for authenticated manager", async () => {
 		const db = (env as TestEnv).DB;
 		await seedUser({

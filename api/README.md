@@ -8,7 +8,7 @@ Backend POS-Kasir **single-tenant** (1 deployment = 1 bisnis UMKM) yang berjalan
 - **Better Auth** (`better-auth` + Drizzle D1 adapter) dengan role `admin`, `manager`, `cashier` (`/api/auth/*`)
 - **Cloudflare D1** + **Drizzle ORM** (Database SQLite terkelola)
 - **Cloudflare R2** (Penyimpanan gambar produk, logo toko, dan avatar)
-- **Cloudflare KV** (Rate limiting, idempotency key, dan cache pengaturan)
+- **Cloudflare KV** (Rate limiting dan cache pengaturan; idempotency key ada di D1 `idempotency_keys`)
 - **Durable Objects** (`OrderSyncDO` dengan WebSocket Hibernation API untuk sinkronisasi order real-time)
 - **Cron Triggers** (Auto-close shift harian pukul 03:00 UTC)
 - **Web Bluetooth Print Data** (`GET /api/v1/orders/:id/print-data` menghasilkan perintah ESC/POS base64 siap cetak)

@@ -1,3 +1,21 @@
+const ALLOWED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB
+
+export function validateImageUpload(file: File): string | null {
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    return "Invalid file type. Allowed: JPEG, PNG, WebP, GIF";
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return "File too large. Maximum size is 5MB";
+  }
+  return null;
+}
+
 export async function uploadAsset(
   r2: R2Bucket,
   key: string,

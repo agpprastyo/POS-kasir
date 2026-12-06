@@ -1,0 +1,92 @@
+import { eq } from "drizzle-orm";
+import { Hono } from "hono";
+import { createDb, schema } from "../db";
+import { getCachedJson, setCachedJson } from "../lib/cache";
+import { fail, ok } from "../lib/response";
+import { uploadAsset, validateImageUpload } from "../lib/storage";
+import { requireAuth, requireRole } from "../middleware/auth";
+import type { AppEnv } from "../types";
+
+export const settingRoutes = new Hono<AppEnv>();
+
+settingRoutes.use("*", requireAuth);
+
+settingRoutes.get("/branding", async (c) => {
+  const cached = await getCachedJson(c.env.KV, "settings:branding");
+  if (cached) return ok(c, cached);
+
+  const db = createDb(c.env.DB);
+  const [row] = await db
+    .select()
+    .from(schema.settings)
+    .where(eq(schema.settings.key, "branding"))
+    .limit(1);
+
+  const value = row ? JSON.parse(row.value) : { storeName: c.env.APP_NAME ?? "POS Kasir" };
+  c.executionCtx.waitUntil(setCachedJson(c.env.KV, "settings:branding", value, 300));
+  return ok(c, value);
+});
+
+settingRoutes.put("/branding", requireRole("admin"), async (c) => {
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body !== "object") return fail(c, "Invalid branding payload", 400);
+
+  const db = createDb(c.env.DB);
+  const serialized = JSON.stringify(body);
+  await db
+    .insert(schema.settings)
+    .values({ key: "branding", value: serialized })
+    .onConflictDoUpdate({
+      target: schema.settings.key,
+      set: { value: serialized, updatedAt: new Date().toISOString() },
+    });
+
+  c.executionCtx.waitUntil(setCachedJson(c.env.KV, "settings:branding", body, 300));
+  return ok(c, body, "Branding updated");
+});
+
+settingRoutes.post("/branding/logo", requireRole("admin"), async (c) => {
+  const formData = await c.req.formData().catch(() => null);
+  const file = formData?.get("logo");
+  if (!(file instanceof File)) return fail(c, "logo file is required", 400);
+  const validationError = validateImageUpload(file);
+  if (validationError) return fail(c, validationError, 400);
+
+  const key = `branding/logo-${crypto.randomUUID()}`;
+  const logoUrl = await uploadAsset(c.env.R2, key, await file.arrayBuffer(), file.type);
+  return ok(c, { logoUrl }, "Logo uploaded");
+});
+
+settingRoutes.get("/printer", async (c) => {
+  const cached = await getCachedJson(c.env.KV, "settings:printer");
+  if (cached) return ok(c, cached);
+
+  const db = createDb(c.env.DB);
+  const [row] = await db
+    .select()
+    .from(schema.settings)
+    .where(eq(schema.settings.key, "printer"))
+    .limit(1);
+
+  const value = row ? JSON.parse(row.value) : { mode: "web_bluetooth", paperWidth: 58 };
+  c.executionCtx.waitUntil(setCachedJson(c.env.KV, "settings:printer", value, 300));
+  return ok(c, value);
+});
+
+settingRoutes.put("/printer", requireRole("admin"), async (c) => {
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body !== "object") return fail(c, "Invalid printer settings", 400);
+
+  const db = createDb(c.env.DB);
+  const serialized = JSON.stringify(body);
+  await db
+    .insert(schema.settings)
+    .values({ key: "printer", value: serialized })
+    .onConflictDoUpdate({
+      target: schema.settings.key,
+      set: { value: serialized, updatedAt: new Date().toISOString() },
+    });
+
+  c.executionCtx.waitUntil(setCachedJson(c.env.KV, "settings:printer", body, 300));
+  return ok(c, body, "Printer settings updated");
+});

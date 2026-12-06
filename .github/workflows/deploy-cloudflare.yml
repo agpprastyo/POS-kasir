@@ -99,6 +99,9 @@ jobs:
 
       - name: Build Frontend (SPA)
         working-directory: ./web
+        env:
+          VITE_API_BASE: ${{ needs.determine-env.outputs.environment == 'production' && 'https://api-kasir.agprastyo.com/api/v1' || 'https://staging-api-kasir.agprastyo.com/api/v1' }}
+          VITE_AUTH_BASE: ${{ needs.determine-env.outputs.environment == 'production' && 'https://api-kasir.agprastyo.com/api/auth' || 'https://staging-api-kasir.agprastyo.com/api/auth' }}
         run: bun run build
 
       - name: Deploy Web to Cloudflare Workers

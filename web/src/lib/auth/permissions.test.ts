@@ -44,5 +44,6 @@ describe("canAccessRoute", () => {
 		expect(canAccessRoute(null, "/$locale")).toBe(false);
 		expect(canAccessRoute("guest", "/$locale")).toBe(false);
 		expect(canAccessRoute("admin", "/$locale/nope")).toBe(false);
+		expect(canAccessRoute("guest", "/$locale/order")).toBe(false);
 	});
 });

@@ -15,9 +15,12 @@ import {
 	useProductPerformanceQuery,
 	useSalesReportQuery,
 } from "@/lib/api/query/reports";
+import { canAccessRoute } from "@/lib/auth/permissions";
+import { guardRoute } from "@/lib/auth/route-guard";
 import { formatDate, formatRupiah } from "@/lib/utils";
 
 export const Route = createFileRoute("/$locale/_dashboard/")({
+	beforeLoad: guardRoute("/$locale"),
 	component: DashboardIndex,
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	loader: ({ context: { queryClient } }: any) =>
@@ -39,6 +42,9 @@ function DashboardIndex() {
 			.toISOString()
 			.split("T")[0],
 	);
+
+	// Reports endpoints are manager+ (`api/src/routes/reports.ts`); cashier gets no widgets and no calls.
+	const canViewReports = canAccessRoute(user?.role, "/$locale/reports");
 
 	const { data: summary, isLoading: isLoadingSummary } =
 		useDashboardSummaryQuery(startDate, endDate);
@@ -66,42 +72,48 @@ function DashboardIndex() {
 				}}
 			/>
 
-			<DashboardStats
-				t={t}
-				summary={summary}
-				isLoading={isLoadingSummary}
-				formatCurrency={formatRupiah}
-			/>
+			{canViewReports && (
+				<DashboardStats
+					t={t}
+					summary={summary}
+					isLoading={isLoadingSummary}
+					formatCurrency={formatRupiah}
+				/>
+			)}
+
+			{canViewReports && (
+				<div className="grid gap-4 grid-cols-1 lg:grid-cols-7">
+					<DashboardSalesChart
+						t={t}
+						isLoading={isLoadingSales}
+						salesData={salesData}
+						paymentsData={paymentsData}
+						formatCurrency={formatRupiah}
+						formatDate={formatDate}
+					/>
+
+					<DashboardTopProducts
+						t={t}
+						isLoading={isLoadingProducts}
+						topProducts={topProducts}
+						formatCurrency={formatRupiah}
+					/>
+				</div>
+			)}
 
 			<div className="grid gap-4 grid-cols-1 lg:grid-cols-7">
-				<DashboardSalesChart
-					t={t}
-					isLoading={isLoadingSales}
-					salesData={salesData}
-					paymentsData={paymentsData}
-					formatCurrency={formatRupiah}
-					formatDate={formatDate}
-				/>
+				{canViewReports && (
+					<DashboardPaymentChart
+						t={t}
+						isLoading={isLoadingPayments}
+						salesData={salesData}
+						paymentsData={paymentsData}
+						formatCurrency={formatRupiah}
+						formatDate={formatDate}
+					/>
+				)}
 
-				<DashboardTopProducts
-					t={t}
-					isLoading={isLoadingProducts}
-					topProducts={topProducts}
-					formatCurrency={formatRupiah}
-				/>
-			</div>
-
-			<div className="grid gap-4 grid-cols-1 lg:grid-cols-7">
-				<DashboardPaymentChart
-					t={t}
-					isLoading={isLoadingPayments}
-					salesData={salesData}
-					paymentsData={paymentsData}
-					formatCurrency={formatRupiah}
-					formatDate={formatDate}
-				/>
-
-				<DashboardQuickActions t={t} />
+				<DashboardQuickActions t={t} role={user?.role} />
 			</div>
 		</div>
 	);

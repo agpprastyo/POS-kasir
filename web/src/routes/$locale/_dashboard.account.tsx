@@ -8,12 +8,14 @@ import { UpdateAvatarCard } from "@/components/account/UpdateAvatarCard.tsx";
 import { UpdatePasswordCard } from "@/components/account/UpdatePasswordCard.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { meQueryOptions } from "@/lib/api/query/auth";
+import { guardRoute } from "@/lib/auth/route-guard";
 
 const searchSchema = z.object({
 	tab: z.string().optional().default("account"),
 });
 
 export const Route = createFileRoute("/$locale/_dashboard/account")({
+	beforeLoad: guardRoute("/$locale/account"),
 	validateSearch: (search) => searchSchema.parse(search),
 	component: AccountPage,
 });

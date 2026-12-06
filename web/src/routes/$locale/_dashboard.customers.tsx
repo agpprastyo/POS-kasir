@@ -17,6 +17,7 @@ import {
 	useDeleteCustomerMutation,
 	useUpdateCustomerMutation,
 } from "@/lib/api/query/customers";
+import { guardRoute } from "@/lib/auth/route-guard";
 
 const customersSearchSchema = z.object({
 	page: z.number().catch(1),
@@ -25,6 +26,7 @@ const customersSearchSchema = z.object({
 });
 
 export const Route = createFileRoute("/$locale/_dashboard/customers")({
+	beforeLoad: guardRoute("/$locale/customers"),
 	validateSearch: (search) => customersSearchSchema.parse(search),
 
 	loaderDeps: ({ search }) => ({

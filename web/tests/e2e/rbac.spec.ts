@@ -91,3 +91,91 @@ test.describe("RBAC route guard", () => {
 		);
 	});
 });
+
+test.describe("Cashier on allowed pages", () => {
+	const toast = (page: import("@playwright/test").Page) =>
+		page.locator("[data-sonner-toast]");
+
+	for (const path of ["/id", "/id/transactions"]) {
+		test(`${path} makes no manager-only request and shows no 403 toast`, async ({
+			page,
+		}) => {
+			const api = await mockApi(page, { signedInAs: "cashier" });
+			await page.goto(path);
+			await page.waitForLoadState("networkidle");
+			await expect(page).toHaveURL(new RegExp(`${path}(\\?.*)?$`));
+			expect(api.forbidden).toEqual([]);
+			expect(api.requests.filter((r) => /\/(reports|users)\b/.test(r))).toEqual(
+				[],
+			);
+			await expect(toast(page)).toHaveCount(0);
+			await expect(page.getByText("Anda tidak memiliki izin")).toHaveCount(0);
+		});
+	}
+
+	for (const [path, text] of [
+		["/id/order", "Kasir"],
+		["/id/transactions", "Transaksi"],
+		["/id/customers", "Pelanggan"],
+		["/id/account", "Akun"],
+	]) {
+		test(`cashier can open ${path}`, async ({ page }) => {
+			await mockApi(page, { signedInAs: "cashier" });
+			await page.goto(path);
+			await expect(page).toHaveURL(new RegExp(`${path}`));
+			await expect(page).not.toHaveURL(/forbidden|login/);
+			await expect(page.getByText(text).first()).toBeVisible();
+		});
+	}
+
+	test("manager on /id still loads reports (mock enforces role)", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "manager" });
+		await page.goto("/id");
+		await page.waitForLoadState("networkidle");
+		expect(api.forbidden).toEqual([]);
+		expect(api.requests.some((r) => r.includes("/reports/"))).toBe(true);
+	});
+
+	test("duplicate 403s collapse into a single toast", async ({ page }) => {
+		await mockApi(page, { signedInAs: "manager" });
+		await page.route("**/api/v1/reports/**", (route) =>
+			route.fulfill({
+				status: 403,
+				contentType: "application/json",
+				body: JSON.stringify({ message: "Forbidden" }),
+			}),
+		);
+		await page.goto("/id");
+		await expect(
+			page.getByText("Anda tidak memiliki izin untuk tindakan ini."),
+		).toHaveCount(1);
+	});
+});
+
+test.describe("Session handling", () => {
+	test("unauthenticated deep link to an admin page goes to login", async ({
+		page,
+	}) => {
+		await mockApi(page);
+		await page.goto("/id/product");
+		await expect(page).toHaveURL(/\/id\/login$/);
+	});
+
+	test("401 from the API during a session returns to login", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await page.route("**/api/v1/products**", (route) =>
+			route.fulfill({
+				status: 401,
+				contentType: "application/json",
+				body: JSON.stringify({ message: "Unauthorized" }),
+			}),
+		);
+		await page.reload();
+		await expect(page).toHaveURL(/\/id\/login/);
+	});
+});

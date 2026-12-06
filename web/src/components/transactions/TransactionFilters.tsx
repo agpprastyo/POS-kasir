@@ -10,6 +10,7 @@ import {
 interface TransactionFiltersProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	users: any[];
+	showUserFilter?: boolean;
 	selectedUserId: string;
 	onUserChange: (value: string) => void;
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -18,6 +19,7 @@ interface TransactionFiltersProps {
 
 export function TransactionFilters({
 	users,
+	showUserFilter = true,
 	selectedUserId,
 	onUserChange,
 	t,
@@ -38,23 +40,26 @@ export function TransactionFilters({
 				</div>
 			</div>
 
-			{/* User Filter */}
-			<div className="flex items-center gap-2">
-				<UserIcon className="h-4 w-4 text-muted-foreground" />
-				<Select value={selectedUserId} onValueChange={onUserChange}>
-					<SelectTrigger className="w-[180px] rounded-xl">
-						<SelectValue placeholder={t("transactions.filter_user")} />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="all">{t("transactions.filter_user")}</SelectItem>
-						{users.map((user) => (
-							<SelectItem key={user.id} value={user.id || ""}>
-								{user.username}
+			{showUserFilter && (
+				<div className="flex items-center gap-2">
+					<UserIcon className="h-4 w-4 text-muted-foreground" />
+					<Select value={selectedUserId} onValueChange={onUserChange}>
+						<SelectTrigger className="w-[180px] rounded-xl">
+							<SelectValue placeholder={t("transactions.filter_user")} />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="all">
+								{t("transactions.filter_user")}
 							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-			</div>
+							{users.map((user) => (
+								<SelectItem key={user.id} value={user.id || ""}>
+									{user.username}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				</div>
+			)}
 		</div>
 	);
 }

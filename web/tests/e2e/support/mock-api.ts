@@ -60,7 +60,32 @@ type MockOrder = {
 	version: number;
 };
 
+const RANK: Record<Role, number> = { cashier: 1, manager: 2, admin: 3 };
+
+// Copied by hand from `requireRole()` in `api/src/routes/*`: [method, path pattern, min role].
+const GUARDS: [RegExp, RegExp, Role][] = [
+	[/^.*$/, /^\/reports(\/|$)/, "manager"],
+	[/^(GET)$/, /^\/users(\/[^/]+)?$/, "manager"],
+	[/^(POST|DELETE)$/, /^\/users(\/.*)?$/, "admin"],
+	[/^POST$/, /^\/customers$/, "manager"],
+	[/^PUT$/, /^\/customers\/[^/]+$/, "manager"],
+	[/^POST$/, /^\/categories$/, "manager"],
+	[/^(GET|PUT|DELETE)$/, /^\/categories\/[^/]+$/, "manager"],
+	[/^POST$/, /^\/products$/, "manager"],
+	[/^PATCH$/, /^\/products\/[^/]+$/, "manager"],
+	[/^DELETE$/, /^\/products\/[^/]+$/, "admin"],
+	[/^.*$/, /^\/products\/trash/, "admin"],
+	[/^POST$/, /^\/promotions$/, "manager"],
+	[/^DELETE$/, /^\/promotions\/[^/]+$/, "manager"],
+	[/^(PUT|POST)$/, /^\/settings\/(branding|printer)/, "admin"],
+	[/^GET$/, /^\/activity-logs$/, "admin"],
+];
+
 export type MockApi = {
+	/** `METHOD /path` of every `/api/v1` request that reached the mock. */
+	requests: string[];
+	/** Requests answered 403 because the signed-in role is below the guard. */
+	forbidden: string[];
 	orders: Map<string, MockOrder>;
 	createOrderBodies: unknown[];
 	createOrderHeaders: Record<string, string>[];
@@ -85,6 +110,8 @@ export async function mockApi(
 ): Promise<MockApi> {
 	let session: Role | null = opts.signedInAs ?? null;
 	const state: MockApi = {
+		requests: [],
+		forbidden: [],
 		orders: new Map(),
 		createOrderBodies: [],
 		createOrderHeaders: [],
@@ -128,6 +155,20 @@ export async function mockApi(
 		const path = new URL(req.url()).pathname.replace(/^.*\/api\/v1/, "");
 
 		if (!session) return json(route, { message: "Unauthorized" }, 401);
+
+		state.requests.push(`${method} ${path}`);
+		const denied = GUARDS.find(
+			([m, p, min]) =>
+				m.test(method) && p.test(path) && RANK[session as Role] < RANK[min],
+		);
+		if (denied) {
+			state.forbidden.push(`${method} ${path}`);
+			return json(
+				route,
+				{ message: `Forbidden: requires ${denied[2]} role` },
+				403,
+			);
+		}
 
 		if (path === "/shifts/current") {
 			return json(route, {

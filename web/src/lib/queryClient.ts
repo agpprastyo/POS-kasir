@@ -4,6 +4,9 @@ import { toast } from "sonner";
 import { isForbiddenError } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 
+// Fixed id so concurrent 403s collapse into one toast.
+export const FORBIDDEN_TOAST_ID = "forbidden";
+
 export const makeQueryClient = () => {
 	return new QueryClient({
 		queryCache: new QueryCache({
@@ -12,7 +15,9 @@ export const makeQueryClient = () => {
 				if (typeof window === "undefined") return;
 				if (error.response?.status === 401) return;
 				if (isForbiddenError(error)) {
-					toast.error(i18n.t("common.forbidden.toast"));
+					toast.error(i18n.t("common.forbidden.toast"), {
+						id: FORBIDDEN_TOAST_ID,
+					});
 					return;
 				}
 				toast.error(
@@ -25,11 +30,16 @@ export const makeQueryClient = () => {
 			onError: (error: any, _variables, _context, mutation) => {
 				if (typeof window === "undefined") return;
 				if (mutation.options.onError) return;
-				const msg = isForbiddenError(error)
-					? i18n.t("common.forbidden.toast")
-					: error.response?.data?.message ||
-						i18n.t("common.error.default_message");
-				toast.error(msg);
+				if (isForbiddenError(error)) {
+					toast.error(i18n.t("common.forbidden.toast"), {
+						id: FORBIDDEN_TOAST_ID,
+					});
+					return;
+				}
+				toast.error(
+					error.response?.data?.message ||
+						i18n.t("common.error.default_message"),
+				);
 			},
 		}),
 		defaultOptions: {

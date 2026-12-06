@@ -24,7 +24,8 @@ import {
 	useRefundOrderMutation,
 	useUpdateOrderStatusMutation,
 } from "@/lib/api/query/orders";
-import { usersListQueryOptions } from "@/lib/api/query/user";
+import { useUsersListQuery } from "@/lib/api/query/user";
+import { guardRoute } from "@/lib/auth/route-guard";
 
 const transactionsSearchSchema = z.object({
 	page: z.number().catch(1),
@@ -34,6 +35,7 @@ const transactionsSearchSchema = z.object({
 });
 
 export const Route = createFileRoute("/$locale/_dashboard/transactions")({
+	beforeLoad: guardRoute("/$locale/transactions"),
 	validateSearch: (search) => transactionsSearchSchema.parse(search),
 	loaderDeps: ({ search }) => ({
 		page: search.page,
@@ -68,9 +70,11 @@ function TransactionsPage() {
 	const limit = searchParams.limit;
 
 	// Fetch Users for Filter
-	const { data: usersData } = useQuery(
-		usersListQueryOptions({ page: 1, limit: 100 }),
-	);
+	// `GET /users` is manager+; for cashier the query stays disabled and the filter is hidden.
+	const { data: usersData, isAllowed: canListUsers } = useUsersListQuery({
+		page: 1,
+		limit: 100,
+	});
 	const users = usersData?.users || [];
 
 	// Create Map for User ID -> Username
@@ -248,6 +252,7 @@ function TransactionsPage() {
 		<div className="flex flex-col gap-6  mx-auto w-full">
 			<TransactionFilters
 				users={users}
+				showUserFilter={canListUsers}
 				selectedUserId={selectedUserId}
 				onUserChange={handleUserChange}
 				t={t}

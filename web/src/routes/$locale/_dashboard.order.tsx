@@ -23,12 +23,14 @@ import {
 	productDetailQueryOptions,
 	useProductsListQuery,
 } from "@/lib/api/query/products";
+import { guardRoute } from "@/lib/auth/route-guard";
 
 const orderSearchSchema = z.object({
 	category: z.string().optional().catch("all"),
 });
 
 export const Route = createFileRoute("/$locale/_dashboard/order")({
+	beforeLoad: guardRoute("/$locale/order"),
 	validateSearch: (search) => orderSearchSchema.parse(search),
 	loaderDeps: ({ search }) => ({ category: search.category }),
 	component: OrderPage,

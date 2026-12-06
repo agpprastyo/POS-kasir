@@ -13,12 +13,14 @@ on:
       - master
     paths:
       - "landing/**"
+      - "!landing/**/*.md"
       - ".github/workflows/ci-landing.yml"
   pull_request:
     branches:
       - master
     paths:
       - "landing/**"
+      - "!landing/**/*.md"
       - ".github/workflows/ci-landing.yml"
 
 jobs:

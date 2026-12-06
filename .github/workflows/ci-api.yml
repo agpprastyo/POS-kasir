@@ -13,12 +13,14 @@ on:
       - master
     paths:
       - "api/**"
+      - "!api/**/*.md"
       - ".github/workflows/ci-api.yml"
   pull_request:
     branches:
       - master
     paths:
       - "api/**"
+      - "!api/**/*.md"
       - ".github/workflows/ci-api.yml"
 
 jobs:

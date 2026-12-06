@@ -40,9 +40,33 @@ jobs:
             echo "environment=staging" >> "$GITHUB_OUTPUT"
           fi
 
+  detect-changes:
+    name: Detect Changed Workers
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.filter.outputs.api }}
+      web: ${{ steps.filter.outputs.web }}
+      landing: ${{ steps.filter.outputs.landing }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Filter changed paths
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            api:
+              - 'api/**'
+            web:
+              - 'web/**'
+            landing:
+              - 'landing/**'
+
   deploy-api:
     name: Deploy API (Workers + D1)
-    needs: determine-env
+    needs: [determine-env, detect-changes]
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || needs.detect-changes.outputs.api == 'true' }}
     runs-on: ubuntu-latest
     environment: ${{ needs.determine-env.outputs.environment }}
     steps:
@@ -81,7 +105,8 @@ jobs:
 
   deploy-web:
     name: Deploy Web (Workers Static Assets)
-    needs: determine-env
+    needs: [determine-env, detect-changes]
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || needs.detect-changes.outputs.web == 'true' }}
     runs-on: ubuntu-latest
     environment: ${{ needs.determine-env.outputs.environment }}
     steps:
@@ -113,7 +138,8 @@ jobs:
 
   deploy-landing:
     name: Deploy Landing (Workers Static Assets)
-    needs: determine-env
+    needs: [determine-env, detect-changes]
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || needs.detect-changes.outputs.landing == 'true' }}
     runs-on: ubuntu-latest
     environment: ${{ needs.determine-env.outputs.environment }}
     steps:

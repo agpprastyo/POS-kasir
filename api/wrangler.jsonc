@@ -63,7 +63,7 @@
 			],
 			"vars": {
 				"APP_NAME": "POS Kasir (Staging)",
-				"CORS_ORIGIN": "https://pos-kasir-web-staging.pages.dev",
+				"CORS_ORIGIN": "https://staging-app-kasir.agprastyo.com,https://pos-kasir-web-staging.pages.dev",
 				"ENABLE_DEMO_RESET": "true"
 			},
 			"d1_databases": [

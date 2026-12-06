@@ -11,6 +11,10 @@ export function createAuth(env: WorkerEnv) {
 				.filter((o) => o && o !== "*")
 		: [];
 
+	const isHttps =
+		env.BETTER_AUTH_URL?.startsWith("https://") ||
+		trustedOrigins.some((o) => o.startsWith("https://"));
+
 	return betterAuth({
 		database: drizzleAdapter(db, {
 			provider: "sqlite",
@@ -20,6 +24,16 @@ export function createAuth(env: WorkerEnv) {
 		baseURL: env.BETTER_AUTH_URL ?? "http://localhost:8787",
 		basePath: "/api/auth",
 		trustedOrigins,
+		...(isHttps
+			? {
+					advanced: {
+						defaultCookieAttributes: {
+							sameSite: "none",
+							secure: true,
+						},
+					},
+				}
+			: {}),
 		emailAndPassword: {
 			enabled: true,
 			disableSignUp: true,

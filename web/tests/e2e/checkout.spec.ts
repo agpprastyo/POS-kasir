@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { mockApi } from "./support/mock-api";
 
-// Kopi Susu 15.000 + Teh Manis 8.000 = 23.000, +11% tax = 25.530
-const TOTAL = 25530;
+// Kopi Susu 15.000 + Teh Manis 8.000 = 23.000 (the Worker adds no tax)
+const TOTAL = 23000;
 
 // Product card names are truncated to zero width, so click the clickable card.
 const product = (page: Page, name: string) =>
@@ -65,16 +65,19 @@ test.describe("POS checkout", () => {
 		await addTwoProducts(page);
 		await checkout(page);
 
-		expect(api.createOrderBodies).toHaveLength(1);
-		expect(api.createOrderHeaders[0]["x-idempotency-key"]).toBeTruthy();
+		expect(api.createOrderBodies).toEqual([
+			{
+				type: "dine_in",
+				items: [
+					{ productId: "p-1", quantity: 1 },
+					{ productId: "p-2", quantity: 1 },
+				],
+			},
+		]);
+		expect(api.createOrderHeaders[0]["idempotency-key"]).toBeTruthy();
 
 		const dialog = page.getByRole("dialog");
-		await expect(dialog.getByText(/25\.530/).first()).toBeVisible();
-
-		// Radix does not fire onValueChange for the already-active tab, so
-		// switch away and back to select Cash as the payment method.
-		await dialog.getByRole("tab", { name: "QRIS", exact: true }).click();
-		await dialog.getByRole("tab", { name: "Cash" }).click();
+		await expect(dialog.getByText(/23\.000/).first()).toBeVisible();
 
 		await dialog.getByPlaceholder("Masukkan jumlah").fill("30000");
 		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
@@ -82,10 +85,10 @@ test.describe("POS checkout", () => {
 		await expect(dialog).toBeHidden();
 		await expect(page.getByText("Keranjang kosong").first()).toBeVisible();
 		expect(api.payManualBodies).toEqual([
-			{ payment_method_id: 1, cash_received: 30000, version: 1 },
+			{ paymentMethodId: 1, cashReceived: 30000 },
 		]);
-		// change = 30.000 - 25.530
-		await expect(page.getByText(/4\.470/).first()).toBeVisible();
+		// change comes from the response `changeDue`: 30.000 - 23.000
+		await expect(page.getByText(/7\.000/).first()).toBeVisible();
 	});
 
 	test("rejects insufficient cash", async ({ page }) => {
@@ -94,14 +97,87 @@ test.describe("POS checkout", () => {
 		await checkout(page);
 
 		const dialog = page.getByRole("dialog");
-		await dialog.getByRole("tab", { name: "QRIS", exact: true }).click();
-		await dialog.getByRole("tab", { name: "Cash" }).click();
 		await dialog.getByPlaceholder("Masukkan jumlah").fill("1000");
 		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
 
 		await expect(page.getByText("Uang tunai kurang!")).toBeVisible();
 		await expect(dialog).toBeVisible();
 		expect(api.payManualBodies).toHaveLength(0);
+	});
+
+	test("pays 50.000 cash for a lower total and shows the change from the API", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier" });
+		await addTwoProducts(page);
+		await checkout(page);
+
+		const dialog = page.getByRole("dialog");
+		await dialog.getByPlaceholder("Masukkan jumlah").fill("50000");
+		await expect(dialog.getByText(/27\.000/)).toBeVisible();
+		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
+
+		await expect(dialog).toBeHidden();
+		expect(api.payManualBodies).toEqual([
+			{ paymentMethodId: 1, cashReceived: 50000 },
+		]);
+		expect(api.orders.get("o-1")).toMatchObject({
+			status: "paid",
+			cashReceived: 50000,
+			changeDue: 27000,
+		});
+		await expect(page.getByText(/27\.000/).first()).toBeVisible();
+	});
+
+	test("sends optionIds, customerId and take_away for a variant order", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			customers: [{ id: "c-1", name: "Budi", phone: null }],
+			options: {
+				"p-1": [{ id: "opt-1", name: "Large", additionalPrice: 3000 }],
+			},
+		});
+		await page.goto("/id/order");
+		await product(page, "Kopi Susu").click();
+		await page.getByText("Large").click();
+		await expect(page.getByText("1 item").first()).toBeVisible();
+
+		const cart = page.locator("div.md\\:flex");
+		await cart.getByRole("combobox").click();
+		await page.getByRole("option", { name: "Budi" }).click();
+		await cart.getByRole("tab", { name: "Bawa Pulang" }).click();
+		await checkout(page);
+
+		expect(api.createOrderBodies).toEqual([
+			{
+				type: "take_away",
+				customerId: "c-1",
+				items: [{ productId: "p-1", quantity: 1, optionIds: ["opt-1"] }],
+			},
+		]);
+		// 15.000 + 3.000 option
+		await expect(
+			page
+				.getByRole("dialog")
+				.getByText(/18\.000/)
+				.first(),
+		).toBeVisible();
+	});
+
+	test("hides the discount control and explains why (apply-promotion is not in the API)", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "cashier" });
+		await addTwoProducts(page);
+		await checkout(page);
+
+		const dialog = page.getByRole("dialog");
+		await expect(
+			dialog.getByText("Diskon/promo belum tersedia di checkout."),
+		).toBeVisible();
+		await expect(dialog.getByRole("combobox")).toHaveCount(0);
 	});
 
 	test("pays with dynamic QRIS (Midtrans) by generating a QR code", async ({
@@ -132,7 +208,7 @@ test.describe("POS checkout", () => {
 		await expect(dialog).toBeHidden();
 		await expect(page.getByText("Keranjang kosong").first()).toBeVisible();
 		expect(api.payManualBodies).toEqual([
-			{ payment_method_id: 3, cash_received: TOTAL, version: 1 },
+			{ paymentMethodId: 3, cashReceived: TOTAL },
 		]);
 	});
 });

@@ -20,10 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useImageCropper } from "@/hooks/use-image-cropper.ts";
-import type {
-	InternalProductsCreateProductRequest,
-	InternalProductsUpdateProductRequest,
-} from "@/lib/api/generated";
+import { toProductPayload } from "@/lib/api/adapters";
 import {
 	type Product,
 	useCreateProductMutation,
@@ -87,19 +84,19 @@ export function ProductFormDialog({
 	const form = useForm({
 		defaultValues: {
 			name: "",
-			category_ids: [] as number[],
+			categoryIds: [] as number[],
 			price: 0,
-			cost_price: 0,
+			costPrice: 0,
 			stock: 0,
 		},
 		validators: {
 			onChange: z.object({
 				name: z.string().min(1, t("products.form.error_name_required")),
-				category_ids: z
+				categoryIds: z
 					.array(z.number())
 					.min(1, t("products.form.error_category")),
 				price: z.number().min(0),
-				cost_price: z.number().min(0),
+				costPrice: z.number().min(0),
 				stock: z.number().min(0),
 			}),
 		},
@@ -108,24 +105,14 @@ export function ProductFormDialog({
 				let productId = productToEdit?.id;
 
 				if (productToEdit && productId) {
-					const payload: InternalProductsUpdateProductRequest = {
-						name: value.name,
-						category_ids: value.category_ids,
-						price: Number(value.price),
-						cost_price: Number(value.cost_price),
-						stock: Number(value.stock),
-					};
-					await updateMutation.mutateAsync({ id: productId, body: payload });
+					await updateMutation.mutateAsync({
+						id: productId,
+						body: toProductPayload(value),
+					});
 				} else {
-					const payload: InternalProductsCreateProductRequest = {
-						name: value.name,
-						category_ids: value.category_ids,
-						price: Number(value.price),
-						cost_price: Number(value.cost_price),
-						stock: Number(value.stock),
-						options: [],
-					};
-					const newProduct = await createMutation.mutateAsync(payload);
+					const newProduct = await createMutation.mutateAsync(
+						toProductPayload(value),
+					);
 					productId = newProduct.id;
 				}
 
@@ -139,33 +126,15 @@ export function ProductFormDialog({
 				// Handle Variants
 				if (productId) {
 					for (const variant of variants) {
-						let optionId = variant.id;
-
+						// ponytail: Worker has no PATCH option / option image routes (404),
+						// so only new options are sent; add the rest when the API gains them.
 						if (variant.isNew && variant.name) {
-							const newOpt = await createOptionMutation.mutateAsync({
+							await createOptionMutation.mutateAsync({
 								productId,
 								body: {
 									name: variant.name,
-									additional_price: Number(variant.additional_price),
+									additionalPrice: Number(variant.additional_price),
 								},
-							});
-							optionId = newOpt.id;
-						} else if (optionId && variant.name) {
-							await updateOptionMutation.mutateAsync({
-								productId,
-								optionId,
-								body: {
-									name: variant.name,
-									additional_price: Number(variant.additional_price),
-								},
-							});
-						}
-
-						if (variant.imageFile && optionId) {
-							await uploadOptionImageMutation.mutateAsync({
-								productId,
-								optionId,
-								file: variant.imageFile,
 							});
 						}
 					}
@@ -208,14 +177,14 @@ export function ProductFormDialog({
 						// biome-ignore lint/suspicious/noExplicitAny: legacy any
 						(productToEdit as any).categories?.map((c: any) => Number(c.id)) ??
 						[]) as number[];
-					form.setFieldValue("category_ids", initialCategoryIds);
+					form.setFieldValue("categoryIds", initialCategoryIds);
 
 					form.setFieldValue(
 						"price",
 						detailProduct?.price ?? productToEdit.price ?? 0,
 					);
 					form.setFieldValue(
-						"cost_price",
+						"costPrice",
 						detailProduct?.cost_price ?? productToEdit.cost_price ?? 0,
 					);
 					form.setFieldValue(
@@ -418,7 +387,7 @@ export function ProductFormDialog({
 
 											{/* Category Multi-Select */}
 											<form.Field
-												name="category_ids"
+												name="categoryIds"
 												children={(field) => (
 													<div className="grid grid-cols-4 items-start gap-4">
 														<Label className="text-right mt-3">
@@ -438,21 +407,10 @@ export function ProductFormDialog({
 																				cat.id,
 																			)}
 																			onCheckedChange={(checked) => {
-																				const current = (field.state.value ||
-																					[]) as number[];
-																				if (checked) {
-																					field.handleChange([
-																						...current,
-																						Number(cat.id),
-																					]);
-																				} else {
-																					field.handleChange(
-																						current.filter(
-																							(id: number) =>
-																								id !== Number(cat.id),
-																						),
-																					);
-																				}
+																				// Worker products have a single `categoryId`.
+																				field.handleChange(
+																					checked ? [Number(cat.id)] : [],
+																				);
 																			}}
 																		/>
 																		<label
@@ -526,7 +484,7 @@ export function ProductFormDialog({
 
 											{/* Cost Price */}
 											<form.Field
-												name="cost_price"
+												name="costPrice"
 												children={(field) => (
 													<div className="grid grid-cols-4 items-start gap-4">
 														<Label

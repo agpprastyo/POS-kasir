@@ -751,6 +751,7 @@
 			"discount": "Discount",
 			"select_promo": "Select Promo",
 			"no_promo": "No promo",
+			"promo_unavailable": "Discounts/promotions are not available at checkout yet.",
 			"cancel_order_btn": "Cancel Order",
 			"close": "Close"
 		},

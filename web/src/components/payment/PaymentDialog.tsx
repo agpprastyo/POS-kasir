@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Banknote, Loader2, TicketPercent } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,26 +22,20 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toPayManualPayload } from "@/lib/api/adapters";
 import {
-	useApplyPromotionMutation,
 	useCancelOrderMutation,
 	useConfirmManualPaymentMutation,
 	useInitiateMidtransPaymentMutation,
 	useOrderDetailQuery,
 } from "@/lib/api/query/orders";
 import { usePaymentMethodsListQuery } from "@/lib/api/query/payment-methods";
-import { usePromotionsListQuery } from "@/lib/api/query/promotions";
 import { usePrinterSettingsQuery } from "@/lib/api/query/settings";
 import { printerService } from "@/lib/printer";
 import { formatRupiah } from "@/lib/utils";
+
+const isCashMethod = (name?: string) => /cash|tunai/i.test(name ?? "");
 
 interface PaymentDialogProps {
 	open: boolean;
@@ -162,7 +155,6 @@ function PaymentDialogForm({
 	handleAttemptClose,
 }: PaymentDialogFormProps) {
 	const { t } = useTranslation();
-	const queryClient = useQueryClient();
 
 	// State is naturally reset when parent DialogContent unmounts!
 	const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<
@@ -183,14 +175,9 @@ function PaymentDialogForm({
 	const confirmManualPaymentMutation = useConfirmManualPaymentMutation();
 	const initiateMidtransPaymentMutation = useInitiateMidtransPaymentMutation();
 	const { data: printerSettings } = usePrinterSettingsQuery();
-	const applyPromotionMutation = useApplyPromotionMutation();
 
-	const { data: promotionsData } = usePromotionsListQuery({
-		limit: 100,
-		trash: false,
-	});
-	const activePromotions =
-		promotionsData?.promotions?.filter((p) => p.is_active) || [];
+	// Tabs only report changes, so the first method is selected until the user picks another.
+	const activeMethodId = selectedPaymentMethod ?? paymentMethods?.[0]?.id;
 
 	const handlePrint = async () => {
 		if (!orderId) return;
@@ -228,27 +215,22 @@ function PaymentDialogForm({
 	}, [order?.status, open]);
 
 	const handlePayment = async () => {
-		if (!orderId || !selectedPaymentMethod) {
-			if (!selectedPaymentMethod) toast.error(t("order.errors.select_payment"));
+		if (!orderId || !activeMethodId) {
+			if (!activeMethodId) toast.error(t("order.errors.select_payment"));
 			return;
 		}
 
 		const totalAmount = order?.net_total || 0;
-		const method = paymentMethods?.find((m) => m.id === selectedPaymentMethod);
-		const isCash = method?.name?.toLowerCase().includes("cash");
+		const method = paymentMethods?.find((m) => m.id === activeMethodId);
+		const isCash = isCashMethod(method?.name);
 
 		// Static QRIS
-		if (selectedPaymentMethod === 3) {
+		if (activeMethodId === 3) {
 			try {
 				await confirmManualPaymentMutation.mutateAsync({
 					id: orderId,
-					body: {
-						payment_method_id: selectedPaymentMethod,
-						cash_received: totalAmount,
-						version: order?.version || 1,
-					},
+					body: toPayManualPayload(activeMethodId, totalAmount),
 				});
-				await queryClient.invalidateQueries({ queryKey: ["orders"] });
 				if (printerSettings?.auto_print) handlePrint();
 				if (onPaymentSuccess) onPaymentSuccess();
 				onOpenChange(false);
@@ -269,24 +251,18 @@ function PaymentDialogForm({
 			}
 
 			try {
-				await confirmManualPaymentMutation.mutateAsync({
+				const paid = await confirmManualPaymentMutation.mutateAsync({
 					id: orderId,
-					body: {
-						payment_method_id: selectedPaymentMethod,
-						cash_received: inputCash,
-						version: order?.version || 1,
-					},
+					body: toPayManualPayload(activeMethodId, inputCash),
 				});
-				await queryClient.invalidateQueries({ queryKey: ["orders"] });
 				if (printerSettings?.auto_print) handlePrint();
 				if (onPaymentSuccess) onPaymentSuccess();
 				onOpenChange(false);
-				const change = inputCash - totalAmount;
 				toast.success(
-					`${t("order.success.payment_success")} ${formatRupiah(change)}`,
+					`${t("order.success.payment_success")} ${formatRupiah(paid.change_due ?? 0)}`,
 					{
 						duration: 5000,
-						description: `${t("order.success.received")}: ${formatRupiah(inputCash)} | ${t("order.total")}: ${formatRupiah(totalAmount)}`,
+						description: `${t("order.success.received")}: ${formatRupiah(paid.cash_received ?? inputCash)} | ${t("order.total")}: ${formatRupiah(paid.net_total)}`,
 						closeButton: true,
 						position: "top-center",
 						style: { background: "#10B981", color: "white", border: "none" },
@@ -343,37 +319,9 @@ function PaymentDialogForm({
 						-{formatRupiah(order?.discount_amount || 0)}
 					</span>
 				</div>
-				<div className="flex items-center gap-2 pt-2 border-t border-dashed">
-					<Select
-						value={order?.applied_promotion_id || "none"}
-						onValueChange={(val) => {
-							if (!orderId || val === "none") return;
-							applyPromotionMutation.mutate({
-								id: orderId,
-								body: { promotion_id: val },
-							});
-						}}
-					>
-						<SelectTrigger className="h-8 text-sm w-full">
-							<SelectValue
-								placeholder={t("order.payment_dialog.select_promo")}
-							/>
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="none">
-								{t("order.payment_dialog.no_promo")}
-							</SelectItem>
-							{activePromotions.map((p) => (
-								<SelectItem key={p.id} value={p.id || ""}>
-									{p.name} -{" "}
-									{p.discount_type === "percentage"
-										? `${p.discount_value}%`
-										: formatRupiah(Number(p.discount_value))}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</div>
+				<p className="text-xs text-muted-foreground pt-2 border-t border-dashed">
+					{t("order.payment_dialog.promo_unavailable")}
+				</p>
 				<div className="flex justify-between items-center font-bold text-sm border-t pt-2">
 					<span>{t("order.total")}</span>
 					<span className="text-primary">
@@ -384,7 +332,7 @@ function PaymentDialogForm({
 
 			<div className="space-y-4">
 				<Tabs
-					defaultValue={paymentMethods?.[0]?.name}
+					value={paymentMethods?.find((m) => m.id === activeMethodId)?.name}
 					onValueChange={(val) => {
 						setSelectedPaymentMethod(
 							paymentMethods?.find((m) => m.name === val)?.id,
@@ -408,7 +356,7 @@ function PaymentDialogForm({
 						{paymentMethods?.map((method) => (
 							<TabsContent key={method.id} value={method.name || ""}>
 								<div className="flex flex-col items-center p-4 border rounded-lg bg-muted/10 gap-4">
-									{method.name?.toLowerCase().includes("cash") && (
+									{isCashMethod(method.name) && (
 										<div className="w-full max-w-xs space-y-4 pt-2">
 											<div className="space-y-2">
 												<label className="text-sm font-medium">
@@ -536,15 +484,14 @@ function PaymentDialogForm({
 							: t("order.payment_dialog.close")}
 					</Button>
 
-					{paymentMethods
-						?.find((m) => m.id === selectedPaymentMethod)
-						?.name?.toLowerCase()
-						.includes("cash") && (
+					{isCashMethod(
+						paymentMethods?.find((m) => m.id === activeMethodId)?.name,
+					) && (
 						<Button
 							type="button"
 							className="flex-1"
 							onClick={handlePayment}
-							disabled={!cashReceived}
+							disabled={!cashReceived || confirmManualPaymentMutation.isPending}
 						>
 							{confirmManualPaymentMutation.isPending ? (
 								<Loader2 className="h-4 w-4 animate-spin mr-2" />

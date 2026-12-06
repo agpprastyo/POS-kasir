@@ -12,20 +12,18 @@ import { useRBAC } from "@/lib/auth/rbac";
 import { categoriesApi, productsApi } from "../../api/client";
 import {
 	asArray,
+	type ProductPayload,
 	toProduct,
 	toProductList,
 	toStockHistory,
 	unwrap,
 } from "../adapters";
 import type {
-	InternalProductsCreateProductOptionRequestStandalone,
-	InternalProductsCreateProductRequest,
 	InternalProductsListProductsResponse,
 	InternalProductsPagedStockHistoryResponse,
 	InternalProductsProductResponse,
 	InternalProductsRestoreBulkRequest,
 	InternalProductsUpdateProductOptionRequest,
-	InternalProductsUpdateProductRequest,
 	POSKasirInternalCommonErrorResponse,
 } from "../generated";
 
@@ -100,11 +98,11 @@ export const useCreateProductMutation = () => {
 	const mutation = useMutation<
 		Product,
 		AxiosError<POSKasirInternalCommonErrorResponse>,
-		InternalProductsCreateProductRequest
+		ProductPayload
 	>({
 		mutationKey: ["products", "create"],
 		mutationFn: async (body) => {
-			const res = await productsApi.productsPost(body);
+			const res = await productsApi.productsPost(body as never);
 			return unwrap(res);
 		},
 		onSuccess: () => {
@@ -130,11 +128,11 @@ export const useUpdateProductMutation = () => {
 	const mutation = useMutation<
 		Product,
 		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ id: string; body: InternalProductsUpdateProductRequest }
+		{ id: string; body: Partial<ProductPayload> }
 	>({
 		mutationKey: ["products", "update"],
 		mutationFn: async ({ id, body }) => {
-			const res = await productsApi.productsIdPatch(id, body);
+			const res = await productsApi.productsIdPatch(id, body as never);
 			return unwrap(res);
 		},
 		onSuccess: (data) => {
@@ -227,14 +225,14 @@ export const useCreateProductOptionMutation = () => {
 		AxiosError<POSKasirInternalCommonErrorResponse>,
 		{
 			productId: string;
-			body: InternalProductsCreateProductOptionRequestStandalone;
+			body: { name: string; additionalPrice: number };
 		}
 	>({
 		mutationKey: ["products", "create-option"],
 		mutationFn: async ({ productId, body }) => {
 			const res = await productsApi.productsProductIdOptionsPost(
 				productId,
-				body,
+				body as never,
 			);
 			return unwrap(res);
 		},

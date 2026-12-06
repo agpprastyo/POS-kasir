@@ -12,6 +12,7 @@ import { VariantSelectionDialog } from "@/components/orders/VariantSelectionDial
 import { PaymentDialog } from "@/components/payment/PaymentDialog";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { toCreateOrderPayload } from "@/lib/api/adapters";
 import {
 	type InternalProductsProductOptionResponse,
 	POSKasirInternalOrdersRepositoryOrderType,
@@ -195,18 +196,11 @@ function OrderPage() {
 	const handleCheckout = () => {
 		if (cart.length === 0) return;
 
-		const orderData = {
-			items: cart.map((item) => ({
-				product_id: item.product.id!,
-				quantity: item.quantity,
-				options:
-					item.variant && item.variant.id
-						? [{ product_option_id: item.variant.id }]
-						: [],
-			})),
-			type: selectedOrderType,
-			customer_id: selectedCustomerId || undefined,
-		};
+		const orderData = toCreateOrderPayload(
+			cart,
+			selectedOrderType,
+			selectedCustomerId,
+		);
 
 		toast.promise(createOrderMutation.mutateAsync(orderData), {
 			loading: t("order.success.creating"),

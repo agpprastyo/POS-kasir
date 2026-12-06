@@ -745,6 +745,7 @@
 			"discount": "Diskon",
 			"select_promo": "Pilih Promo",
 			"no_promo": "Tidak ada promo",
+			"promo_unavailable": "Diskon/promo belum tersedia di checkout.",
 			"cancel_order_btn": "Batalkan Pesanan",
 			"close": "Tutup"
 		},

@@ -1,0 +1,40 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CartContent } from "./CartContent";
+
+afterEach(cleanup);
+
+const renderCart = (cart: Parameters<typeof CartContent>[0]["cart"]) =>
+	render(
+		<CartContent
+			cart={cart}
+			t={(k: string) => k}
+			customers={[]}
+			selectedCustomerId={null}
+			setSelectedCustomerId={vi.fn()}
+			selectedOrderType={"dine_in" as never}
+			setSelectedOrderType={vi.fn()}
+			updateQuantity={vi.fn()}
+			removeFromCart={vi.fn()}
+			calculateTotal={() => 0}
+			handleCheckout={vi.fn()}
+			canCheckout
+		/>,
+	);
+
+describe("CartContent checkout button", () => {
+	it("is disabled for an empty cart", () => {
+		renderCart([]);
+		const btn = screen.getAllByRole("button").at(-1) as HTMLButtonElement;
+		expect(btn.disabled).toBe(true);
+	});
+
+	it("is enabled with an item", () => {
+		renderCart([
+			{ product: { id: "p", name: "Kopi", price: 1000 }, quantity: 1 },
+		]);
+		const btn = screen.getAllByRole("button").at(-1) as HTMLButtonElement;
+		expect(btn.disabled).toBe(false);
+	});
+});

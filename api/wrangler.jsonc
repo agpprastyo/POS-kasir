@@ -51,5 +51,85 @@
 	],
 	"triggers": {
 		"crons": ["0 3 * * *"]
+	},
+	"env": {
+		"staging": {
+			"name": "pos-kasir-api-staging",
+			"vars": {
+				"APP_NAME": "POS Kasir (Staging)",
+				"CORS_ORIGIN": "https://pos-kasir-web-staging.pages.dev",
+				"ENABLE_DEMO_RESET": "true"
+			},
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "pos_kasir_db_staging",
+					"database_id": "00000000-0000-0000-0000-000000000000",
+					"migrations_dir": "drizzle"
+				}
+			],
+			"kv_namespaces": [
+				{
+					"binding": "KV",
+					"id": "00000000000000000000000000000000"
+				}
+			],
+			"r2_buckets": [
+				{
+					"binding": "R2",
+					"bucket_name": "pos-kasir-assets-staging"
+				}
+			],
+			"durable_objects": {
+				"bindings": [
+					{
+						"name": "ORDER_SYNC_DO",
+						"class_name": "OrderSyncDO"
+					}
+				]
+			}
+		},
+		"production": {
+			"name": "pos-kasir-api",
+			"routes": [
+				{
+					"pattern": "api-kasir.agprastyo.com",
+					"custom_domain": true
+				}
+			],
+			"vars": {
+				"APP_NAME": "POS Kasir",
+				"CORS_ORIGIN": "https://app-kasir.agprastyo.com",
+				"ENABLE_DEMO_RESET": "false"
+			},
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "pos_kasir_db",
+					"database_id": "00000000-0000-0000-0000-000000000000",
+					"migrations_dir": "drizzle"
+				}
+			],
+			"kv_namespaces": [
+				{
+					"binding": "KV",
+					"id": "00000000000000000000000000000000"
+				}
+			],
+			"r2_buckets": [
+				{
+					"binding": "R2",
+					"bucket_name": "pos-kasir-assets"
+				}
+			],
+			"durable_objects": {
+				"bindings": [
+					{
+						"name": "ORDER_SYNC_DO",
+						"class_name": "OrderSyncDO"
+					}
+				]
+			}
+		}
 	}
 }

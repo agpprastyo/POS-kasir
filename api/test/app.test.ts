@@ -257,4 +257,85 @@ describe("POS-Kasir Worker", () => {
 			.first<{ stock: number }>();
 		expect(rowAfterFail?.stock).toBe(3);
 	});
+
+	it("returns 200 on products, orders, and reports endpoints for authenticated manager", async () => {
+		const db = (env as TestEnv).DB;
+		await seedUser({
+			id: "mgr-report-1",
+			email: "manager@example.com",
+			password: "password123",
+			role: "manager",
+		});
+		await db
+			.prepare(
+				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)",
+			)
+			.bind("prod-report-1", "Latte", 25000, 10000, 5)
+			.run();
+
+		const managerCookie = await signIn("manager@example.com", "password123");
+
+		const createOrderRes = await SELF.fetch(
+			"http://localhost:8787/api/v1/orders",
+			{
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"Idempotency-Key": "test-order-report-1",
+					Cookie: managerCookie,
+					Origin: "http://localhost:5173",
+				},
+				body: JSON.stringify({
+					type: "dine_in",
+					items: [{ productId: "prod-report-1", quantity: 1 }],
+				}),
+			},
+		);
+		expect(createOrderRes.status).toBe(201);
+
+		const productsRes = await SELF.fetch(
+			"http://localhost:8787/api/v1/products",
+			{
+				headers: { Cookie: managerCookie },
+			},
+		);
+		expect(productsRes.status).toBe(200);
+		const productsJson = (await productsRes.json()) as {
+			data: Array<{ id: string; name: string }>;
+		};
+		expect(productsJson.data.length).toBeGreaterThanOrEqual(1);
+
+		const ordersRes = await SELF.fetch("http://localhost:8787/api/v1/orders", {
+			headers: { Cookie: managerCookie },
+		});
+		expect(ordersRes.status).toBe(200);
+		const ordersJson = (await ordersRes.json()) as {
+			data: Array<{ id: string }>;
+		};
+		expect(ordersJson.data.length).toBeGreaterThanOrEqual(1);
+
+		const summaryRes = await SELF.fetch(
+			"http://localhost:8787/api/v1/reports/dashboard-summary",
+			{
+				headers: { Cookie: managerCookie },
+			},
+		);
+		expect(summaryRes.status).toBe(200);
+
+		const lowStockRes = await SELF.fetch(
+			"http://localhost:8787/api/v1/reports/low-stock",
+			{
+				headers: { Cookie: managerCookie },
+			},
+		);
+		expect(lowStockRes.status).toBe(200);
+
+		const salesRes = await SELF.fetch(
+			"http://localhost:8787/api/v1/reports/sales",
+			{
+				headers: { Cookie: managerCookie },
+			},
+		);
+		expect(salesRes.status).toBe(200);
+	});
 });

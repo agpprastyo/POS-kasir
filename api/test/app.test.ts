@@ -1,9 +1,55 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
-import { env, SELF } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { hashPassword } from "better-auth/crypto";
+import { beforeAll, describe, expect, it } from "vitest";
 import { buildEscPosReceipt } from "../src/lib/escpos";
 
+type TestEnv = Env & {
+  TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
+};
+
+async function seedUser(opts: {
+  id: string;
+  email: string;
+  password: string;
+  role: "cashier" | "manager" | "admin";
+  isActive?: boolean;
+}) {
+  const db = (env as TestEnv).DB;
+  const passwordHash = await hashPassword(opts.password);
+  const now = Date.now();
+  await db
+    .prepare(
+      "INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)"
+    )
+    .bind(opts.id, opts.role, opts.email, opts.role, opts.isActive === false ? 0 : 1, now, now)
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)"
+    )
+    .bind(`acc-${opts.id}`, opts.id, opts.id, passwordHash, now, now)
+    .run();
+}
+
+async function signIn(email: string, password: string): Promise<string> {
+  const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: "http://localhost:5173" },
+    body: JSON.stringify({ email, password }),
+  });
+  expect(res.status).toBe(200);
+  const cookie = res.headers.get("set-cookie");
+  expect(cookie).toBeTruthy();
+  return cookie?.split(";")[0] ?? "";
+}
+
 describe("POS-Kasir Worker", () => {
+  beforeAll(async () => {
+    const testEnv = env as TestEnv;
+    await applyD1Migrations(testEnv.DB, testEnv.TEST_MIGRATIONS);
+  });
+
   it("builds valid ESC/POS base64 receipt for Web Bluetooth", () => {
     const result = buildEscPosReceipt({
       orderNumber: "ORD-TEST-01",
@@ -47,5 +93,129 @@ describe("POS-Kasir Worker", () => {
       timestamp: new Date().toISOString(),
     });
     expect(count).toBe(0);
+  });
+
+  it("blocks public sign-up", async () => {
+    const res = await SELF.fetch("http://localhost:8787/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "http://localhost:5173" },
+      body: JSON.stringify({
+        name: "Attacker",
+        email: "attacker@example.com",
+        password: "password123",
+        role: "admin",
+      }),
+    });
+    expect(res.ok).toBe(false);
+  });
+
+  it("enforces role matrix and isActive on protected endpoints", async () => {
+    await seedUser({
+      id: "u-cashier",
+      email: "cashier@example.com",
+      password: "password123",
+      role: "cashier",
+    });
+    await seedUser({
+      id: "u-manager",
+      email: "manager@example.com",
+      password: "password123",
+      role: "manager",
+    });
+    await seedUser({
+      id: "u-inactive",
+      email: "inactive@example.com",
+      password: "password123",
+      role: "cashier",
+      isActive: false,
+    });
+
+    await seedUser({
+      id: "u-order-cashier",
+      email: "order-cashier@example.com",
+      password: "password123",
+      role: "cashier",
+    });
+
+    const cashierCookie = await signIn("order-cashier@example.com", "password123");
+    const managerCookie = await signIn("manager@example.com", "password123");
+    const inactiveCookie = await signIn("inactive@example.com", "password123");
+
+    // Cashier cannot access manager reports or users list
+    const cashierReport = await SELF.fetch("http://localhost:8787/api/v1/reports/dashboard-summary", {
+      headers: { Cookie: cashierCookie },
+    });
+    expect(cashierReport.status).toBe(403);
+
+    // Manager can access reports
+    const managerReport = await SELF.fetch("http://localhost:8787/api/v1/reports/dashboard-summary", {
+      headers: { Cookie: managerCookie },
+    });
+    expect(managerReport.status).toBe(200);
+
+    // Deactivated user is rejected
+    const inactiveRes = await SELF.fetch("http://localhost:8787/api/v1/products", {
+      headers: { Cookie: inactiveCookie },
+    });
+    expect(inactiveRes.status).toBe(403);
+  });
+
+  it("deducts stock atomically on order creation and rejects insufficient stock", async () => {
+    const db = (env as TestEnv).DB;
+    await db
+      .prepare("INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)")
+      .bind("prod-1", "Espresso", 15000, 5000, 5)
+      .run();
+
+    await seedUser({
+      id: "u-order-cashier",
+      email: "order-cashier@example.com",
+      password: "password123",
+      role: "cashier",
+    });
+
+    const cashierCookie = await signIn("order-cashier@example.com", "password123");
+
+    const okOrder = await SELF.fetch("http://localhost:8787/api/v1/orders", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": "test-order-1",
+        Cookie: cashierCookie,
+        Origin: "http://localhost:5173",
+      },
+      body: JSON.stringify({
+        type: "dine_in",
+        items: [{ productId: "prod-1", quantity: 2 }],
+      }),
+    });
+    expect(okOrder.status).toBe(201);
+
+    const rowAfterOk = await db
+      .prepare("SELECT stock FROM products WHERE id = ?")
+      .bind("prod-1")
+      .first<{ stock: number }>();
+    expect(rowAfterOk?.stock).toBe(3);
+
+    const failOrder = await SELF.fetch("http://localhost:8787/api/v1/orders", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": "test-order-2",
+        Cookie: cashierCookie,
+        Origin: "http://localhost:5173",
+      },
+      body: JSON.stringify({
+        type: "dine_in",
+        items: [{ productId: "prod-1", quantity: 10 }],
+      }),
+    });
+    expect(failOrder.status).toBe(400);
+
+    const rowAfterFail = await db
+      .prepare("SELECT stock FROM products WHERE id = ?")
+      .bind("prod-1")
+      .first<{ stock: number }>();
+    expect(rowAfterFail?.stock).toBe(3);
   });
 });

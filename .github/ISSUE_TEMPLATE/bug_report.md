@@ -1,28 +1,28 @@
 ---
 name: Bug Report
-about: Laporkan bug atau perilaku yang tidak sesuai
+about: Report a bug or unexpected behavior
 title: "[BUG] "
 labels: bug
 assignees: ''
 ---
 
-## Deskripsi Bug
-<!-- Jelaskan secara singkat dan jelas bug yang terjadi -->
+## Bug Description
+<!-- Briefly and clearly describe the bug that occurred -->
 
-## Langkah Reproduksi (Steps to Reproduce)
-1. Buka halaman / jalankan '...'
-2. Klik / masukkan '...'
-3. Lihat error / perilaku yang muncul
+## Steps to Reproduce
+1. Go to / run '...'
+2. Click / enter '...'
+3. See the error / unexpected behavior
 
-## Perilaku yang Diharapkan (Expected Behavior)
-<!-- Jelaskan apa yang seharusnya terjadi -->
+## Expected Behavior
+<!-- Describe what should happen -->
 
-## Perilaku yang Terjadi (Actual Behavior)
-<!-- Jelaskan apa yang benar-benar terjadi -->
+## Actual Behavior
+<!-- Describe what actually happens -->
 
-## Lingkungan (Environment)
+## Environment
 - OS / Browser:
-- Versi / Commit:
+- Version / Commit:
 
-## Screenshot / Log Error
-<!-- Lampirkan screenshot atau potongan log error jika ada -->
+## Screenshots / Error Logs
+<!-- Attach screenshots or error log snippets if any -->

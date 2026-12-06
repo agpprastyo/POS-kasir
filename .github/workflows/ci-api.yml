@@ -14,6 +14,9 @@ on:
     paths:
       - "api/**"
       - "!api/**/*.md"
+      - "!api/**/*.txt"
+      - "!api/**/LICENSE*"
+      - "!api/**/.gitignore"
       - ".github/workflows/ci-api.yml"
   pull_request:
     branches:
@@ -21,6 +24,9 @@ on:
     paths:
       - "api/**"
       - "!api/**/*.md"
+      - "!api/**/*.txt"
+      - "!api/**/LICENSE*"
+      - "!api/**/.gitignore"
       - ".github/workflows/ci-api.yml"
 
 jobs:

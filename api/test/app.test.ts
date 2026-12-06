@@ -5,217 +5,256 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { buildEscPosReceipt } from "../src/lib/escpos";
 
 type TestEnv = Env & {
-  TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
+	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
 
 async function seedUser(opts: {
-  id: string;
-  email: string;
-  password: string;
-  role: "cashier" | "manager" | "admin";
-  isActive?: boolean;
+	id: string;
+	email: string;
+	password: string;
+	role: "cashier" | "manager" | "admin";
+	isActive?: boolean;
 }) {
-  const db = (env as TestEnv).DB;
-  const passwordHash = await hashPassword(opts.password);
-  const now = Date.now();
-  await db
-    .prepare(
-      "INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)"
-    )
-    .bind(opts.id, opts.role, opts.email, opts.role, opts.isActive === false ? 0 : 1, now, now)
-    .run();
-  await db
-    .prepare(
-      "INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)"
-    )
-    .bind(`acc-${opts.id}`, opts.id, opts.id, passwordHash, now, now)
-    .run();
+	const db = (env as TestEnv).DB;
+	const passwordHash = await hashPassword(opts.password);
+	const now = Date.now();
+	await db
+		.prepare(
+			"INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)",
+		)
+		.bind(
+			opts.id,
+			opts.role,
+			opts.email,
+			opts.role,
+			opts.isActive === false ? 0 : 1,
+			now,
+			now,
+		)
+		.run();
+	await db
+		.prepare(
+			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
+		)
+		.bind(`acc-${opts.id}`, opts.id, opts.id, passwordHash, now, now)
+		.run();
 }
 
 async function signIn(email: string, password: string): Promise<string> {
-  const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Origin: "http://localhost:5173" },
-    body: JSON.stringify({ email, password }),
-  });
-  expect(res.status).toBe(200);
-  const cookie = res.headers.get("set-cookie");
-  expect(cookie).toBeTruthy();
-  return cookie?.split(";")[0] ?? "";
+	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			Origin: "http://localhost:5173",
+		},
+		body: JSON.stringify({ email, password }),
+	});
+	expect(res.status).toBe(200);
+	const cookie = res.headers.get("set-cookie");
+	expect(cookie).toBeTruthy();
+	return cookie?.split(";")[0] ?? "";
 }
 
 describe("POS-Kasir Worker", () => {
-  beforeAll(async () => {
-    const testEnv = env as TestEnv;
-    await applyD1Migrations(testEnv.DB, testEnv.TEST_MIGRATIONS);
-  });
+	beforeAll(async () => {
+		const testEnv = env as TestEnv;
+		await applyD1Migrations(testEnv.DB, testEnv.TEST_MIGRATIONS);
+	});
 
-  it("builds valid ESC/POS base64 receipt for Web Bluetooth", () => {
-    const result = buildEscPosReceipt({
-      orderNumber: "ORD-TEST-01",
-      createdAt: "2026-12-06T12:00:00.000Z",
-      type: "dine_in",
-      cashierName: "kasir1",
-      storeName: "Toko Contoh",
-      items: [
-        { name: "Kopi Susu", quantity: 2, priceAtSale: 18000, netSubtotal: 36000 },
-      ],
-      grossTotal: 36000,
-      discountAmount: 0,
-      netTotal: 36000,
-      cashReceived: 50000,
-      changeDue: 14000,
-      paymentMethod: "Tunai",
-    });
+	it("builds valid ESC/POS base64 receipt for Web Bluetooth", () => {
+		const result = buildEscPosReceipt({
+			orderNumber: "ORD-TEST-01",
+			createdAt: "2026-12-06T12:00:00.000Z",
+			type: "dine_in",
+			cashierName: "kasir1",
+			storeName: "Toko Contoh",
+			items: [
+				{
+					name: "Kopi Susu",
+					quantity: 2,
+					priceAtSale: 18000,
+					netSubtotal: 36000,
+				},
+			],
+			grossTotal: 36000,
+			discountAmount: 0,
+			netTotal: 36000,
+			cashReceived: 50000,
+			changeDue: 14000,
+			paymentMethod: "Tunai",
+		});
 
-    expect(result.escposBase64).toBeTruthy();
-    expect(result.textPreview).toContain("Toko Contoh");
-    expect(result.textPreview).toContain("ORD-TEST-01");
-  });
+		expect(result.escposBase64).toBeTruthy();
+		expect(result.textPreview).toContain("Toko Contoh");
+		expect(result.textPreview).toContain("ORD-TEST-01");
+	});
 
-  it("rejects unauthenticated requests to protected endpoints", async () => {
-    const res = await SELF.fetch("http://example.com/api/v1/products");
-    expect(res.status).toBe(401);
-  });
+	it("rejects unauthenticated requests to protected endpoints", async () => {
+		const res = await SELF.fetch("http://example.com/api/v1/products");
+		expect(res.status).toBe(401);
+	});
 
-  it("returns 426 on /api/v1/ws without websocket upgrade when authenticated or 401 without token", async () => {
-    const res = await SELF.fetch("http://example.com/api/v1/ws");
-    expect(res.status).toBe(401);
-  });
+	it("returns 426 on /api/v1/ws without websocket upgrade when authenticated or 401 without token", async () => {
+		const res = await SELF.fetch("http://example.com/api/v1/ws");
+		expect(res.status).toBe(401);
+	});
 
-  it("can call OrderSyncDO RPC broadcastOrderEvent", async () => {
-    const stub = (env as unknown as Env).ORDER_SYNC_DO.getByName("test-store");
-    const count = await stub.broadcastOrderEvent({
-      type: "order:created",
-      orderId: "ord-1",
-      orderNumber: "ORD-1",
-      status: "open",
-      timestamp: new Date().toISOString(),
-    });
-    expect(count).toBe(0);
-  });
+	it("can call OrderSyncDO RPC broadcastOrderEvent", async () => {
+		const stub = (env as unknown as Env).ORDER_SYNC_DO.getByName("test-store");
+		const count = await stub.broadcastOrderEvent({
+			type: "order:created",
+			orderId: "ord-1",
+			orderNumber: "ORD-1",
+			status: "open",
+			timestamp: new Date().toISOString(),
+		});
+		expect(count).toBe(0);
+	});
 
-  it("blocks public sign-up", async () => {
-    const res = await SELF.fetch("http://localhost:8787/api/auth/sign-up/email", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Origin: "http://localhost:5173" },
-      body: JSON.stringify({
-        name: "Attacker",
-        email: "attacker@example.com",
-        password: "password123",
-        role: "admin",
-      }),
-    });
-    expect(res.ok).toBe(false);
-  });
+	it("blocks public sign-up", async () => {
+		const res = await SELF.fetch(
+			"http://localhost:8787/api/auth/sign-up/email",
+			{
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Origin: "http://localhost:5173",
+				},
+				body: JSON.stringify({
+					name: "Attacker",
+					email: "attacker@example.com",
+					password: "password123",
+					role: "admin",
+				}),
+			},
+		);
+		expect(res.ok).toBe(false);
+	});
 
-  it("enforces role matrix and isActive on protected endpoints", async () => {
-    await seedUser({
-      id: "u-cashier",
-      email: "cashier@example.com",
-      password: "password123",
-      role: "cashier",
-    });
-    await seedUser({
-      id: "u-manager",
-      email: "manager@example.com",
-      password: "password123",
-      role: "manager",
-    });
-    await seedUser({
-      id: "u-inactive",
-      email: "inactive@example.com",
-      password: "password123",
-      role: "cashier",
-      isActive: false,
-    });
+	it("enforces role matrix and isActive on protected endpoints", async () => {
+		await seedUser({
+			id: "u-cashier",
+			email: "cashier@example.com",
+			password: "password123",
+			role: "cashier",
+		});
+		await seedUser({
+			id: "u-manager",
+			email: "manager@example.com",
+			password: "password123",
+			role: "manager",
+		});
+		await seedUser({
+			id: "u-inactive",
+			email: "inactive@example.com",
+			password: "password123",
+			role: "cashier",
+			isActive: false,
+		});
 
-    await seedUser({
-      id: "u-order-cashier",
-      email: "order-cashier@example.com",
-      password: "password123",
-      role: "cashier",
-    });
+		await seedUser({
+			id: "u-order-cashier",
+			email: "order-cashier@example.com",
+			password: "password123",
+			role: "cashier",
+		});
 
-    const cashierCookie = await signIn("order-cashier@example.com", "password123");
-    const managerCookie = await signIn("manager@example.com", "password123");
-    const inactiveCookie = await signIn("inactive@example.com", "password123");
+		const cashierCookie = await signIn(
+			"order-cashier@example.com",
+			"password123",
+		);
+		const managerCookie = await signIn("manager@example.com", "password123");
+		const inactiveCookie = await signIn("inactive@example.com", "password123");
 
-    // Cashier cannot access manager reports or users list
-    const cashierReport = await SELF.fetch("http://localhost:8787/api/v1/reports/dashboard-summary", {
-      headers: { Cookie: cashierCookie },
-    });
-    expect(cashierReport.status).toBe(403);
+		// Cashier cannot access manager reports or users list
+		const cashierReport = await SELF.fetch(
+			"http://localhost:8787/api/v1/reports/dashboard-summary",
+			{
+				headers: { Cookie: cashierCookie },
+			},
+		);
+		expect(cashierReport.status).toBe(403);
 
-    // Manager can access reports
-    const managerReport = await SELF.fetch("http://localhost:8787/api/v1/reports/dashboard-summary", {
-      headers: { Cookie: managerCookie },
-    });
-    expect(managerReport.status).toBe(200);
+		// Manager can access reports
+		const managerReport = await SELF.fetch(
+			"http://localhost:8787/api/v1/reports/dashboard-summary",
+			{
+				headers: { Cookie: managerCookie },
+			},
+		);
+		expect(managerReport.status).toBe(200);
 
-    // Deactivated user is rejected
-    const inactiveRes = await SELF.fetch("http://localhost:8787/api/v1/products", {
-      headers: { Cookie: inactiveCookie },
-    });
-    expect(inactiveRes.status).toBe(403);
-  });
+		// Deactivated user is rejected
+		const inactiveRes = await SELF.fetch(
+			"http://localhost:8787/api/v1/products",
+			{
+				headers: { Cookie: inactiveCookie },
+			},
+		);
+		expect(inactiveRes.status).toBe(403);
+	});
 
-  it("deducts stock atomically on order creation and rejects insufficient stock", async () => {
-    const db = (env as TestEnv).DB;
-    await db
-      .prepare("INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)")
-      .bind("prod-1", "Espresso", 15000, 5000, 5)
-      .run();
+	it("deducts stock atomically on order creation and rejects insufficient stock", async () => {
+		const db = (env as TestEnv).DB;
+		await db
+			.prepare(
+				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)",
+			)
+			.bind("prod-1", "Espresso", 15000, 5000, 5)
+			.run();
 
-    await seedUser({
-      id: "u-order-cashier",
-      email: "order-cashier@example.com",
-      password: "password123",
-      role: "cashier",
-    });
+		await seedUser({
+			id: "u-order-cashier",
+			email: "order-cashier@example.com",
+			password: "password123",
+			role: "cashier",
+		});
 
-    const cashierCookie = await signIn("order-cashier@example.com", "password123");
+		const cashierCookie = await signIn(
+			"order-cashier@example.com",
+			"password123",
+		);
 
-    const okOrder = await SELF.fetch("http://localhost:8787/api/v1/orders", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Idempotency-Key": "test-order-1",
-        Cookie: cashierCookie,
-        Origin: "http://localhost:5173",
-      },
-      body: JSON.stringify({
-        type: "dine_in",
-        items: [{ productId: "prod-1", quantity: 2 }],
-      }),
-    });
-    expect(okOrder.status).toBe(201);
+		const okOrder = await SELF.fetch("http://localhost:8787/api/v1/orders", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"Idempotency-Key": "test-order-1",
+				Cookie: cashierCookie,
+				Origin: "http://localhost:5173",
+			},
+			body: JSON.stringify({
+				type: "dine_in",
+				items: [{ productId: "prod-1", quantity: 2 }],
+			}),
+		});
+		expect(okOrder.status).toBe(201);
 
-    const rowAfterOk = await db
-      .prepare("SELECT stock FROM products WHERE id = ?")
-      .bind("prod-1")
-      .first<{ stock: number }>();
-    expect(rowAfterOk?.stock).toBe(3);
+		const rowAfterOk = await db
+			.prepare("SELECT stock FROM products WHERE id = ?")
+			.bind("prod-1")
+			.first<{ stock: number }>();
+		expect(rowAfterOk?.stock).toBe(3);
 
-    const failOrder = await SELF.fetch("http://localhost:8787/api/v1/orders", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Idempotency-Key": "test-order-2",
-        Cookie: cashierCookie,
-        Origin: "http://localhost:5173",
-      },
-      body: JSON.stringify({
-        type: "dine_in",
-        items: [{ productId: "prod-1", quantity: 10 }],
-      }),
-    });
-    expect(failOrder.status).toBe(400);
+		const failOrder = await SELF.fetch("http://localhost:8787/api/v1/orders", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"Idempotency-Key": "test-order-2",
+				Cookie: cashierCookie,
+				Origin: "http://localhost:5173",
+			},
+			body: JSON.stringify({
+				type: "dine_in",
+				items: [{ productId: "prod-1", quantity: 10 }],
+			}),
+		});
+		expect(failOrder.status).toBe(400);
 
-    const rowAfterFail = await db
-      .prepare("SELECT stock FROM products WHERE id = ?")
-      .bind("prod-1")
-      .first<{ stock: number }>();
-    expect(rowAfterFail?.stock).toBe(3);
-  });
+		const rowAfterFail = await db
+			.prepare("SELECT stock FROM products WHERE id = ?")
+			.bind("prod-1")
+			.first<{ stock: number }>();
+		expect(rowAfterFail?.stock).toBe(3);
+	});
 });

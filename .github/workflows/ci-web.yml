@@ -44,7 +44,7 @@ jobs:
 
       - name: Lint Frontend (Biome)
         working-directory: ./web
-        run: bun run lint
+        run: bunx biome ci .
 
       - name: Run Frontend Tests (Vitest)
         working-directory: ./web

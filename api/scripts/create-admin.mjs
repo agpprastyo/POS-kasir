@@ -10,8 +10,8 @@ import { hashPassword } from "better-auth/crypto";
 
 const args = process.argv.slice(2);
 function getArg(flag, fallback) {
-  const idx = args.indexOf(flag);
-  return idx !== -1 && args[idx + 1] ? args[idx + 1] : fallback;
+	const idx = args.indexOf(flag);
+	return idx !== -1 && args[idx + 1] ? args[idx + 1] : fallback;
 }
 
 const email = getArg("--email", process.env.ADMIN_EMAIL);
@@ -20,8 +20,10 @@ const name = getArg("--name", process.env.ADMIN_NAME ?? "Admin");
 const isRemote = args.includes("--remote");
 
 if (!email || !password) {
-  console.error("Usage: node scripts/create-admin.mjs --email <email> --password <password> [--name <name>] [--remote]");
-  process.exit(1);
+	console.error(
+		"Usage: node scripts/create-admin.mjs --email <email> --password <password> [--name <name>] [--remote]",
+	);
+	process.exit(1);
 }
 
 const userId = randomUUID();
@@ -31,13 +33,17 @@ const nowMs = Date.now();
 
 const esc = (v) => String(v).replace(/'/g, "''");
 const sql = [
-  `INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES ('${esc(userId)}', '${esc(name)}', '${esc(email)}', 1, 'admin', 1, ${nowMs}, ${nowMs});`,
-  `INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES ('${esc(accountId)}', '${esc(userId)}', 'credential', '${esc(userId)}', '${esc(passwordHash)}', ${nowMs}, ${nowMs});`,
+	`INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES ('${esc(userId)}', '${esc(name)}', '${esc(email)}', 1, 'admin', 1, ${nowMs}, ${nowMs});`,
+	`INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES ('${esc(accountId)}', '${esc(userId)}', 'credential', '${esc(userId)}', '${esc(passwordHash)}', ${nowMs}, ${nowMs});`,
 ].join("\n");
 
 const targetFlag = isRemote ? "--remote" : "--local";
-execFileSync("npx", ["wrangler", "d1", "execute", "pos_kasir_db", targetFlag, "--command", sql], {
-  stdio: "inherit",
-});
+execFileSync(
+	"npx",
+	["wrangler", "d1", "execute", "pos_kasir_db", targetFlag, "--command", sql],
+	{
+		stdio: "inherit",
+	},
+);
 
 console.log(`Admin user created: ${email} (${targetFlag})`);

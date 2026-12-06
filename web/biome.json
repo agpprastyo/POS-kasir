@@ -6,7 +6,13 @@
 		"useIgnoreFile": true
 	},
 	"files": {
-		"includes": ["**", "!!**/dist", "!src/lib/api/generated", "!src/routeTree.gen.ts", "!public"]
+		"includes": [
+			"**",
+			"!!**/dist",
+			"!src/lib/api/generated",
+			"!src/routeTree.gen.ts",
+			"!public"
+		]
 	},
 	"css": {
 		"parser": {
@@ -25,14 +31,17 @@
 				"noChildrenProp": "off",
 				"useExhaustiveDependencies": "warn",
 				"noComponentHookFactories": "warn",
-				"noInnerDeclarations": "warn"
+				"noInnerDeclarations": "warn",
+				"noUnusedVariables": "error",
+				"noUnusedImports": "error"
 			},
 			"suspicious": {
 				"noArrayIndexKey": "warn",
 				"noAssignInExpressions": "warn",
 				"useIterableCallbackReturn": "warn",
 				"noImplicitAnyLet": "warn",
-				"noDoubleEquals": "warn"
+				"noDoubleEquals": "warn",
+				"noExplicitAny": "error"
 			},
 			"security": {
 				"noDangerouslySetInnerHtml": "warn"

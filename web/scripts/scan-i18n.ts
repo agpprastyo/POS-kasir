@@ -89,7 +89,7 @@ const IGNORE_PATTERNS = [
     /\bopen[A-Z][a-zA-Z0-9_]+\s*\(/,
     /\badd[A-Z][a-zA-Z0-9_]+\s*\(/,
     /\bfield\.[a-zA-Z0-9_]+\s*\(/,
-    /\?\s*['"][a-zA-Z0-9_\-]+['"]\s*:\s*['"][a-zA-Z0-9_\-]+['"]/,
+    /\?\s*['"][a-zA-Z0-9_-]+['"]\s*:\s*['"][a-zA-Z0-9_-]+['"]/,
     /^\s*0\s*;\s*$/,
     /^\s*return\s*\(\s*$/,
 
@@ -101,7 +101,7 @@ const IGNORE_FILES = [
 ];
 
 // Heuristic regex
-const JSX_TEXT_REGEX = />([^<{]+)[<\{]/g
+const JSX_TEXT_REGEX = />([^<{]+)[<{]/g
 const ATTRIBUTE_REGEX = /\b(placeholder|title|alt|aria-label)="([^"]+)"/g
 const TOAST_REGEX = /\btoast(?:\.(?:success|error|warning|info))?\(\s*(['"`])(.*?)\1/g
 const TRANSLATION_KEY_REGEX = /\bt\(\s*['"]([^'"]+)['"]/g
@@ -134,11 +134,11 @@ function getAllFiles(dirPath: string, arrayOfFiles: string[] = []) {
 function flattenObject(ob: any): Record<string, string> {
     var toReturn: Record<string, string> = {};
     for (var i in ob) {
-        if (!ob.hasOwnProperty(i)) continue;
+        if (!Object.hasOwn(ob, i)) continue;
         if ((typeof ob[i]) == 'object' && ob[i] !== null) {
             var flatObject = flattenObject(ob[i]);
             for (var x in flatObject) {
-                if (!flatObject.hasOwnProperty(x)) continue;
+                if (!Object.hasOwn(flatObject, x)) continue;
                 toReturn[i + '.' + x] = flatObject[x];
             }
         } else {
@@ -180,7 +180,7 @@ function run() {
             while ((match = JSX_TEXT_REGEX.exec(content)) !== null) {
                 let text = match[1].trim();
                 // Strip trailing parentheses or weird symbols captured
-                text = text.replace(/[\)\]}]+$/, '').trim();
+                text = text.replace(/[)\]}]+$/, '').trim();
 
                 // must contain a letter and not match code patterns
                 if (text && /[a-zA-Z]/.test(text) && !IGNORE_PATTERNS.some(p => p.test(text))) {

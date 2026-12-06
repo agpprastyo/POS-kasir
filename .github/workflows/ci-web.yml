@@ -1,0 +1,63 @@
+name: CI - Web
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "web/**"
+      - ".github/workflows/ci-web.yml"
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "web/**"
+      - ".github/workflows/ci-web.yml"
+
+jobs:
+  web:
+    name: Typecheck, Test & Build (Web)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.5"
+
+      - name: Install Frontend Dependencies
+        working-directory: ./web
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck Frontend
+        working-directory: ./web
+        run: bunx tsc --noEmit
+
+      - name: Lint Frontend (Biome)
+        working-directory: ./web
+        run: bun run lint
+
+      - name: Run Frontend Tests (Vitest)
+        working-directory: ./web
+        run: bun run test
+
+      - name: Build Frontend (SPA)
+        working-directory: ./web
+        run: bun run build
+
+      - name: Install Playwright Browsers
+        working-directory: ./web
+        run: bunx playwright install --with-deps chromium
+
+      - name: Run E2E Tests (Playwright)
+        working-directory: ./web
+        run: bun run test:e2e

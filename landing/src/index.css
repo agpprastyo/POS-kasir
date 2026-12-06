@@ -13,8 +13,12 @@
 	}
 
 	:focus-visible {
-		outline: 2px solid #ea580c;
+		outline: 2px solid #09090b;
 		outline-offset: 2px;
+	}
+
+	.on-dark :focus-visible {
+		outline-color: #ea580c;
 	}
 
 	code,

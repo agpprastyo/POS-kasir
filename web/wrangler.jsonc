@@ -1,11 +1,19 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "pos-kasir-web",
+	"main": "worker/index.ts",
 	"compatibility_date": "2025-05-25",
 	"assets": {
 		"directory": "./dist",
+		"binding": "ASSETS",
 		"not_found_handling": "single-page-application"
 	},
+	"services": [
+		{
+			"binding": "API",
+			"service": "pos-kasir-api"
+		}
+	],
 	"env": {
 		"staging": {
 			"name": "pos-kasir-web-staging",
@@ -14,10 +22,22 @@
 					"pattern": "staging-app-kasir.agprastyo.com",
 					"custom_domain": true
 				}
+			],
+			"services": [
+				{
+					"binding": "API",
+					"service": "pos-kasir-api-staging"
+				}
 			]
 		},
 		"production": {
-			"name": "pos-kasir-web"
+			"name": "pos-kasir-web",
+			"services": [
+				{
+					"binding": "API",
+					"service": "pos-kasir-api"
+				}
+			]
 		}
 	}
 }

@@ -249,7 +249,7 @@ describe("POS-Kasir Worker", () => {
 				items: [{ productId: "prod-1", quantity: 10 }],
 			}),
 		});
-		expect(failOrder.status).toBe(400);
+		expect(failOrder.status).toBe(409);
 
 		const rowAfterFail = await db
 			.prepare("SELECT stock FROM products WHERE id = ?")
@@ -299,7 +299,7 @@ describe("POS-Kasir Worker", () => {
 		);
 		const statuses = results.map((r) => r.status);
 		expect(statuses.filter((s) => s === 201)).toHaveLength(1);
-		expect(statuses.filter((s) => s === 400 || s === 409)).toHaveLength(5);
+		expect(statuses.filter((s) => s === 409)).toHaveLength(5);
 
 		const stock = await db
 			.prepare("SELECT stock FROM products WHERE id = ?")
@@ -330,7 +330,7 @@ describe("POS-Kasir Worker", () => {
 			{ productId: "prod-plenty", quantity: 5 },
 			{ productId: "prod-race", quantity: 1 },
 		]);
-		expect(fail.status).toBe(400);
+		expect(fail.status).toBe(409);
 		const plenty = await db
 			.prepare("SELECT stock FROM products WHERE id = ?")
 			.bind("prod-plenty")
@@ -375,6 +375,131 @@ describe("POS-Kasir Worker", () => {
 			db
 				.prepare("UPDATE products SET stock = stock - 1 WHERE id = ?")
 				.bind("prod-race")
+				.run(),
+		).rejects.toThrow();
+	});
+
+	it("records cumulative stock history for repeated products and rolls back on trigger abort", async () => {
+		const db = (env as TestEnv).DB;
+		for (const [id, stock] of [
+			["prod-dup", 5],
+			["prod-dup-fail", 3],
+		] as const) {
+			await db
+				.prepare(
+					"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, 10000, 4000, ?)",
+				)
+				.bind(id, id, stock)
+				.run();
+		}
+		await seedUser({
+			id: "u-dup-cashier",
+			email: "dup-cashier@example.com",
+			password: "password123",
+			role: "cashier",
+		});
+		const cookie = await signIn("dup-cashier@example.com", "password123");
+		const post = (key: string, items: unknown[]) =>
+			SELF.fetch("http://localhost:8787/api/v1/orders", {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"Idempotency-Key": key,
+					Cookie: cookie,
+					Origin: "http://localhost:5173",
+				},
+				body: JSON.stringify({ type: "dine_in", items }),
+			});
+		const stockOf = async (id: string) =>
+			(
+				await db
+					.prepare("SELECT stock FROM products WHERE id = ?")
+					.bind(id)
+					.first<{ stock: number }>()
+			)?.stock;
+
+		// Positive: same product twice, history is cumulative 5->3 then 3->1
+		const okRes = await post("dup-ok", [
+			{ productId: "prod-dup", quantity: 2 },
+			{ productId: "prod-dup", quantity: 2 },
+		]);
+		expect(okRes.status).toBe(201);
+		expect(await stockOf("prod-dup")).toBe(1);
+		const { results: hist } = await db
+			.prepare(
+				"SELECT previous_stock AS prev, new_stock AS next, change_amount AS delta FROM stock_history WHERE product_id = ? ORDER BY rowid",
+			)
+			.bind("prod-dup")
+			.all<{ prev: number; next: number; delta: number }>();
+		expect(hist).toEqual([
+			{ prev: 5, next: 3, delta: -2 },
+			{ prev: 3, next: 1, delta: -2 },
+		]);
+
+		// Negative: pre-check passes per item, trigger aborts the batch -> 409, nothing persisted
+		const count = async (table: string) =>
+			(
+				await db
+					.prepare(`SELECT COUNT(*) AS n FROM ${table}`)
+					.first<{ n: number }>()
+			)?.n;
+		const before = [
+			await count("orders"),
+			await count("order_items"),
+			await count("stock_history"),
+		];
+		const failRes = await post("dup-fail", [
+			{ productId: "prod-dup-fail", quantity: 2 },
+			{ productId: "prod-dup-fail", quantity: 2 },
+		]);
+		expect(failRes.status).toBe(409);
+		expect(((await failRes.json()) as { message: string }).message).toBe(
+			"Insufficient stock",
+		);
+		expect(await stockOf("prod-dup-fail")).toBe(3);
+		expect([
+			await count("orders"),
+			await count("order_items"),
+			await count("stock_history"),
+		]).toEqual(before);
+	});
+
+	it("only blocks stock updates that push stock below zero (restock/cancel on legacy negative rows pass)", async () => {
+		const db = (env as TestEnv).DB;
+		await db
+			.prepare(
+				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('prod-neg', 'Neg', 1, 1, 0)",
+			)
+			.run();
+		// Simulate legacy oversold row (bypass trigger by dropping/recreating is not needed: 0 -> -2 is blocked)
+		await expect(
+			db.prepare("UPDATE products SET stock = -2 WHERE id = 'prod-neg'").run(),
+		).rejects.toThrow();
+		const migration = (env as TestEnv).TEST_MIGRATIONS.find((m) =>
+			m.name.includes("products_stock_non_negative"),
+		);
+		expect(migration).toBeTruthy();
+		await db.batch([
+			db.prepare("DROP TRIGGER trg_products_stock_non_negative_update"),
+			db.prepare("UPDATE products SET stock = -2 WHERE id = 'prod-neg'"),
+			// re-apply the real migration: proves it is re-runnable and restores the trigger
+			...(migration?.queries ?? []).map((q) => db.prepare(q)),
+		]);
+		// Restock that stays negative (cancel path) passes
+		await db
+			.prepare("UPDATE products SET stock = stock + 1 WHERE id = 'prod-neg'")
+			.run();
+		expect(
+			(
+				await db
+					.prepare("SELECT stock FROM products WHERE id = 'prod-neg'")
+					.first<{ stock: number }>()
+			)?.stock,
+		).toBe(-1);
+		// Decrement still blocked
+		await expect(
+			db
+				.prepare("UPDATE products SET stock = stock - 1 WHERE id = 'prod-neg'")
 				.run(),
 		).rejects.toThrow();
 	});

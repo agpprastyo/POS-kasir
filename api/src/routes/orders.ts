@@ -174,7 +174,7 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 			return fail(c, `Product ${item.productId} not found`, 404);
 		}
 		if (product.stock < item.quantity) {
-			return fail(c, `Insufficient stock for ${product.name}`, 400);
+			return fail(c, `Insufficient stock for ${product.name}`, 409);
 		}
 
 		let optionsPrice = 0;
@@ -240,7 +240,8 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 		.limit(1);
 
 	const batchOps = [
-		...stockDeductions.map((d) =>
+		// Interleave UPDATE + history so repeated products get cumulative prev/new
+		...stockDeductions.flatMap((d) => [
 			db
 				.update(schema.products)
 				.set({
@@ -248,8 +249,6 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 					updatedAt: now,
 				})
 				.where(eq(schema.products.id, d.productId)),
-		),
-		...stockDeductions.map((d) =>
 			db.insert(schema.stockHistory).values({
 				id: crypto.randomUUID(),
 				productId: d.productId,
@@ -259,7 +258,7 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 				newStock: sql`(SELECT stock FROM products WHERE id = ${d.productId})`,
 				reason: `Order ${orderNumber}`,
 			}),
-		),
+		]),
 		db.insert(schema.orders).values({
 			id: orderId,
 			orderNumber,

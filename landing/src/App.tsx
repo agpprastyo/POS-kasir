@@ -5,18 +5,16 @@ const ORIGIN = "https://kasir.agprastyo.com";
 const DEMO_URL = "https://app-kasir.agprastyo.com";
 const REPO_URL = "https://github.com/agpprastyo/POS-kasir";
 const PATH: Record<Lang, string> = { id: "/", en: "/en" };
-const FLOW_LINE =
-	"POST /api/v1/orders → D1 batch → /pay/manual | Midtrans Snap → POST /api/v1/orders/midtrans-notification → order:paid → WebSocket";
 
 const langFromPath = (): Lang =>
 	location.pathname.replace(/\/+$/, "") === "/en" ? "en" : "id";
 
-const rupiah = (n: number) =>
-	new Intl.NumberFormat("id-ID", {
-		style: "currency",
-		currency: "IDR",
-		maximumFractionDigits: 0,
-	}).format(n);
+const idr = new Intl.NumberFormat("id-ID", {
+	style: "currency",
+	currency: "IDR",
+	maximumFractionDigits: 0,
+});
+const rupiah = (n: number) => idr.format(n);
 
 function setHead(
 	selector: string,
@@ -90,15 +88,10 @@ function useDark() {
 	return [dark, toggle] as const;
 }
 
-const cell = "px-4 py-3 text-sm";
-const textLink = "underline underline-offset-4 hover:bg-pressed hover:text-ink";
-const btnPrimary =
-	"inline-flex min-h-11 items-center bg-inverse px-5 text-sm font-medium text-on-inverse hover:bg-inverse-hover";
-const btnSecondary =
-	"inline-flex min-h-11 items-center border border-ink px-5 text-sm font-medium text-ink hover:bg-pressed";
-const wrap = "mx-auto w-full max-w-6xl border-x border-hairline";
+const btn =
+	"inline-flex min-h-8 items-center justify-center gap-1.5 rounded-none px-3 text-sm font-medium transition-colors duration-150";
 
-function Header({
+function TopBar({
 	lang,
 	t,
 	dark,
@@ -110,105 +103,215 @@ function Header({
 	onToggle: () => void;
 }) {
 	return (
-		<header className="border-b border-hairline bg-paper">
-			<div className={`${wrap} grid grid-cols-12`}>
-				<a
-					href={PATH[lang]}
-					className="col-span-12 border-b border-hairline px-4 py-3 font-mono text-sm font-semibold uppercase tracking-widest text-ink sm:col-span-3 sm:border-b-0 sm:border-r"
+		<header className="sticky top-0 z-20 flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-hairline bg-paper px-4 py-1 sm:px-6">
+			<a
+				href={PATH[lang]}
+				className="inline-flex min-h-8 items-center font-mono text-xs font-semibold uppercase tracking-widest text-ink"
+			>
+				POS KASIR
+			</a>
+			<span className="hidden font-mono text-xs uppercase tracking-widest text-ink-2 md:block">
+				{t.nav.tagline}
+			</span>
+			<nav className="flex flex-wrap items-center gap-x-3 sm:gap-x-5">
+				<nav
+					aria-label={t.nav.langLabel}
+					className="font-mono text-sm text-ink"
 				>
-					POS Kasir
-				</a>
-				<nav className="col-span-12 flex flex-wrap sm:col-span-9 sm:justify-end">
-					{(
-						[
-							["#flow", t.nav.flow],
-							["#surfaces", t.nav.surfaces],
-							["#faq", t.nav.faq],
-						] as const
-					).map(([href, label]) => (
-						<a
-							key={href}
-							href={href}
-							className={`${cell} text-ink hover:bg-pressed`}
-						>
-							{label}
-						</a>
+					{(["id", "en"] as const).map((l, i) => (
+						<span key={l}>
+							{i > 0 && " / "}
+							<a
+								href={PATH[l]}
+								lang={l}
+								hrefLang={l}
+								aria-current={l === lang ? "true" : undefined}
+								className={`inline-flex min-h-8 items-center ${
+									l === lang
+										? "font-semibold underline underline-offset-4"
+										: "hover:underline"
+								}`}
+							>
+								{l.toUpperCase()}
+							</a>
+						</span>
 					))}
-					<a href={REPO_URL} className={`${cell} text-ink hover:bg-pressed`}>
-						{t.nav.repo}
-					</a>
-					<nav
-						aria-label={t.nav.langLabel}
-						className={`${cell} font-mono text-ink`}
-					>
-						{(["id", "en"] as const).map((l, i) => (
-							<span key={l}>
-								{i > 0 && " / "}
-								<a
-									href={PATH[l]}
-									lang={l}
-									hrefLang={l}
-									aria-current={l === lang ? "true" : undefined}
-									className={
-										l === lang
-											? "font-semibold underline underline-offset-4"
-											: "hover:bg-pressed"
-									}
-								>
-									{l.toUpperCase()}
-								</a>
-							</span>
-						))}
-					</nav>
-					<button
-						type="button"
-						onClick={onToggle}
-						className={`${cell} cursor-pointer text-ink hover:bg-pressed`}
-					>
-						{dark ? t.nav.themeToLight : t.nav.themeToDark}
-					</button>
 				</nav>
-			</div>
+				<button
+					type="button"
+					onClick={onToggle}
+					className="inline-flex min-h-8 cursor-pointer items-center text-sm font-medium text-ink underline-offset-4 hover:underline"
+				>
+					{dark ? t.nav.themeToLight : t.nav.themeToDark}
+				</button>
+				<a
+					href={REPO_URL}
+					className="inline-flex min-h-8 items-center text-sm font-medium text-ink underline-offset-4 hover:underline"
+				>
+					{t.nav.repo}
+				</a>
+				<a
+					href={DEMO_URL}
+					className={`${btn} bg-inverse text-on-inverse hover:bg-inverse-hover`}
+				>
+					{t.nav.demo} ↗
+				</a>
+			</nav>
 		</header>
 	);
 }
 
-function Terminal({ t }: { t: Dict["terminal"] }) {
-	const total = t.items.reduce((s, i) => s + i.qty * i.price, 0);
-	const row = "flex justify-between gap-4";
+type Line = { name: string; price: number; qty: number };
+
+function Receipt({
+	t,
+	lines,
+	total,
+	status,
+	onPrint,
+}: {
+	t: Dict["workbench"];
+	lines: Line[];
+	total: number;
+	status: string;
+	onPrint: () => void;
+}) {
 	return (
-		<div
-			role="img"
-			aria-label={`${t.title}: ${t.sample}`}
-			className="on-dark border border-band-line-2 bg-band font-mono text-xs text-on-band sm:text-sm"
-		>
-			<div className="flex justify-between gap-4 border-b border-band-line-2 px-4 py-2 text-on-band-2">
-				<span>{t.title}</span>
-				<span>{t.sample}</span>
-			</div>
-			<ul className="px-4 py-3">
-				{t.items.map((i) => (
-					<li key={i.name} className={`${row} py-1`}>
-						<span>
-							{i.qty} × {i.name}
-						</span>
-						<span>{rupiah(i.qty * i.price)}</span>
-					</li>
-				))}
-			</ul>
-			<div className="border-t border-band-line-2 px-4 py-3">
-				<p className={`${row} font-semibold text-on-band-strong`}>
+		<div className="flex flex-col items-center gap-6">
+			<div className="receipt-zigzag w-full max-w-[272px] bg-receipt px-4 pb-6 pt-5 font-mono text-[11px] leading-snug text-receipt-ink">
+				<p className="text-center font-semibold uppercase tracking-wider">
+					{t.shop}
+				</p>
+				<p className="mt-2 flex justify-between text-receipt-ink-2">
+					<span>{t.sample}</span>
+					<span>{t.cashier}</span>
+				</p>
+				<hr className="my-2 border-t border-dashed border-receipt-ink" />
+				{lines.length === 0 ? (
+					<p className="py-3 text-center text-receipt-ink-2">{t.empty}</p>
+				) : (
+					<ul>
+						{lines.map((l) => (
+							<li key={l.name} className="mb-1">
+								<div className="uppercase">{l.name}</div>
+								<div className="flex justify-between text-receipt-ink-2">
+									<span>
+										{l.qty} x {l.price.toLocaleString("id-ID")}
+									</span>
+									<span className="text-receipt-ink">
+										{(l.qty * l.price).toLocaleString("id-ID")}
+									</span>
+								</div>
+							</li>
+						))}
+					</ul>
+				)}
+				<hr className="my-2 border-t border-dashed border-receipt-ink" />
+				<p
+					aria-live="polite"
+					className="flex justify-between text-xs font-semibold uppercase"
+				>
 					<span>{t.total}</span>
 					<span>{rupiah(total)}</span>
 				</p>
-				<p className={`${row} pt-1 text-on-band-2`}>
-					<span>{t.method}</span>
-					<span>{t.methodValue}</span>
-				</p>
-				<p className={`${row} pt-1 text-on-band-2`}>
-					<span>{t.status}</span>
-					<span>{t.statusValue}</span>
-				</p>
+				<p className="mt-3 text-center text-receipt-ink-2">{t.thanks}</p>
+			</div>
+			<button
+				type="button"
+				onClick={onPrint}
+				className={`${btn} min-h-10 bg-inverse text-on-inverse hover:bg-inverse-hover`}
+			>
+				{t.print}
+			</button>
+			<p role="status" className="min-h-5 text-center text-sm text-ink-2">
+				{status}
+			</p>
+		</div>
+	);
+}
+
+function Workbench({ t }: { t: Dict["workbench"] }) {
+	const [qty, setQty] = useState<Record<string, number>>({});
+	const [status, setStatus] = useState("");
+	const lines = t.items
+		.filter((p) => qty[p.name])
+		.map((p) => ({ ...p, qty: qty[p.name] }));
+	const total = lines.reduce((s, l) => s + l.qty * l.price, 0);
+	const add = (name: string) =>
+		setQty((q) => ({ ...q, [name]: (q[name] ?? 0) + 1 }));
+	const sub = (name: string) =>
+		setQty((q) => {
+			const { [name]: cur = 0, ...rest } = q;
+			return cur > 1 ? { ...rest, [name]: cur - 1 } : rest;
+		});
+	const print = () => setStatus(lines.length === 0 ? t.printEmpty : t.printed);
+
+	return (
+		<div className="grid scroll-mt-14 border-b border-hairline lg:grid-cols-12">
+			<div className="bg-panel px-4 py-6 sm:px-6 lg:col-span-7 lg:py-10">
+				<div className="mb-4 flex items-center justify-between gap-3">
+					<h2 className="text-sm font-semibold text-ink">{t.title}</h2>
+					<button
+						type="button"
+						onClick={() => {
+							setQty({});
+							setStatus("");
+						}}
+						className={`${btn} border border-ink text-ink hover:bg-inverse hover:text-on-inverse`}
+					>
+						{t.reset}
+					</button>
+				</div>
+				<div className="grid grid-cols-2 gap-px border border-hairline bg-hairline sm:grid-cols-3">
+					{t.items.map((p) => {
+						const n = qty[p.name] ?? 0;
+						return (
+							<div key={p.name} className="relative bg-paper">
+								<button
+									type="button"
+									onClick={() => add(p.name)}
+									aria-label={`${t.add} ${p.name}, ${rupiah(p.price)}, ${t.count} ${n}`}
+									className="flex min-h-32 w-full flex-col justify-end p-3 text-left transition-colors duration-150 hover:bg-raised active:bg-pressed sm:min-h-40"
+								>
+									<span className="block text-base font-medium leading-tight text-ink">
+										{p.name}
+									</span>
+									<span className="mt-1 block font-mono text-sm text-ink">
+										{rupiah(p.price)}
+									</span>
+								</button>
+								<span
+									aria-hidden="true"
+									className={`pointer-events-none absolute right-2 top-2 min-w-6 border px-1 text-center font-mono text-xs ${
+										n
+											? "border-inverse bg-inverse text-on-inverse"
+											: "border-hairline text-ink-2"
+									}`}
+								>
+									×{n}
+								</span>
+								<button
+									type="button"
+									onClick={() => sub(p.name)}
+									disabled={!n}
+									aria-label={`${t.reduce} ${p.name}`}
+									className="absolute bottom-2 right-2 inline-flex size-7 items-center justify-center border border-ink bg-paper font-mono text-sm text-ink hover:bg-inverse hover:text-on-inverse disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-paper disabled:hover:text-ink"
+								>
+									-
+								</button>
+							</div>
+						);
+					})}
+				</div>
+			</div>
+			<div className="border-t border-hairline bg-paper px-4 py-10 sm:px-6 lg:col-span-5 lg:border-l lg:border-t-0 lg:px-12 lg:py-14">
+				<Receipt
+					t={t}
+					lines={lines}
+					total={total}
+					status={status}
+					onPrint={print}
+				/>
 			</div>
 		</div>
 	);
@@ -216,145 +319,105 @@ function Terminal({ t }: { t: Dict["terminal"] }) {
 
 function Hero({ t }: { t: Dict }) {
 	return (
-		<section className="border-b border-hairline">
-			<div className={`${wrap} grid grid-cols-12`}>
-				<div className="col-span-12 border-hairline px-4 py-10 sm:px-6 sm:py-16 lg:col-span-7 lg:border-r">
-					<h1 className="text-3xl font-semibold leading-tight text-ink sm:text-4xl lg:text-5xl">
+		<section>
+			<div className="grid border-b border-hairline lg:grid-cols-12">
+				<div className="px-4 pb-10 pt-12 sm:px-6 sm:pt-16 lg:col-span-8 lg:pb-16 lg:pt-24">
+					<h1 className="text-4xl font-medium leading-[0.98] tracking-[-0.04em] text-ink sm:text-6xl lg:text-7xl">
 						{t.hero.title}
 					</h1>
-					<p className="mt-5 max-w-xl text-base leading-relaxed text-ink-2">
-						{t.hero.lead}
-					</p>
-					<div className="mt-8 flex flex-wrap gap-3">
-						<a href={DEMO_URL} className={btnPrimary}>
+				</div>
+				<div className="flex flex-col justify-end gap-6 border-t border-hairline px-4 py-8 sm:px-6 lg:col-span-4 lg:border-l lg:border-t-0">
+					<p className="text-base text-ink">{t.hero.lead}</p>
+					<div className="flex flex-wrap gap-3">
+						<a
+							href={DEMO_URL}
+							className={`${btn} min-h-10 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
+						>
 							{t.hero.demo}
 						</a>
-						<a href={REPO_URL} className={btnSecondary}>
+						<a
+							href={REPO_URL}
+							className={`${btn} min-h-10 border border-ink px-4 text-ink hover:bg-inverse hover:text-on-inverse`}
+						>
 							{t.hero.repo}
 						</a>
 					</div>
-					<p className="mt-8 break-words font-mono text-xs leading-relaxed text-ink-2">
-						{t.hero.stack}
-					</p>
-				</div>
-				<div className="col-span-12 border-t border-hairline px-4 py-10 sm:px-6 lg:col-span-5 lg:border-t-0 lg:py-16">
-					<Terminal t={t.terminal} />
 				</div>
 			</div>
+			<Workbench t={t.workbench} />
 		</section>
 	);
 }
 
-function Flow({ t }: { t: Dict["flow"] }) {
+function SpecStrip({ specs }: { specs: Dict["specs"] }) {
 	return (
-		<section id="flow" className="scroll-mt-4 border-b border-hairline">
-			<div className={`${wrap} px-4 py-12 sm:px-6 sm:py-16`}>
-				<h2 className="text-2xl font-semibold text-ink sm:text-3xl">
-					{t.title}
-				</h2>
-				<p className="mt-3 max-w-2xl text-ink-2">{t.lead}</p>
-				<p className="on-dark mt-8 whitespace-pre-wrap break-words border border-band-line-2 bg-band-code p-4 font-mono text-xs leading-relaxed text-on-band-soft sm:text-sm">
-					{FLOW_LINE}
-				</p>
-				<ol className="mt-px grid list-none gap-px border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-3">
-					{t.steps.map((s) => (
-						<li key={s.title} className="bg-paper p-5">
-							<h3 className="font-mono text-sm font-semibold text-ink">
-								{s.title}
-							</h3>
-							<p className="mt-2 text-sm leading-relaxed text-ink-2">
-								{s.body}
-							</p>
-						</li>
-					))}
-				</ol>
-			</div>
+		<section className="grid grid-cols-1 divide-y divide-hairline border-b border-hairline sm:grid-cols-2 sm:divide-y-0 sm:divide-x lg:grid-cols-4">
+			{specs.map((s) => (
+				<div key={s.title} className="px-4 py-6 sm:px-6 sm:py-8">
+					<h2 className="text-sm font-semibold text-ink">{s.title}</h2>
+					<p className="mt-2 text-sm text-ink-2">{s.body}</p>
+				</div>
+			))}
 		</section>
 	);
 }
 
-function Surface({ s }: { s: Dict["surfaces"]["cashier"] }) {
+function TechBand({ t }: { t: Dict }) {
 	return (
-		<div className="bg-paper p-5 sm:p-6">
-			<h3 className="text-xl font-semibold text-ink">{s.name}</h3>
-			<p className="mt-1 font-mono text-xs text-ink-2">{s.role}</p>
-			<ul className="mt-5 list-none border-t border-hairline">
-				{s.items.map((item) => (
-					<li
-						key={item}
-						className="border-b border-hairline py-3 text-sm leading-relaxed text-ink-2"
+		<section className="on-dark border-band-edge bg-band dark:border-t text-on-band">
+			<dl className="grid grid-cols-1 border-b border-band-line sm:grid-cols-2 lg:grid-cols-3">
+				{t.tech.map((a) => (
+					<div
+						key={a.name}
+						className="flex flex-col gap-1 border-b border-band-line px-4 py-4 last:border-b-0 sm:border-r sm:px-6 sm:[&:nth-child(2n)]:border-r-0 lg:[&:nth-child(2n)]:border-r lg:[&:nth-child(3n)]:border-r-0"
 					>
-						{item}
-					</li>
+						<dt className="font-mono text-sm font-semibold">{a.name}</dt>
+						<dd className="text-sm text-on-band-2">{a.body}</dd>
+					</div>
 				))}
-			</ul>
-		</div>
-	);
-}
-
-function Surfaces({ t }: { t: Dict["surfaces"] }) {
-	return (
-		<section id="surfaces" className="scroll-mt-4 border-b border-hairline">
-			<div className={`${wrap} px-4 py-12 sm:px-6 sm:py-16`}>
-				<h2 className="text-2xl font-semibold text-ink sm:text-3xl">
-					{t.title}
-				</h2>
-				<p className="mt-3 max-w-2xl text-ink-2">{t.roles}</p>
-				<div className="mt-8 grid gap-px border border-hairline bg-hairline md:grid-cols-2">
-					<Surface s={t.cashier} />
-					<Surface s={t.owner} />
-				</div>
-			</div>
-		</section>
-	);
-}
-
-function Faq({ t }: { t: Dict["faq"] }) {
-	return (
-		<section id="faq" className="scroll-mt-4 border-b border-hairline">
-			<div className={`${wrap} px-4 py-12 sm:px-6 sm:py-16`}>
-				<h2 className="text-2xl font-semibold text-ink sm:text-3xl">
-					{t.title}
-				</h2>
-				<div className="mt-8 border-t border-hairline">
-					{t.items.map((i) => (
-						<details key={i.q} className="border-b border-hairline">
-							<summary className="min-h-11 cursor-pointer py-3 font-medium text-ink hover:bg-pressed">
-								{i.q}
-							</summary>
-							<p className="max-w-3xl pb-4 leading-relaxed text-ink-2">{i.a}</p>
-						</details>
-					))}
-				</div>
-			</div>
-		</section>
-	);
-}
-
-function Cta({ t }: { t: Dict["cta"] }) {
-	return (
-		<section className="on-dark border-b border-band-edge bg-band text-on-band">
-			<div className="mx-auto w-full max-w-6xl border-x border-band-line px-4 py-12 sm:px-6 sm:py-16">
-				<h2 className="text-2xl font-semibold text-on-band-strong sm:text-3xl">
-					{t.title}
-				</h2>
-				<p className="mt-3 max-w-xl text-on-band-2">{t.body}</p>
-				<div className="mt-8 flex flex-wrap gap-3">
+			</dl>
+			<div className="px-4 py-8 sm:px-6 lg:py-12">
+				<h2 className="text-sm font-semibold">{t.cta.title}</h2>
+				<p className="mt-2 text-sm text-on-band-2">{t.cta.body}</p>
+				<div className="mt-5 flex flex-wrap gap-3">
 					<a
 						href={DEMO_URL}
-						className="inline-flex min-h-11 items-center bg-accent px-5 text-sm font-medium text-on-accent hover:bg-accent-hover"
+						className={`${btn} min-h-10 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
 					>
-						{t.demo}
+						{t.cta.demo}
 					</a>
 					<a
 						href={REPO_URL}
-						className="inline-flex min-h-11 items-center border border-band-line-2 px-5 text-sm font-medium text-on-band-soft hover:bg-band-hover"
+						className={`${btn} min-h-10 border border-band-line-2 px-4 text-on-band-soft hover:bg-band-hover`}
 					>
-						{t.repo}
+						{t.cta.repo}
 					</a>
 				</div>
 			</div>
 		</section>
+	);
+}
+
+function Footer({ t }: { t: Dict }) {
+	return (
+		<footer className="on-dark flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-band-line bg-band px-4 py-4 text-sm text-on-band-2 sm:px-6">
+			<span className="font-semibold text-on-band">{t.footer.version}</span>
+			<span className="font-mono">kasir.agprastyo.com</span>
+			<span className="flex gap-5">
+				<a
+					href={DEMO_URL}
+					className="inline-flex min-h-6 items-center hover:text-on-band-strong hover:underline"
+				>
+					{t.nav.demo}
+				</a>
+				<a
+					href={REPO_URL}
+					className="inline-flex min-h-6 items-center hover:text-on-band-strong hover:underline"
+				>
+					{t.nav.repo}
+				</a>
+			</span>
+		</footer>
 	);
 }
 
@@ -365,24 +428,13 @@ export default function App() {
 	useHead(lang, t);
 	return (
 		<>
-			<Header lang={lang} t={t} dark={dark} onToggle={toggle} />
+			<TopBar lang={lang} t={t} dark={dark} onToggle={toggle} />
 			<main>
 				<Hero t={t} />
-				<Flow t={t.flow} />
-				<Surfaces t={t.surfaces} />
-				<Faq t={t.faq} />
-				<Cta t={t.cta} />
+				<SpecStrip specs={t.specs} />
+				<TechBand t={t} />
 			</main>
-			<footer>
-				<div
-					className={`${wrap} flex flex-wrap justify-between gap-2 px-4 py-6 font-mono text-xs text-ink-2 sm:px-6`}
-				>
-					<span>{t.footer.version}</span>
-					<a href={REPO_URL} className={textLink}>
-						{t.footer.note}
-					</a>
-				</div>
-			</footer>
+			<Footer t={t} />
 		</>
 	);
 }

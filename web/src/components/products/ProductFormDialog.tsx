@@ -250,7 +250,7 @@ export function ProductFormDialog({
 		<>
 			<Dialog open={open} onOpenChange={onOpenChange}>
 				<DialogContent className="sm:max-w-[500px] h-[80vh] flex flex-col p-0">
-					<DialogHeader className="p-6 pb-2">
+					<DialogHeader className="p-6 pr-14 pb-2">
 						<DialogTitle>
 							{productToEdit
 								? t("products.form.title_edit")
@@ -366,7 +366,7 @@ export function ProductFormDialog({
 																onValueChange={(v) =>
 																	field.handleChange([Number(v)])
 																}
-																className="grid grid-cols-2 gap-2 border rounded-md p-3 max-h-[150px] overflow-y-auto"
+																className="grid grid-cols-2 gap-2 border rounded-sharp p-3 max-h-[150px] overflow-y-auto"
 															>
 																{/* biome-ignore lint/suspicious/noExplicitAny: legacy any */}
 																{categories.map((cat: any) => (
@@ -556,7 +556,7 @@ export function ProductFormDialog({
 												{variants.map((variant, index) => (
 													<div
 														key={index}
-														className="flex items-start gap-3 p-3 border rounded-md"
+														className="flex items-start gap-3 p-3 border rounded-sharp"
 													>
 														<div className="grid grid-cols-2 gap-2 flex-1">
 															<div className="space-y-1">

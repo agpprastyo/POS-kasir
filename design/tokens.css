@@ -20,7 +20,7 @@
 	--pressed: #e4e4e7;
 	--ink: #09090b;
 	--ink-2: #3f3f46;
-	--hairline: #d4d4d8;
+	--hairline: #b0b0b8; /* >= 1.7:1 on paper, panel, raised (design/contrast.py) */
 	--control: #71717a; /* form control border and off-state fill (zinc-500, >= 3:1 on surfaces, both modes) */
 
 	/* inverse (primary) button; not named "solid": `border-solid` is a Tailwind border-style utility */
@@ -65,12 +65,13 @@
 	color-scheme: dark;
 
 	--paper: #0b0b0c;
-	--panel: #151517;
-	--raised: #1c1c1f;
-	--pressed: #27272a;
+	--panel: #232327;
+	--raised: #343439;
+	--pressed: #45454b;
 	--ink: #f4f4f5;
 	--ink-2: #d4d4d8;
-	--hairline: #27272a;
+	--hairline: #5b5b62;
+	--control: #8e8e97;
 
 	--inverse: #f4f4f5;
 	--on-inverse: #09090b;
@@ -79,7 +80,7 @@
 	--ring: #ea580c;
 	--success: #4ade80;
 	--warning: #fbbf24;
-	--danger: #f87171;
+	--danger: #fa7a7a;
 
 	--band: #18181b;
 	--band-raised: #27272a;

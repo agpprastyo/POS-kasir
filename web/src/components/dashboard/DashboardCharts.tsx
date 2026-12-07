@@ -22,13 +22,16 @@ import {
 	YAxis,
 } from "recharts";
 
-// Series colors come from the token bridge in styles.css (--chart-1..5 = accent, ink, success, danger, warning).
+// Series colors come from the token bridge in styles.css (--chart-1..5 = accent, ink, success, danger, warning),
+// plus `control` (>= 3:1 on every surface, design/contrast.py). Text never uses these: labels and legend are `ink`.
+// ponytail: 6 series; a 7th payment method repeats a color (legend and tooltip still name it). Add a series token then.
 const COLORS = [
 	"var(--chart-1)",
 	"var(--chart-2)",
 	"var(--chart-3)",
 	"var(--chart-4)",
 	"var(--chart-5)",
+	"var(--control)",
 ];
 
 const tooltipStyle = {
@@ -85,7 +88,7 @@ export default function DashboardCharts({
 	if (chartType === "bar") {
 		return (
 			<ResponsiveContainer width="100%" height={350}>
-				<BarChart data={sales}>
+				<BarChart data={sales} margin={{ right: 24 }}>
 					<CartesianGrid vertical={false} stroke="var(--hairline)" />
 					<XAxis
 						dataKey="date"
@@ -96,6 +99,7 @@ export default function DashboardCharts({
 					<YAxis
 						{...axisProps}
 						axisLine={false}
+						width={72}
 						tickFormatter={(value) => `Rp${(value / 1000).toLocaleString()}k`}
 					/>
 					<RechartsTooltip
@@ -131,14 +135,33 @@ export default function DashboardCharts({
 					dataKey="order_count"
 					nameKey="payment_method_name"
 					// biome-ignore lint/suspicious/noExplicitAny: legacy any
-					label={({ percent }: any) => `${((percent || 0) * 100).toFixed(0)}%`}
+					label={({ x, y, textAnchor, percent }: any) => (
+						<text
+							x={x}
+							y={y}
+							textAnchor={textAnchor}
+							dominantBaseline="central"
+							fill="var(--ink)"
+							fontFamily="var(--font-mono)"
+							fontSize={12}
+						>
+							{`${((percent || 0) * 100).toFixed(0)}%`}
+						</text>
+					)}
 				>
 					{payments.map((_entry, index) => (
 						<Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
 					))}
 				</Pie>
 				<RechartsTooltip {...tooltipStyle} />
-				<Legend verticalAlign="bottom" height={36} iconType="square" />
+				<Legend
+					verticalAlign="bottom"
+					height={36}
+					iconType="square"
+					formatter={(value) => (
+						<span className="text-foreground">{value}</span>
+					)}
+				/>
 			</PieChart>
 		</ResponsiveContainer>
 	);

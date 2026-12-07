@@ -5,6 +5,7 @@ interface __BaseEnv_Env {
 	KV: KVNamespace;
 	R2: R2Bucket;
 	DB: D1Database;
+	RATE_LIMITER: RateLimit;
 	APP_NAME: "POS Kasir";
 	CORS_ORIGIN: "http://localhost:5173";
 	ENABLE_DEMO_RESET: "false";

@@ -2,22 +2,18 @@ import { createMiddleware } from "hono/factory";
 import { fail } from "../lib/response";
 import type { AppEnv } from "../types";
 
-export function rateLimit(maxRequests = 120, windowSeconds = 60) {
-	return createMiddleware<AppEnv>(async (c, next) => {
-		const ip = c.req.header("CF-Connecting-IP") ?? "local";
-		const key = `rl:${ip}:${Math.floor(Date.now() / (windowSeconds * 1000))}`;
-		const currentRaw = await c.env.KV.get(key);
-		const current = currentRaw ? Number.parseInt(currentRaw, 10) : 0;
-
-		if (current >= maxRequests) {
-			return fail(c, "Too many requests, please try again later", 429);
-		}
-
-		c.executionCtx.waitUntil(
-			c.env.KV.put(key, String(current + 1), {
-				expirationTtl: windowSeconds + 5,
-			}),
-		);
-		await next();
-	});
-}
+// Limit (120 req / 60s) is set in wrangler.jsonc `ratelimits`: approximate, per Cloudflare location, one bucket per IP (shared by all cashiers behind one store IP).
+export const rateLimit = createMiddleware<AppEnv>(async (c, next) => {
+	const ip = c.req.header("CF-Connecting-IP") ?? "local";
+	let success = true;
+	try {
+		({ success } = await c.env.RATE_LIMITER.limit({ key: ip }));
+	} catch (err) {
+		// Fail open: a missing or broken limiter must not take the API down.
+		console.error("rateLimit: limiter unavailable, allowing request", err);
+	}
+	if (!success) {
+		return fail(c, "Too many requests, please try again later", 429);
+	}
+	await next();
+});

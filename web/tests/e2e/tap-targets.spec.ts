@@ -12,6 +12,12 @@ async function expectTapTarget(el: Locator) {
 	}).toPass({ timeout: 5000 });
 }
 
+// The two Radix Dialog a11y messages (#120); other console output is not this spec's concern.
+const RADIX_A11Y =
+	/requires a `?DialogTitle|Missing `?Description`? or `?aria-describedby/;
+// Long enough that, without the cart fix, the line price ends past x=375 at 375px.
+const LONG_NAME = "Kopi Susu Gula Aren Extra Shot Oat Milk Large Panas";
+
 for (const theme of ["light", "dark"]) {
 	test.describe(`tap targets ${theme}`, () => {
 		test.beforeEach(async ({ page }) => {
@@ -54,11 +60,12 @@ for (const theme of ["light", "dark"]) {
 					errors.push(m.text());
 			});
 			await page.setViewportSize({ width: 375, height: 800 });
-			await mockApi(page, { signedInAs: "cashier" });
+			const api = await mockApi(page, { signedInAs: "cashier" });
+			api.products[0].name = LONG_NAME;
 			await page.goto("/id/order");
 			await page
 				.locator("div.cursor-pointer")
-				.filter({ hasText: "Kopi Susu" })
+				.filter({ hasText: LONG_NAME })
 				.click();
 			await page.locator("div.md\\:hidden button").last().click();
 
@@ -68,18 +75,19 @@ for (const theme of ["light", "dark"]) {
 			await expectTapTarget(sheet.getByRole("combobox"));
 
 			await expect(async () => {
-				const price = sheet.getByText("Rp 15.000").first();
-				const pb = await price.boundingBox();
+				const line = sheet
+					.getByTestId("cart-line")
+					.filter({ hasText: LONG_NAME });
+				const pb = await line.getByText(/^Rp\s15\.000$/).boundingBox();
 				expect((pb?.x ?? 0) + (pb?.width ?? 0)).toBeLessThanOrEqual(375);
 				const sb = await sheet.boundingBox();
-				expect((sb?.x ?? 0) + (sb?.width ?? 0)).toBeLessThanOrEqual(375);
+				expect(sb?.x).toBe(0);
+				expect(sb?.width).toBeGreaterThanOrEqual(375);
 				expect(
 					await page.evaluate(() => document.documentElement.scrollWidth),
 				).toBeLessThanOrEqual(375);
 			}).toPass({ timeout: 5000 });
-			expect(errors.filter((e) => /Dialog|aria-describedby/.test(e))).toEqual(
-				[],
-			);
+			expect(errors.filter((e) => RADIX_A11Y.test(e))).toEqual([]);
 		});
 
 		test("mobile nav drawer: Close, language, theme, logo, no Radix warnings", async ({
@@ -101,9 +109,7 @@ for (const theme of ["light", "dark"]) {
 				drawer.getByRole("button", { name: "Ganti tema" }).first(),
 			);
 			await expectTapTarget(drawer.locator("a[href='/id']").first());
-			expect(errors.filter((e) => /Dialog|aria-describedby/.test(e))).toEqual(
-				[],
-			);
+			expect(errors.filter((e) => RADIX_A11Y.test(e))).toEqual([]);
 		});
 	});
 }

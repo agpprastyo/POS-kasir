@@ -46,10 +46,10 @@ export function VariantSelectionDialog({
 				<div className="grid grid-cols-2 gap-4 py-4">
 					{/* Base Product Option */}
 					<div
-						className="flex flex-col gap-2 p-3 border rounded-lg cursor-pointer hover:bg-accent transition-colors"
+						className="flex flex-col gap-2 p-3 border rounded-none cursor-pointer hover:bg-accent transition-colors"
 						onClick={() => onSelect(product)}
 					>
-						<div className="aspect-square w-full rounded-md bg-muted overflow-hidden flex items-center justify-center">
+						<div className="aspect-square w-full rounded-none bg-muted overflow-hidden flex items-center justify-center">
 							{product.image_url ? (
 								<img
 									src={product.image_url}
@@ -66,7 +66,7 @@ export function VariantSelectionDialog({
 							<span className="font-medium text-sm">
 								{t("order.variant_dialog.original")}
 							</span>
-							<span className="text-sm text-muted-foreground">
+							<span className="text-sm text-muted-foreground font-mono">
 								{formatRupiah(product.price || 0)}
 							</span>
 						</div>
@@ -75,10 +75,10 @@ export function VariantSelectionDialog({
 					{product.options?.map((option) => (
 						<div
 							key={option.id}
-							className="flex flex-col gap-2 p-3 border rounded-lg cursor-pointer hover:bg-accent transition-colors"
+							className="flex flex-col gap-2 p-3 border rounded-none cursor-pointer hover:bg-accent transition-colors"
 							onClick={() => onSelect(product, option)}
 						>
-							<div className="aspect-square w-full rounded-md bg-muted overflow-hidden">
+							<div className="aspect-square w-full rounded-none bg-muted overflow-hidden">
 								{option.image_url ? (
 									<img
 										src={option.image_url}
@@ -95,7 +95,7 @@ export function VariantSelectionDialog({
 							</div>
 							<div className="flex flex-col">
 								<span className="font-medium text-sm">{option.name}</span>
-								<span className="text-sm text-muted-foreground">
+								<span className="text-sm text-muted-foreground font-mono">
 									+{formatRupiah(option.additional_price || 0)}
 								</span>
 							</div>

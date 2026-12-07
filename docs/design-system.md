@@ -67,7 +67,7 @@ Values per mode. Full contrast table below.
 Other tokens:
 
 - Fonts: `--font-sans` (IBM Plex Sans), `--font-mono` (JetBrains Mono).
-- Radius: the Tailwind `--radius-*` scale is reset, leaving `rounded-sharp` (2px). `rounded-none` is always available. `rounded-full` is **not** removed: it is a static Tailwind utility that `@theme` cannot disable, so the 2px maximum is enforced by the grep above and by the CI guardrail planned for PR 2.
+- Radius: the Tailwind `--radius-*` scale is reset, leaving `rounded-sharp` (2px). `rounded-none` is always available. `rounded-full` is **not** removed: it is a static Tailwind utility that `@theme` cannot disable, so the 2px maximum is enforced by the CI guardrail (`design/check.sh`, see Rules).
 - Shadows: the Tailwind shadow scales are reset, so `shadow-sm` and similar produce nothing.
 - Motion: `--ds-ease-out`, `--ds-ease-in-out` (reserved, no consumer yet) and a reduced-motion rule that disables animation and transition.
 - `success`, `warning`, `danger` have no consumer in landing yet. They are reserved for `web`; their contrast is verified.
@@ -197,13 +197,28 @@ Don't:
 - Floating cards, pill badges, eyebrow text, numbering, icon lists for features or architecture.
 - Uniform `py-20 sm:py-24` section padding.
 
-Check (landing):
+Check (enforced in CI by `ci-landing.yml`, step "Design guardrail"):
 
 ```sh
-grep -rnE 'rounded-(md|lg|xl|2xl|full)|shadow-|text-zinc-(500|600)|\[#[0-9A-Fa-f]{6}\]' landing/src
+sh design/check.sh landing/src   # default dir; pass more dirs, e.g. web/src after the bridge
 ```
 
-Must print nothing. A CI step that enforces this comes in a follow-up PR.
+`design/check.sh` (POSIX sh + grep) scans `.ts`, `.tsx`, `.js`, `.jsx`, `.css`, `.html` under the given directories, skips `design/tokens.css` (also when the argument is `design`), prints `file:line:match` and exits 1 on:
+
+- `rounded-(md|lg|xl|2xl|3xl|full)` and side variants `rounded-(t|b|l|r|s|e|tl|tr|bl|br)-...`
+- `rounded-[...]` (arbitrary radius)
+- `shadow-`
+- `text-zinc-(500|600)`
+- arbitrary hex classes `[#...]` (3 to 8 hex digits), including `[#000]`
+- `rgb(`, `rgba(`, `hsl(`, `hsla(`, `oklch(`
+- any other hex literal (`#F2F1EC`, `#fff`)
+
+Exceptions for the hex-literal rule only:
+
+- `#000` and `#0000` (alpha masks such as the receipt zigzag in `index.css`). They carry no palette color.
+- `//` line comments (`// see #123`), `href="#anchor"`, `&#169;`, and `#` preceded by a letter, digit or `/` (`a#abc123`, URL fragments). So `href="#add"` passes.
+
+Known false negatives (not checked, review by eye): named colors (`color: red`), other Tailwind palettes (`text-slate-500`, `bg-red-500`), bare `shadow`, CSS `border-radius` / `box-shadow` declarations, a hex written inside `href="#fff"` (treated as an anchor), hex in other file types (`.scss`, `.svg`, `.md`). Add a pattern to `design/check.sh` when one of these shows up.
 
 ## Component patterns
 

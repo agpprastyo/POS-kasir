@@ -125,6 +125,7 @@ const GUARDS: [RegExp, RegExp, Role][] = [
 	[/^(GET|PUT|DELETE)$/, /^\/categories\/[^/]+$/, "manager"],
 	[/^POST$/, /^\/products$/, "manager"],
 	[/^PATCH$/, /^\/products\/[^/]+$/, "manager"],
+	[/^POST$/, /^\/products\/[^/]+\/options$/, "manager"],
 	[/^DELETE$/, /^\/products\/[^/]+$/, "admin"],
 	[/^.*$/, /^\/products\/trash/, "admin"],
 	[/^POST$/, /^\/promotions$/, "manager"],
@@ -133,10 +134,12 @@ const GUARDS: [RegExp, RegExp, Role][] = [
 	[/^GET$/, /^\/activity-logs$/, "admin"],
 ];
 
-const optionSchema = z.object({
-	name: z.string().min(1),
-	additionalPrice: z.number().int().optional(),
-});
+const optionSchema = z
+	.object({
+		name: z.string().min(1),
+		additionalPrice: z.number().int().optional(),
+	})
+	.strict();
 
 export type MockApi = {
 	/** `METHOD /path` of every `/api/v1` request that reached the mock. */

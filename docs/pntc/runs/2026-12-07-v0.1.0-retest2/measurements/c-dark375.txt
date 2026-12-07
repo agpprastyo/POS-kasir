@@ -1,0 +1,17 @@
+##### 375 dark
+order:
+{"url":"/id/order","vw":375,"sw":375,"theme":"dark","close":[],"combobox":[],"theme_btn":[],"logo":[],"menu":[],"nav":["Buka menu navigasi 44x44"],"menuCount":0}
+variant:
+close ['Close 44x44']
+[]
+nav:
+{"url":"/id/order","vw":375,"sw":375,"theme":"dark","close":["Close 44x44"],"combobox":["Bahasa (ID) 192x44"],"theme_btn":["Ganti tema 44x44"],"logo":["POS Kasir 208x44"],"menu":[],"nav":["Buka menu navigasi 44x44"],"menuCount":0}
+[]
+cart:
+{"vw":375,"sw":375,"sheet":[0,375],"headings":[{"t":"Pesanan Saat Ini","vis":false,"clipped":true,"w":1,"right":1},{"t":"Pesanan Saat Ini","vis":true,"clipped":false,"w":110,"right":155}],"prices":[{"t":"Rp 9.000","l":279,"r":346,"fullyVisible":true},{"t":"Rp 9.000","l":292,"r":359,"fullyVisible":true},{"t":"Rp 9.000","l":292,"r":359,"fullyVisible":true}],"name":{"r":271,"trunc":true},"close":["44x44"],"combo":["342x44"],"rec":[]}
+[]
+product:
+{"url":"/id/product","vw":375,"sw":375,"theme":"dark","close":[],"combobox":["Semua Kategori 180x28"],"theme_btn":[],"logo":[],"menu":["Buka menu 44x44"],"nav":["Buka menu navigasi 44x44"],"menuCount":10}
+product dialog:
+{"title":"Buat Produk Baru","tw":263,"close":"44x44","overlap":false,"sw":375,"vw":375}
+[]

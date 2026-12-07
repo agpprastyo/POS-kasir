@@ -15,7 +15,11 @@ export function ShiftControl() {
 
 	if (isLoading) {
 		return (
-			<Button variant="outline" className="w-full justify-start gap-2" disabled>
+			<Button
+				variant="outline"
+				className="h-11 w-full justify-start gap-2"
+				disabled
+			>
 				<Loader2 className="h-4 w-4 animate-spin" />
 				<span className="truncate">
 					{t("shift.loading", "Loading shift...")}
@@ -28,7 +32,7 @@ export function ShiftControl() {
 		return (
 			<Button
 				variant="outline"
-				className="w-full justify-between group hover:bg-destructive hover:text-destructive-foreground border-destructive/20"
+				className="group h-11 w-full justify-between border-destructive hover:bg-destructive hover:text-destructive-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
 				onClick={() => setCloseShiftModalOpen(true)}
 			>
 				<div className="flex items-center gap-2">
@@ -37,7 +41,7 @@ export function ShiftControl() {
 						{t("shift.register_open", "Register Open")}
 					</span>
 				</div>
-				<span className="text-sm opacity-75 font-mono group-hover:text-destructive-foreground/90">
+				<span className="font-mono text-sm">
 					{shift?.start_time
 						? new Date(shift.start_time).toLocaleTimeString([], {
 								hour: "2-digit",
@@ -52,7 +56,7 @@ export function ShiftControl() {
 	return (
 		<Button
 			variant="default"
-			className="w-full justify-start gap-2 bg-primary hover:bg-primary/90 text-primary-foreground"
+			className="h-11 w-full justify-start gap-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
 			onClick={() => setOpenShiftModalOpen(true)}
 		>
 			<Wallet className="h-4 w-4" />

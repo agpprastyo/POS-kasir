@@ -1,0 +1,6 @@
+{
+	"name": "pos-kasir",
+	"private": true,
+	"packageManager": "bun@1.2.5",
+	"workspaces": ["shared", "api", "web", "landing"]
+}

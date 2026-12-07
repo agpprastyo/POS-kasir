@@ -1,3 +1,4 @@
+import type { Envelope, ErrorEnvelope } from "@pos-kasir/shared";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
@@ -7,7 +8,8 @@ export function ok<T>(
 	message = "Success",
 	status: ContentfulStatusCode = 200,
 ) {
-	return c.json({ success: true, message, data }, status);
+	const body: Envelope<T> = { success: true, message, data };
+	return c.json(body, status);
 }
 
 export function created<T>(c: Context, data: T, message = "Created") {
@@ -20,12 +22,10 @@ export function fail(
 	status: ContentfulStatusCode = 400,
 	details?: unknown,
 ) {
-	return c.json(
-		{
-			success: false,
-			message,
-			...(details !== undefined ? { details } : {}),
-		},
-		status,
-	);
+	const body: ErrorEnvelope = {
+		success: false,
+		message,
+		...(details !== undefined ? { details } : {}),
+	};
+	return c.json(body, status);
 }

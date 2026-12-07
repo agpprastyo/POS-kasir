@@ -34,7 +34,7 @@ promotionRoutes.post("/", requireRole("manager"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = promoSchema.safeParse(body);
 	if (!parsed.success)
-		return fail(c, "Validation error", 400, parsed.error.flatten());
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
 	const [inserted] = await db

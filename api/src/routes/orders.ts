@@ -138,7 +138,7 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = createOrderSchema.safeParse(body);
 	if (!parsed.success)
-		return fail(c, "Validation error", 400, parsed.error.flatten());
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
 	if (parsed.data.customerId) {
@@ -354,7 +354,7 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 	const rawBody = await c.req.json().catch(() => ({}));
 	const parsed = payManualSchema.safeParse(rawBody);
 	if (!parsed.success)
-		return fail(c, "Validation error", 400, parsed.error.flatten());
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
 	const [order] = await db
@@ -500,7 +500,7 @@ orderRoutes.post("/:id/update-status", async (c) => {
 	const rawBody = await c.req.json().catch(() => null);
 	const parsed = updateStatusSchema.safeParse(rawBody);
 	if (!parsed.success)
-		return fail(c, "Validation error", 400, parsed.error.flatten());
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const targetStatus = parsed.data.status;
 	if (targetStatus === "refunded") {

@@ -14,6 +14,7 @@
 		"debug:java": "echo PATH=$PATH && which java && java -version"
 	},
 	"dependencies": {
+		"@pos-kasir/shared": "workspace:*",
 		"@hookform/resolvers": "^5.2.2",
 		"@radix-ui/react-accordion": "^1.2.12",
 		"@radix-ui/react-alert-dialog": "^1.1.15",

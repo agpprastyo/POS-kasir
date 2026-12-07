@@ -17,6 +17,9 @@ on:
       - "!web/**/*.txt"
       - "!web/**/LICENSE*"
       - "!web/**/.gitignore"
+      - "shared/**"
+      - "package.json"
+      - "bun.lock"
       - "design/**"
       - ".github/workflows/ci-web.yml"
   pull_request:
@@ -28,6 +31,9 @@ on:
       - "!web/**/*.txt"
       - "!web/**/LICENSE*"
       - "!web/**/.gitignore"
+      - "shared/**"
+      - "package.json"
+      - "bun.lock"
       - "design/**"
       - ".github/workflows/ci-web.yml"
 
@@ -44,8 +50,7 @@ jobs:
         with:
           bun-version: "1.2.5"
 
-      - name: Install Frontend Dependencies
-        working-directory: ./web
+      - name: Install Dependencies (workspace root)
         run: bun install --frozen-lockfile
 
       - name: Typecheck Frontend

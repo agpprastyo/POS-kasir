@@ -17,6 +17,9 @@ on:
       - "!api/**/*.txt"
       - "!api/**/LICENSE*"
       - "!api/**/.gitignore"
+      - "shared/**"
+      - "package.json"
+      - "bun.lock"
       - ".github/workflows/ci-api.yml"
   pull_request:
     branches:
@@ -27,6 +30,9 @@ on:
       - "!api/**/*.txt"
       - "!api/**/LICENSE*"
       - "!api/**/.gitignore"
+      - "shared/**"
+      - "package.json"
+      - "bun.lock"
       - ".github/workflows/ci-api.yml"
 
 jobs:
@@ -41,21 +47,23 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
-          cache-dependency-path: api/package-lock.json
 
-      - name: Install API Dependencies
-        working-directory: ./api
-        run: npm ci --legacy-peer-deps
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.5"
+
+      - name: Install Dependencies (workspace root)
+        run: bun install --frozen-lockfile
 
       - name: Typecheck API
         working-directory: ./api
-        run: npm run typecheck
+        run: bun run typecheck
 
       - name: Lint API (Biome)
         working-directory: ./api
-        run: npx biome ci .
+        run: bunx biome ci .
 
       - name: Run API Tests (Vitest)
         working-directory: ./api
-        run: npm run test
+        run: bun run test

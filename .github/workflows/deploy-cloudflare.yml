@@ -58,6 +58,9 @@ jobs:
           filters: |
             api:
               - 'api/**'
+              - 'shared/**'
+              - 'package.json'
+              - 'bun.lock'
               - '!api/**/*.md'
               - '!api/**/*.txt'
               - '!api/**/LICENSE*'
@@ -65,6 +68,9 @@ jobs:
               - '!api/test/**'
             web:
               - 'web/**'
+              - 'shared/**'
+              - 'package.json'
+              - 'bun.lock'
               - '!web/**/*.md'
               - '!web/**/*.txt'
               - '!web/**/LICENSE*'
@@ -74,6 +80,8 @@ jobs:
               - '!design/**/*.py'
             landing:
               - 'landing/**'
+              - 'package.json'
+              - 'bun.lock'
               - '!landing/**/*.md'
               - '!landing/**/*.txt'
               - '!landing/**/LICENSE*'
@@ -95,12 +103,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
-          cache-dependency-path: api/package-lock.json
 
-      - name: Install API Dependencies
-        working-directory: ./api
-        run: npm ci --legacy-peer-deps
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.5"
+
+      - name: Install Dependencies (workspace root)
+        run: bun install --frozen-lockfile
 
       - name: Apply D1 Migrations (Remote)
         working-directory: ./api
@@ -136,8 +146,7 @@ jobs:
         with:
           bun-version: "1.2.5"
 
-      - name: Install Frontend Dependencies
-        working-directory: ./web
+      - name: Install Dependencies (workspace root)
         run: bun install --frozen-lockfile
 
       - name: Build Frontend (SPA)
@@ -177,11 +186,10 @@ jobs:
         if: steps.check_landing.outputs.exists == 'true'
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: "1.4.5"
+          bun-version: "1.2.5"
 
-      - name: Install Landing Dependencies
+      - name: Install Dependencies (workspace root)
         if: steps.check_landing.outputs.exists == 'true'
-        working-directory: ./landing
         run: bun install --frozen-lockfile
 
       - name: Build Landing

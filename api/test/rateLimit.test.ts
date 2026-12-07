@@ -1,25 +1,35 @@
 import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { rateLimit } from "../src/middleware/rateLimit";
 import type { AppEnv } from "../src/types";
 
-async function call(success: boolean) {
-	const keys: string[] = [];
+function request(RATE_LIMITER: unknown) {
 	const app = new Hono<AppEnv>();
 	app.use("*", rateLimit);
 	app.get("/", (c) => c.text("ok"));
-	const RATE_LIMITER = {
+	return app.request("/", { headers: { "CF-Connecting-IP": "1.2.3.4" } }, {
+		RATE_LIMITER,
+	} as unknown as AppEnv["Bindings"]);
+}
+
+async function call(success: boolean) {
+	const keys: string[] = [];
+	const res = await request({
 		limit: async ({ key }: { key: string }) => {
 			keys.push(key);
 			return { success };
 		},
-	};
-	const res = await app.request(
-		"/",
-		{ headers: { "CF-Connecting-IP": "1.2.3.4" } },
-		{ RATE_LIMITER } as unknown as AppEnv["Bindings"],
-	);
+	});
 	return { res, keys };
+}
+
+async function expectFailOpen(RATE_LIMITER: unknown) {
+	const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+	const res = await request(RATE_LIMITER);
+	expect(res.status).toBe(200);
+	expect(spy).toHaveBeenCalledOnce();
+	expect(JSON.stringify(spy.mock.calls)).not.toContain("1.2.3.4");
+	spy.mockRestore();
 }
 
 describe("rateLimit middleware", () => {
@@ -35,5 +45,15 @@ describe("rateLimit middleware", () => {
 	it("continues when binding allows", async () => {
 		const { res } = await call(true);
 		expect(res.status).toBe(200);
+	});
+	it("fails open when binding is undefined", async () => {
+		await expectFailOpen(undefined);
+	});
+	it("fails open when limit() throws", async () => {
+		await expectFailOpen({
+			limit: async () => {
+				throw new Error("limiter down");
+			},
+		});
 	});
 });

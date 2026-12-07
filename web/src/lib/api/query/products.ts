@@ -23,7 +23,6 @@ import type {
 	InternalProductsPagedStockHistoryResponse,
 	InternalProductsProductResponse,
 	InternalProductsRestoreBulkRequest,
-	InternalProductsUpdateProductOptionRequest,
 	POSKasirInternalCommonErrorResponse,
 } from "../generated";
 
@@ -247,92 +246,6 @@ export const useCreateProductOptionMutation = () => {
 			toast.error(
 				error.response?.data?.message ||
 					t("products.messages.create_variant_error"),
-			);
-		},
-	});
-
-	return { ...mutation, isAllowed };
-};
-
-export const useUpdateProductOptionMutation = () => {
-	const qc = useQueryClient();
-	const { t } = useTranslation();
-	const { canAccessApi } = useRBAC();
-	const isAllowed = canAccessApi(
-		"PATCH",
-		"/products/{product_id}/options/{option_id}",
-	);
-
-	const mutation = useMutation<
-		// biome-ignore lint/suspicious/noExplicitAny: legacy any
-		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{
-			productId: string;
-			optionId: string;
-			body: InternalProductsUpdateProductOptionRequest;
-		}
-	>({
-		mutationKey: ["products", "update-option"],
-		mutationFn: async ({ productId, optionId, body }) => {
-			const res = await productsApi.productsProductIdOptionsOptionIdPatch(
-				productId,
-				optionId,
-				body,
-			);
-			return unwrap(res);
-		},
-		onSuccess: (_, variables) => {
-			qc.invalidateQueries({
-				queryKey: ["products", "detail", variables.productId],
-			});
-			toast.success(t("products.messages.update_variant_success"));
-		},
-		onError: (error) => {
-			toast.error(
-				error.response?.data?.message ||
-					t("products.messages.update_variant_error"),
-			);
-		},
-	});
-
-	return { ...mutation, isAllowed };
-};
-
-export const useUploadProductOptionImageMutation = () => {
-	const qc = useQueryClient();
-	const { t } = useTranslation();
-	const { canAccessApi } = useRBAC();
-	const isAllowed = canAccessApi(
-		"POST",
-		"/products/{product_id}/options/{option_id}/image",
-	);
-
-	const mutation = useMutation<
-		// biome-ignore lint/suspicious/noExplicitAny: legacy any
-		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ productId: string; optionId: string; file: File }
-	>({
-		mutationKey: ["products", "upload-option-image"],
-		mutationFn: async ({ productId, optionId, file }) => {
-			const res = await productsApi.productsProductIdOptionsOptionIdImagePost(
-				productId,
-				optionId,
-				file,
-			);
-			return unwrap(res);
-		},
-		onSuccess: (_, variables) => {
-			qc.invalidateQueries({
-				queryKey: ["products", "detail", variables.productId],
-			});
-			toast.success(t("products.messages.upload_variant_image_success"));
-		},
-		onError: (error) => {
-			toast.error(
-				error.response?.data?.message ||
-					t("products.messages.upload_variant_image_error"),
 			);
 		},
 	});

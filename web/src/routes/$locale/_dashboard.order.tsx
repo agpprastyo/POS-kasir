@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ShoppingCart } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -193,24 +193,43 @@ function OrderPage() {
 		}, 0);
 	};
 
+	// One Idempotency-Key per checkout attempt: a double click or retry of the same
+	// cart replays the cached order instead of creating (and deducting stock for) another.
+	const checkoutKey = useRef<string | null>(null);
+	const checkoutInFlight = useRef(false);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a changed cart is a new attempt
+	useEffect(() => {
+		checkoutKey.current = null;
+	}, [cart, selectedOrderType, selectedCustomerId]);
+
 	const handleCheckout = () => {
-		if (cart.length === 0) return;
+		if (cart.length === 0 || checkoutInFlight.current) return;
+		checkoutInFlight.current = true;
 
 		const orderData = toCreateOrderPayload(
 			cart,
 			selectedOrderType,
 			selectedCustomerId,
 		);
+		checkoutKey.current ??= crypto.randomUUID();
 
-		toast.promise(createOrderMutation.mutateAsync(orderData), {
-			loading: t("order.success.creating"),
-			success: (data) => {
-				setCreatedOrderId(data.id || null);
-				setIsPaymentOpen(true);
-				return t("order.success.created");
+		// The mutation's onError already toasts the API message (e.g. 409 Insufficient stock).
+		toast.promise(
+			createOrderMutation
+				.mutateAsync({ body: orderData, idempotencyKey: checkoutKey.current })
+				.finally(() => {
+					checkoutInFlight.current = false;
+				}),
+			{
+				loading: t("order.success.creating"),
+				success: (data) => {
+					checkoutKey.current = null;
+					setCreatedOrderId(data.id || null);
+					setIsPaymentOpen(true);
+					return t("order.success.created");
+				},
 			},
-			error: t("order.errors.create_failed"),
-		});
+		);
 	};
 
 	return (
@@ -271,7 +290,7 @@ function OrderPage() {
 							removeFromCart={removeFromCart}
 							calculateTotal={calculateTotal}
 							handleCheckout={handleCheckout}
-							canCheckout={canCreateOrder}
+							canCheckout={canCreateOrder && !createOrderMutation.isPending}
 						/>
 					</SheetContent>
 				</Sheet>
@@ -291,7 +310,7 @@ function OrderPage() {
 					removeFromCart={removeFromCart}
 					calculateTotal={calculateTotal}
 					handleCheckout={handleCheckout}
-					canCheckout={canCreateOrder}
+					canCheckout={canCreateOrder && !createOrderMutation.isPending}
 				/>
 			</div>
 

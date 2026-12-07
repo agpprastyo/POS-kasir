@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
 	pay: vi.fn(),
+	methods: [{ id: 1, name: "Tunai" }],
 	toastError: vi.fn(),
 	toastSuccess: vi.fn(),
 	order: {
@@ -26,9 +27,9 @@ vi.mock("@/lib/api/query/settings", () => ({
 	usePrinterSettingsQuery: () => ({ data: { auto_print: false } }),
 }));
 vi.mock("@/lib/api/query/payment-methods", () => ({
-	usePaymentMethodsListQuery: () => ({
-		data: [{ id: 1, name: "Tunai" }],
-	}),
+	usePaymentMethodsListQuery: () => ({ data: m.methods }),
+	paymentKind: (n?: string) =>
+		n === "Tunai" ? "cash" : n === "QRIS" ? "qris" : "manual",
 }));
 vi.mock("@/lib/api/query/orders", () => ({
 	useCancelOrderMutation: () => ({ mutateAsync: vi.fn() }),
@@ -53,7 +54,10 @@ const typeCash = (v: string) =>
 	);
 const payBtn = () => screen.getByText("order.payment_dialog.pay");
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+	vi.resetAllMocks();
+	m.methods = [{ id: 1, name: "Tunai" }];
+});
 afterEach(cleanup);
 
 describe("PaymentDialog cash payment", () => {
@@ -71,6 +75,7 @@ describe("PaymentDialog cash payment", () => {
 		expect(m.pay).toHaveBeenCalledWith({
 			id: "o1",
 			body: { paymentMethodId: 1, cashReceived: 50000 },
+			idempotencyKey: expect.any(String),
 		});
 		const msg = m.toastSuccess.mock.calls[0][0] as string;
 		expect(msg.replace(/\s/g, "")).toContain("14.000");
@@ -98,5 +103,32 @@ describe("PaymentDialog cash payment", () => {
 			screen.getByText("order.payment_dialog.promo_unavailable"),
 		).toBeTruthy();
 		expect(screen.queryByRole("combobox")).toBeNull();
+	});
+
+	it("double click sends one payment request", async () => {
+		m.pay.mockReturnValue(new Promise(() => {}));
+		open();
+		typeCash("50000");
+		fireEvent.click(payBtn());
+		fireEvent.click(payBtn());
+		expect(m.pay).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("PaymentDialog non-cash seed methods", () => {
+	it("Transfer Bank confirms the net total without a cash input", async () => {
+		m.methods = [{ id: 3, name: "Transfer Bank" }];
+		m.pay.mockResolvedValue({ net_total: 36000 });
+		open();
+		expect(
+			screen.queryByPlaceholderText("order.payment_dialog.enter_amount"),
+		).toBeNull();
+		fireEvent.click(screen.getByText("order.payment_dialog.confirm_payment"));
+		await vi.waitFor(() => expect(m.pay).toHaveBeenCalled());
+		expect(m.pay).toHaveBeenCalledWith({
+			id: "o1",
+			body: { paymentMethodId: 3, cashReceived: 36000 },
+			idempotencyKey: expect.any(String),
+		});
 	});
 });

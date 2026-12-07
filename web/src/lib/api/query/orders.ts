@@ -137,12 +137,12 @@ export const useConfirmManualPaymentMutation = () => {
 	const mutation = useMutation<
 		OrderDetail,
 		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ id: string; body: PayManualPayload }
+		{ id: string; body: PayManualPayload; idempotencyKey?: string }
 	>({
 		mutationKey: ["orders", "complete-manual-payment"],
-		mutationFn: async ({ id, body }) => {
+		mutationFn: async ({ id, body, idempotencyKey }) => {
 			const res = await ordersApi.ordersIdPayManualPost(id, body as never, {
-				headers: { "Idempotency-Key": crypto.randomUUID() },
+				headers: { "Idempotency-Key": idempotencyKey ?? crypto.randomUUID() },
 			});
 			return toOrderDetail(unwrap(res));
 		},
@@ -228,18 +228,17 @@ export const useCreateOrderMutation = () => {
 	const mutation = useMutation<
 		OrderDetail,
 		AxiosError<POSKasirInternalCommonErrorResponse>,
-		CreateOrderPayload
+		{ body: CreateOrderPayload; idempotencyKey: string }
 	>({
 		mutationKey: ["orders", "create"],
-		mutationFn: async (body) => {
+		mutationFn: async ({ body, idempotencyKey }) => {
 			const res = await ordersApi.ordersPost(body as never, {
-				headers: { "Idempotency-Key": crypto.randomUUID() },
+				headers: { "Idempotency-Key": idempotencyKey },
 			});
 			return toOrderDetail(unwrap(res));
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["orders", "list"] });
-			toast.success(i18n.t("order.create_success"));
 		},
 		onError: (error) => {
 			const msg = error.response?.data?.message || "Gagal membuat order";

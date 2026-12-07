@@ -5,7 +5,10 @@ import { CartContent } from "./CartContent";
 
 afterEach(cleanup);
 
-const renderCart = (cart: Parameters<typeof CartContent>[0]["cart"]) =>
+const renderCart = (
+	cart: Parameters<typeof CartContent>[0]["cart"],
+	canCheckout = true,
+) =>
 	render(
 		<CartContent
 			cart={cart}
@@ -19,14 +22,16 @@ const renderCart = (cart: Parameters<typeof CartContent>[0]["cart"]) =>
 			removeFromCart={vi.fn()}
 			calculateTotal={() => 0}
 			handleCheckout={vi.fn()}
-			canCheckout
+			canCheckout={canCheckout}
 		/>,
 	);
 
 describe("CartContent checkout button", () => {
 	it("is disabled for an empty cart", () => {
 		renderCart([]);
-		const btn = screen.getAllByRole("button").at(-1) as HTMLButtonElement;
+		const btn = screen.getByRole("button", {
+			name: /^order\.charge/,
+		}) as HTMLButtonElement;
 		expect(btn.disabled).toBe(true);
 	});
 
@@ -34,7 +39,20 @@ describe("CartContent checkout button", () => {
 		renderCart([
 			{ product: { id: "p", name: "Kopi", price: 1000 }, quantity: 1 },
 		]);
-		const btn = screen.getAllByRole("button").at(-1) as HTMLButtonElement;
+		const btn = screen.getByRole("button", {
+			name: /^order\.charge/,
+		}) as HTMLButtonElement;
 		expect(btn.disabled).toBe(false);
+	});
+
+	it("is disabled while checkout is not allowed (pending order)", () => {
+		renderCart(
+			[{ product: { id: "p", name: "Kopi", price: 1000 }, quantity: 1 }],
+			false,
+		);
+		const btn = screen.getByRole("button", {
+			name: /^order\.charge/,
+		}) as HTMLButtonElement;
+		expect(btn.disabled).toBe(true);
 	});
 });

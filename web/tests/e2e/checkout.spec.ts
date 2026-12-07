@@ -196,13 +196,17 @@ test.describe("POS checkout", () => {
 		expect(api.midtransCalls).toEqual(["o-1"]);
 	});
 
-	test("pays with static QRIS via manual confirmation", async ({ page }) => {
+	test("pays Transfer Bank and Debit / EDC via manual confirmation (seed ids 3 and 4)", async ({
+		page,
+	}) => {
 		const api = await mockApi(page, { signedInAs: "cashier" });
 		await addTwoProducts(page);
 		await checkout(page);
 
 		const dialog = page.getByRole("dialog");
-		await dialog.getByRole("tab", { name: "QRIS Static" }).click();
+		await dialog.getByRole("tab", { name: "Transfer Bank" }).click();
+		// not a fake QR: the cashier just confirms the received transfer
+		await expect(dialog.getByAltText("QRIS Static")).toHaveCount(0);
 		await dialog.getByRole("button", { name: "Konfirmasi Pembayaran" }).click();
 
 		await expect(dialog).toBeHidden();
@@ -210,5 +214,116 @@ test.describe("POS checkout", () => {
 		expect(api.payManualBodies).toEqual([
 			{ paymentMethodId: 3, cashReceived: TOTAL },
 		]);
+
+		await addTwoProducts(page);
+		await checkout(page);
+		await page
+			.getByRole("dialog")
+			.getByRole("tab", { name: "Debit / EDC" })
+			.click();
+		await page
+			.getByRole("dialog")
+			.getByRole("button", { name: "Konfirmasi Pembayaran" })
+			.click();
+		await expect(page.getByRole("dialog")).toBeHidden();
+		expect(api.payManualBodies.at(-1)).toEqual({
+			paymentMethodId: 4,
+			cashReceived: TOTAL,
+		});
+	});
+
+	test("double click on Bayar creates one order and one deduction", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier", delayMs: 300 });
+		await addTwoProducts(page);
+
+		const chargeBtn = page.getByRole("button", { name: /^Bayar/ });
+		// two clicks in the same task: React has not re-rendered the disabled state yet
+		await chargeBtn.evaluate((el: HTMLElement) => {
+			el.click();
+			el.click();
+		});
+		await expect(page.getByRole("dialog")).toBeVisible();
+
+		expect(api.createOrderCalls).toBe(1);
+		expect(api.orders.size).toBe(1);
+		expect(api.products.find((p) => p.id === "p-1")?.stock).toBe(9);
+	});
+
+	test("retry after a failed checkout reuses the Idempotency-Key until the cart changes", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			apiStock: { "p-2": 0 },
+		});
+		await addTwoProducts(page);
+		const chargeBtn = page.getByRole("button", { name: /^Bayar/ });
+
+		await chargeBtn.click();
+		// the API message shows once; the generic "failed" text must not hide it
+		await expect(
+			page.getByText("Insufficient stock for Teh Manis"),
+		).toBeVisible();
+		await expect(page.getByText("Gagal membuat pesanan")).toHaveCount(0);
+		await expect(chargeBtn).toBeEnabled();
+		await chargeBtn.click();
+		await expect.poll(() => api.createOrderCalls).toBe(2);
+		const [first, second] = api.createOrderHeaders.map(
+			(h) => h["idempotency-key"],
+		);
+		expect(first).toBeTruthy();
+		expect(second).toBe(first);
+
+		await page
+			.locator("div.md\\:flex")
+			.getByRole("button")
+			.filter({ has: page.locator("svg.lucide-trash-2") })
+			.last()
+			.click();
+		await chargeBtn.click();
+		await expect.poll(() => api.createOrderCalls).toBe(3);
+		expect(api.createOrderHeaders[2]["idempotency-key"]).not.toBe(first);
+	});
+
+	test("double click on Bayar Pesanan sends one payment", async ({ page }) => {
+		const api = await mockApi(page, { signedInAs: "cashier", delayMs: 300 });
+		await addTwoProducts(page);
+		await checkout(page);
+
+		const dialog = page.getByRole("dialog");
+		await dialog.getByPlaceholder("Masukkan jumlah").fill("30000");
+		await dialog
+			.getByRole("button", { name: "Bayar Pesanan" })
+			.evaluate((el: HTMLElement) => {
+				el.click();
+				el.click();
+			});
+		await expect(dialog).toBeHidden();
+		expect(api.payManualBodies).toHaveLength(1);
+		expect(api.orders.get("o-1")).toMatchObject({ status: "paid" });
+	});
+
+	test("a customer that does not exist shows the API error", async ({
+		page,
+	}) => {
+		await mockApi(page, {
+			signedInAs: "cashier",
+			customers: [{ id: "c-1", name: "Budi", phone: null }],
+		});
+		await page.route("**/api/v1/customers", (route) =>
+			route.fulfill({
+				contentType: "application/json",
+				body: JSON.stringify({ data: [{ id: "c-gone", name: "Hantu" }] }),
+			}),
+		);
+		await page.goto("/id/order");
+		await product(page, "Kopi Susu").click();
+		await page.locator("div.md\\:flex").getByRole("combobox").click();
+		await page.getByRole("option", { name: "Hantu" }).click();
+		await page.getByRole("button", { name: /^Bayar/ }).click();
+		await expect(page.getByText("Customer c-gone not found")).toBeVisible();
+		await expect(page.getByRole("dialog")).toHaveCount(0);
 	});
 });

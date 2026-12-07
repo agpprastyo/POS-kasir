@@ -133,6 +133,7 @@ export function CartContent({
 								cart.map((item) => (
 									<div
 										key={`${item.product.id}-${item.variant?.id || "base"}`}
+										data-testid="cart-line"
 										className="flex gap-3 bg-background p-3 rounded-none border group"
 									>
 										<div className="h-12 w-12 rounded-none bg-muted overflow-hidden shrink-0">

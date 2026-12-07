@@ -360,12 +360,12 @@ function PaymentDialogForm({
 					}}
 					className="w-full"
 				>
-					<TabsList className="grid w-full grid-cols-3">
+					<TabsList className="grid w-full grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] group-data-horizontal/tabs:h-auto">
 						{paymentMethods?.map((method) => (
 							<TabsTrigger
 								key={method.id}
 								value={method.name || ""}
-								className="text-sm h-11"
+								className="text-sm h-11 whitespace-normal"
 							>
 								{method.name}
 							</TabsTrigger>

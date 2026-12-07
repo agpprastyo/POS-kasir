@@ -110,7 +110,7 @@ export function ProductCard({
 					</div>
 
 					<div className="shrink-0">
-						<p className="text-sm font-medium text-foreground/90">
+						<p className="text-sm font-medium text-foreground/90 font-mono">
 							{formatRupiah(product.price || 0)}
 						</p>
 					</div>

@@ -58,9 +58,11 @@ export function CartContent({
 	return (
 		<div className="flex flex-col h-full overflow-hidden">
 			<div className="p-4 pr-14 md:pr-4 border-b bg-muted/40 flex items-center gap-2 shrink-0">
-				<ShoppingCart className="h-5 w-5" />
-				<h2 className="font-semibold">{t("order.current_order")}</h2>
-				<span className="ml-auto text-sm font-medium bg-pressed text-ink px-2 py-0.5 rounded-sm font-mono">
+				<ShoppingCart className="h-5 w-5 shrink-0" />
+				<h2 className="font-semibold truncate min-w-0">
+					{t("order.current_order")}
+				</h2>
+				<span className="ml-auto shrink-0 whitespace-nowrap text-sm font-medium bg-pressed text-ink px-2 py-0.5 rounded-sm font-mono">
 					{cart.length} {t("order.items")}
 				</span>
 			</div>
@@ -99,13 +101,15 @@ export function CartContent({
 					}
 					className="w-full"
 				>
-					<TabsList className="grid w-full grid-cols-2">
+					<TabsList className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto">
 						<TabsTrigger
+							className="h-11"
 							value={POSKasirInternalOrdersRepositoryOrderType.OrderTypeDineIn}
 						>
 							{t("order.order_type.dine_in")}
 						</TabsTrigger>
 						<TabsTrigger
+							className="h-11"
 							value={
 								POSKasirInternalOrdersRepositoryOrderType.OrderTypeTakeaway
 							}

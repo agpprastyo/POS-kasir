@@ -21,6 +21,7 @@
 	--ink: #09090b;
 	--ink-2: #3f3f46;
 	--hairline: #d4d4d8;
+	--control: #71717a; /* form control border and off-state fill (zinc-500, >= 3:1 on surfaces, both modes) */
 
 	/* inverse (primary) button; not named "solid": `border-solid` is a Tailwind border-style utility */
 	--inverse: #09090b;
@@ -97,6 +98,7 @@
 	--color-ink: var(--ink);
 	--color-ink-2: var(--ink-2);
 	--color-hairline: var(--hairline);
+	--color-control: var(--control);
 	--color-inverse: var(--inverse);
 	--color-on-inverse: var(--on-inverse);
 	--color-inverse-hover: var(--inverse-hover);

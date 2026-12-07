@@ -16,6 +16,12 @@ light = block(":root")
 dark = {**light, **block(".dark")}
 
 
+# shadcn variables of web/src/styles.css: `--name: var(--token)` in :root, plus the `--color-accent*` overrides
+web = (Path(__file__).parent.parent / "web/src/styles.css").read_text()
+root = re.search(r"(?m)^:root \{(.*?)^\}", web, re.S).group(1)
+shadcn = dict(re.findall(r"--([\w-]+):\s*var\(--([\w-]+)\);", root))
+shadcn.update(re.findall(r"--color-(accent(?:-foreground)?):\s*var\(--([\w-]+)\);", web))
+
 def lum(h):
     c = [int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)]
     c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
@@ -44,7 +50,26 @@ PAIRS += [("accent", "band", U), ("accent", "band-raised", U)]
 PAIRS += [("band", "paper", S), ("band-raised", "band", S), ("band-edge", "paper", 2.0)]
 # band-code is delimited by a band-line border, not by fill
 # decorative only (text labels identify the control): hairline, band-line, band-line-2
+PAIRS += [("control", bg, U) for bg in ("paper", "panel", "raised")]
 PAIRS += [("receipt-ink", "receipt", T), ("receipt-ink-2", "receipt", T)]
+
+# shadcn pairs, resolved through `shadcn` (web bridge). Names are shadcn variables, not tokens.
+SH = []
+for fg, bg in (("foreground", "background"), ("card-foreground", "card"), ("popover-foreground", "popover"),
+               ("secondary-foreground", "secondary"), ("muted-foreground", "muted"), ("muted-foreground", "background"),
+               ("muted-foreground", "card"), ("accent-foreground", "accent"), ("primary-foreground", "primary"),
+               ("destructive-foreground", "destructive"), ("sidebar-foreground", "sidebar"),
+               ("sidebar-primary-foreground", "sidebar-primary"), ("sidebar-accent-foreground", "sidebar-accent")):
+    SH.append((fg, bg, T))
+for bg in ("background", "card", "muted", "sidebar"):
+    SH.append(("destructive", bg, T))  # destructive text/icon
+for bg in ("background", "card", "muted"):
+    SH += [("ring", bg, U), ("input", bg, U)]  # focus ring, control border
+SH += [("sidebar-ring", "sidebar", U), ("primary", "background", U)]
+SH += [(f"chart-{i}", bg, U) for i in range(1, 6) for bg in ("background", "card")]
+
+def pick(tok, name):
+    return tok[shadcn.get(name, name)]
 
 fail = False
 print("| Mode | Foreground | Background | FG | BG | Ratio | Min | Pass |")
@@ -55,4 +80,11 @@ for mode, tok in (("light", light), ("dark", dark)):
         ok = r >= mn
         fail |= not ok
         print(f"| {mode} | `{fg}` | `{bg}` | {tok[fg]} | {tok[bg]} | {r:.2f} | {mn:g} | {'yes' if ok else 'NO'} |")
+for mode, tok in (("light", light), ("dark", dark)):
+    for fg, bg, mn in SH:
+        a, b = pick(tok, fg), pick(tok, bg)
+        r = ratio(a, b)
+        ok = r >= mn
+        fail |= not ok
+        print(f"| {mode} | shadcn `{fg}` | `{bg}` | {a} | {b} | {r:.2f} | {mn:g} | {'yes' if ok else 'NO'} |")
 sys.exit(1 if fail else 0)

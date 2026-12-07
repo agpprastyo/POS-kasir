@@ -70,6 +70,8 @@ jobs:
               - '!web/**/LICENSE*'
               - '!web/**/.gitignore'
               - '!web/tests/**'
+              - 'design/**'
+              - '!design/**/*.py'
             landing:
               - 'landing/**'
               - '!landing/**/*.md'

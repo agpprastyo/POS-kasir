@@ -20,6 +20,7 @@ interface DateRangePickerProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function DateRangePicker({
 	className,
+	id = "date",
 	date,
 	onDateChange,
 }: DateRangePickerProps) {
@@ -101,7 +102,7 @@ export function DateRangePicker({
 			<Popover open={isOpen} onOpenChange={setIsOpen}>
 				<PopoverTrigger asChild>
 					<Button
-						id="date"
+						id={id}
 						variant={"outline"}
 						className={cn(
 							"w-[260px] justify-start text-left font-normal",

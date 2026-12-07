@@ -32,11 +32,15 @@ export function DashboardHeader({
 			</div>
 
 			<div className="grid w-full gap-1 md:w-[260px]">
-				<Label htmlFor="date" className="text-sm font-medium text-foreground">
+				<Label
+					htmlFor="dashboard-date-range"
+					className="text-sm font-medium text-foreground"
+				>
 					{t("reports.date_range", "Date Range")}
 				</Label>
 				<div className="[&_button]:h-11 [&_button]:w-full [&_button]:font-mono">
 					<DateRangePicker
+						id="dashboard-date-range"
 						date={{ from: startDate, to: endDate }}
 						onDateChange={onDateChange}
 					/>

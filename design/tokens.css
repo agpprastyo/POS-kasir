@@ -1,8 +1,10 @@
 /*
  * POS Kasir design tokens (Swiss-Industrial / Hardware Spec Sheet).
  * Hex values equal the Tailwind v4 zinc/orange palette in sRGB, so swapping
- * landing classes to tokens is pixel-identical in light mode.
+ * landing classes to tokens does not change light-mode colors.
  * Single source for colors, fonts, radius, easing and reduced motion.
+ * Plain custom properties that could clash with shadcn or Tailwind names
+ * carry a `--ds-` prefix.
  * Contrast ratios: docs/design-system.md (regenerate with `python3 design/contrast.py`).
  * Dark mode: `.dark` class on <html>, same strategy as web (next-themes, attribute="class").
  */
@@ -11,9 +13,6 @@
 
 :root {
 	color-scheme: light;
-	--radius: 0px;
-	--radius-max: 2px;
-
 	/* surfaces and text */
 	--paper: #f2f1ec;
 	--panel: #eae8e1;
@@ -23,10 +22,10 @@
 	--ink-2: #3f3f46;
 	--hairline: #d4d4d8;
 
-	/* solid (primary) button */
-	--solid: #09090b;
-	--on-solid: #ffffff;
-	--solid-hover: #27272a;
+	/* inverse (primary) button; not named "solid": `border-solid` is a Tailwind border-style utility */
+	--inverse: #09090b;
+	--on-inverse: #ffffff;
+	--inverse-hover: #27272a;
 
 	/* accent, focus ring, status text */
 	--accent: #ea580c;
@@ -37,7 +36,7 @@
 	--warning: #92400e;
 	--danger: #b91c1c;
 
-	/* dark technical band (dark in both modes) */
+	/* dark technical band (dark in both modes; one step lighter than paper in dark mode) */
 	--band: #0b0b0c;
 	--on-band: #f4f4f5;
 	--on-band-strong: #ffffff;
@@ -48,6 +47,7 @@
 	--band-hover: #27272a;
 	--band-line: #27272a;
 	--band-line-2: #3f3f46;
+	--band-edge: #0b0b0c; /* light: no edge needed, band is 17:1 against paper; used with dark:border-t */
 	--band-code: #09090b;
 
 	/* thermal receipt paper (white in both modes) */
@@ -55,9 +55,9 @@
 	--receipt-ink: #09090b;
 	--receipt-ink-2: #3f3f46;
 
-	/* motion */
-	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+	/* motion (reserved: no consumer yet) */
+	--ds-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ds-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 .dark {
@@ -71,17 +71,22 @@
 	--ink-2: #d4d4d8;
 	--hairline: #27272a;
 
-	--solid: #f4f4f5;
-	--on-solid: #09090b;
-	--solid-hover: #d4d4d8;
+	--inverse: #f4f4f5;
+	--on-inverse: #09090b;
+	--inverse-hover: #d4d4d8;
 
 	--ring: #ea580c;
 	--success: #4ade80;
 	--warning: #fbbf24;
 	--danger: #f87171;
 
-	--band: #050506;
-	--band-code: #000000;
+	--band: #18181b;
+	--band-raised: #27272a;
+	--band-hover: #3f3f46;
+	--band-line: #3f3f46;
+	--band-line-2: #52525b;
+	--band-edge: #52525b;
+	--band-code: #0b0b0c;
 }
 
 @theme inline {
@@ -92,9 +97,9 @@
 	--color-ink: var(--ink);
 	--color-ink-2: var(--ink-2);
 	--color-hairline: var(--hairline);
-	--color-solid: var(--solid);
-	--color-on-solid: var(--on-solid);
-	--color-solid-hover: var(--solid-hover);
+	--color-inverse: var(--inverse);
+	--color-on-inverse: var(--on-inverse);
+	--color-inverse-hover: var(--inverse-hover);
 	--color-accent: var(--accent);
 	--color-accent-hover: var(--accent-hover);
 	--color-on-accent: var(--on-accent);
@@ -112,6 +117,7 @@
 	--color-band-hover: var(--band-hover);
 	--color-band-line: var(--band-line);
 	--color-band-line-2: var(--band-line-2);
+	--color-band-edge: var(--band-edge);
 	--color-band-code: var(--band-code);
 	--color-receipt: var(--receipt);
 	--color-receipt-ink: var(--receipt-ink);
@@ -126,7 +132,7 @@
 		"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
 		monospace;
 
-	/* square by default; 2px is the maximum */
+	/* square by default; 2px is the maximum (static `rounded-full` is not removable here: CI grep) */
 	--radius-*: initial;
 	--radius-sharp: 2px;
 

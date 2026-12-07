@@ -28,18 +28,21 @@ def ratio(a, b):
 
 
 T, U = 4.5, 3.0  # text, ring/UI minimum
+S = 1.1  # region separation: project rule, not a WCAG requirement
 PAIRS = []
 for bg in ("paper", "panel", "raised", "pressed"):
     PAIRS += [("ink", bg, T), ("ink-2", bg, T)]
 for bg in ("paper", "panel"):
     PAIRS += [(s, bg, T) for s in ("success", "warning", "danger")] + [("ring", bg, U)]
-PAIRS += [("on-solid", "solid", T), ("on-solid", "solid-hover", T), ("solid", "paper", U)]
+PAIRS += [("on-inverse", "inverse", T), ("on-inverse", "inverse-hover", T), ("inverse", "paper", U)]
 PAIRS += [("on-accent", "accent", T), ("on-accent", "accent-hover", T), ("accent", "paper", U)]
 for fg in ("on-band", "on-band-strong", "on-band-soft", "on-band-2", "on-band-3"):
     PAIRS += [(fg, "band", T), (fg, "band-code", T)]
 for fg in ("on-band", "on-band-strong", "on-band-soft", "on-band-2"):
     PAIRS += [(fg, "band-raised", T), (fg, "band-hover", T)]
 PAIRS += [("accent", "band", U), ("accent", "band-raised", U)]
+PAIRS += [("band", "paper", S), ("band-raised", "band", S), ("band-edge", "paper", 2.0)]
+# band-code is delimited by a band-line border, not by fill
 # decorative only (text labels identify the control): hairline, band-line, band-line-2
 PAIRS += [("receipt-ink", "receipt", T), ("receipt-ink-2", "receipt", T)]
 

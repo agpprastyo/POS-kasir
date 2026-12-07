@@ -1,5 +1,5 @@
 import { ArrowUpRight, Copy, Moon, Printer, Sun } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Toaster, toast } from "sonner";
 
@@ -137,7 +137,7 @@ function TopBar({ dark, onToggle }: { dark: boolean; onToggle: () => void }) {
 					onClick={onToggle}
 					aria-label="Mode gelap"
 					aria-pressed={dark}
-					className="inline-flex size-8 shrink-0 items-center justify-center border border-ink text-ink transition-colors duration-150 hover:bg-solid hover:text-on-solid"
+					className="inline-flex size-8 shrink-0 items-center justify-center border border-ink text-ink transition-colors duration-150 hover:bg-inverse hover:text-on-inverse"
 				>
 					{dark ? (
 						<Sun size={16} aria-hidden="true" />
@@ -153,7 +153,7 @@ function TopBar({ dark, onToggle }: { dark: boolean; onToggle: () => void }) {
 				</a>
 				<a
 					href={DEMO_URL}
-					className={`${btn} bg-solid text-on-solid hover:bg-solid-hover`}
+					className={`${btn} bg-inverse text-on-inverse hover:bg-inverse-hover`}
 				>
 					Buka Live Demo ↗
 				</a>
@@ -225,7 +225,7 @@ function Receipt({
 			<button
 				type="button"
 				onClick={onPrint}
-				className={`${btn} min-h-10 bg-solid text-on-solid hover:bg-solid-hover`}
+				className={`${btn} min-h-10 bg-inverse text-on-inverse hover:bg-inverse-hover`}
 			>
 				<Printer size={16} aria-hidden="true" />
 				Test Print 58mm (ESC/POS)
@@ -266,7 +266,7 @@ function Workbench() {
 					<button
 						type="button"
 						onClick={() => setQty({})}
-						className={`${btn} border border-ink text-ink hover:bg-solid hover:text-on-solid`}
+						className={`${btn} border border-ink text-ink hover:bg-inverse hover:text-on-inverse`}
 					>
 						Reset
 					</button>
@@ -296,7 +296,7 @@ function Workbench() {
 									aria-hidden="true"
 									className={`pointer-events-none absolute right-2 top-2 min-w-6 border px-1 text-center font-mono text-xs ${
 										n
-											? "border-solid bg-solid text-on-solid"
+											? "border-inverse bg-inverse text-on-inverse"
 											: "border-hairline text-ink-2"
 									}`}
 								>
@@ -307,7 +307,7 @@ function Workbench() {
 									onClick={() => sub(p.sku)}
 									disabled={!n}
 									aria-label={`Kurangi ${p.name}`}
-									className="absolute bottom-2 right-2 inline-flex size-7 items-center justify-center border border-ink bg-paper font-mono text-sm text-ink hover:bg-solid hover:text-on-solid disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-paper disabled:hover:text-ink"
+									className="absolute bottom-2 right-2 inline-flex size-7 items-center justify-center border border-ink bg-paper font-mono text-sm text-ink hover:bg-inverse hover:text-on-inverse disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-paper disabled:hover:text-ink"
 								>
 									-
 								</button>
@@ -346,7 +346,7 @@ function Hero() {
 						</a>
 						<a
 							href="#self-host"
-							className={`${btn} min-h-10 border border-ink px-4 text-ink hover:bg-solid hover:text-on-solid`}
+							className={`${btn} min-h-10 border border-ink px-4 text-ink hover:bg-inverse hover:text-on-inverse`}
 						>
 							Deploy Worker
 						</a>
@@ -525,7 +525,7 @@ function SelfHost() {
 
 function TechBand() {
 	return (
-		<section className="on-dark bg-band text-on-band">
+		<section className="on-dark border-band-edge bg-band dark:border-t text-on-band">
 			<dl className="grid grid-cols-1 border-b border-band-line sm:grid-cols-2 lg:grid-cols-3">
 				{ARCH.map(([k, v]) => (
 					<div
@@ -587,13 +587,14 @@ export default function App() {
 			<Toaster
 				position="bottom-right"
 				theme={dark ? "dark" : "light"}
-				toastOptions={{
-					style: {
-						borderRadius: 0,
-						boxShadow: "none",
-						border: "1px solid var(--ink)",
-					},
-				}}
+				style={
+					{
+						"--normal-bg": "var(--raised)",
+						"--normal-text": "var(--ink)",
+						"--normal-border": "var(--ink)",
+					} as CSSProperties
+				}
+				toastOptions={{ style: { borderRadius: 0, boxShadow: "none" } }}
 			/>
 		</>
 	);

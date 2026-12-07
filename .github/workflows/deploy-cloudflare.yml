@@ -77,6 +77,7 @@ jobs:
               - '!landing/**/LICENSE*'
               - '!landing/**/.gitignore'
               - 'design/**'
+              - '!design/**/*.py'
 
   deploy-api:
     name: Deploy API (Workers + D1)

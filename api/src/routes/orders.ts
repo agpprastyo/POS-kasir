@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createDb, schema } from "../db";
 import type { OrderSyncEvent } from "../durable-objects/OrderSyncDO";
+import { logActivity } from "../lib/activity";
 import { getCachedJson } from "../lib/cache";
 import { buildEscPosReceipt } from "../lib/escpos";
 import { created, fail, ok } from "../lib/response";
@@ -307,6 +308,12 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 		timestamp: new Date().toISOString(),
 	});
 
+	logActivity(c, {
+		action: "CREATE",
+		entity: "ORDER",
+		entityId: orderId,
+		details: { orderNumber, netTotal: order?.netTotal },
+	});
 	return created(c, { ...order, items: itemRows }, "Order created");
 });
 
@@ -398,6 +405,16 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 		timestamp: new Date().toISOString(),
 	});
 
+	logActivity(c, {
+		action: "PROCESS_PAYMENT",
+		entity: "ORDER",
+		entityId: id,
+		details: {
+			orderNumber: order.orderNumber,
+			paymentMethodId: updated.paymentMethodId,
+			netTotal: updated.netTotal,
+		},
+	});
 	return ok(c, updated, "Payment confirmed");
 });
 
@@ -595,6 +612,15 @@ orderRoutes.post("/:id/cancel", async (c) => {
 		timestamp: now,
 	});
 
+	logActivity(c, {
+		action: "CANCEL",
+		entity: "ORDER",
+		entityId: id,
+		details: {
+			orderNumber: updated.orderNumber,
+			cancellationReasonId: updated.cancellationReasonId,
+		},
+	});
 	return ok(c, updated, "Order cancelled");
 });
 

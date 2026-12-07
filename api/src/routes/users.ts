@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { createDb, schema } from "../db";
+import { logActivity } from "../lib/activity";
 import { fail, ok } from "../lib/response";
 import { requireAuth, requireRole } from "../middleware/auth";
 import type { AppEnv } from "../types";
@@ -69,6 +70,12 @@ userRoutes.post("/:id/toggle-status", requireRole("admin"), async (c) => {
 		await db.delete(schema.session).where(eq(schema.session.userId, id));
 	}
 
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "USER",
+		entityId: id,
+		details: { isActive: nextStatus },
+	});
 	return ok(c, { id, isActive: nextStatus }, "User status toggled");
 });
 
@@ -84,5 +91,6 @@ userRoutes.delete("/:id", requireRole("admin"), async (c) => {
 		.set({ isActive: false, updatedAt: new Date() })
 		.where(eq(schema.user.id, id));
 	await db.delete(schema.session).where(eq(schema.session.userId, id));
+	logActivity(c, { action: "DELETE", entity: "USER", entityId: id });
 	return ok(c, null, "User deactivated");
 });

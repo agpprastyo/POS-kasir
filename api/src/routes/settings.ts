@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { createDb, schema } from "../db";
+import { logActivity } from "../lib/activity";
 import { getCachedJson, setCachedJson } from "../lib/cache";
 import { fail, ok } from "../lib/response";
 import { uploadAsset, validateImageUpload } from "../lib/storage";
@@ -49,6 +50,11 @@ settingRoutes.put("/branding", requireRole("admin"), async (c) => {
 	c.executionCtx.waitUntil(
 		setCachedJson(c.env.KV, "settings:branding", body, 300),
 	);
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "SETTINGS",
+		entityId: "branding",
+	});
 	return ok(c, body, "Branding updated");
 });
 
@@ -107,5 +113,6 @@ settingRoutes.put("/printer", requireRole("admin"), async (c) => {
 	c.executionCtx.waitUntil(
 		setCachedJson(c.env.KV, "settings:printer", body, 300),
 	);
+	logActivity(c, { action: "UPDATE", entity: "SETTINGS", entityId: "printer" });
 	return ok(c, body, "Printer settings updated");
 });

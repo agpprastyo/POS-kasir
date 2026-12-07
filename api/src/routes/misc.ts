@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, getTableColumns } from "drizzle-orm";
 import { Hono } from "hono";
 import { createDb, schema } from "../db";
 import { fail, ok } from "../lib/response";
@@ -33,8 +33,12 @@ miscRoutes.get(
 	async (c) => {
 		const db = createDb(c.env.DB);
 		const rows = await db
-			.select()
+			.select({
+				...getTableColumns(schema.activityLogs),
+				userName: schema.user.name,
+			})
 			.from(schema.activityLogs)
+			.leftJoin(schema.user, eq(schema.activityLogs.userId, schema.user.id))
 			.orderBy(desc(schema.activityLogs.createdAt))
 			.limit(100);
 		return ok(c, rows);

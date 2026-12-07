@@ -1,13 +1,6 @@
 import { z } from "zod";
 
-/** Envelope respons API: `{ success, message, data }`. */
-export const envelope = <T extends z.ZodType>(data: T) =>
-	z.object({
-		success: z.boolean(),
-		message: z.string(),
-		data,
-	});
-
+/** Envelope respons sukses API: `{ success, message, data }`. */
 export type Envelope<T> = {
 	success: boolean;
 	message: string;

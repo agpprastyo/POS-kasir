@@ -836,5 +836,11 @@ describe("POS-Kasir Worker", () => {
 			},
 		);
 		expect(badEmail.status).toBe(400);
+		const badJson = (await badEmail.json()) as {
+			success: boolean;
+			details: { fieldErrors: { email?: string[] } };
+		};
+		expect(badJson.success).toBe(false);
+		expect(badJson.details.fieldErrors.email).toBeDefined();
 	});
 });

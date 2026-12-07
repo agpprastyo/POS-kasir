@@ -42,7 +42,7 @@ export function ProductSearch({
 					<TabsList className="w-full justify-start overflow-x-auto h-auto p-1 no-scrollbar text-sm border-none">
 						<TabsTrigger
 							value="all"
-							className="rounded-full px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground border"
+							className="rounded-none px-4 h-11 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground border"
 						>
 							{t("order.all_categories")}
 						</TabsTrigger>
@@ -50,7 +50,7 @@ export function ProductSearch({
 							<TabsTrigger
 								key={category.id}
 								value={category.id}
-								className="rounded-full px-4 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground border"
+								className="rounded-none px-4 h-11 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground border"
 							>
 								{category.name}
 							</TabsTrigger>

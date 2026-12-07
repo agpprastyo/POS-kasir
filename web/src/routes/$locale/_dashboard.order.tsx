@@ -11,7 +11,12 @@ import { ProductSearch } from "@/components/orders/ProductSearch";
 import { VariantSelectionDialog } from "@/components/orders/VariantSelectionDialog";
 import { PaymentDialog } from "@/components/payment/PaymentDialog";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import {
+	Sheet,
+	SheetContent,
+	SheetTitle,
+	SheetTrigger,
+} from "@/components/ui/sheet";
 import { toCreateOrderPayload } from "@/lib/api/adapters";
 import {
 	type InternalProductsProductOptionResponse,
@@ -273,8 +278,12 @@ function OrderPage() {
 					</SheetTrigger>
 					<SheetContent
 						side="right"
-						className="p-0 w-full sm:max-w-md border-l"
+						aria-describedby={undefined}
+						className="p-0 data-[side=right]:w-full sm:max-w-md border-l"
 					>
+						<SheetTitle className="sr-only">
+							{t("order.current_order")}
+						</SheetTitle>
 						<CartContent
 							cart={cart}
 							t={t}

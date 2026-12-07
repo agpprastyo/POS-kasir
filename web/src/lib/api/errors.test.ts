@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isForbiddenError } from "./errors";
+import { apiErrorMessage, isForbiddenError } from "./errors";
 
 describe("isForbiddenError", () => {
 	it("detects axios-style and plain 403", () => {
@@ -11,5 +11,14 @@ describe("isForbiddenError", () => {
 		expect(isForbiddenError({ response: { status: 401 } })).toBe(false);
 		expect(isForbiddenError(new Error("x"))).toBe(false);
 		expect(isForbiddenError(null)).toBe(false);
+	});
+});
+
+describe("apiErrorMessage", () => {
+	it("reads message from the shared error envelope", () => {
+		const data = { success: false, message: "Validation error" };
+		expect(apiErrorMessage({ response: { data } })).toBe("Validation error");
+		expect(apiErrorMessage({ response: { data: "x" } })).toBeUndefined();
+		expect(apiErrorMessage(null)).toBeUndefined();
 	});
 });

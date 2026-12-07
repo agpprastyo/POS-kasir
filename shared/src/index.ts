@@ -1,0 +1,17 @@
+import { z } from "zod";
+
+/** Envelope respons sukses API: `{ success, message, data }`. */
+export type Envelope<T> = {
+	success: boolean;
+	message: string;
+	data: T;
+};
+
+/** Envelope respons gagal: `{ success: false, message, details? }`. */
+export const errorEnvelope = z.object({
+	success: z.literal(false),
+	message: z.string(),
+	details: z.unknown().optional(),
+});
+
+export type ErrorEnvelope = z.infer<typeof errorEnvelope>;

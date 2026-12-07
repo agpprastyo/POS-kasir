@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
+import * as z from "zod";
 import { createDb, schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
@@ -20,7 +20,7 @@ customerRoutes.get("/", async (c) => {
 const customerSchema = z.object({
 	name: z.string().min(1),
 	phone: z.string().optional(),
-	email: z.string().email().optional(),
+	email: z.email().optional(),
 	address: z.string().optional(),
 });
 
@@ -28,7 +28,7 @@ customerRoutes.post("/", requireRole("manager"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = customerSchema.safeParse(body);
 	if (!parsed.success)
-		return fail(c, "Validation error", 400, parsed.error.flatten());
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
 	const [inserted] = await db
@@ -61,7 +61,7 @@ customerRoutes.put("/:id", requireRole("manager"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = customerSchema.partial().safeParse(body);
 	if (!parsed.success)
-		return fail(c, "Validation error", 400, parsed.error.flatten());
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
 	const [updated] = await db

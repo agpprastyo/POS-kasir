@@ -95,7 +95,7 @@ Atau melalui GitHub Actions:
 
 ### Prasyarat
 
-- **Node.js** 22+ atau **Bun**
+- **Node.js** 22+ dan **Bun** 1.2.5+ (workspace: `shared`, `api`, `web`, `landing`)
 - **Wrangler CLI** (`npm install -g wrangler`)
 
 ### Menjalankan Secara Lokal
@@ -105,20 +105,20 @@ Atau melalui GitHub Actions:
 git clone https://github.com/agpprastyo/POS-kasir.git
 cd POS-kasir
 
-# 2. Jalankan API (Cloudflare Workers + D1 lokal)
-cd api
-npm install
-npm run setup:local   # Migrasi D1 lokal + seed data
-npm run dev           # Berjalan di http://localhost:8787
-
-# 3. Jalankan Web App (di terminal baru)
-cd ../web
+# 2. Install semua dependensi dari root (bun workspaces)
 bun install
+
+# 3. Jalankan API (Cloudflare Workers + D1 lokal)
+cd api
+bun run setup:local   # Migrasi D1 lokal + seed data
+bun run dev           # Berjalan di http://localhost:8787
+
+# 4. Jalankan Web App (di terminal baru)
+cd ../web
 bun run dev           # Berjalan di http://localhost:5173
 
-# 4. Jalankan Landing Page (opsional, di terminal baru)
+# 5. Jalankan Landing Page (opsional, di terminal baru)
 cd ../landing
-bun install
 bun run dev
 ```
 

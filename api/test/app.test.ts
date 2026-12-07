@@ -796,4 +796,51 @@ describe("POS-Kasir Worker", () => {
 				.run();
 		}
 	});
+	it("PATCH products keeps omitted fields and customers validate email (zod 4)", async () => {
+		const db = (env as TestEnv).DB;
+		await seedUser({
+			id: "mgr-patch-1",
+			email: "mgr-patch@example.com",
+			password: "password123",
+			role: "manager",
+		});
+		await db
+			.prepare(
+				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('prod-patch', 'Old', 100, 50, 7)",
+			)
+			.run();
+		const cookie = await signIn("mgr-patch@example.com", "password123");
+		const headers = {
+			"Content-Type": "application/json",
+			Cookie: cookie,
+			Origin: "http://localhost:5173",
+		};
+		const patch = await SELF.fetch(
+			"http://localhost:8787/api/v1/products/prod-patch",
+			{ method: "PATCH", headers, body: JSON.stringify({ name: "New" }) },
+		);
+		expect(patch.status).toBe(200);
+		const row = await db
+			.prepare(
+				"SELECT name, cost_price, stock FROM products WHERE id = 'prod-patch'",
+			)
+			.first();
+		expect(row).toEqual({ name: "New", cost_price: 50, stock: 7 });
+
+		const badEmail = await SELF.fetch(
+			"http://localhost:8787/api/v1/customers",
+			{
+				method: "POST",
+				headers,
+				body: JSON.stringify({ name: "A", email: "not-an-email" }),
+			},
+		);
+		expect(badEmail.status).toBe(400);
+		const badJson = (await badEmail.json()) as {
+			success: boolean;
+			details: { fieldErrors: { email?: string[] } };
+		};
+		expect(badJson.success).toBe(false);
+		expect(badJson.details.fieldErrors.email).toBeDefined();
+	});
 });

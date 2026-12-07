@@ -1,9 +1,0 @@
-node_modules
-dist
-.output
-.git
-.idea
-.vscode
-*.log
-
-.env.local

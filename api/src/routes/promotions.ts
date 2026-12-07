@@ -1,6 +1,6 @@
 import { eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
+import * as z from "zod";
 import { createDb, schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
@@ -34,7 +34,7 @@ promotionRoutes.post("/", requireRole("manager"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = promoSchema.safeParse(body);
 	if (!parsed.success)
-		return fail(c, "Validation error", 400, parsed.error.flatten());
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
 	const [inserted] = await db

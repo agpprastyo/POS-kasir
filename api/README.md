@@ -21,13 +21,13 @@ Backend POS-Kasir **single-tenant** (1 deployment = 1 bisnis UMKM) yang berjalan
 ### 1. Prasyarat
 
 - Akun Cloudflare (Free Tier sudah cukup untuk UMKM)
-- Node.js 20+ dan npm
+- Node.js 20+ dan Bun 1.2.5+ (instal dependensi dari root repo)
 
 ### 2. Setup Otomatis
 
 ```bash
+bun install   # di root repo (bun workspaces)
 cd api
-npm install --legacy-peer-deps
 npx wrangler login
 npm run setup
 ```

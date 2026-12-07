@@ -1,13 +1,52 @@
-import { and, count, eq, isNull, lte, sum } from "drizzle-orm";
+import {
+	and,
+	count,
+	desc,
+	eq,
+	gte,
+	isNull,
+	lt,
+	lte,
+	max,
+	sum,
+} from "drizzle-orm";
 import { Hono } from "hono";
+import * as z from "zod";
 import { createDb, schema } from "../db";
-import { ok } from "../lib/response";
+import { fail, ok } from "../lib/response";
 import { requireAuth, requireRole } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 export const reportRoutes = new Hono<AppEnv>();
 
 reportRoutes.use("*", requireAuth, requireRole("manager"));
+
+const dateRangeSchema = z
+	.object({
+		startDate: z.iso.date(),
+		endDate: z.iso.date(),
+	})
+	.refine((v) => v.startDate <= v.endDate, "startDate must be <= endDate");
+
+// Store timezone is fixed Asia/Jakarta (UTC+7, no DST); created_at is stored as UTC.
+// ponytail: hardcoded offset; add a store timezone setting if other zones are needed.
+const JAKARTA_OFFSET_MS = 7 * 3_600_000;
+const sqliteUtc = (ms: number) =>
+	new Date(ms).toISOString().slice(0, 19).replace("T", " ");
+
+/** Half-open UTC range [start, end) covering Jakarta days startDate..endDate. */
+function jakartaRange(startDate: string, endDate: string) {
+	const start = Date.parse(`${startDate}T00:00:00Z`) - JAKARTA_OFFSET_MS;
+	const end = Date.parse(`${endDate}T00:00:00Z`) + 86_400_000 - JAKARTA_OFFSET_MS;
+	return { start: sqliteUtc(start), end: sqliteUtc(end) };
+}
+
+const paidInRange = (start: string, end: string) =>
+	and(
+		eq(schema.orders.status, "paid"),
+		gte(schema.orders.createdAt, start),
+		lt(schema.orders.createdAt, end),
+	);
 
 reportRoutes.get("/dashboard-summary", async (c) => {
 	const db = createDb(c.env.DB);
@@ -59,4 +98,64 @@ reportRoutes.get("/sales", async (c) => {
 		.from(schema.orders)
 		.where(eq(schema.orders.status, "paid"));
 	return ok(c, rows);
+});
+
+reportRoutes.get("/products", async (c) => {
+	const parsed = dateRangeSchema.safeParse(c.req.query());
+	if (!parsed.success) return fail(c, "Invalid date range", 400, parsed.error.issues);
+	const { start, end } = jakartaRange(parsed.data.startDate, parsed.data.endDate);
+	const db = createDb(c.env.DB);
+	const quantity = sum(schema.orderItems.quantity);
+	const rows = await db
+		.select({
+			productId: schema.orderItems.productId,
+			productName: max(schema.orderItems.productName),
+			totalQuantity: quantity,
+			totalRevenue: sum(schema.orderItems.netSubtotal),
+		})
+		.from(schema.orderItems)
+		.innerJoin(schema.orders, eq(schema.orders.id, schema.orderItems.orderId))
+		.where(paidInRange(start, end))
+		.groupBy(schema.orderItems.productId)
+		.orderBy(desc(quantity), schema.orderItems.productId);
+	return ok(c, {
+		products: rows.map((r) => ({
+			productId: r.productId,
+			productName: r.productName ?? "",
+			totalQuantity: Number(r.totalQuantity ?? 0),
+			totalRevenue: Number(r.totalRevenue ?? 0),
+		})),
+	});
+});
+
+reportRoutes.get("/payment-methods", async (c) => {
+	const parsed = dateRangeSchema.safeParse(c.req.query());
+	if (!parsed.success) return fail(c, "Invalid date range", 400, parsed.error.issues);
+	const { start, end } = jakartaRange(parsed.data.startDate, parsed.data.endDate);
+	const db = createDb(c.env.DB);
+	const sales = sum(schema.orders.netTotal);
+	const rows = await db
+		.select({
+			paymentMethodId: schema.paymentMethods.id,
+			paymentMethodName: schema.paymentMethods.name,
+			orderCount: count(),
+			totalSales: sales,
+		})
+		.from(schema.orders)
+		.innerJoin(
+			schema.paymentMethods,
+			eq(schema.paymentMethods.id, schema.orders.paymentMethodId),
+		)
+		.where(paidInRange(start, end))
+		.groupBy(schema.paymentMethods.id)
+		.orderBy(desc(sales), schema.paymentMethods.id);
+	return ok(
+		c,
+		rows.map((r) => ({
+			paymentMethodId: r.paymentMethodId,
+			paymentMethodName: r.paymentMethodName,
+			orderCount: r.orderCount,
+			totalSales: Number(r.totalSales ?? 0),
+		})),
+	);
 });

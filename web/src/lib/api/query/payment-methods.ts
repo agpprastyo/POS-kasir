@@ -29,3 +29,17 @@ export const usePaymentMethodsListQuery = () => {
 	});
 	return { ...query, isAllowed };
 };
+
+export type PaymentKind = "cash" | "qris" | "manual";
+
+/**
+ * ponytail: `payment_methods` has only `id`, `name`, `is_active` (no type column),
+ * so the kind comes from the exact names seeded in `api/scripts/seed.sql`
+ * (`Tunai`, `QRIS`, `Transfer Bank`, `Debit / EDC`). A renamed or new method falls
+ * back to manual confirmation for the order total. Read a `type` column here once
+ * the API has one.
+ */
+const SEED_KINDS: Record<string, PaymentKind> = { tunai: "cash", qris: "qris" };
+
+export const paymentKind = (name?: string | null): PaymentKind =>
+	SEED_KINDS[name?.trim().toLowerCase() ?? ""] ?? "manual";

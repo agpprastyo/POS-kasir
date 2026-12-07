@@ -1,6 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Banknote, Loader2, TicketPercent } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
@@ -23,23 +22,18 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toPayManualPayload } from "@/lib/api/adapters";
 import {
-	useApplyPromotionMutation,
 	useCancelOrderMutation,
 	useConfirmManualPaymentMutation,
 	useInitiateMidtransPaymentMutation,
 	useOrderDetailQuery,
 } from "@/lib/api/query/orders";
-import { usePaymentMethodsListQuery } from "@/lib/api/query/payment-methods";
-import { usePromotionsListQuery } from "@/lib/api/query/promotions";
+import {
+	paymentKind,
+	usePaymentMethodsListQuery,
+} from "@/lib/api/query/payment-methods";
 import { usePrinterSettingsQuery } from "@/lib/api/query/settings";
 import { printerService } from "@/lib/printer";
 import { formatRupiah } from "@/lib/utils";
@@ -162,7 +156,6 @@ function PaymentDialogForm({
 	handleAttemptClose,
 }: PaymentDialogFormProps) {
 	const { t } = useTranslation();
-	const queryClient = useQueryClient();
 
 	// State is naturally reset when parent DialogContent unmounts!
 	const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<
@@ -170,6 +163,9 @@ function PaymentDialogForm({
 	>(undefined);
 	const [cashReceived, setCashReceived] = useState<string>("");
 	const [qrisUrl, setQrisUrl] = useState<string | null>(null);
+	// One key per payment attempt (reset on method/amount change), so a double click replays the cached response.
+	const payKey = useRef<string | null>(null);
+	const payInFlight = useRef(false);
 
 	const { data: order, isLoading: isLoadingOrder } = useOrderDetailQuery(
 		orderId || "",
@@ -183,14 +179,9 @@ function PaymentDialogForm({
 	const confirmManualPaymentMutation = useConfirmManualPaymentMutation();
 	const initiateMidtransPaymentMutation = useInitiateMidtransPaymentMutation();
 	const { data: printerSettings } = usePrinterSettingsQuery();
-	const applyPromotionMutation = useApplyPromotionMutation();
 
-	const { data: promotionsData } = usePromotionsListQuery({
-		limit: 100,
-		trash: false,
-	});
-	const activePromotions =
-		promotionsData?.promotions?.filter((p) => p.is_active) || [];
+	// Tabs only report changes, so the first method is selected until the user picks another.
+	const activeMethodId = selectedPaymentMethod ?? paymentMethods?.[0]?.id;
 
 	const handlePrint = async () => {
 		if (!orderId) return;
@@ -228,78 +219,71 @@ function PaymentDialogForm({
 	}, [order?.status, open]);
 
 	const handlePayment = async () => {
-		if (!orderId || !selectedPaymentMethod) {
-			if (!selectedPaymentMethod) toast.error(t("order.errors.select_payment"));
+		if (!orderId || !activeMethodId) {
+			if (!activeMethodId) toast.error(t("order.errors.select_payment"));
 			return;
 		}
 
 		const totalAmount = order?.net_total || 0;
-		const method = paymentMethods?.find((m) => m.id === selectedPaymentMethod);
-		const isCash = method?.name?.toLowerCase().includes("cash");
+		const kind = paymentKind(
+			paymentMethods?.find((m) => m.id === activeMethodId)?.name,
+		);
 
-		// Static QRIS
-		if (selectedPaymentMethod === 3) {
-			try {
-				await confirmManualPaymentMutation.mutateAsync({
-					id: orderId,
-					body: {
-						payment_method_id: selectedPaymentMethod,
-						cash_received: totalAmount,
-						version: order?.version || 1,
-					},
-				});
-				await queryClient.invalidateQueries({ queryKey: ["orders"] });
-				if (printerSettings?.auto_print) handlePrint();
-				if (onPaymentSuccess) onPaymentSuccess();
-				onOpenChange(false);
+		if (kind === "qris") {
+			await handleMidtrans();
+			return;
+		}
+
+		const isCash = kind === "cash";
+		const inputCash = Number(cashReceived);
+		if (isCash && inputCash < totalAmount) {
+			toast.error(t("order.errors.cash_insufficient"));
+			return;
+		}
+		if (payInFlight.current) return;
+		payInFlight.current = true;
+		payKey.current ??= crypto.randomUUID();
+
+		// Mutation onError already toasts the API message. Non-cash methods are confirmed for the order total.
+		try {
+			const paid = await confirmManualPaymentMutation.mutateAsync({
+				id: orderId,
+				body: toPayManualPayload(
+					activeMethodId,
+					isCash ? inputCash : totalAmount,
+				),
+				idempotencyKey: payKey.current,
+			});
+			payKey.current = null;
+			if (printerSettings?.auto_print) handlePrint();
+			if (onPaymentSuccess) onPaymentSuccess();
+			onOpenChange(false);
+			if (!isCash) {
 				toast.success(t("order.success.payment_complete"), {
 					action: { label: t("common.print"), onClick: () => handlePrint() },
 				});
-			} catch (error) {
-				console.error(error);
-			}
-			return;
-		}
-
-		if (isCash) {
-			const inputCash = Number(cashReceived);
-			if (inputCash < totalAmount) {
-				toast.error(t("order.errors.cash_insufficient"));
 				return;
 			}
-
-			try {
-				await confirmManualPaymentMutation.mutateAsync({
-					id: orderId,
-					body: {
-						payment_method_id: selectedPaymentMethod,
-						cash_received: inputCash,
-						version: order?.version || 1,
-					},
-				});
-				await queryClient.invalidateQueries({ queryKey: ["orders"] });
-				if (printerSettings?.auto_print) handlePrint();
-				if (onPaymentSuccess) onPaymentSuccess();
-				onOpenChange(false);
-				const change = inputCash - totalAmount;
-				toast.success(
-					`${t("order.success.payment_success")} ${formatRupiah(change)}`,
-					{
-						duration: 5000,
-						description: `${t("order.success.received")}: ${formatRupiah(inputCash)} | ${t("order.total")}: ${formatRupiah(totalAmount)}`,
-						closeButton: true,
-						position: "top-center",
-						style: { background: "#10B981", color: "white", border: "none" },
-						action: { label: t("common.print"), onClick: () => handlePrint() },
-					},
-				);
-			} catch (error) {
-				console.error(error);
-			}
-			return;
+			toast.success(
+				`${t("order.success.payment_success")} ${formatRupiah(paid.change_due ?? 0)}`,
+				{
+					duration: 5000,
+					description: `${t("order.success.received")}: ${formatRupiah(paid.cash_received ?? inputCash)} | ${t("order.total")}: ${formatRupiah(paid.net_total)}`,
+					closeButton: true,
+					position: "top-center",
+					style: { background: "#10B981", color: "white", border: "none" },
+					action: { label: t("common.print"), onClick: () => handlePrint() },
+				},
+			);
+		} catch (error) {
+			console.error(error);
+		} finally {
+			payInFlight.current = false;
 		}
+	};
 
-		// Dynamic QRIS
+	const handleMidtrans = async () => {
+		if (!orderId) return;
 		try {
 			const response = await initiateMidtransPaymentMutation.mutateAsync({
 				id: orderId,
@@ -343,37 +327,9 @@ function PaymentDialogForm({
 						-{formatRupiah(order?.discount_amount || 0)}
 					</span>
 				</div>
-				<div className="flex items-center gap-2 pt-2 border-t border-dashed">
-					<Select
-						value={order?.applied_promotion_id || "none"}
-						onValueChange={(val) => {
-							if (!orderId || val === "none") return;
-							applyPromotionMutation.mutate({
-								id: orderId,
-								body: { promotion_id: val },
-							});
-						}}
-					>
-						<SelectTrigger className="h-8 text-sm w-full">
-							<SelectValue
-								placeholder={t("order.payment_dialog.select_promo")}
-							/>
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="none">
-								{t("order.payment_dialog.no_promo")}
-							</SelectItem>
-							{activePromotions.map((p) => (
-								<SelectItem key={p.id} value={p.id || ""}>
-									{p.name} -{" "}
-									{p.discount_type === "percentage"
-										? `${p.discount_value}%`
-										: formatRupiah(Number(p.discount_value))}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</div>
+				<p className="text-xs text-muted-foreground pt-2 border-t border-dashed">
+					{t("order.payment_dialog.promo_unavailable")}
+				</p>
 				<div className="flex justify-between items-center font-bold text-sm border-t pt-2">
 					<span>{t("order.total")}</span>
 					<span className="text-primary">
@@ -384,12 +340,13 @@ function PaymentDialogForm({
 
 			<div className="space-y-4">
 				<Tabs
-					defaultValue={paymentMethods?.[0]?.name}
+					value={paymentMethods?.find((m) => m.id === activeMethodId)?.name}
 					onValueChange={(val) => {
 						setSelectedPaymentMethod(
 							paymentMethods?.find((m) => m.name === val)?.id,
 						);
 						setQrisUrl(null);
+						payKey.current = null;
 					}}
 					className="w-full"
 				>
@@ -408,7 +365,7 @@ function PaymentDialogForm({
 						{paymentMethods?.map((method) => (
 							<TabsContent key={method.id} value={method.name || ""}>
 								<div className="flex flex-col items-center p-4 border rounded-lg bg-muted/10 gap-4">
-									{method.name?.toLowerCase().includes("cash") && (
+									{paymentKind(method.name) === "cash" && (
 										<div className="w-full max-w-xs space-y-4 pt-2">
 											<div className="space-y-2">
 												<label className="text-sm font-medium">
@@ -423,9 +380,10 @@ function PaymentDialogForm({
 															? Number(cashReceived).toLocaleString("id-ID")
 															: ""
 													}
-													onChange={(e) =>
-														setCashReceived(e.target.value.replace(/\D/g, ""))
-													}
+													onChange={(e) => {
+														payKey.current = null;
+														setCashReceived(e.target.value.replace(/\D/g, ""));
+													}}
 													className="text-center text-xl font-bold h-12"
 													placeholder={t("order.payment_dialog.enter_amount")}
 												/>
@@ -446,22 +404,18 @@ function PaymentDialogForm({
 										</div>
 									)}
 
-									{method.id === 3 && (
-										<div className="bg-white p-2 rounded-lg mt-2 mx-auto flex flex-col items-center justify-center">
-											<div className="h-48 w-48 mb-2">
-												<img
-													src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=PAY_ORDER_${orderId}`}
-													alt={t("order.static_qris")}
-													className="w-full h-full object-contain"
-												/>
-											</div>
-											<span className="text-sm text-muted-foreground font-medium text-center">
-												{t("order.payment_dialog.scan_qr_static")}
+									{paymentKind(method.name) === "manual" && (
+										<div className="flex flex-col items-center gap-2 py-2 w-full">
+											<span className="text-sm text-muted-foreground text-center">
+												{t("order.payment_dialog.manual_confirm_hint", {
+													method: method.name,
+												})}
 											</span>
 											<Button
 												size="sm"
-												className="mt-2 w-full"
+												className="w-full"
 												onClick={handlePayment}
+												disabled={confirmManualPaymentMutation.isPending}
 											>
 												{confirmManualPaymentMutation.isPending ? (
 													<Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -471,46 +425,43 @@ function PaymentDialogForm({
 										</div>
 									)}
 
-									{method.name?.toLowerCase().includes("qris") &&
-										method.id !== 3 && (
-											<div className="bg-white p-2 rounded-lg mt-2 mx-auto flex items-center justify-center">
-												{qrisUrl ? (
-													<div className="flex flex-col items-center gap-2">
-														<div className="h-48 w-48">
-															<img
-																src={qrisUrl}
-																alt={t("order.qr_code_alt")}
-																className="w-full h-full object-contain"
-															/>
-														</div>
-														<span className="text-sm text-muted-foreground font-medium">
-															{t("order.payment_dialog.scan_qr_dynamic")}
-														</span>
-														<p className="text-xs text-muted-foreground break-all max-w-[200px] text-center mt-1 select-all">
-															{qrisUrl}
-														</p>
+									{paymentKind(method.name) === "qris" && (
+										<div className="bg-white p-2 rounded-lg mt-2 mx-auto flex items-center justify-center">
+											{qrisUrl ? (
+												<div className="flex flex-col items-center gap-2">
+													<div className="h-48 w-48">
+														<img
+															src={qrisUrl}
+															alt={t("order.qr_code_alt")}
+															className="w-full h-full object-contain"
+														/>
 													</div>
-												) : (
-													<div className="flex flex-col items-center gap-2 py-4">
-														<Button
-															size="sm"
-															onClick={handlePayment}
-															disabled={
-																initiateMidtransPaymentMutation.isPending
-															}
-														>
-															{initiateMidtransPaymentMutation.isPending ? (
-																<Loader2 className="h-4 w-4 animate-spin mr-2" />
-															) : null}
-															{t("order.payment_dialog.generate_qris")}
-														</Button>
-														<span className="text-sm text-muted-foreground text-center">
-															{t("order.payment_dialog.click_to_generate")}
-														</span>
-													</div>
-												)}
-											</div>
-										)}
+													<span className="text-sm text-muted-foreground font-medium">
+														{t("order.payment_dialog.scan_qr_dynamic")}
+													</span>
+													<p className="text-xs text-muted-foreground break-all max-w-[200px] text-center mt-1 select-all">
+														{qrisUrl}
+													</p>
+												</div>
+											) : (
+												<div className="flex flex-col items-center gap-2 py-4">
+													<Button
+														size="sm"
+														onClick={handlePayment}
+														disabled={initiateMidtransPaymentMutation.isPending}
+													>
+														{initiateMidtransPaymentMutation.isPending ? (
+															<Loader2 className="h-4 w-4 animate-spin mr-2" />
+														) : null}
+														{t("order.payment_dialog.generate_qris")}
+													</Button>
+													<span className="text-sm text-muted-foreground text-center">
+														{t("order.payment_dialog.click_to_generate")}
+													</span>
+												</div>
+											)}
+										</div>
+									)}
 								</div>
 							</TabsContent>
 						))}
@@ -536,15 +487,14 @@ function PaymentDialogForm({
 							: t("order.payment_dialog.close")}
 					</Button>
 
-					{paymentMethods
-						?.find((m) => m.id === selectedPaymentMethod)
-						?.name?.toLowerCase()
-						.includes("cash") && (
+					{paymentKind(
+						paymentMethods?.find((m) => m.id === activeMethodId)?.name,
+					) === "cash" && (
 						<Button
 							type="button"
 							className="flex-1"
 							onClick={handlePayment}
-							disabled={!cashReceived}
+							disabled={!cashReceived || confirmManualPaymentMutation.isPending}
 						>
 							{confirmManualPaymentMutation.isPending ? (
 								<Loader2 className="h-4 w-4 animate-spin mr-2" />

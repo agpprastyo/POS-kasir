@@ -3,12 +3,16 @@ import { describe, expect, it } from "vitest";
 import {
 	emptyOn404,
 	paginate,
+	toCreateOrderPayload,
 	toCustomerList,
 	toDashboardSummary,
 	toLowStock,
+	toOrderDetail,
 	toOrderList,
+	toPayManualPayload,
 	toProduct,
 	toProductList,
+	toProductPayload,
 	toPromotionList,
 	toSalesReport,
 	toStockHistory,
@@ -195,5 +199,107 @@ describe("worker adapters (dates)", () => {
 		]).promotions[0];
 		expect(p.start_date).toBeUndefined();
 		expect(p.end_date).toBeUndefined();
+	});
+});
+
+describe("checkout payloads follow the Worker zod schemas", () => {
+	it("createOrderSchema: camelCase, take_away, optionIds, customerId", () => {
+		expect(
+			toCreateOrderPayload(
+				[
+					{ product: { id: "p1" }, quantity: 2 },
+					{ product: { id: "p2" }, variant: { id: "o1" }, quantity: 1 },
+				],
+				"takeaway",
+				"c1",
+			),
+		).toEqual({
+			type: "take_away",
+			customerId: "c1",
+			items: [
+				{ productId: "p1", quantity: 2, optionIds: undefined },
+				{ productId: "p2", quantity: 1, optionIds: ["o1"] },
+			],
+		});
+	});
+
+	it("walk-in customer and dine_in are left as-is, no snake_case keys", () => {
+		const body = toCreateOrderPayload(
+			[{ product: { id: "p1" }, quantity: 1 }],
+			"dine_in",
+			null,
+		);
+		expect(body.type).toBe("dine_in");
+		expect(body.customerId).toBeUndefined();
+		expect(JSON.stringify(body)).not.toMatch(/product_id|customer_id|options/);
+	});
+
+	it("payManualSchema: only paymentMethodId and cashReceived", () => {
+		expect(toPayManualPayload(1, 50000)).toEqual({
+			paymentMethodId: 1,
+			cashReceived: 50000,
+		});
+	});
+
+	it("createProductSchema: single categoryId and costPrice", () => {
+		expect(
+			toProductPayload({
+				name: "Es Teh",
+				categoryIds: [2],
+				price: 7000,
+				costPrice: 2500,
+				stock: 20,
+			}),
+		).toEqual({
+			name: "Es Teh",
+			categoryId: 2,
+			price: 7000,
+			costPrice: 2500,
+			stock: 20,
+		});
+	});
+
+	it("product without category sends no categoryId", () => {
+		expect(
+			toProductPayload({
+				name: "X",
+				categoryIds: [],
+				price: 1,
+				costPrice: 0,
+				stock: 0,
+			}).categoryId,
+		).toBeUndefined();
+	});
+
+	it("maps a paid Worker order with change", () => {
+		expect(
+			toOrderDetail({
+				id: "o1",
+				orderNumber: "ORD-1",
+				status: "paid",
+				grossTotal: 36000,
+				discountAmount: 0,
+				netTotal: 36000,
+				cashReceived: 50000,
+				changeDue: 14000,
+				createdAt: "2026-12-06 10:00:00",
+				items: [{ id: "i", productId: "p1", productName: "Kopi", quantity: 2 }],
+			}),
+		).toMatchObject({
+			is_paid: true,
+			gross_total: 36000,
+			net_total: 36000,
+			cash_received: 50000,
+			change_due: 14000,
+			created_at: "2026-12-06T10:00:00Z",
+			items: [{ product_name: "Kopi", quantity: 2 }],
+		});
+	});
+
+	it("open order has no change and tolerates missing fields", () => {
+		const o = toOrderDetail({ id: "o", status: "open" });
+		expect(o).toMatchObject({ net_total: 0, is_paid: false });
+		expect(o.change_due).toBeUndefined();
+		expect(o.items).toEqual([]);
 	});
 });

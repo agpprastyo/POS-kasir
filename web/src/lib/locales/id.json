@@ -564,6 +564,7 @@
 			"error_category": "Silakan pilih kategori",
 			"error_name_required": "Nama produk wajib diisi",
 			"error_delete_variant": "Tidak dapat menghapus varian yang sudah ada (Batasan API)",
+			"variant_readonly": "Varian yang sudah tersimpan tidak dapat diubah (API belum mendukung edit varian). Hanya varian baru yang disimpan.",
 			"tab_details": "Detail",
 			"tab_history": "Riwayat",
 			"cost_price": "Harga Modal"
@@ -702,7 +703,6 @@
 		"refund_success": "Order berhasil direfund",
 		"select_customer": "Pilih Pelanggan",
 		"walk_in": "Umum/Walk-in",
-		"tax": "Pajak",
 		"static_qris": "QRIS Statis",
 		"errors": {
 			"invalid_cart": "Status keranjang tidak valid",
@@ -743,8 +743,8 @@
 			"click_to_generate": "Klik tombol di atas untuk membuat kode QR",
 			"generate_qris": "Buat QRIS",
 			"discount": "Diskon",
-			"select_promo": "Pilih Promo",
-			"no_promo": "Tidak ada promo",
+			"promo_unavailable": "Diskon/promo belum tersedia di checkout.",
+			"manual_confirm_hint": "Konfirmasi setelah pembayaran {{method}} diterima untuk total pesanan.",
 			"cancel_order_btn": "Batalkan Pesanan",
 			"close": "Tutup"
 		},
@@ -760,7 +760,6 @@
 			"yes": "Ya, Batalkan Pesanan"
 		},
 		"qr_code_alt": "Kode QR",
-		"promo_applied": "Promo berhasil diterapkan",
 		"cancel_success": "Order berhasil dibatalkan",
 		"manual_payment_success": "Pembayaran manual berhasil dikonfirmasi",
 		"payment_processed": "Pembayaran diproses",

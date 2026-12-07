@@ -7,7 +7,6 @@ import { z } from "zod";
 import { ImageCropperDialog } from "@/components/common/ImageCropperDialog.tsx";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -18,21 +17,17 @@ import {
 } from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label.tsx";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useImageCropper } from "@/hooks/use-image-cropper.ts";
-import type {
-	InternalProductsCreateProductRequest,
-	InternalProductsUpdateProductRequest,
-} from "@/lib/api/generated";
+import { toProductPayload } from "@/lib/api/adapters";
 import {
 	type Product,
 	useCreateProductMutation,
 	useCreateProductOptionMutation,
 	useProductDetailQuery,
 	useUpdateProductMutation,
-	useUpdateProductOptionMutation,
 	useUploadProductImageMutation,
-	useUploadProductOptionImageMutation,
 } from "@/lib/api/query/products";
 import { StockHistoryTable } from "./StockHistoryTable";
 
@@ -40,8 +35,6 @@ interface VariantItem {
 	id?: string;
 	name: string;
 	additional_price: number;
-	image_url?: string | null;
-	imageFile?: File | null;
 	isNew?: boolean;
 }
 
@@ -63,8 +56,6 @@ export function ProductFormDialog({
 	const uploadImageMutation = useUploadProductImageMutation();
 
 	const createOptionMutation = useCreateProductOptionMutation();
-	const updateOptionMutation = useUpdateProductOptionMutation();
-	const uploadOptionImageMutation = useUploadProductOptionImageMutation();
 
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	const formatError = (errors: any[]) => {
@@ -87,19 +78,19 @@ export function ProductFormDialog({
 	const form = useForm({
 		defaultValues: {
 			name: "",
-			category_ids: [] as number[],
+			categoryIds: [] as number[],
 			price: 0,
-			cost_price: 0,
+			costPrice: 0,
 			stock: 0,
 		},
 		validators: {
 			onChange: z.object({
 				name: z.string().min(1, t("products.form.error_name_required")),
-				category_ids: z
+				categoryIds: z
 					.array(z.number())
 					.min(1, t("products.form.error_category")),
 				price: z.number().min(0),
-				cost_price: z.number().min(0),
+				costPrice: z.number().min(0),
 				stock: z.number().min(0),
 			}),
 		},
@@ -108,24 +99,14 @@ export function ProductFormDialog({
 				let productId = productToEdit?.id;
 
 				if (productToEdit && productId) {
-					const payload: InternalProductsUpdateProductRequest = {
-						name: value.name,
-						category_ids: value.category_ids,
-						price: Number(value.price),
-						cost_price: Number(value.cost_price),
-						stock: Number(value.stock),
-					};
-					await updateMutation.mutateAsync({ id: productId, body: payload });
+					await updateMutation.mutateAsync({
+						id: productId,
+						body: toProductPayload(value),
+					});
 				} else {
-					const payload: InternalProductsCreateProductRequest = {
-						name: value.name,
-						category_ids: value.category_ids,
-						price: Number(value.price),
-						cost_price: Number(value.cost_price),
-						stock: Number(value.stock),
-						options: [],
-					};
-					const newProduct = await createMutation.mutateAsync(payload);
+					const newProduct = await createMutation.mutateAsync(
+						toProductPayload(value),
+					);
 					productId = newProduct.id;
 				}
 
@@ -139,33 +120,15 @@ export function ProductFormDialog({
 				// Handle Variants
 				if (productId) {
 					for (const variant of variants) {
-						let optionId = variant.id;
-
+						// ponytail: Worker has no PATCH option / option image routes, so
+						// saved options are read-only in the form and only new ones are sent.
 						if (variant.isNew && variant.name) {
-							const newOpt = await createOptionMutation.mutateAsync({
+							await createOptionMutation.mutateAsync({
 								productId,
 								body: {
 									name: variant.name,
-									additional_price: Number(variant.additional_price),
+									additionalPrice: Number(variant.additional_price),
 								},
-							});
-							optionId = newOpt.id;
-						} else if (optionId && variant.name) {
-							await updateOptionMutation.mutateAsync({
-								productId,
-								optionId,
-								body: {
-									name: variant.name,
-									additional_price: Number(variant.additional_price),
-								},
-							});
-						}
-
-						if (variant.imageFile && optionId) {
-							await uploadOptionImageMutation.mutateAsync({
-								productId,
-								optionId,
-								file: variant.imageFile,
 							});
 						}
 					}
@@ -186,9 +149,6 @@ export function ProductFormDialog({
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);
 	const [preview, setPreview] = useState<string | null>(null);
 	const [variants, setVariants] = useState<VariantItem[]>([]);
-	const [activeCropContext, setActiveCropContext] = useState<"main" | number>(
-		"main",
-	);
 
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -208,14 +168,14 @@ export function ProductFormDialog({
 						// biome-ignore lint/suspicious/noExplicitAny: legacy any
 						(productToEdit as any).categories?.map((c: any) => Number(c.id)) ??
 						[]) as number[];
-					form.setFieldValue("category_ids", initialCategoryIds);
+					form.setFieldValue("categoryIds", initialCategoryIds);
 
 					form.setFieldValue(
 						"price",
 						detailProduct?.price ?? productToEdit.price ?? 0,
 					);
 					form.setFieldValue(
-						"cost_price",
+						"costPrice",
 						detailProduct?.cost_price ?? productToEdit.cost_price ?? 0,
 					);
 					form.setFieldValue(
@@ -233,7 +193,6 @@ export function ProductFormDialog({
 							id: opt.id,
 							name: opt.name || "",
 							additional_price: opt.additional_price || 0,
-							image_url: opt.image_url,
 							isNew: false,
 						})),
 					);
@@ -244,26 +203,12 @@ export function ProductFormDialog({
 					setVariants([]);
 				}
 			}, 0);
-			setActiveCropContext("main");
 		}
 	}, [open, productToEdit, detailProduct]);
 
 	const handleCropSuccess = (file: File) => {
-		if (activeCropContext === "main") {
-			setSelectedFile(file);
-			setPreview(URL.createObjectURL(file));
-		} else {
-			const index = activeCropContext;
-			setVariants((prev) => {
-				const newVariants = [...prev];
-				newVariants[index] = {
-					...newVariants[index],
-					imageFile: file,
-					image_url: URL.createObjectURL(file),
-				};
-				return newVariants;
-			});
-		}
+		setSelectedFile(file);
+		setPreview(URL.createObjectURL(file));
 	};
 
 	const handleAddVariant = () => {
@@ -291,14 +236,7 @@ export function ProductFormDialog({
 		});
 	};
 
-	const triggerVariantImageUpload = (index: number) => {
-		setActiveCropContext(index);
-
-		setTimeout(() => fileInputRef.current?.click(), 0);
-	};
-
 	const triggerMainImageUpload = () => {
-		setActiveCropContext("main");
 		setTimeout(() => fileInputRef.current?.click(), 0);
 	};
 
@@ -306,9 +244,7 @@ export function ProductFormDialog({
 		createMutation.isPending ||
 		updateMutation.isPending ||
 		uploadImageMutation.isPending ||
-		createOptionMutation.isPending ||
-		updateOptionMutation.isPending ||
-		uploadOptionImageMutation.isPending;
+		createOptionMutation.isPending;
 
 	return (
 		<>
@@ -416,54 +352,41 @@ export function ProductFormDialog({
 												)}
 											/>
 
-											{/* Category Multi-Select */}
+											{/* Category: the Worker stores a single `categoryId` */}
 											<form.Field
-												name="category_ids"
+												name="categoryIds"
 												children={(field) => (
 													<div className="grid grid-cols-4 items-start gap-4">
 														<Label className="text-right mt-3">
 															{t("products.form.category")}
 														</Label>
 														<div className="col-span-3 space-y-2">
-															<div className="grid grid-cols-2 gap-2 border rounded-md p-3 max-h-[150px] overflow-y-auto">
+															<RadioGroup
+																value={String(field.state.value?.[0] ?? "")}
+																onValueChange={(v) =>
+																	field.handleChange([Number(v)])
+																}
+																className="grid grid-cols-2 gap-2 border rounded-md p-3 max-h-[150px] overflow-y-auto"
+															>
 																{/* biome-ignore lint/suspicious/noExplicitAny: legacy any */}
 																{categories.map((cat: any) => (
 																	<div
 																		key={cat.id}
 																		className="flex items-center space-x-2"
 																	>
-																		<Checkbox
+																		<RadioGroupItem
 																			id={`cat-${cat.id}`}
-																			checked={field.state.value?.includes(
-																				cat.id,
-																			)}
-																			onCheckedChange={(checked) => {
-																				const current = (field.state.value ||
-																					[]) as number[];
-																				if (checked) {
-																					field.handleChange([
-																						...current,
-																						Number(cat.id),
-																					]);
-																				} else {
-																					field.handleChange(
-																						current.filter(
-																							(id: number) =>
-																								id !== Number(cat.id),
-																						),
-																					);
-																				}
-																			}}
+																			value={String(cat.id)}
 																		/>
 																		<label
 																			htmlFor={`cat-${cat.id}`}
-																			className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+																			className="text-sm font-medium leading-none cursor-pointer"
 																		>
 																			{cat.name}
 																		</label>
 																	</div>
 																))}
-															</div>
+															</RadioGroup>
 															{field.state.meta.errors.length > 0 && (
 																<p className="text-sm font-medium text-destructive">
 																	{formatError(field.state.meta.errors)}
@@ -526,7 +449,7 @@ export function ProductFormDialog({
 
 											{/* Cost Price */}
 											<form.Field
-												name="cost_price"
+												name="costPrice"
 												children={(field) => (
 													<div className="grid grid-cols-4 items-start gap-4">
 														<Label
@@ -635,27 +558,12 @@ export function ProductFormDialog({
 														key={index}
 														className="flex items-start gap-3 p-3 border rounded-md"
 													>
-														{/* Variant Image */}
-														<div
-															className="h-12 w-12 shrink-0 border rounded-md cursor-pointer hover:opacity-80 flex items-center justify-center bg-muted"
-															onClick={() => triggerVariantImageUpload(index)}
-														>
-															{variant.image_url ? (
-																<img
-																	src={variant.image_url}
-																	alt=""
-																	className="h-full w-full object-cover rounded-md"
-																/>
-															) : (
-																<ImageIcon className="h-5 w-5 text-muted-foreground" />
-															)}
-														</div>
-
 														<div className="grid grid-cols-2 gap-2 flex-1">
 															<div className="space-y-1">
 																<Input
 																	placeholder={t("products.form.variant_name")}
 																	value={variant.name}
+																	disabled={!variant.isNew}
 																	onChange={(e) =>
 																		handleVariantChange(
 																			index,
@@ -677,6 +585,7 @@ export function ProductFormDialog({
 																		"products.form.additional_price",
 																	)}
 																	className="pl-8"
+																	disabled={!variant.isNew}
 																	value={
 																		variant.additional_price
 																			? variant.additional_price.toLocaleString(
@@ -716,6 +625,11 @@ export function ProductFormDialog({
 														</Button>
 													</div>
 												))}
+												{variants.some((v) => !v.isNew) && (
+													<p className="text-xs text-muted-foreground">
+														{t("products.form.variant_readonly")}
+													</p>
+												)}
 												{variants.length === 0 && (
 													<p className="text-sm text-center text-muted-foreground py-2">
 														{t("products.form.no_variants")}

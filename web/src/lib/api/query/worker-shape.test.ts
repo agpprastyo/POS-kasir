@@ -9,22 +9,36 @@ const m = vi.hoisted(() => ({
 	reportsPaymentMethodsGet: vi.fn(),
 	reportsDashboardSummaryGet: vi.fn(),
 	ordersGet: vi.fn(),
+	ordersPost: vi.fn(),
+	ordersIdGet: vi.fn(),
+	ordersIdPayManualPost: vi.fn(),
+	productsPost: vi.fn(),
+	productsIdPatch: vi.fn(),
 }));
 
 vi.mock("../client", () => ({
-	productsApi: { productsGet: m.productsGet },
+	productsApi: {
+		productsGet: m.productsGet,
+		productsPost: m.productsPost,
+		productsIdPatch: m.productsIdPatch,
+	},
 	categoriesApi: { categoriesGet: m.categoriesGet },
 	reportsApi: {
 		reportsProductsGet: m.reportsProductsGet,
 		reportsPaymentMethodsGet: m.reportsPaymentMethodsGet,
 		reportsDashboardSummaryGet: m.reportsDashboardSummaryGet,
 	},
-	ordersApi: { ordersGet: m.ordersGet },
+	ordersApi: {
+		ordersGet: m.ordersGet,
+		ordersPost: m.ordersPost,
+		ordersIdGet: m.ordersIdGet,
+		ordersIdPayManualPost: m.ordersIdPayManualPost,
+	},
 }));
 vi.mock("@/lib/auth/rbac", () => ({ useRBAC: () => ({}) }));
 vi.mock("@/lib/i18n", () => ({ default: { t: (k: string) => k } }));
 
-import { ordersListQueryOptions } from "./orders";
+import { orderDetailQueryOptions, ordersListQueryOptions } from "./orders";
 import { productsListQueryOptions } from "./products";
 import {
 	dashboardSummaryQueryOptions,
@@ -109,5 +123,29 @@ describe("query layer reads Worker responses", () => {
 		await expect(
 			fetchQ(dashboardSummaryQueryOptions("2026-01-01", "2026-01-31")),
 		).rejects.toThrow("500");
+	});
+});
+
+describe("order detail and checkout responses", () => {
+	it("order detail maps camelCase totals", async () => {
+		m.ordersIdGet.mockResolvedValue(
+			envelope({
+				id: "o1",
+				status: "open",
+				grossTotal: 36000,
+				discountAmount: 0,
+				netTotal: 36000,
+			}),
+		);
+		expect(await fetchQ(orderDetailQueryOptions("o1"))).toMatchObject({
+			gross_total: 36000,
+			net_total: 36000,
+			discount_amount: 0,
+		});
+	});
+
+	it("order detail 404 rejects", async () => {
+		m.ordersIdGet.mockRejectedValue(notFound());
+		await expect(fetchQ(orderDetailQueryOptions("x"))).rejects.toThrow("404");
 	});
 });

@@ -198,6 +198,82 @@ export function toOrderList(
 	};
 }
 
+/** Worker order row (create / detail / pay) -> shape the checkout components read. */
+export const toOrderDetail = (o: Row) => ({
+	id: o.id,
+	queue_number: o.orderNumber,
+	user_id: o.userId ?? undefined,
+	customer_id: o.customerId ?? undefined,
+	type: o.type,
+	status: o.status,
+	is_paid: o.status === "paid",
+	gross_total: o.grossTotal ?? 0,
+	discount_amount: o.discountAmount ?? 0,
+	net_total: o.netTotal ?? 0,
+	applied_promotion_id: o.appliedPromotionId ?? undefined,
+	payment_method_id: o.paymentMethodId ?? undefined,
+	cash_received: o.cashReceived ?? undefined,
+	change_due: o.changeDue ?? undefined,
+	created_at: utc(o.createdAt),
+	items: asArray(o.items).map((i) => ({
+		id: i.id,
+		product_id: i.productId,
+		product_name: i.productName,
+		quantity: i.quantity,
+		price: i.priceAtSale,
+		subtotal: i.subtotal,
+		net_subtotal: i.netSubtotal,
+	})),
+});
+
+export type OrderDetail = ReturnType<typeof toOrderDetail>;
+export type CreateOrderPayload = ReturnType<typeof toCreateOrderPayload>;
+export type PayManualPayload = ReturnType<typeof toPayManualPayload>;
+
+/** Worker `createOrderSchema` body. The UI order type `takeaway` is `take_away` there. */
+export function toCreateOrderPayload(
+	cart: {
+		product: { id?: string };
+		variant?: { id?: string };
+		quantity: number;
+	}[],
+	type: string,
+	customerId?: string | null,
+) {
+	return {
+		type: type === "takeaway" ? "take_away" : type,
+		customerId: customerId || undefined,
+		items: cart.map((i) => ({
+			productId: i.product.id as string,
+			quantity: i.quantity,
+			optionIds: i.variant?.id ? [i.variant.id] : undefined,
+		})),
+	};
+}
+
+/** Worker `payManualSchema` body. */
+export const toPayManualPayload = (
+	paymentMethodId: number,
+	cashReceived: number,
+) => ({ paymentMethodId, cashReceived });
+
+export type ProductPayload = ReturnType<typeof toProductPayload>;
+
+/** Worker `createProductSchema` body (also used, partial, by PATCH). */
+export const toProductPayload = (v: {
+	name: string;
+	categoryIds: number[];
+	price: number;
+	costPrice: number;
+	stock: number;
+}) => ({
+	name: v.name,
+	categoryId: v.categoryIds[0],
+	price: Number(v.price),
+	costPrice: Number(v.costPrice),
+	stock: Number(v.stock),
+});
+
 export const toCustomer = (c: Row) => ({
 	id: c.id,
 	name: c.name,

@@ -1,4 +1,5 @@
 import type { Page, Route } from "@playwright/test";
+import { z } from "zod";
 
 export type Role = "admin" | "manager" | "cashier";
 
@@ -32,32 +33,83 @@ export const PRODUCTS = [
 	{ id: "p-3", name: "Roti Bakar", price: 12000, stock: 0, categories: [] },
 ];
 
+export const CATEGORIES = [
+	{ id: 1, name: "Makanan" },
+	{ id: 2, name: "Minuman" },
+];
+
+// Rows seeded by `api/scripts/seed.sql` (`GET /payment-methods` returns the table rows).
 export const PAYMENT_METHODS = [
-	{ id: 1, name: "Cash" },
-	{ id: 2, name: "QRIS" },
-	{ id: 3, name: "QRIS Static" },
+	{ id: 1, name: "Tunai", isActive: true },
+	{ id: 2, name: "QRIS", isActive: true },
+	{ id: 3, name: "Transfer Bank", isActive: true },
+	{ id: 4, name: "Debit / EDC", isActive: true },
 ];
 
 // Worker API shape (`api/src/routes/products.ts`): flat camelCase rows.
-const workerProduct = (p: (typeof PRODUCTS)[number]) => ({
+type MockProduct = Omit<(typeof PRODUCTS)[number], "categories"> & {
+	categoryId?: number | null;
+	costPrice?: number;
+};
+const workerProduct = (p: MockProduct) => ({
 	id: p.id,
 	name: p.name,
 	price: p.price,
 	stock: p.stock,
-	categoryId: null,
+	categoryId: p.categoryId ?? null,
+	costPrice: p.costPrice ?? 0,
 	imageUrl: null,
 	deletedAt: null,
 });
 
-const TAX_RATE = 0.11;
+// Mirrors `api/src/routes/{orders,products}.ts` zod schemas. `.strict()` makes
+// unknown keys (e.g. snake_case) fail, where the real API would silently strip
+// them and apply defaults: the mock must catch that instead of hiding it.
+const createOrderSchema = z
+	.object({
+		type: z.enum(["dine_in", "take_away", "delivery"]).default("dine_in"),
+		customerId: z.string().optional(),
+		items: z
+			.array(
+				z
+					.object({
+						productId: z.string(),
+						quantity: z.number().int().positive(),
+						optionIds: z.array(z.string()).optional(),
+					})
+					.strict(),
+			)
+			.min(1),
+	})
+	.strict();
+const payManualSchema = z
+	.object({
+		paymentMethodId: z.number().int().positive().optional(),
+		cashReceived: z.number().int().nonnegative().optional(),
+	})
+	.strict();
+const productSchema = z
+	.object({
+		name: z.string().min(1),
+		categoryId: z.number().int().optional(),
+		price: z.number().int().nonnegative(),
+		costPrice: z.number().nonnegative().default(0),
+		stock: z.number().int().nonnegative().default(0),
+	})
+	.strict();
 
 type MockOrder = {
 	id: string;
+	orderNumber: string;
 	status: "open" | "paid";
-	gross_total: number;
-	discount_amount: number;
-	net_total: number;
-	version: number;
+	type: string;
+	grossTotal: number;
+	discountAmount: number;
+	netTotal: number;
+	paymentMethodId: number | null;
+	cashReceived: number | null;
+	changeDue: number | null;
+	items: unknown[];
 };
 
 const RANK: Record<Role, number> = { cashier: 1, manager: 2, admin: 3 };
@@ -73,6 +125,7 @@ const GUARDS: [RegExp, RegExp, Role][] = [
 	[/^(GET|PUT|DELETE)$/, /^\/categories\/[^/]+$/, "manager"],
 	[/^POST$/, /^\/products$/, "manager"],
 	[/^PATCH$/, /^\/products\/[^/]+$/, "manager"],
+	[/^POST$/, /^\/products\/[^/]+\/options$/, "manager"],
 	[/^DELETE$/, /^\/products\/[^/]+$/, "admin"],
 	[/^.*$/, /^\/products\/trash/, "admin"],
 	[/^POST$/, /^\/promotions$/, "manager"],
@@ -81,17 +134,40 @@ const GUARDS: [RegExp, RegExp, Role][] = [
 	[/^GET$/, /^\/activity-logs$/, "admin"],
 ];
 
+const optionSchema = z
+	.object({
+		name: z.string().min(1),
+		additionalPrice: z.number().int().optional(),
+	})
+	.strict();
+
 export type MockApi = {
 	/** `METHOD /path` of every `/api/v1` request that reached the mock. */
 	requests: string[];
 	/** Requests answered 403 because the signed-in role is below the guard. */
 	forbidden: string[];
+	optionBodies: unknown[];
+	/** every `POST /orders` that reached the handler, including idempotent replays */
+	createOrderCalls: number;
 	orders: Map<string, MockOrder>;
 	createOrderBodies: unknown[];
 	createOrderHeaders: Record<string, string>[];
 	payManualBodies: unknown[];
+	productBodies: { method: string; body: unknown }[];
+	products: MockProduct[];
 	midtransCalls: string[];
 };
+
+const validationError = (route: Route, error: z.ZodError) =>
+	route.fulfill({
+		status: 400,
+		contentType: "application/json",
+		body: JSON.stringify({
+			success: false,
+			message: "Validation error",
+			details: error.flatten(),
+		}),
+	});
 
 const json = (route: Route, data: unknown, status = 200) =>
 	route.fulfill({
@@ -106,19 +182,41 @@ const json = (route: Route, data: unknown, status = 200) =>
  */
 export async function mockApi(
 	page: Page,
-	opts: { signedInAs?: Role; promotions?: unknown[]; orders?: unknown[] } = {},
+	opts: {
+		signedInAs?: Role;
+		promotions?: unknown[];
+		orders?: unknown[];
+		customers?: unknown[];
+		/** product id -> Worker option rows (`additionalPrice`, ...) */
+		options?: Record<string, unknown[]>;
+		/** stock the API sees, when it differs from the list the page loaded (race with another till) */
+		apiStock?: Record<string, number>;
+		/** milliseconds to hold `POST /orders` and `pay/manual`, to make double clicks race */
+		delayMs?: number;
+	} = {},
 ): Promise<MockApi> {
 	let session: Role | null = opts.signedInAs ?? null;
 	const state: MockApi = {
 		requests: [],
 		forbidden: [],
 		orders: new Map(),
+		optionBodies: [],
+		createOrderCalls: 0,
 		createOrderBodies: [],
 		createOrderHeaders: [],
 		payManualBodies: [],
+		productBodies: [],
+		products: PRODUCTS.map((p) => ({ ...p })),
 		midtransCalls: [],
 	};
 	let orderSeq = 0;
+	// Mirrors `requireIdempotency`: a 2xx response is replayed for the same method, path and key.
+	const idem = new Map<string, { status: number; body: unknown }>();
+	const options = new Map<string, unknown[]>(
+		Object.entries(opts.options ?? {}),
+	);
+	const wait = () =>
+		opts.delayMs ? new Promise((r) => setTimeout(r, opts.delayMs)) : null;
 
 	await page.route("**/api/auth/**", async (route) => {
 		const req = route.request();
@@ -178,7 +276,7 @@ export async function mockApi(
 		if (path === "/payment-methods")
 			return json(route, { data: PAYMENT_METHODS });
 		if (path === "/customers") {
-			return json(route, { data: [] });
+			return json(route, { data: opts.customers ?? [] });
 		}
 		if (path === "/cancellation-reasons") return json(route, { data: [] });
 		if (path === "/promotions") {
@@ -190,40 +288,158 @@ export async function mockApi(
 		if (path === "/settings/printer") {
 			return json(route, { data: { auto_print: false } });
 		}
-		if (path === "/categories") return json(route, { data: [] });
+		if (path === "/categories") return json(route, { data: CATEGORIES });
 		if (path === "/products" && method === "GET") {
-			return json(route, { data: PRODUCTS.map(workerProduct) });
+			return json(route, { data: state.products.map(workerProduct) });
+		}
+		if (path === "/products" && method === "POST") {
+			const body = req.postDataJSON();
+			state.productBodies.push({ method, body });
+			const parsed = productSchema.safeParse(body);
+			if (!parsed.success) return validationError(route, parsed.error);
+			const product = { id: `p-${state.products.length + 1}`, ...parsed.data };
+			state.products.push(product);
+			return json(route, { success: true, data: workerProduct(product) }, 201);
 		}
 		const productId = path.match(/^\/products\/([^/]+)$/)?.[1];
 		if (productId && method === "GET") {
-			const found = PRODUCTS.find((p) => p.id === productId);
+			const found = state.products.find((p) => p.id === productId);
 			if (!found) return json(route, { message: "Product not found" }, 404);
-			return json(route, { data: { ...workerProduct(found), options: [] } });
+			return json(route, {
+				data: {
+					...workerProduct(found),
+					options: options.get(found.id) ?? [],
+				},
+			});
+		}
+		const optionsOf = path.match(/^\/products\/([^/]+)\/options$/)?.[1];
+		if (optionsOf && method === "POST") {
+			const body = req.postDataJSON();
+			state.optionBodies.push(body);
+			// The Worker reads this body untyped and strips unknown keys; stay strict so a wrong key fails.
+			const parsed = optionSchema.strict().safeParse(body);
+			if (!parsed.success) return validationError(route, parsed.error);
+			const option = {
+				id: `opt-${(options.get(optionsOf)?.length ?? 0) + 1}`,
+				productId: optionsOf,
+				name: parsed.data.name,
+				additionalPrice: parsed.data.additionalPrice ?? 0,
+			};
+			options.set(optionsOf, [...(options.get(optionsOf) ?? []), option]);
+			return json(route, { success: true, data: option }, 201);
+		}
+		if (productId && method === "PATCH") {
+			const body = req.postDataJSON();
+			state.productBodies.push({ method, body });
+			const parsed = productSchema.partial().safeParse(body);
+			if (!parsed.success) return validationError(route, parsed.error);
+			const found = state.products.find((p) => p.id === productId);
+			if (!found) return json(route, { message: "Product not found" }, 404);
+			Object.assign(found, parsed.data);
+			return json(route, { success: true, data: workerProduct(found) });
 		}
 
 		if (path === "/orders" && method === "POST") {
-			const body = req.postDataJSON() as {
-				items: { product_id: string; quantity: number }[];
-			};
+			const body = req.postDataJSON();
 			state.createOrderBodies.push(body);
 			state.createOrderHeaders.push(req.headers());
-			const gross = body.items.reduce(
-				(sum, i) =>
-					sum +
-					(PRODUCTS.find((p) => p.id === i.product_id)?.price ?? 0) *
-						i.quantity,
-				0,
+			if (!req.headers()["idempotency-key"]) {
+				return json(
+					route,
+					{ success: false, message: "Idempotency-Key header is required" },
+					400,
+				);
+			}
+			state.createOrderCalls++;
+			await wait();
+			const replay = idem.get(
+				`POST:/orders:${req.headers()["idempotency-key"]}`,
 			);
+			if (replay) return json(route, replay.body, replay.status);
+			const parsed = createOrderSchema.safeParse(body);
+			if (!parsed.success) return validationError(route, parsed.error);
+			if (
+				parsed.data.customerId &&
+				!((opts.customers ?? []) as { id: string }[]).some(
+					(c) => c.id === parsed.data.customerId,
+				)
+			) {
+				return json(
+					route,
+					{
+						success: false,
+						message: `Customer ${parsed.data.customerId} not found`,
+					},
+					404,
+				);
+			}
+			let gross = 0;
+			const items = [];
+			for (const i of parsed.data.items) {
+				const product = state.products.find((p) => p.id === i.productId);
+				if (!product) {
+					return json(
+						route,
+						{ success: false, message: `Product ${i.productId} not found` },
+						404,
+					);
+				}
+				const picked = (options.get(product.id) ?? []) as {
+					id: string;
+					additionalPrice: number;
+				}[];
+				const extra = (i.optionIds ?? []).reduce(
+					(sum, id) =>
+						sum + (picked.find((o) => o.id === id)?.additionalPrice ?? 0),
+					0,
+				);
+				const available = opts.apiStock?.[product.id] ?? product.stock;
+				if (available < i.quantity) {
+					return json(
+						route,
+						{
+							success: false,
+							message: `Insufficient stock for ${product.name}`,
+						},
+						409,
+					);
+				}
+				gross += (product.price + extra) * i.quantity;
+				items.push({
+					id: `oi-${items.length + 1}`,
+					productId: product.id,
+					productName: product.name,
+					quantity: i.quantity,
+					priceAtSale: product.price + extra,
+					subtotal: (product.price + extra) * i.quantity,
+					netSubtotal: (product.price + extra) * i.quantity,
+				});
+			}
 			const order: MockOrder = {
 				id: `o-${++orderSeq}`,
+				orderNumber: `ORD-${orderSeq}`,
 				status: "open",
-				gross_total: gross,
-				discount_amount: 0,
-				net_total: gross + Math.floor(gross * TAX_RATE),
-				version: 1,
+				type: parsed.data.type,
+				grossTotal: gross,
+				discountAmount: 0,
+				// Worker has no tax: netTotal = grossTotal - discountAmount.
+				netTotal: gross,
+				paymentMethodId: null,
+				cashReceived: null,
+				changeDue: null,
+				items,
 			};
 			state.orders.set(order.id, order);
-			return json(route, { data: order }, 201);
+			for (const i of parsed.data.items) {
+				const product = state.products.find((p) => p.id === i.productId);
+				if (product) product.stock -= i.quantity;
+			}
+			const response = { success: true, data: order };
+			idem.set(`POST:/orders:${req.headers()["idempotency-key"]}`, {
+				status: 201,
+				body: response,
+			});
+			return json(route, response, 201);
 		}
 		if (path === "/orders" && method === "GET" && opts.orders) {
 			return json(route, { data: opts.orders });
@@ -235,9 +451,59 @@ export async function mockApi(
 			const sub = orderMatch[2];
 			if (!sub && method === "GET") return json(route, { data: order });
 			if (sub === "/pay/manual" && method === "POST") {
-				state.payManualBodies.push(req.postDataJSON());
-				order.status = "paid";
-				return json(route, { data: order });
+				const body = req.postDataJSON() ?? {};
+				state.payManualBodies.push(body);
+				if (!req.headers()["idempotency-key"]) {
+					return json(
+						route,
+						{ success: false, message: "Idempotency-Key header is required" },
+						400,
+					);
+				}
+				await wait();
+				const idemKey = `POST:/orders/${order.id}/pay/manual:${req.headers()["idempotency-key"]}`;
+				const replay = idem.get(idemKey);
+				if (replay) return json(route, replay.body, replay.status);
+				const parsed = payManualSchema.safeParse(body);
+				if (!parsed.success) return validationError(route, parsed.error);
+				if (
+					!PAYMENT_METHODS.some(
+						(m) => m.id === (parsed.data.paymentMethodId ?? 1),
+					)
+				) {
+					return json(
+						route,
+						{ success: false, message: "Payment method not found" },
+						400,
+					);
+				}
+				if (order.status !== "open") {
+					return json(
+						route,
+						{
+							success: false,
+							message: `Order cannot be paid in status '${order.status}'`,
+						},
+						400,
+					);
+				}
+				const cashReceived = parsed.data.cashReceived ?? order.netTotal;
+				if (cashReceived < order.netTotal) {
+					return json(
+						route,
+						{ success: false, message: "Cash received is less than net total" },
+						400,
+					);
+				}
+				Object.assign(order, {
+					status: "paid",
+					paymentMethodId: parsed.data.paymentMethodId ?? 1,
+					cashReceived,
+					changeDue: cashReceived - order.netTotal,
+				});
+				const response = { success: true, data: { ...order } };
+				idem.set(idemKey, { status: 200, body: response });
+				return json(route, response);
 			}
 			if (sub === "/pay/midtrans" && method === "POST") {
 				state.midtransCalls.push(order.id);

@@ -234,19 +234,10 @@ export function CartContent({
 						<span className="text-muted-foreground">{t("order.subtotal")}</span>
 						<span>{formatRupiah(calculateTotal())}</span>
 					</div>
-					<div className="flex justify-between text-sm">
-						<span className="text-muted-foreground">
-							{t("order.tax", "Tax (11%)")}
-						</span>
-						<span>{formatRupiah(Math.floor(calculateTotal() * 0.11))}</span>
-					</div>
-
 					<div className="flex justify-between text-sm font-bold border-t pt-2 mt-2">
 						<span>{t("order.total")}</span>
 						<span className="text-primary">
-							{formatRupiah(
-								calculateTotal() + Math.floor(calculateTotal() * 0.11),
-							)}
+							{formatRupiah(calculateTotal())}
 						</span>
 					</div>
 				</div>
@@ -256,8 +247,7 @@ export function CartContent({
 					disabled={cart.length === 0 || !canCheckout}
 					onClick={handleCheckout}
 				>
-					{t("order.charge")}{" "}
-					{formatRupiah(calculateTotal() + Math.floor(calculateTotal() * 0.11))}
+					{t("order.charge")} {formatRupiah(calculateTotal())}
 				</Button>
 			</div>
 		</div>

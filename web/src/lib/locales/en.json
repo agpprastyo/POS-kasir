@@ -569,6 +569,7 @@
 			"error_category": "Please select a category",
 			"error_name_required": "Product name is required",
 			"error_delete_variant": "Cannot delete existing variants (API limitation)",
+			"variant_readonly": "Saved variants cannot be edited (the API has no option update route). Only new variants are saved.",
 			"tab_details": "Details",
 			"tab_history": "History",
 			"cost_price": "Cost Price"
@@ -707,7 +708,6 @@
 		"refund_success": "Order refunded successfully",
 		"select_customer": "Select Customer",
 		"walk_in": "Walk-in",
-		"tax": "Tax",
 		"static_qris": "Static QRIS",
 		"errors": {
 			"invalid_cart": "Invalid cart state",
@@ -749,8 +749,8 @@
 			"click_to_generate": "Click button above to generate QR code",
 			"generate_qris": "Generate QRIS",
 			"discount": "Discount",
-			"select_promo": "Select Promo",
-			"no_promo": "No promo",
+			"promo_unavailable": "Discounts/promotions are not available at checkout yet.",
+			"manual_confirm_hint": "Confirm once the {{method}} payment for the order total has been received.",
 			"cancel_order_btn": "Cancel Order",
 			"close": "Close"
 		},
@@ -766,7 +766,6 @@
 			"yes": "Yes, Cancel Order"
 		},
 		"qr_code_alt": "QR Code",
-		"promo_applied": "Promo applied successfully",
 		"cancel_success": "Order cancelled successfully",
 		"manual_payment_success": "Manual payment confirmed successfully",
 		"payment_processed": "Payment processed",

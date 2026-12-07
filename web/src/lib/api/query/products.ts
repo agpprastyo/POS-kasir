@@ -12,20 +12,17 @@ import { useRBAC } from "@/lib/auth/rbac";
 import { categoriesApi, productsApi } from "../../api/client";
 import {
 	asArray,
+	type ProductPayload,
 	toProduct,
 	toProductList,
 	toStockHistory,
 	unwrap,
 } from "../adapters";
 import type {
-	InternalProductsCreateProductOptionRequestStandalone,
-	InternalProductsCreateProductRequest,
 	InternalProductsListProductsResponse,
 	InternalProductsPagedStockHistoryResponse,
 	InternalProductsProductResponse,
 	InternalProductsRestoreBulkRequest,
-	InternalProductsUpdateProductOptionRequest,
-	InternalProductsUpdateProductRequest,
 	POSKasirInternalCommonErrorResponse,
 } from "../generated";
 
@@ -100,11 +97,11 @@ export const useCreateProductMutation = () => {
 	const mutation = useMutation<
 		Product,
 		AxiosError<POSKasirInternalCommonErrorResponse>,
-		InternalProductsCreateProductRequest
+		ProductPayload
 	>({
 		mutationKey: ["products", "create"],
 		mutationFn: async (body) => {
-			const res = await productsApi.productsPost(body);
+			const res = await productsApi.productsPost(body as never);
 			return unwrap(res);
 		},
 		onSuccess: () => {
@@ -130,11 +127,11 @@ export const useUpdateProductMutation = () => {
 	const mutation = useMutation<
 		Product,
 		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ id: string; body: InternalProductsUpdateProductRequest }
+		{ id: string; body: Partial<ProductPayload> }
 	>({
 		mutationKey: ["products", "update"],
 		mutationFn: async ({ id, body }) => {
-			const res = await productsApi.productsIdPatch(id, body);
+			const res = await productsApi.productsIdPatch(id, body as never);
 			return unwrap(res);
 		},
 		onSuccess: (data) => {
@@ -227,14 +224,14 @@ export const useCreateProductOptionMutation = () => {
 		AxiosError<POSKasirInternalCommonErrorResponse>,
 		{
 			productId: string;
-			body: InternalProductsCreateProductOptionRequestStandalone;
+			body: { name: string; additionalPrice: number };
 		}
 	>({
 		mutationKey: ["products", "create-option"],
 		mutationFn: async ({ productId, body }) => {
 			const res = await productsApi.productsProductIdOptionsPost(
 				productId,
-				body,
+				body as never,
 			);
 			return unwrap(res);
 		},
@@ -249,92 +246,6 @@ export const useCreateProductOptionMutation = () => {
 			toast.error(
 				error.response?.data?.message ||
 					t("products.messages.create_variant_error"),
-			);
-		},
-	});
-
-	return { ...mutation, isAllowed };
-};
-
-export const useUpdateProductOptionMutation = () => {
-	const qc = useQueryClient();
-	const { t } = useTranslation();
-	const { canAccessApi } = useRBAC();
-	const isAllowed = canAccessApi(
-		"PATCH",
-		"/products/{product_id}/options/{option_id}",
-	);
-
-	const mutation = useMutation<
-		// biome-ignore lint/suspicious/noExplicitAny: legacy any
-		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{
-			productId: string;
-			optionId: string;
-			body: InternalProductsUpdateProductOptionRequest;
-		}
-	>({
-		mutationKey: ["products", "update-option"],
-		mutationFn: async ({ productId, optionId, body }) => {
-			const res = await productsApi.productsProductIdOptionsOptionIdPatch(
-				productId,
-				optionId,
-				body,
-			);
-			return unwrap(res);
-		},
-		onSuccess: (_, variables) => {
-			qc.invalidateQueries({
-				queryKey: ["products", "detail", variables.productId],
-			});
-			toast.success(t("products.messages.update_variant_success"));
-		},
-		onError: (error) => {
-			toast.error(
-				error.response?.data?.message ||
-					t("products.messages.update_variant_error"),
-			);
-		},
-	});
-
-	return { ...mutation, isAllowed };
-};
-
-export const useUploadProductOptionImageMutation = () => {
-	const qc = useQueryClient();
-	const { t } = useTranslation();
-	const { canAccessApi } = useRBAC();
-	const isAllowed = canAccessApi(
-		"POST",
-		"/products/{product_id}/options/{option_id}/image",
-	);
-
-	const mutation = useMutation<
-		// biome-ignore lint/suspicious/noExplicitAny: legacy any
-		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ productId: string; optionId: string; file: File }
-	>({
-		mutationKey: ["products", "upload-option-image"],
-		mutationFn: async ({ productId, optionId, file }) => {
-			const res = await productsApi.productsProductIdOptionsOptionIdImagePost(
-				productId,
-				optionId,
-				file,
-			);
-			return unwrap(res);
-		},
-		onSuccess: (_, variables) => {
-			qc.invalidateQueries({
-				queryKey: ["products", "detail", variables.productId],
-			});
-			toast.success(t("products.messages.upload_variant_image_success"));
-		},
-		onError: (error) => {
-			toast.error(
-				error.response?.data?.message ||
-					t("products.messages.upload_variant_image_error"),
 			);
 		},
 	});

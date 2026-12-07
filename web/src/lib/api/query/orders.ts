@@ -10,12 +10,16 @@ import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { ordersApi, printerApi } from "../../api/client";
-import { toOrderList, unwrap } from "../adapters";
+import {
+	type CreateOrderPayload,
+	type OrderDetail,
+	type PayManualPayload,
+	toOrderDetail,
+	toOrderList,
+	unwrap,
+} from "../adapters";
 import type {
-	InternalOrdersApplyPromotionRequest,
 	InternalOrdersCancelOrderRequest,
-	InternalOrdersConfirmManualPaymentRequest,
-	InternalOrdersCreateOrderRequest,
 	InternalOrdersMidtransPaymentResponse,
 	InternalOrdersOrderDetailResponse,
 	InternalOrdersRefundOrderRequest,
@@ -56,27 +60,24 @@ export const useOrdersListQuery = (params?: OrdersListParams) => {
 };
 
 export const orderDetailQueryOptions = (id: string) =>
-	queryOptions<
-		// biome-ignore lint/suspicious/noExplicitAny: legacy any
-		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<OrderDetail, AxiosError<POSKasirInternalCommonErrorResponse>>({
 		queryKey: ["orders", "detail", id],
 		queryFn: async () => {
 			const res = await ordersApi.ordersIdGet(id);
-			return unwrap(res);
+			return toOrderDetail(unwrap(res));
 		},
 		enabled: !!id,
 	});
 
 import type { UseQueryOptions } from "@tanstack/react-query";
 
-// biome-ignore lint/suspicious/noExplicitAny: legacy any
 export const useOrderDetailQuery = (
 	id: string,
 	options?: Omit<
-		// biome-ignore lint/suspicious/noExplicitAny: legacy any
-		UseQueryOptions<any, AxiosError<POSKasirInternalCommonErrorResponse>>,
+		UseQueryOptions<
+			OrderDetail,
+			AxiosError<POSKasirInternalCommonErrorResponse>
+		>,
 		"queryKey" | "queryFn"
 	>,
 ) => {
@@ -94,35 +95,6 @@ export const useOrderDetailQuery = (
 	return { ...query, isAllowed };
 };
 
-export const useApplyPromotionMutation = () => {
-	const qc = useQueryClient();
-	const { canAccessApi } = useRBAC();
-	const isAllowed = canAccessApi("POST", "/orders/{id}/apply-promotion");
-
-	const mutation = useMutation<
-		InternalOrdersOrderDetailResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ id: string; body: InternalOrdersApplyPromotionRequest }
-	>({
-		mutationKey: ["orders", "apply-promotion"],
-		mutationFn: async ({ id, body }) => {
-			const res = await ordersApi.ordersIdApplyPromotionPost(id, body);
-			return unwrap(res);
-		},
-		onSuccess: (_, variables) => {
-			qc.invalidateQueries({ queryKey: ["orders", "list"] });
-			qc.invalidateQueries({ queryKey: ["orders", "detail", variables.id] });
-			toast.success(i18n.t("order.promo_applied"));
-		},
-		onError: (error) => {
-			const msg = error.response?.data?.message || "Gagal menerapkan promo";
-			toast.error(msg);
-		},
-	});
-
-	return { ...mutation, isAllowed };
-};
-
 export const useCancelOrderMutation = () => {
 	const qc = useQueryClient();
 	const { canAccessApi } = useRBAC();
@@ -136,7 +108,11 @@ export const useCancelOrderMutation = () => {
 	>({
 		mutationKey: ["orders", "cancel"],
 		mutationFn: async ({ id, body }) => {
-			const res = await ordersApi.ordersIdCancelPost(id, body);
+			// Worker reads camelCase `cancellationReasonId` / `cancellationNotes`.
+			const res = await ordersApi.ordersIdCancelPost(id, {
+				cancellationReasonId: body.cancellation_reason_id,
+				cancellationNotes: body.cancellation_notes,
+			} as never);
 			return unwrap(res);
 		},
 		onSuccess: (_, variables) => {
@@ -159,18 +135,16 @@ export const useConfirmManualPaymentMutation = () => {
 	const isAllowed = canAccessApi("POST", "/orders/{id}/pay-manual");
 
 	const mutation = useMutation<
-		InternalOrdersOrderDetailResponse,
+		OrderDetail,
 		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ id: string; body: InternalOrdersConfirmManualPaymentRequest }
+		{ id: string; body: PayManualPayload; idempotencyKey?: string }
 	>({
 		mutationKey: ["orders", "complete-manual-payment"],
-		mutationFn: async ({ id, body }) => {
-			const res = await ordersApi.ordersIdPayManualPost(id, body, {
-				headers: {
-					"X-Idempotency-Key": crypto.randomUUID(),
-				},
+		mutationFn: async ({ id, body, idempotencyKey }) => {
+			const res = await ordersApi.ordersIdPayManualPost(id, body as never, {
+				headers: { "Idempotency-Key": idempotencyKey ?? crypto.randomUUID() },
 			});
-			return unwrap(res);
+			return toOrderDetail(unwrap(res));
 		},
 		onSuccess: (_, variables) => {
 			qc.invalidateQueries({ queryKey: ["orders", "list"] });
@@ -252,22 +226,19 @@ export const useCreateOrderMutation = () => {
 	const isAllowed = canAccessApi("POST", "/orders");
 
 	const mutation = useMutation<
-		InternalOrdersOrderDetailResponse,
+		OrderDetail,
 		AxiosError<POSKasirInternalCommonErrorResponse>,
-		InternalOrdersCreateOrderRequest
+		{ body: CreateOrderPayload; idempotencyKey: string }
 	>({
 		mutationKey: ["orders", "create"],
-		mutationFn: async (body) => {
-			const res = await ordersApi.ordersPost(body, {
-				headers: {
-					"X-Idempotency-Key": crypto.randomUUID(),
-				},
+		mutationFn: async ({ body, idempotencyKey }) => {
+			const res = await ordersApi.ordersPost(body as never, {
+				headers: { "Idempotency-Key": idempotencyKey },
 			});
-			return unwrap(res);
+			return toOrderDetail(unwrap(res));
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["orders", "list"] });
-			toast.success(i18n.t("order.create_success"));
 		},
 		onError: (error) => {
 			const msg = error.response?.data?.message || "Gagal membuat order";

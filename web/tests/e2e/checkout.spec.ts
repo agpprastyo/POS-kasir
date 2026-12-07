@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { mockApi } from "./support/mock-api";
 
-// Kopi Susu 15.000 + Teh Manis 8.000 = 23.000, +11% tax = 25.530
-const TOTAL = 25530;
+// Kopi Susu 15.000 + Teh Manis 8.000 = 23.000 (the Worker adds no tax)
+const TOTAL = 23000;
 
 // Product card names are truncated to zero width, so click the clickable card.
 const product = (page: Page, name: string) =>
@@ -65,16 +65,19 @@ test.describe("POS checkout", () => {
 		await addTwoProducts(page);
 		await checkout(page);
 
-		expect(api.createOrderBodies).toHaveLength(1);
-		expect(api.createOrderHeaders[0]["x-idempotency-key"]).toBeTruthy();
+		expect(api.createOrderBodies).toEqual([
+			{
+				type: "dine_in",
+				items: [
+					{ productId: "p-1", quantity: 1 },
+					{ productId: "p-2", quantity: 1 },
+				],
+			},
+		]);
+		expect(api.createOrderHeaders[0]["idempotency-key"]).toBeTruthy();
 
 		const dialog = page.getByRole("dialog");
-		await expect(dialog.getByText(/25\.530/).first()).toBeVisible();
-
-		// Radix does not fire onValueChange for the already-active tab, so
-		// switch away and back to select Cash as the payment method.
-		await dialog.getByRole("tab", { name: "QRIS", exact: true }).click();
-		await dialog.getByRole("tab", { name: "Cash" }).click();
+		await expect(dialog.getByText(/23\.000/).first()).toBeVisible();
 
 		await dialog.getByPlaceholder("Masukkan jumlah").fill("30000");
 		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
@@ -82,10 +85,10 @@ test.describe("POS checkout", () => {
 		await expect(dialog).toBeHidden();
 		await expect(page.getByText("Keranjang kosong").first()).toBeVisible();
 		expect(api.payManualBodies).toEqual([
-			{ payment_method_id: 1, cash_received: 30000, version: 1 },
+			{ paymentMethodId: 1, cashReceived: 30000 },
 		]);
-		// change = 30.000 - 25.530
-		await expect(page.getByText(/4\.470/).first()).toBeVisible();
+		// change comes from the response `changeDue`: 30.000 - 23.000
+		await expect(page.getByText(/7\.000/).first()).toBeVisible();
 	});
 
 	test("rejects insufficient cash", async ({ page }) => {
@@ -94,14 +97,87 @@ test.describe("POS checkout", () => {
 		await checkout(page);
 
 		const dialog = page.getByRole("dialog");
-		await dialog.getByRole("tab", { name: "QRIS", exact: true }).click();
-		await dialog.getByRole("tab", { name: "Cash" }).click();
 		await dialog.getByPlaceholder("Masukkan jumlah").fill("1000");
 		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
 
 		await expect(page.getByText("Uang tunai kurang!")).toBeVisible();
 		await expect(dialog).toBeVisible();
 		expect(api.payManualBodies).toHaveLength(0);
+	});
+
+	test("pays 50.000 cash for a lower total and shows the change from the API", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier" });
+		await addTwoProducts(page);
+		await checkout(page);
+
+		const dialog = page.getByRole("dialog");
+		await dialog.getByPlaceholder("Masukkan jumlah").fill("50000");
+		await expect(dialog.getByText(/27\.000/)).toBeVisible();
+		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
+
+		await expect(dialog).toBeHidden();
+		expect(api.payManualBodies).toEqual([
+			{ paymentMethodId: 1, cashReceived: 50000 },
+		]);
+		expect(api.orders.get("o-1")).toMatchObject({
+			status: "paid",
+			cashReceived: 50000,
+			changeDue: 27000,
+		});
+		await expect(page.getByText(/27\.000/).first()).toBeVisible();
+	});
+
+	test("sends optionIds, customerId and take_away for a variant order", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			customers: [{ id: "c-1", name: "Budi", phone: null }],
+			options: {
+				"p-1": [{ id: "opt-1", name: "Large", additionalPrice: 3000 }],
+			},
+		});
+		await page.goto("/id/order");
+		await product(page, "Kopi Susu").click();
+		await page.getByText("Large").click();
+		await expect(page.getByText("1 item").first()).toBeVisible();
+
+		const cart = page.locator("div.md\\:flex");
+		await cart.getByRole("combobox").click();
+		await page.getByRole("option", { name: "Budi" }).click();
+		await cart.getByRole("tab", { name: "Bawa Pulang" }).click();
+		await checkout(page);
+
+		expect(api.createOrderBodies).toEqual([
+			{
+				type: "take_away",
+				customerId: "c-1",
+				items: [{ productId: "p-1", quantity: 1, optionIds: ["opt-1"] }],
+			},
+		]);
+		// 15.000 + 3.000 option
+		await expect(
+			page
+				.getByRole("dialog")
+				.getByText(/18\.000/)
+				.first(),
+		).toBeVisible();
+	});
+
+	test("hides the discount control and explains why (apply-promotion is not in the API)", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "cashier" });
+		await addTwoProducts(page);
+		await checkout(page);
+
+		const dialog = page.getByRole("dialog");
+		await expect(
+			dialog.getByText("Diskon/promo belum tersedia di checkout."),
+		).toBeVisible();
+		await expect(dialog.getByRole("combobox")).toHaveCount(0);
 	});
 
 	test("pays with dynamic QRIS (Midtrans) by generating a QR code", async ({
@@ -120,19 +196,134 @@ test.describe("POS checkout", () => {
 		expect(api.midtransCalls).toEqual(["o-1"]);
 	});
 
-	test("pays with static QRIS via manual confirmation", async ({ page }) => {
+	test("pays Transfer Bank and Debit / EDC via manual confirmation (seed ids 3 and 4)", async ({
+		page,
+	}) => {
 		const api = await mockApi(page, { signedInAs: "cashier" });
 		await addTwoProducts(page);
 		await checkout(page);
 
 		const dialog = page.getByRole("dialog");
-		await dialog.getByRole("tab", { name: "QRIS Static" }).click();
+		await dialog.getByRole("tab", { name: "Transfer Bank" }).click();
+		// not a fake QR: the cashier just confirms the received transfer
+		await expect(dialog.getByAltText("QRIS Static")).toHaveCount(0);
 		await dialog.getByRole("button", { name: "Konfirmasi Pembayaran" }).click();
 
 		await expect(dialog).toBeHidden();
 		await expect(page.getByText("Keranjang kosong").first()).toBeVisible();
 		expect(api.payManualBodies).toEqual([
-			{ payment_method_id: 3, cash_received: TOTAL, version: 1 },
+			{ paymentMethodId: 3, cashReceived: TOTAL },
 		]);
+
+		await addTwoProducts(page);
+		await checkout(page);
+		await page
+			.getByRole("dialog")
+			.getByRole("tab", { name: "Debit / EDC" })
+			.click();
+		await page
+			.getByRole("dialog")
+			.getByRole("button", { name: "Konfirmasi Pembayaran" })
+			.click();
+		await expect(page.getByRole("dialog")).toBeHidden();
+		expect(api.payManualBodies.at(-1)).toEqual({
+			paymentMethodId: 4,
+			cashReceived: TOTAL,
+		});
+	});
+
+	test("double click on Bayar creates one order and one deduction", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier", delayMs: 300 });
+		await addTwoProducts(page);
+
+		const chargeBtn = page.getByRole("button", { name: /^Bayar/ });
+		// two clicks in the same task: React has not re-rendered the disabled state yet
+		await chargeBtn.evaluate((el: HTMLElement) => {
+			el.click();
+			el.click();
+		});
+		await expect(page.getByRole("dialog")).toBeVisible();
+
+		expect(api.createOrderCalls).toBe(1);
+		expect(api.orders.size).toBe(1);
+		expect(api.products.find((p) => p.id === "p-1")?.stock).toBe(9);
+	});
+
+	test("retry after a failed checkout reuses the Idempotency-Key until the cart changes", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			apiStock: { "p-2": 0 },
+		});
+		await addTwoProducts(page);
+		const chargeBtn = page.getByRole("button", { name: /^Bayar/ });
+
+		await chargeBtn.click();
+		// the API message shows once; the generic "failed" text must not hide it
+		await expect(
+			page.getByText("Insufficient stock for Teh Manis"),
+		).toBeVisible();
+		await expect(page.getByText("Gagal membuat pesanan")).toHaveCount(0);
+		await expect(chargeBtn).toBeEnabled();
+		await chargeBtn.click();
+		await expect.poll(() => api.createOrderCalls).toBe(2);
+		const [first, second] = api.createOrderHeaders.map(
+			(h) => h["idempotency-key"],
+		);
+		expect(first).toBeTruthy();
+		expect(second).toBe(first);
+
+		await page
+			.locator("div.md\\:flex")
+			.getByRole("button")
+			.filter({ has: page.locator("svg.lucide-trash-2") })
+			.last()
+			.click();
+		await chargeBtn.click();
+		await expect.poll(() => api.createOrderCalls).toBe(3);
+		expect(api.createOrderHeaders[2]["idempotency-key"]).not.toBe(first);
+	});
+
+	test("double click on Bayar Pesanan sends one payment", async ({ page }) => {
+		const api = await mockApi(page, { signedInAs: "cashier", delayMs: 300 });
+		await addTwoProducts(page);
+		await checkout(page);
+
+		const dialog = page.getByRole("dialog");
+		await dialog.getByPlaceholder("Masukkan jumlah").fill("30000");
+		await dialog
+			.getByRole("button", { name: "Bayar Pesanan" })
+			.evaluate((el: HTMLElement) => {
+				el.click();
+				el.click();
+			});
+		await expect(dialog).toBeHidden();
+		expect(api.payManualBodies).toHaveLength(1);
+		expect(api.orders.get("o-1")).toMatchObject({ status: "paid" });
+	});
+
+	test("a customer that does not exist shows the API error", async ({
+		page,
+	}) => {
+		await mockApi(page, {
+			signedInAs: "cashier",
+			customers: [{ id: "c-1", name: "Budi", phone: null }],
+		});
+		await page.route("**/api/v1/customers", (route) =>
+			route.fulfill({
+				contentType: "application/json",
+				body: JSON.stringify({ data: [{ id: "c-gone", name: "Hantu" }] }),
+			}),
+		);
+		await page.goto("/id/order");
+		await product(page, "Kopi Susu").click();
+		await page.locator("div.md\\:flex").getByRole("combobox").click();
+		await page.getByRole("option", { name: "Hantu" }).click();
+		await page.getByRole("button", { name: /^Bayar/ }).click();
+		await expect(page.getByText("Customer c-gone not found")).toBeVisible();
+		await expect(page.getByRole("dialog")).toHaveCount(0);
 	});
 });

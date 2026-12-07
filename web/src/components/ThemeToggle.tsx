@@ -23,7 +23,7 @@ export function ThemeToggle() {
 
 	if (!mounted) {
 		return (
-			<Button variant="ghost" size="icon" disabled>
+			<Button variant="ghost" size="icon" className="size-11" disabled>
 				<Sun className="h-4 w-4" />
 			</Button>
 		);
@@ -36,7 +36,7 @@ export function ThemeToggle() {
 					variant="ghost"
 					size="icon"
 					aria-label={t("common.theme.toggle")}
-					className="gap-2"
+					className="size-11 gap-2"
 				>
 					{theme === "dark" ? (
 						<Moon className="h-4 w-4" />

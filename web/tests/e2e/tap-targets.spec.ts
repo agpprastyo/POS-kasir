@@ -107,3 +107,18 @@ for (const theme of ["light", "dark"]) {
 		});
 	});
 }
+
+test("order screen has no product card menu (in stock and out of stock)", async ({
+	page,
+}) => {
+	await mockApi(page, { signedInAs: "admin" });
+	await page.goto("/id/order");
+	// names truncate to zero width, so assert on the cards themselves
+	await expect(
+		page.locator("div.cursor-pointer").filter({ hasText: "Kopi Susu" }),
+	).toHaveCount(1);
+	await expect(
+		page.locator("div.cursor-not-allowed").filter({ hasText: "Roti Bakar" }),
+	).toHaveCount(1);
+	await expect(page.getByRole("button", { name: "Buka menu" })).toHaveCount(0);
+});

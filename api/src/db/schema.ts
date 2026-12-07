@@ -308,6 +308,9 @@ export const idempotencyKeys = sqliteTable(
 		responseStatus: integer("response_status"),
 		responseBody: text("response_body"),
 		createdAt: integer("created_at").notNull(),
+		// Nullable: rows from before the hardening have neither value.
+		claimToken: text("claim_token"),
+		requestHash: text("request_hash"),
 	},
 	(table) => [primaryKey({ columns: [table.userId, table.route, table.key] })],
 );

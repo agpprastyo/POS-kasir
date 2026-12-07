@@ -324,7 +324,7 @@ Hairline grid, spec strip (4 columns, divided), dark band (architecture table, d
 
 ## Web
 
-`web/src/styles.css` imports `../../design/tokens.css` (after `tailwindcss`, `tw-animate-css`, `shadcn/tailwind.css`). `web/vite.config.ts` sets `server.fs.allow` to the repo root. The same `design/**` is in `paths` of `ci-web.yml` and in the `web` filter of `deploy-cloudflare.yml`. The root `Dockerfile` copies `design/` next to `web/` before `bun run build`, because the import climbs out of `web/`.
+`web/src/styles.css` imports `../../design/tokens.css` (after `tailwindcss`, `tw-animate-css`, `shadcn/tailwind.css`). `web/vite.config.ts` sets `server.fs.allow` to the repo root. The same `design/**` is in `paths` of `ci-web.yml` and in the `web` filter of `deploy-cloudflare.yml`.
 
 ### shadcn variable mapping
 

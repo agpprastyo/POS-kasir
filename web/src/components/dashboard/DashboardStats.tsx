@@ -1,5 +1,4 @@
 import { Activity, CreditCard, DollarSign, Users } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface DashboardStatsProps {
@@ -12,22 +11,10 @@ interface DashboardStatsProps {
 }
 
 const statConfig = [
-	{
-		key: "revenue",
-		icon: DollarSign,
-		colorClass: "bg-primary/10 text-primary",
-	},
-	{ key: "orders", icon: CreditCard, colorClass: "bg-amber/10 text-amber" },
-	{
-		key: "cashiers",
-		icon: Users,
-		colorClass: "bg-emerald-500/10 text-emerald-500",
-	},
-	{
-		key: "products",
-		icon: Activity,
-		colorClass: "bg-violet-500/10 text-violet-500",
-	},
+	{ key: "revenue", icon: DollarSign },
+	{ key: "orders", icon: CreditCard },
+	{ key: "cashiers", icon: Users },
+	{ key: "products", icon: Activity },
 ];
 
 export function DashboardStats({
@@ -66,33 +53,24 @@ export function DashboardStats({
 	];
 
 	return (
-		<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-			{stats.map(({ key, icon: Icon, colorClass, title, value, sub }) => (
-				<Card
-					key={key}
-					className="border-0 shadow-sm hover:shadow-md transition-shadow duration-300"
-				>
-					<CardContent className="p-5">
-						<div className="flex items-center justify-between mb-3">
-							<span className="text-sm font-medium text-muted-foreground">
-								{title}
-							</span>
-							<div
-								className={`h-9 w-9 rounded-xl flex items-center justify-center ${colorClass}`}
-							>
-								<Icon className="h-4 w-4" />
-							</div>
+		<div className="grid gap-px border border-hairline bg-hairline md:grid-cols-2 lg:grid-cols-4">
+			{stats.map(({ key, icon: Icon, title, value, sub }) => (
+				<div key={key} className="min-w-0 bg-card p-5">
+					<div className="mb-3 flex items-center justify-between gap-2">
+						<span className="text-sm font-medium text-muted-foreground">
+							{title}
+						</span>
+						<Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+					</div>
+					{isLoading ? (
+						<Skeleton className="h-8 w-24" />
+					) : (
+						<div className="break-words font-mono text-2xl font-bold tracking-tight">
+							{value}
 						</div>
-						{isLoading ? (
-							<Skeleton className="h-8 w-24 rounded-lg" />
-						) : (
-							<div className="text-2xl font-bold font-heading tracking-tight">
-								{value}
-							</div>
-						)}
-						<p className="text-sm text-muted-foreground mt-1">{sub}</p>
-					</CardContent>
-				</Card>
+					)}
+					<p className="mt-1 text-sm text-muted-foreground">{sub}</p>
+				</div>
 			))}
 		</div>
 	);

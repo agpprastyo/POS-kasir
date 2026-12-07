@@ -212,7 +212,11 @@ function PaymentDialogForm({
 			onOpenChange(false);
 			toast.success(t("order.success.payment_success"), {
 				description: t("order.payment_dialog.midtrans_auto_confirm"),
-				style: { background: "#10B981", color: "white", border: "none" },
+				style: {
+					background: "var(--success)",
+					color: "var(--on-inverse)",
+					border: "none",
+				},
 				action: { label: t("common.print"), onClick: () => handlePrint() },
 			});
 		}
@@ -271,7 +275,11 @@ function PaymentDialogForm({
 					description: `${t("order.success.received")}: ${formatRupiah(paid.cash_received ?? inputCash)} | ${t("order.total")}: ${formatRupiah(paid.net_total)}`,
 					closeButton: true,
 					position: "top-center",
-					style: { background: "#10B981", color: "white", border: "none" },
+					style: {
+						background: "var(--success)",
+						color: "var(--on-inverse)",
+						border: "none",
+					},
 					action: { label: t("common.print"), onClick: () => handlePrint() },
 				},
 			);
@@ -313,17 +321,19 @@ function PaymentDialogForm({
 
 	return (
 		<>
-			<div className="bg-muted/30 p-4 rounded-lg space-y-3 mb-2">
+			<div className="bg-muted/30 p-4 rounded-none space-y-3 mb-2">
 				<div className="flex justify-between items-center text-sm">
 					<span className="text-muted-foreground">{t("order.subtotal")}</span>
-					<span>{formatRupiah(order?.gross_total || 0)}</span>
+					<span className="font-mono">
+						{formatRupiah(order?.gross_total || 0)}
+					</span>
 				</div>
 				<div className="flex justify-between items-center text-sm">
 					<span className="text-muted-foreground flex items-center gap-1">
 						<TicketPercent className="w-3 h-3" />{" "}
 						{t("order.payment_dialog.discount")}
 					</span>
-					<span className="text-primary">
+					<span className="text-primary font-mono">
 						-{formatRupiah(order?.discount_amount || 0)}
 					</span>
 				</div>
@@ -332,7 +342,7 @@ function PaymentDialogForm({
 				</p>
 				<div className="flex justify-between items-center font-bold text-sm border-t pt-2">
 					<span>{t("order.total")}</span>
-					<span className="text-primary">
+					<span className="text-primary font-mono">
 						{formatRupiah(order?.net_total || 0)}
 					</span>
 				</div>
@@ -350,12 +360,12 @@ function PaymentDialogForm({
 					}}
 					className="w-full"
 				>
-					<TabsList className="grid w-full grid-cols-3">
+					<TabsList className="grid w-full grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] group-data-horizontal/tabs:h-auto">
 						{paymentMethods?.map((method) => (
 							<TabsTrigger
 								key={method.id}
 								value={method.name || ""}
-								className="text-sm"
+								className="text-sm h-11 whitespace-normal"
 							>
 								{method.name}
 							</TabsTrigger>
@@ -364,7 +374,7 @@ function PaymentDialogForm({
 					<div className="mt-4">
 						{paymentMethods?.map((method) => (
 							<TabsContent key={method.id} value={method.name || ""}>
-								<div className="flex flex-col items-center p-4 border rounded-lg bg-muted/10 gap-4">
+								<div className="flex flex-col items-center p-4 border rounded-none bg-muted/10 gap-4">
 									{paymentKind(method.name) === "cash" && (
 										<div className="w-full max-w-xs space-y-4 pt-2">
 											<div className="space-y-2">
@@ -384,15 +394,15 @@ function PaymentDialogForm({
 														payKey.current = null;
 														setCashReceived(e.target.value.replace(/\D/g, ""));
 													}}
-													className="text-center text-xl font-bold h-12"
+													className="text-center text-xl font-bold h-12 font-mono"
 													placeholder={t("order.payment_dialog.enter_amount")}
 												/>
 											</div>
-											<div className="flex justify-between items-center text-sm py-3 rounded-lg">
+											<div className="flex justify-between items-center text-sm py-3">
 												<span className="text-muted-foreground">
 													{t("order.payment_dialog.change")}
 												</span>
-												<span className="font-bold text-sm text-primary">
+												<span className="font-bold text-sm text-primary font-mono">
 													{formatRupiah(
 														Math.max(
 															0,
@@ -413,7 +423,7 @@ function PaymentDialogForm({
 											</span>
 											<Button
 												size="sm"
-												className="w-full"
+												className="w-full h-11"
 												onClick={handlePayment}
 												disabled={confirmManualPaymentMutation.isPending}
 											>
@@ -426,7 +436,7 @@ function PaymentDialogForm({
 									)}
 
 									{paymentKind(method.name) === "qris" && (
-										<div className="bg-white p-2 rounded-lg mt-2 mx-auto flex items-center justify-center">
+										<div className="bg-receipt p-2 rounded-none mt-2 mx-auto flex items-center justify-center">
 											{qrisUrl ? (
 												<div className="flex flex-col items-center gap-2">
 													<div className="h-48 w-48">
@@ -447,6 +457,7 @@ function PaymentDialogForm({
 												<div className="flex flex-col items-center gap-2 py-4">
 													<Button
 														size="sm"
+														className="h-11"
 														onClick={handlePayment}
 														disabled={initiateMidtransPaymentMutation.isPending}
 													>
@@ -472,14 +483,19 @@ function PaymentDialogForm({
 			<DialogFooter className="gap-2 sm:justify-between">
 				<div className="flex gap-2 w-full">
 					{mode === "payment" && (
-						<Button type="button" variant="destructive" onClick={onCancelOrder}>
+						<Button
+							type="button"
+							variant="destructive"
+							className="h-11"
+							onClick={onCancelOrder}
+						>
 							{t("order.payment_dialog.cancel_order_btn")}
 						</Button>
 					)}
 					<Button
 						type="button"
 						variant="outline"
-						className="flex-1"
+						className="flex-1 h-11"
 						onClick={() => handleAttemptClose(false)}
 					>
 						{mode === "checkout"
@@ -492,7 +508,7 @@ function PaymentDialogForm({
 					) === "cash" && (
 						<Button
 							type="button"
-							className="flex-1"
+							className="flex-1 h-11"
 							onClick={handlePayment}
 							disabled={!cashReceived || confirmManualPaymentMutation.isPending}
 						>

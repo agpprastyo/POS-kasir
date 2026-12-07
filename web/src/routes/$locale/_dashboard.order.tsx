@@ -262,13 +262,10 @@ function OrderPage() {
 			<div className="md:hidden fixed bottom-6 right-6 z-50">
 				<Sheet>
 					<SheetTrigger asChild>
-						<Button
-							size="lg"
-							className="rounded-full h-14 w-14 shadow-lg p-0 relative"
-						>
+						<Button size="lg" className="rounded-none h-14 w-14 p-0 relative">
 							<ShoppingCart className="h-6 w-6" />
 							{cart.length > 0 && (
-								<span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-xs font-bold h-5 w-5 rounded-full flex items-center justify-center border-2 border-background">
+								<span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-xs font-bold h-5 w-5 rounded-none flex items-center justify-center border-2 border-background font-mono">
 									{cart.length}
 								</span>
 							)}
@@ -297,7 +294,7 @@ function OrderPage() {
 			</div>
 
 			{/* Right: Cart Sidebar (Desktop) */}
-			<div className="hidden md:flex w-[350px] flex-col rounded-xl border bg-card overflow-hidden min-h-0">
+			<div className="hidden md:flex w-[350px] flex-col rounded-none border bg-card overflow-hidden min-h-0">
 				<CartContent
 					cart={cart}
 					t={t}

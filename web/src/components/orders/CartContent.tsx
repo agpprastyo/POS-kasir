@@ -57,10 +57,12 @@ export function CartContent({
 }: CartContentProps) {
 	return (
 		<div className="flex flex-col h-full overflow-hidden">
-			<div className="p-4 border-b bg-muted/40 flex items-center gap-2 shrink-0">
-				<ShoppingCart className="h-5 w-5" />
-				<h2 className="font-semibold">{t("order.current_order")}</h2>
-				<span className="ml-auto text-sm font-medium bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+			<div className="p-4 pr-14 md:pr-4 border-b bg-muted/40 flex items-center gap-2 shrink-0">
+				<ShoppingCart className="h-5 w-5 shrink-0" />
+				<h2 className="font-semibold truncate min-w-0">
+					{t("order.current_order")}
+				</h2>
+				<span className="ml-auto shrink-0 whitespace-nowrap text-sm font-medium bg-pressed text-ink px-2 py-0.5 rounded-sm font-mono">
 					{cart.length} {t("order.items")}
 				</span>
 			</div>
@@ -99,13 +101,15 @@ export function CartContent({
 					}
 					className="w-full"
 				>
-					<TabsList className="grid w-full grid-cols-2">
+					<TabsList className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto">
 						<TabsTrigger
+							className="h-11"
 							value={POSKasirInternalOrdersRepositoryOrderType.OrderTypeDineIn}
 						>
 							{t("order.order_type.dine_in")}
 						</TabsTrigger>
 						<TabsTrigger
+							className="h-11"
 							value={
 								POSKasirInternalOrdersRepositoryOrderType.OrderTypeTakeaway
 							}
@@ -129,9 +133,9 @@ export function CartContent({
 								cart.map((item) => (
 									<div
 										key={`${item.product.id}-${item.variant?.id || "base"}`}
-										className="flex gap-3 bg-background p-3 rounded-lg border group"
+										className="flex gap-3 bg-background p-3 rounded-none border group"
 									>
-										<div className="h-12 w-12 rounded-md bg-muted overflow-hidden shrink-0">
+										<div className="h-12 w-12 rounded-none bg-muted overflow-hidden shrink-0">
 											{item.product.image_url && (
 												<img
 													src={item.product.image_url}
@@ -153,7 +157,7 @@ export function CartContent({
 														</span>
 													)}
 												</div>
-												<span className="text-sm font-bold ml-1">
+												<span className="text-sm font-bold ml-1 font-mono">
 													{formatRupiah(
 														((item.product.price || 0) +
 															(item.variant?.additional_price || 0)) *
@@ -161,19 +165,19 @@ export function CartContent({
 													)}
 												</span>
 											</div>
-											<div className="flex items-center justify-between mt-1">
-												<div className="text-sm text-muted-foreground">
+											<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mt-1">
+												<div className="text-sm text-muted-foreground font-mono">
 													{formatRupiah(
 														(item.product.price || 0) +
 															(item.variant?.additional_price || 0),
 													)}{" "}
 													x {item.quantity}
 												</div>
-												<div className="flex items-center gap-2">
+												<div className="flex items-center gap-1">
 													<Button
 														variant="ghost"
 														size="icon"
-														className="h-6 w-6 rounded-full"
+														className="h-11 w-11 rounded-none"
 														onClick={(e) => {
 															e.stopPropagation();
 															updateQuantity(
@@ -183,15 +187,15 @@ export function CartContent({
 															);
 														}}
 													>
-														<Minus className="h-3 w-3" />
+														<Minus className="h-4 w-4" />
 													</Button>
-													<span className="w-4 text-center text-sm font-medium">
+													<span className="w-8 text-center text-sm font-medium font-mono">
 														{item.quantity}
 													</span>
 													<Button
 														variant="ghost"
 														size="icon"
-														className="h-6 w-6 rounded-full"
+														className="h-11 w-11 rounded-none"
 														onClick={(e) => {
 															e.stopPropagation();
 															updateQuantity(
@@ -201,12 +205,12 @@ export function CartContent({
 															);
 														}}
 													>
-														<Plus className="h-3 w-3" />
+														<Plus className="h-4 w-4" />
 													</Button>
 													<Button
 														variant="ghost"
 														size="icon"
-														className="h-6 w-6 rounded-full text-destructive hover:text-destructive hover:bg-destructive/10"
+														className="h-11 w-11 rounded-none text-destructive hover:text-destructive hover:bg-destructive/10"
 														onClick={(e) => {
 															e.stopPropagation();
 															removeFromCart(
@@ -215,7 +219,7 @@ export function CartContent({
 															);
 														}}
 													>
-														<Trash2 className="h-3 w-3" />
+														<Trash2 className="h-4 w-4" />
 													</Button>
 												</div>
 											</div>
@@ -232,17 +236,17 @@ export function CartContent({
 				<div className="space-y-1.5">
 					<div className="flex justify-between text-sm">
 						<span className="text-muted-foreground">{t("order.subtotal")}</span>
-						<span>{formatRupiah(calculateTotal())}</span>
+						<span className="font-mono">{formatRupiah(calculateTotal())}</span>
 					</div>
 					<div className="flex justify-between text-sm font-bold border-t pt-2 mt-2">
 						<span>{t("order.total")}</span>
-						<span className="text-primary">
+						<span className="text-primary font-mono">
 							{formatRupiah(calculateTotal())}
 						</span>
 					</div>
 				</div>
 				<Button
-					className="w-full h-12 text-sm "
+					className="w-full h-12 text-sm font-mono"
 					size="lg"
 					disabled={cart.length === 0 || !canCheckout}
 					onClick={handleCheckout}

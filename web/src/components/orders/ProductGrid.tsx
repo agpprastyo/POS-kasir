@@ -32,7 +32,7 @@ export function ProductGrid({
 						>
 							<ProductCard product={product} />
 							{isLoadingDetailsId === product.id && (
-								<div className="absolute inset-0 bg-background/50 flex items-center justify-center rounded-xl z-10 backdrop-blur-[1px]">
+								<div className="absolute inset-0 bg-background/50 flex items-center justify-center rounded-none z-10">
 									<Loader2 className="h-8 w-8 animate-spin text-primary" />
 								</div>
 							)}

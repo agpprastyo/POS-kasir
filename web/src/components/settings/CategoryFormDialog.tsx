@@ -1,9 +1,3 @@
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogTitle,
-} from "@radix-ui/react-dialog";
 import { useForm } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
@@ -15,8 +9,8 @@ import {
 	useCreateCategoryMutation,
 	useUpdateCategoryMutation,
 } from "@/lib/api/query/categories";
+import { FormSheet } from "../common/FormSheet";
 import { Button } from "../ui/button";
-import { DialogFooter, DialogHeader } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 
@@ -75,91 +69,90 @@ export function CategoryFormDialog({
 	}, [open, categoryToEdit]);
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-[425px]">
-				<DialogHeader>
-					<DialogTitle>
-						{categoryToEdit
-							? t("settings.category.form.title_edit")
-							: t("settings.category.form.title_add")}
-					</DialogTitle>
-					<DialogDescription>
-						{categoryToEdit
-							? t("settings.category.form.desc_edit")
-							: t("settings.category.form.desc_add")}
-					</DialogDescription>
-				</DialogHeader>
-				<form
-					onSubmit={(e) => {
-						e.preventDefault();
-						e.stopPropagation();
-						form.handleSubmit();
-					}}
-				>
-					<div className="grid gap-4 py-4">
-						<form.Field
-							name="name"
-							children={(field) => (
-								<div className="grid gap-2">
-									<Label htmlFor={field.name}>
-										{t("settings.category.form.name_label")}
-									</Label>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onBlur={field.handleBlur}
-										onChange={(e) => field.handleChange(e.target.value)}
-										placeholder={t("settings.category.form.name_placeholder")}
-									/>
-									{field.state.meta.errors.length > 0 && (
-										<em
-											role="alert"
-											className="text-sm font-medium text-destructive"
-										>
-											{field.state.meta.errors
-												.map((err) =>
-													typeof err === "object"
-														? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-															((err as any).message ?? JSON.stringify(err))
-														: String(err),
-												)
-												.join(", ")}
-										</em>
-									)}
-								</div>
+		<FormSheet
+			open={open}
+			onOpenChange={onOpenChange}
+			title={
+				categoryToEdit
+					? t("settings.category.form.title_edit")
+					: t("settings.category.form.title_add")
+			}
+			description={
+				categoryToEdit
+					? t("settings.category.form.desc_edit")
+					: t("settings.category.form.desc_add")
+			}
+			footer={
+				<form.Subscribe
+					selector={(state) => [state.canSubmit, state.isSubmitting]}
+					children={([canSubmit, isSubmitting]) => (
+						<Button
+							type="submit"
+							form="category-form"
+							disabled={
+								!canSubmit ||
+								isSubmitting ||
+								createMutation.isPending ||
+								updateMutation.isPending
+							}
+						>
+							{isSubmitting ||
+							createMutation.isPending ||
+							updateMutation.isPending ? (
+								<>
+									<Loader2 className="mr-2 h-4 w-4 animate-spin" />{" "}
+									{t("settings.category.form.saving")}
+								</>
+							) : (
+								t("settings.category.form.save")
 							)}
-						/>
-					</div>
-					<DialogFooter>
-						<form.Subscribe
-							selector={(state) => [state.canSubmit, state.isSubmitting]}
-							children={([canSubmit, isSubmitting]) => (
-								<Button
-									type="submit"
-									disabled={
-										!canSubmit ||
-										isSubmitting ||
-										createMutation.isPending ||
-										updateMutation.isPending
-									}
+						</Button>
+					)}
+				/>
+			}
+		>
+			<form
+				id="category-form"
+				onSubmit={(e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					form.handleSubmit();
+				}}
+			>
+				<form.Field
+					name="name"
+					children={(field) => (
+						<div className="grid gap-2">
+							<Label htmlFor={field.name}>
+								{t("settings.category.form.name_label")}
+							</Label>
+							<Input
+								id={field.name}
+								name={field.name}
+								value={field.state.value}
+								onBlur={field.handleBlur}
+								onChange={(e) => field.handleChange(e.target.value)}
+								placeholder={t("settings.category.form.name_placeholder")}
+							/>
+							{field.state.meta.errors.length > 0 && (
+								<em
+									role="alert"
+									className="text-sm font-medium text-destructive"
 								>
-									{isSubmitting ||
-									createMutation.isPending ||
-									updateMutation.isPending ? (
-										<>
-											<Loader2 className="mr-2 h-4 w-4 animate-spin" />{" "}
-											{t("settings.category.form.saving")}
-										</>
-									) : (
-										t("settings.category.form.save")
-									)}
-								</Button>
+									{field.state.meta.errors
+										.map((err) =>
+											typeof err === "object"
+												? // biome-ignore lint/suspicious/noExplicitAny: legacy any
+													((err as any).message ?? JSON.stringify(err))
+												: String(err),
+										)
+										.join(", ")}
+								</em>
 							)}
-						/>
-					</DialogFooter>
-				</form>
-			</DialogContent>
-		</Dialog>
+						</div>
+					)}
+				/>
+			</form>
+		</FormSheet>
 	);
 }

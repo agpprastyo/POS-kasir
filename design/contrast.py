@@ -53,6 +53,12 @@ PAIRS += [("band", "paper", S), ("band-raised", "band", S), ("band-edge", "paper
 PAIRS += [("control", bg, U) for bg in ("paper", "panel", "raised")]
 PAIRS += [("receipt-ink", "receipt", T), ("receipt-ink-2", "receipt", T)]
 
+# border-to-surface and surface-to-surface separation (issue #107). Light adjacent surfaces only
+# guard against regression (SA_LIGHT): paper/panel are warm neutrals and white cards on paper already read.
+B, SA, SA_LIGHT = 1.7, 1.25, 1.05
+BORDERS = [("hairline", bg, B) for bg in ("paper", "panel", "raised")]
+STEPS = [("panel", "paper"), ("raised", "panel")]
+
 # shadcn pairs, resolved through `shadcn` (web bridge). Names are shadcn variables, not tokens.
 SH = []
 for fg, bg in (("foreground", "background"), ("card-foreground", "card"), ("popover-foreground", "popover"),
@@ -76,6 +82,12 @@ print("| Mode | Foreground | Background | FG | BG | Ratio | Min | Pass |")
 print("|---|---|---|---|---|---|---|---|")
 for mode, tok in (("light", light), ("dark", dark)):
     for fg, bg, mn in PAIRS:
+        r = ratio(tok[fg], tok[bg])
+        ok = r >= mn
+        fail |= not ok
+        print(f"| {mode} | `{fg}` | `{bg}` | {tok[fg]} | {tok[bg]} | {r:.2f} | {mn:g} | {'yes' if ok else 'NO'} |")
+for mode, tok in (("light", light), ("dark", dark)):
+    for fg, bg, mn in BORDERS + [(a, b, SA if mode == "dark" else SA_LIGHT) for a, b in STEPS]:
         r = ratio(tok[fg], tok[bg])
         ok = r >= mn
         fail |= not ok

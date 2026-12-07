@@ -1,6 +1,6 @@
-import { ArrowUpRight, Copy, Printer } from "lucide-react";
-import type { KeyboardEvent } from "react";
-import { useRef, useState } from "react";
+import { ArrowUpRight, Copy, Moon, Printer, Sun } from "lucide-react";
+import type { CSSProperties, KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Toaster, toast } from "sonner";
 
 const DEMO_URL = "https://app-kasir.agprastyo.com";
@@ -85,27 +85,75 @@ async function copyText(text: string, label: string) {
 
 const btn =
 	"inline-flex min-h-8 items-center justify-center gap-1.5 rounded-none px-3 text-sm font-medium transition-colors duration-150";
-const darkCopy = `${btn} border border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800`;
+const darkCopy = `${btn} border border-band-line-2 bg-band-raised text-on-band-soft hover:bg-band-hover`;
 
-function TopBar() {
+const storedTheme = () => {
+	try {
+		return localStorage.getItem("theme");
+	} catch {
+		return null;
+	}
+};
+
+// Initial class is set by the inline script in index.html (no flash).
+function useDark() {
+	const [dark, setDark] = useState(() =>
+		document.documentElement.classList.contains("dark"),
+	);
+	useEffect(() => {
+		document.documentElement.classList.toggle("dark", dark);
+	}, [dark]);
+	useEffect(() => {
+		const mq = matchMedia("(prefers-color-scheme: dark)");
+		const sync = () => {
+			if (!storedTheme()) setDark(mq.matches);
+		};
+		mq.addEventListener("change", sync);
+		return () => mq.removeEventListener("change", sync);
+	}, []);
+	const toggle = () => {
+		try {
+			localStorage.setItem("theme", dark ? "light" : "dark");
+		} catch {
+			// storage blocked: choice lasts for this page view only
+		}
+		setDark(!dark);
+	};
+	return [dark, toggle] as const;
+}
+
+function TopBar({ dark, onToggle }: { dark: boolean; onToggle: () => void }) {
 	return (
-		<header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-3 border-b border-zinc-300 bg-[#F2F1EC] px-4 sm:px-6">
-			<span className="font-mono text-xs font-semibold uppercase tracking-widest text-zinc-950">
+		<header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-3 border-b border-hairline bg-paper px-4 sm:px-6">
+			<span className="font-mono text-xs font-semibold uppercase tracking-widest text-ink">
 				POS KASIR
 			</span>
-			<span className="hidden font-mono text-xs uppercase tracking-widest text-zinc-700 md:block">
+			<span className="hidden font-mono text-xs uppercase tracking-widest text-ink-2 md:block">
 				CF WORKERS · D1 · WEB BLUETOOTH
 			</span>
 			<nav className="flex items-center gap-3 sm:gap-5">
+				<button
+					type="button"
+					onClick={onToggle}
+					aria-label="Mode gelap"
+					aria-pressed={dark}
+					className="inline-flex size-8 shrink-0 items-center justify-center border border-ink text-ink transition-colors duration-150 hover:bg-inverse hover:text-on-inverse"
+				>
+					{dark ? (
+						<Sun size={16} aria-hidden="true" />
+					) : (
+						<Moon size={16} aria-hidden="true" />
+					)}
+				</button>
 				<a
 					href={REPO_URL}
-					className="inline-flex min-h-6 items-center text-sm font-medium text-zinc-950 underline-offset-4 hover:underline"
+					className="inline-flex min-h-6 items-center text-sm font-medium text-ink underline-offset-4 hover:underline"
 				>
 					GitHub
 				</a>
 				<a
 					href={DEMO_URL}
-					className={`${btn} bg-zinc-950 text-white hover:bg-zinc-800`}
+					className={`${btn} bg-inverse text-on-inverse hover:bg-inverse-hover`}
 				>
 					Buka Live Demo ↗
 				</a>
@@ -131,18 +179,18 @@ function Receipt({
 	);
 	return (
 		<div className="flex flex-col items-center gap-6">
-			<div className="receipt-zigzag w-full max-w-[272px] bg-white px-4 pb-6 pt-5 font-mono text-[11px] leading-snug text-zinc-950">
+			<div className="receipt-zigzag w-full max-w-[272px] bg-receipt px-4 pb-6 pt-5 font-mono text-[11px] leading-snug text-receipt-ink">
 				<p className="text-center font-semibold uppercase tracking-wider">
 					Kedai Contoh
 				</p>
-				<p className="text-center text-zinc-700">Jl. Edge No. 1</p>
-				<p className="mt-2 flex justify-between text-zinc-700">
+				<p className="text-center text-receipt-ink-2">Jl. Edge No. 1</p>
+				<p className="mt-2 flex justify-between text-receipt-ink-2">
 					<span>{stamp}</span>
 					<span>Kasir: Cashier</span>
 				</p>
-				<hr className="my-2 border-t border-dashed border-zinc-950" />
+				<hr className="my-2 border-t border-dashed border-receipt-ink" />
 				{lines.length === 0 ? (
-					<p className="py-3 text-center text-zinc-700">
+					<p className="py-3 text-center text-receipt-ink-2">
 						Belum ada item. Pilih produk.
 					</p>
 				) : (
@@ -150,11 +198,11 @@ function Receipt({
 						{lines.map((l) => (
 							<li key={l.sku} className="mb-1">
 								<div className="uppercase">{l.name}</div>
-								<div className="flex justify-between text-zinc-700">
+								<div className="flex justify-between text-receipt-ink-2">
 									<span>
 										{l.qty} x {l.price.toLocaleString("id-ID")}
 									</span>
-									<span className="text-zinc-950">
+									<span className="text-receipt-ink">
 										{(l.qty * l.price).toLocaleString("id-ID")}
 									</span>
 								</div>
@@ -162,7 +210,7 @@ function Receipt({
 						))}
 					</ul>
 				)}
-				<hr className="my-2 border-t border-dashed border-zinc-950" />
+				<hr className="my-2 border-t border-dashed border-receipt-ink" />
 				<p
 					aria-live="polite"
 					className="flex justify-between text-xs font-semibold uppercase"
@@ -170,14 +218,14 @@ function Receipt({
 					<span>Total</span>
 					<span>{rupiah(total)}</span>
 				</p>
-				<p className="mt-3 text-center text-zinc-700">
+				<p className="mt-3 text-center text-receipt-ink-2">
 					Terima kasih. Simpan struk ini.
 				</p>
 			</div>
 			<button
 				type="button"
 				onClick={onPrint}
-				className={`${btn} min-h-10 bg-zinc-950 text-white hover:bg-zinc-800`}
+				className={`${btn} min-h-10 bg-inverse text-on-inverse hover:bg-inverse-hover`}
 			>
 				<Printer size={16} aria-hidden="true" />
 				Test Print 58mm (ESC/POS)
@@ -211,37 +259,35 @@ function Workbench() {
 	};
 
 	return (
-		<div className="grid scroll-mt-14 border-b border-zinc-300 lg:grid-cols-12">
-			<div className="bg-[#EAE8E1] px-4 py-6 sm:px-6 lg:col-span-7 lg:py-10">
+		<div className="grid scroll-mt-14 border-b border-hairline lg:grid-cols-12">
+			<div className="bg-panel px-4 py-6 sm:px-6 lg:col-span-7 lg:py-10">
 				<div className="mb-4 flex items-center justify-between gap-3">
-					<h2 className="text-sm font-semibold text-zinc-950">Keypad produk</h2>
+					<h2 className="text-sm font-semibold text-ink">Keypad produk</h2>
 					<button
 						type="button"
 						onClick={() => setQty({})}
-						className={`${btn} border border-zinc-950 text-zinc-950 hover:bg-zinc-950 hover:text-white`}
+						className={`${btn} border border-ink text-ink hover:bg-inverse hover:text-on-inverse`}
 					>
 						Reset
 					</button>
 				</div>
-				<div className="grid grid-cols-2 gap-px border border-zinc-300 bg-zinc-300 sm:grid-cols-3">
+				<div className="grid grid-cols-2 gap-px border border-hairline bg-hairline sm:grid-cols-3">
 					{PRODUCTS.map((p) => {
 						const n = qty[p.sku] ?? 0;
 						return (
-							<div key={p.sku} className="relative bg-[#F2F1EC]">
+							<div key={p.sku} className="relative bg-paper">
 								<button
 									type="button"
 									onClick={() => add(p.sku)}
 									aria-label={`Tambah ${p.name}, ${rupiah(p.price)}, jumlah ${n}`}
-									className="flex min-h-32 w-full flex-col sm:min-h-40 justify-between p-3 text-left transition-colors duration-150 hover:bg-white active:bg-zinc-200"
+									className="flex min-h-32 w-full flex-col sm:min-h-40 justify-between p-3 text-left transition-colors duration-150 hover:bg-raised active:bg-pressed"
 								>
-									<span className="font-mono text-xs text-zinc-700">
-										{p.sku}
-									</span>
+									<span className="font-mono text-xs text-ink-2">{p.sku}</span>
 									<span>
-										<span className="block text-base font-medium leading-tight text-zinc-950">
+										<span className="block text-base font-medium leading-tight text-ink">
 											{p.name}
 										</span>
-										<span className="mt-1 block font-mono text-sm text-zinc-950">
+										<span className="mt-1 block font-mono text-sm text-ink">
 											{rupiah(p.price)}
 										</span>
 									</span>
@@ -250,8 +296,8 @@ function Workbench() {
 									aria-hidden="true"
 									className={`pointer-events-none absolute right-2 top-2 min-w-6 border px-1 text-center font-mono text-xs ${
 										n
-											? "border-zinc-950 bg-zinc-950 text-white"
-											: "border-zinc-300 text-zinc-700"
+											? "border-inverse bg-inverse text-on-inverse"
+											: "border-hairline text-ink-2"
 									}`}
 								>
 									×{n}
@@ -261,7 +307,7 @@ function Workbench() {
 									onClick={() => sub(p.sku)}
 									disabled={!n}
 									aria-label={`Kurangi ${p.name}`}
-									className="absolute bottom-2 right-2 inline-flex size-7 items-center justify-center border border-zinc-950 bg-[#F2F1EC] font-mono text-sm text-zinc-950 hover:bg-zinc-950 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#F2F1EC] disabled:hover:text-zinc-950"
+									className="absolute bottom-2 right-2 inline-flex size-7 items-center justify-center border border-ink bg-paper font-mono text-sm text-ink hover:bg-inverse hover:text-on-inverse disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-paper disabled:hover:text-ink"
 								>
 									-
 								</button>
@@ -270,7 +316,7 @@ function Workbench() {
 					})}
 				</div>
 			</div>
-			<div className="border-t border-zinc-300 bg-[#F2F1EC] px-4 py-10 sm:px-6 lg:col-span-5 lg:border-l lg:border-t-0 lg:px-12 lg:py-14">
+			<div className="border-t border-hairline bg-paper px-4 py-10 sm:px-6 lg:col-span-5 lg:border-l lg:border-t-0 lg:px-12 lg:py-14">
 				<Receipt lines={lines} total={total} onPrint={print} />
 			</div>
 		</div>
@@ -280,27 +326,27 @@ function Workbench() {
 function Hero() {
 	return (
 		<section>
-			<div className="grid border-b border-zinc-300 lg:grid-cols-12">
+			<div className="grid border-b border-hairline lg:grid-cols-12">
 				<div className="px-4 pb-10 pt-12 sm:px-6 sm:pt-16 lg:col-span-8 lg:pb-16 lg:pt-24">
-					<h1 className="text-4xl font-medium leading-[0.98] tracking-[-0.04em] text-zinc-950 sm:text-6xl lg:text-7xl">
+					<h1 className="text-4xl font-medium leading-[0.98] tracking-[-0.04em] text-ink sm:text-6xl lg:text-7xl">
 						Kasir browser. Cetak struk langsung.
 					</h1>
 				</div>
-				<div className="flex flex-col justify-end gap-6 border-t border-zinc-300 px-4 py-8 sm:px-6 lg:col-span-4 lg:border-l lg:border-t-0">
-					<p className="text-base text-zinc-950">
+				<div className="flex flex-col justify-end gap-6 border-t border-hairline px-4 py-8 sm:px-6 lg:col-span-4 lg:border-l lg:border-t-0">
+					<p className="text-base text-ink">
 						POS untuk UMKM yang berjalan di Cloudflare edge. Buka di browser,
 						sambungkan printer Bluetooth, langsung jualan.
 					</p>
 					<div className="flex flex-wrap gap-3">
 						<a
 							href={DEMO_URL}
-							className={`${btn} min-h-10 bg-[#EA580C] px-4 font-semibold text-zinc-950 hover:bg-orange-500`}
+							className={`${btn} min-h-10 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
 						>
 							Coba Demo
 						</a>
 						<a
 							href="#self-host"
-							className={`${btn} min-h-10 border border-zinc-950 px-4 text-zinc-950 hover:bg-zinc-950 hover:text-white`}
+							className={`${btn} min-h-10 border border-ink px-4 text-ink hover:bg-inverse hover:text-on-inverse`}
 						>
 							Deploy Worker
 						</a>
@@ -314,11 +360,11 @@ function Hero() {
 
 function SpecStrip() {
 	return (
-		<section className="grid grid-cols-1 divide-y divide-zinc-300 border-b border-zinc-300 sm:grid-cols-2 sm:divide-y-0 sm:divide-x lg:grid-cols-4">
+		<section className="grid grid-cols-1 divide-y divide-hairline border-b border-hairline sm:grid-cols-2 sm:divide-y-0 sm:divide-x lg:grid-cols-4">
 			{SPECS.map((s) => (
 				<div key={s.title} className="px-4 py-6 sm:px-6 sm:py-8">
-					<h2 className="text-sm font-semibold text-zinc-950">{s.title}</h2>
-					<p className="mt-2 text-sm text-zinc-700">{s.body}</p>
+					<h2 className="text-sm font-semibold text-ink">{s.title}</h2>
+					<p className="mt-2 text-sm text-ink-2">{s.body}</p>
 				</div>
 			))}
 		</section>
@@ -327,12 +373,10 @@ function SpecStrip() {
 
 function DemoRow({ label, value }: { label: string; value: string }) {
 	return (
-		<div className="flex items-center justify-between gap-3 border-b border-zinc-800 py-3">
+		<div className="flex items-center justify-between gap-3 border-b border-band-line py-3">
 			<div className="min-w-0">
-				<div className="text-xs text-zinc-300">{label}</div>
-				<div className="break-all font-mono text-sm text-[#F4F4F5]">
-					{value}
-				</div>
+				<div className="text-xs text-on-band-2">{label}</div>
+				<div className="break-all font-mono text-sm text-on-band">{value}</div>
 			</div>
 			<button
 				type="button"
@@ -375,7 +419,7 @@ function Tabs() {
 			<div
 				role="tablist"
 				aria-label="Peran akun demo"
-				className="mt-4 flex border border-zinc-800"
+				className="mt-4 flex border border-band-line"
 			>
 				{ROLES.map((r, i) => (
 					<button
@@ -393,8 +437,8 @@ function Tabs() {
 						onKeyDown={onKey}
 						className={`min-h-10 flex-1 border-b-2 text-sm font-medium transition-colors duration-150 ${
 							role === i
-								? "border-[#EA580C] bg-zinc-900 text-white"
-								: "border-transparent text-zinc-300 hover:bg-zinc-900"
+								? "border-accent bg-band-raised text-on-band-strong"
+								: "border-transparent text-on-band-2 hover:bg-band-raised"
 						}`}
 					>
 						{r}
@@ -412,7 +456,7 @@ function Tabs() {
 			</div>
 			<a
 				href={DEMO_URL}
-				className={`${btn} mt-5 min-h-10 border border-zinc-700 text-zinc-200 hover:bg-zinc-800`}
+				className={`${btn} mt-5 min-h-10 border border-band-line-2 text-on-band-soft hover:bg-band-hover`}
 			>
 				Buka app-kasir.agprastyo.com
 				<ArrowUpRight size={14} aria-hidden="true" />
@@ -429,16 +473,16 @@ function CliBlock({ title, lines }: { title: string; lines: string[] }) {
 				// biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard reachable
 				tabIndex={0}
 				aria-label={`Perintah ${title}`}
-				className="mt-2 overflow-x-auto border border-zinc-800 bg-zinc-950 p-4"
+				className="mt-2 overflow-x-auto border border-band-line bg-band-code p-4"
 			>
-				<pre className="font-mono text-xs leading-relaxed text-[#F4F4F5]">
+				<pre className="font-mono text-xs leading-relaxed text-on-band">
 					{lines.map((c) => (
 						<span
 							key={c}
-							className={`block ${c.startsWith("#") ? "text-zinc-400" : ""}`}
+							className={`block ${c.startsWith("#") ? "text-on-band-3" : ""}`}
 						>
 							{c.startsWith("#") ? null : (
-								<span className="select-none text-zinc-400">$ </span>
+								<span className="select-none text-on-band-3">$ </span>
 							)}
 							{c}
 						</span>
@@ -470,7 +514,7 @@ function SelfHost() {
 			<CliBlock title="Deploy" lines={CLI_DEPLOY} />
 			<a
 				href={DEPLOY_URL}
-				className={`${btn} mt-5 min-h-10 border border-zinc-700 text-zinc-200 hover:bg-zinc-800`}
+				className={`${btn} mt-5 min-h-10 border border-band-line-2 text-on-band-soft hover:bg-band-hover`}
 			>
 				Deploy to Cloudflare
 				<ArrowUpRight size={14} aria-hidden="true" />
@@ -481,21 +525,21 @@ function SelfHost() {
 
 function TechBand() {
 	return (
-		<section className="on-dark bg-[#0B0B0C] text-[#F4F4F5]">
-			<dl className="grid grid-cols-1 border-b border-zinc-800 sm:grid-cols-2 lg:grid-cols-3">
+		<section className="on-dark border-band-edge bg-band dark:border-t text-on-band">
+			<dl className="grid grid-cols-1 border-b border-band-line sm:grid-cols-2 lg:grid-cols-3">
 				{ARCH.map(([k, v]) => (
 					<div
 						key={k}
-						className="flex flex-col gap-1 border-b border-zinc-800 px-4 py-4 last:border-b-0 sm:border-r sm:px-6 sm:[&:nth-child(2n)]:border-r-0 lg:[&:nth-child(2n)]:border-r lg:[&:nth-child(3n)]:border-r-0"
+						className="flex flex-col gap-1 border-b border-band-line px-4 py-4 last:border-b-0 sm:border-r sm:px-6 sm:[&:nth-child(2n)]:border-r-0 lg:[&:nth-child(2n)]:border-r lg:[&:nth-child(3n)]:border-r-0"
 					>
 						<dt className="font-mono text-sm font-semibold">{k}</dt>
-						<dd className="text-sm text-zinc-300">{v}</dd>
+						<dd className="text-sm text-on-band-2">{v}</dd>
 					</div>
 				))}
 			</dl>
 			<div
 				id="self-host"
-				className="grid scroll-mt-14 grid-cols-[minmax(0,1fr)] divide-y divide-zinc-800 lg:grid-cols-2 lg:divide-x lg:divide-y-0"
+				className="grid scroll-mt-14 grid-cols-[minmax(0,1fr)] divide-y divide-band-line lg:grid-cols-2 lg:divide-x lg:divide-y-0"
 			>
 				<div className="min-w-0">
 					<Tabs />
@@ -508,19 +552,19 @@ function TechBand() {
 
 function Footer() {
 	return (
-		<footer className="on-dark flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-zinc-800 bg-[#0B0B0C] px-4 py-4 text-sm text-zinc-300 sm:px-6">
-			<span className="font-semibold text-[#F4F4F5]">POS Kasir</span>
+		<footer className="on-dark flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-band-line bg-band px-4 py-4 text-sm text-on-band-2 sm:px-6">
+			<span className="font-semibold text-on-band">POS Kasir</span>
 			<span className="font-mono">kasir.agprastyo.com</span>
 			<span className="flex gap-5">
 				<a
 					href={DEMO_URL}
-					className="inline-flex min-h-6 items-center hover:text-white hover:underline"
+					className="inline-flex min-h-6 items-center hover:text-on-band-strong hover:underline"
 				>
 					Live Demo
 				</a>
 				<a
 					href={REPO_URL}
-					className="inline-flex min-h-6 items-center hover:text-white hover:underline"
+					className="inline-flex min-h-6 items-center hover:text-on-band-strong hover:underline"
 				>
 					GitHub
 				</a>
@@ -530,9 +574,10 @@ function Footer() {
 }
 
 export default function App() {
+	const [dark, toggleDark] = useDark();
 	return (
 		<>
-			<TopBar />
+			<TopBar dark={dark} onToggle={toggleDark} />
 			<main>
 				<Hero />
 				<SpecStrip />
@@ -541,13 +586,15 @@ export default function App() {
 			<Footer />
 			<Toaster
 				position="bottom-right"
-				toastOptions={{
-					style: {
-						borderRadius: 0,
-						boxShadow: "none",
-						border: "1px solid #09090b",
-					},
-				}}
+				theme={dark ? "dark" : "light"}
+				style={
+					{
+						"--normal-bg": "var(--raised)",
+						"--normal-text": "var(--ink)",
+						"--normal-border": "var(--ink)",
+					} as CSSProperties
+				}
+				toastOptions={{ style: { borderRadius: 0, boxShadow: "none" } }}
 			/>
 		</>
 	);

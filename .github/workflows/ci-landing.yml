@@ -17,6 +17,7 @@ on:
       - "!landing/**/*.txt"
       - "!landing/**/LICENSE*"
       - "!landing/**/.gitignore"
+      - "design/**"
       - ".github/workflows/ci-landing.yml"
   pull_request:
     branches:
@@ -27,6 +28,7 @@ on:
       - "!landing/**/*.txt"
       - "!landing/**/LICENSE*"
       - "!landing/**/.gitignore"
+      - "design/**"
       - ".github/workflows/ci-landing.yml"
 
 jobs:

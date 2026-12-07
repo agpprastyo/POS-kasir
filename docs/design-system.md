@@ -1,0 +1,214 @@
+# Design system
+
+Swiss-Industrial / Hardware Spec Sheet style from issue #79 (PR #82), extracted into one token file.
+Tracking issue: #91.
+
+Source of truth: [`design/tokens.css`](../design/tokens.css). Hex colors, fonts and radii are defined only there.
+
+## Status
+
+| Surface   | State                                                      |
+| --------- | ---------------------------------------------------------- |
+| `landing` | Uses tokens, light and dark mode (this PR).                |
+| `web`     | Not migrated yet. A follow-up PR maps the shadcn variables in `web/src/styles.css` to these tokens. |
+
+## Use in landing
+
+`landing/src/index.css`:
+
+```css
+@import "tailwindcss";
+@import "../../design/tokens.css";
+```
+
+`landing/vite.config.ts` sets `server.fs.allow` to the repo root so the dev server may read `design/`.
+`design/**` is in the `paths` filters of `ci-landing.yml` and of the landing filter in `deploy-cloudflare.yml`.
+
+Tokens become Tailwind utilities through `@theme inline`: `bg-paper`, `bg-panel`, `text-ink`, `text-ink-2`, `border-hairline`, `bg-inverse text-on-inverse`, `bg-accent text-on-accent`, `bg-band text-on-band`, `bg-receipt text-receipt-ink`.
+Never write `bg-[#...]` or `text-zinc-*` in components.
+
+## Light mode
+
+Light mode keeps the previous colors exactly. The only visible change against `master` is in `font-mono` areas (keypad SKU and prices, receipt, architecture keys, demo accounts, CLI blocks, footer): they now use JetBrains Mono, as #79 intended. Before, the `.font-mono` rule in `index.css` lost to the Tailwind utility, so mono text fell back to the default monospace stack.
+
+## Dark mode
+
+- Strategy: `.dark` class on `<html>`, `@custom-variant dark (&:is(.dark *))`. Same as `web` (`next-themes`, `attribute="class"`), so the token file works for both.
+- Landing default follows `prefers-color-scheme`. The toggle in the top bar stores `light` or `dark` in `localStorage` key `theme`. Without a stored value the page keeps following the system setting.
+- An inline script in `landing/index.html` sets the class before first paint (no flash). It reads `localStorage` in its own `try`; if storage throws (blocked cookies, some private modes), it still falls back to `prefers-color-scheme`. `useDark()` in `App.tsx` starts from that class, and the toggle tolerates blocked storage.
+- Components use semantic tokens, so they need no `dark:` variants. Token values change under `.dark`.
+- The band stays a dark block in both modes. In dark mode it is one step lighter than `paper` (`#18181B` on `#0B0B0C`, 1.11:1) and has a 1px `band-edge` line on top (2.55:1), so it still reads as a separate block. The thermal receipt stays white paper in both modes.
+
+## Tokens
+
+Values per mode. Full contrast table below.
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `paper` | `#F2F1EC` | `#0B0B0C` | page background |
+| `panel` | `#EAE8E1` | `#151517` | secondary area (keypad) |
+| `raised` | `#FFFFFF` | `#1C1C1F` | hover surface |
+| `pressed` | `#E4E4E7` | `#27272A` | active surface |
+| `ink` | `#09090B` (zinc-950) | `#F4F4F5` | body text, headings |
+| `ink-2` | `#3F3F46` (zinc-700) | `#D4D4D8` (zinc-300) | secondary text |
+| `hairline` | `#D4D4D8` (zinc-300) | `#27272A` (zinc-800) | 1px grid lines (decorative) |
+| `inverse` / `on-inverse` | `#09090B` / `#FFFFFF` | `#F4F4F5` / `#09090B` | primary button (not named `solid`: `border-solid` is a Tailwind utility) |
+| `accent` / `on-accent` | `#EA580C` / `#09090B` | same | CTA, active tab underline |
+| `ring` | `#09090B` | `#EA580C` | focus outline (2px, offset 2px) |
+| `success` | `#166534` | `#4ADE80` | status text |
+| `warning` | `#92400E` | `#FBBF24` | status text |
+| `danger` | `#B91C1C` | `#F87171` | status text |
+| `band`, `on-band` (+ `-strong`, `-soft`, `-2`, `-3`) | `#0B0B0C`, `#F4F4F5` ... | `#18181B`, same | technical band, footer |
+| `band-raised`, `band-hover`, `band-code` | `#18181B`, `#27272A`, `#09090B` | `#27272A`, `#3F3F46`, `#0B0B0C` | band surfaces |
+| `band-line`, `band-line-2` | `#27272A`, `#3F3F46` | `#3F3F46`, `#52525B` | band hairlines (decorative) |
+| `band-edge` | `#0B0B0C` | `#52525B` | 1px top edge of the band in dark mode (2.55:1 against `paper`) |
+| `receipt`, `receipt-ink`, `receipt-ink-2` | `#FFFFFF`, `#09090B`, `#3F3F46` | same | thermal receipt |
+
+Other tokens:
+
+- Fonts: `--font-sans` (IBM Plex Sans), `--font-mono` (JetBrains Mono).
+- Radius: the Tailwind `--radius-*` scale is reset, leaving `rounded-sharp` (2px). `rounded-none` is always available. `rounded-full` is **not** removed: it is a static Tailwind utility that `@theme` cannot disable, so the 2px maximum is enforced by the grep above and by the CI guardrail planned for PR 2.
+- Shadows: the Tailwind shadow scales are reset, so `shadow-sm` and similar produce nothing.
+- Motion: `--ds-ease-out`, `--ds-ease-in-out` (reserved, no consumer yet) and a reduced-motion rule that disables animation and transition.
+- `success`, `warning`, `danger` have no consumer in landing yet. They are reserved for `web`; their contrast is verified.
+- Not defined yet: a type scale and spacing tokens (Tailwind defaults apply). Add them with the `web` bridge if needed.
+- Plain custom properties that could clash with shadcn (`--radius`) are prefixed `--ds-`. The color variables (`--paper`, `--ink`, ...) do not clash with shadcn names (`--background`, `--foreground`, ...).
+- Sonner toasts take `--normal-bg`, `--normal-text`, `--normal-border` from `raised`, `ink` and `ink` (see `landing/src/App.tsx`).
+
+## Contrast (WCAG 2.x)
+
+Rules: text >= 4.5:1, focus ring and UI boundaries >= 3:1. Hairlines are decorative; every control that sits on one also has a text label or a stronger border (`ink`/`ring`).
+Rows with Min 1.1 and 2 are project rules for telling regions apart (band against page), not WCAG requirements. Generated by `python3 design/contrast.py` (reads `design/tokens.css`, exits 1 if a pair fails). Re-run it and paste the output when a token changes.
+
+| Mode | Foreground | Background | FG | BG | Ratio | Min | Pass |
+|---|---|---|---|---|---|---|---|
+| light | `ink` | `paper` | #09090b | #f2f1ec | 17.59 | 4.5 | yes |
+| light | `ink-2` | `paper` | #3f3f46 | #f2f1ec | 9.23 | 4.5 | yes |
+| light | `ink` | `panel` | #09090b | #eae8e1 | 16.23 | 4.5 | yes |
+| light | `ink-2` | `panel` | #3f3f46 | #eae8e1 | 8.52 | 4.5 | yes |
+| light | `ink` | `raised` | #09090b | #ffffff | 19.90 | 4.5 | yes |
+| light | `ink-2` | `raised` | #3f3f46 | #ffffff | 10.44 | 4.5 | yes |
+| light | `ink` | `pressed` | #09090b | #e4e4e7 | 15.68 | 4.5 | yes |
+| light | `ink-2` | `pressed` | #3f3f46 | #e4e4e7 | 8.23 | 4.5 | yes |
+| light | `success` | `paper` | #166534 | #f2f1ec | 6.30 | 4.5 | yes |
+| light | `warning` | `paper` | #92400e | #f2f1ec | 6.27 | 4.5 | yes |
+| light | `danger` | `paper` | #b91c1c | #f2f1ec | 5.72 | 4.5 | yes |
+| light | `ring` | `paper` | #09090b | #f2f1ec | 17.59 | 3 | yes |
+| light | `success` | `panel` | #166534 | #eae8e1 | 5.82 | 4.5 | yes |
+| light | `warning` | `panel` | #92400e | #eae8e1 | 5.78 | 4.5 | yes |
+| light | `danger` | `panel` | #b91c1c | #eae8e1 | 5.28 | 4.5 | yes |
+| light | `ring` | `panel` | #09090b | #eae8e1 | 16.23 | 3 | yes |
+| light | `on-inverse` | `inverse` | #ffffff | #09090b | 19.90 | 4.5 | yes |
+| light | `on-inverse` | `inverse-hover` | #ffffff | #27272a | 14.89 | 4.5 | yes |
+| light | `inverse` | `paper` | #09090b | #f2f1ec | 17.59 | 3 | yes |
+| light | `on-accent` | `accent` | #09090b | #ea580c | 5.59 | 4.5 | yes |
+| light | `on-accent` | `accent-hover` | #09090b | #ff6900 | 6.89 | 4.5 | yes |
+| light | `accent` | `paper` | #ea580c | #f2f1ec | 3.15 | 3 | yes |
+| light | `on-band` | `band` | #f4f4f5 | #0b0b0c | 17.90 | 4.5 | yes |
+| light | `on-band` | `band-code` | #f4f4f5 | #09090b | 18.10 | 4.5 | yes |
+| light | `on-band-strong` | `band` | #ffffff | #0b0b0c | 19.67 | 4.5 | yes |
+| light | `on-band-strong` | `band-code` | #ffffff | #09090b | 19.90 | 4.5 | yes |
+| light | `on-band-soft` | `band` | #e4e4e7 | #0b0b0c | 15.50 | 4.5 | yes |
+| light | `on-band-soft` | `band-code` | #e4e4e7 | #09090b | 15.68 | 4.5 | yes |
+| light | `on-band-2` | `band` | #d4d4d8 | #0b0b0c | 13.31 | 4.5 | yes |
+| light | `on-band-2` | `band-code` | #d4d4d8 | #09090b | 13.46 | 4.5 | yes |
+| light | `on-band-3` | `band` | #9f9fa9 | #0b0b0c | 7.50 | 4.5 | yes |
+| light | `on-band-3` | `band-code` | #9f9fa9 | #09090b | 7.59 | 4.5 | yes |
+| light | `on-band` | `band-raised` | #f4f4f5 | #18181b | 16.12 | 4.5 | yes |
+| light | `on-band` | `band-hover` | #f4f4f5 | #27272a | 13.55 | 4.5 | yes |
+| light | `on-band-strong` | `band-raised` | #ffffff | #18181b | 17.72 | 4.5 | yes |
+| light | `on-band-strong` | `band-hover` | #ffffff | #27272a | 14.89 | 4.5 | yes |
+| light | `on-band-soft` | `band-raised` | #e4e4e7 | #18181b | 13.96 | 4.5 | yes |
+| light | `on-band-soft` | `band-hover` | #e4e4e7 | #27272a | 11.74 | 4.5 | yes |
+| light | `on-band-2` | `band-raised` | #d4d4d8 | #18181b | 11.99 | 4.5 | yes |
+| light | `on-band-2` | `band-hover` | #d4d4d8 | #27272a | 10.08 | 4.5 | yes |
+| light | `accent` | `band` | #ea580c | #0b0b0c | 5.53 | 3 | yes |
+| light | `accent` | `band-raised` | #ea580c | #18181b | 4.98 | 3 | yes |
+| light | `band` | `paper` | #0b0b0c | #f2f1ec | 17.40 | 1.1 | yes |
+| light | `band-raised` | `band` | #18181b | #0b0b0c | 1.11 | 1.1 | yes |
+| light | `band-edge` | `paper` | #0b0b0c | #f2f1ec | 17.40 | 2 | yes |
+| light | `receipt-ink` | `receipt` | #09090b | #ffffff | 19.90 | 4.5 | yes |
+| light | `receipt-ink-2` | `receipt` | #3f3f46 | #ffffff | 10.44 | 4.5 | yes |
+| dark | `ink` | `paper` | #f4f4f5 | #0b0b0c | 17.90 | 4.5 | yes |
+| dark | `ink-2` | `paper` | #d4d4d8 | #0b0b0c | 13.31 | 4.5 | yes |
+| dark | `ink` | `panel` | #f4f4f5 | #151517 | 16.59 | 4.5 | yes |
+| dark | `ink-2` | `panel` | #d4d4d8 | #151517 | 12.34 | 4.5 | yes |
+| dark | `ink` | `raised` | #f4f4f5 | #1c1c1f | 15.47 | 4.5 | yes |
+| dark | `ink-2` | `raised` | #d4d4d8 | #1c1c1f | 11.50 | 4.5 | yes |
+| dark | `ink` | `pressed` | #f4f4f5 | #27272a | 13.55 | 4.5 | yes |
+| dark | `ink-2` | `pressed` | #d4d4d8 | #27272a | 10.08 | 4.5 | yes |
+| dark | `success` | `paper` | #4ade80 | #0b0b0c | 11.29 | 4.5 | yes |
+| dark | `warning` | `paper` | #fbbf24 | #0b0b0c | 11.79 | 4.5 | yes |
+| dark | `danger` | `paper` | #f87171 | #0b0b0c | 7.11 | 4.5 | yes |
+| dark | `ring` | `paper` | #ea580c | #0b0b0c | 5.53 | 3 | yes |
+| dark | `success` | `panel` | #4ade80 | #151517 | 10.47 | 4.5 | yes |
+| dark | `warning` | `panel` | #fbbf24 | #151517 | 10.92 | 4.5 | yes |
+| dark | `danger` | `panel` | #f87171 | #151517 | 6.59 | 4.5 | yes |
+| dark | `ring` | `panel` | #ea580c | #151517 | 5.12 | 3 | yes |
+| dark | `on-inverse` | `inverse` | #09090b | #f4f4f5 | 18.10 | 4.5 | yes |
+| dark | `on-inverse` | `inverse-hover` | #09090b | #d4d4d8 | 13.46 | 4.5 | yes |
+| dark | `inverse` | `paper` | #f4f4f5 | #0b0b0c | 17.90 | 3 | yes |
+| dark | `on-accent` | `accent` | #09090b | #ea580c | 5.59 | 4.5 | yes |
+| dark | `on-accent` | `accent-hover` | #09090b | #ff6900 | 6.89 | 4.5 | yes |
+| dark | `accent` | `paper` | #ea580c | #0b0b0c | 5.53 | 3 | yes |
+| dark | `on-band` | `band` | #f4f4f5 | #18181b | 16.12 | 4.5 | yes |
+| dark | `on-band` | `band-code` | #f4f4f5 | #0b0b0c | 17.90 | 4.5 | yes |
+| dark | `on-band-strong` | `band` | #ffffff | #18181b | 17.72 | 4.5 | yes |
+| dark | `on-band-strong` | `band-code` | #ffffff | #0b0b0c | 19.67 | 4.5 | yes |
+| dark | `on-band-soft` | `band` | #e4e4e7 | #18181b | 13.96 | 4.5 | yes |
+| dark | `on-band-soft` | `band-code` | #e4e4e7 | #0b0b0c | 15.50 | 4.5 | yes |
+| dark | `on-band-2` | `band` | #d4d4d8 | #18181b | 11.99 | 4.5 | yes |
+| dark | `on-band-2` | `band-code` | #d4d4d8 | #0b0b0c | 13.31 | 4.5 | yes |
+| dark | `on-band-3` | `band` | #9f9fa9 | #18181b | 6.75 | 4.5 | yes |
+| dark | `on-band-3` | `band-code` | #9f9fa9 | #0b0b0c | 7.50 | 4.5 | yes |
+| dark | `on-band` | `band-raised` | #f4f4f5 | #27272a | 13.55 | 4.5 | yes |
+| dark | `on-band` | `band-hover` | #f4f4f5 | #3f3f46 | 9.50 | 4.5 | yes |
+| dark | `on-band-strong` | `band-raised` | #ffffff | #27272a | 14.89 | 4.5 | yes |
+| dark | `on-band-strong` | `band-hover` | #ffffff | #3f3f46 | 10.44 | 4.5 | yes |
+| dark | `on-band-soft` | `band-raised` | #e4e4e7 | #27272a | 11.74 | 4.5 | yes |
+| dark | `on-band-soft` | `band-hover` | #e4e4e7 | #3f3f46 | 8.23 | 4.5 | yes |
+| dark | `on-band-2` | `band-raised` | #d4d4d8 | #27272a | 10.08 | 4.5 | yes |
+| dark | `on-band-2` | `band-hover` | #d4d4d8 | #3f3f46 | 7.07 | 4.5 | yes |
+| dark | `accent` | `band` | #ea580c | #18181b | 4.98 | 3 | yes |
+| dark | `accent` | `band-raised` | #ea580c | #27272a | 4.18 | 3 | yes |
+| dark | `band` | `paper` | #18181b | #0b0b0c | 1.11 | 1.1 | yes |
+| dark | `band-raised` | `band` | #27272a | #18181b | 1.19 | 1.1 | yes |
+| dark | `band-edge` | `paper` | #52525b | #0b0b0c | 2.55 | 2 | yes |
+| dark | `receipt-ink` | `receipt` | #09090b | #ffffff | 19.90 | 4.5 | yes |
+| dark | `receipt-ink-2` | `receipt` | #3f3f46 | #ffffff | 10.44 | 4.5 | yes |
+
+## Rules (from #79)
+
+Do:
+
+- One 1px hairline grid (`border-hairline`, `divide-hairline`). Blocks attach to the grid.
+- Square corners. `rounded-none` or at most `rounded-sharp` (2px).
+- Text only in `ink` / `ink-2` on light surfaces, `on-band*` on the band.
+- Varied vertical rhythm between blocks.
+- Visible focus (`:focus-visible` outline from `--ring`), keyboard operable tabs, `aria-label` on icon-only buttons, `aria-pressed` on toggles.
+- Icons only on small actions (arrow, copy, print, theme toggle).
+- Add a token (and a pair in `design/contrast.py`) before using a new color.
+
+Don't:
+
+- `rounded-md|lg|xl|2xl|full`, any `shadow-*`.
+- `text-zinc-500`, `text-zinc-600` (fail contrast on `paper`/`panel`).
+- Arbitrary hex classes (`bg-[#...]`, `text-[#...]`, `border-[#...]`).
+- Floating cards, pill badges, eyebrow text, numbering, icon lists for features or architecture.
+- Uniform `py-20 sm:py-24` section padding.
+
+Check (landing):
+
+```sh
+grep -rnE 'rounded-(md|lg|xl|2xl|full)|shadow-|text-zinc-(500|600)|\[#[0-9A-Fa-f]{6}\]' landing/src
+```
+
+Must print nothing. A CI step that enforces this comes in a follow-up PR.
+
+## Component patterns
+
+Hairline grid, spec strip (4 columns, divided), dark band (architecture table, demo tabs, CLI block), square buttons (`inverse`, outline `ink`, accent), tabs with 2px accent underline, thermal receipt (`receipt` tokens, zigzag mask). See `landing/src/App.tsx`.
+
+## Web
+
+Not part of this PR. Next step: map shadcn variables in `web/src/styles.css` (`--background`, `--foreground`, `--primary`, `--border`, `--ring`, `--radius`, sidebar and chart vars) to these tokens, import `../../design/tokens.css` with `server.fs.allow`, and add `design/**` to `ci-web.yml`.

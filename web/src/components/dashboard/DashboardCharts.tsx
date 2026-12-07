@@ -22,14 +22,38 @@ import {
 	YAxis,
 } from "recharts";
 
+// Series colors come from the token bridge in styles.css (--chart-1..5 = accent, ink, success, danger, warning),
+// plus `control` (>= 3:1 on every surface, design/contrast.py). Text never uses these: labels and legend are `ink`.
+// ponytail: 6 series; a 7th payment method repeats a color (legend and tooltip still name it). Add a series token then.
 const COLORS = [
-	"#4F46E5",
-	"#F59E0B",
-	"#7C3AED",
-	"#10B981",
-	"#EC4899",
-	"#06B6D4",
+	"var(--chart-1)",
+	"var(--chart-2)",
+	"var(--chart-3)",
+	"var(--chart-4)",
+	"var(--chart-5)",
+	"var(--control)",
 ];
+
+const tooltipStyle = {
+	contentStyle: {
+		background: "var(--card)",
+		border: "1px solid var(--hairline)",
+		borderRadius: 0,
+		color: "var(--ink)",
+		fontFamily: "var(--font-mono)",
+		fontSize: 12,
+	},
+	labelStyle: { color: "var(--ink)" },
+	itemStyle: { color: "var(--ink)" },
+};
+
+const axisProps = {
+	stroke: "var(--ink-2)",
+	fontSize: 12,
+	fontFamily: "var(--font-mono)",
+	tickLine: false,
+	axisLine: { stroke: "var(--hairline)" },
+} as const;
 
 interface SalesData {
 	date?: string;
@@ -57,40 +81,37 @@ export default function DashboardCharts({
 	chartType,
 }: DashboardChartsProps) {
 	const { t } = useTranslation();
+	// API/mock data can be a non-array (object, null); recharts and .map need arrays.
+	const sales = Array.isArray(salesData) ? salesData : [];
+	const payments = Array.isArray(paymentsData) ? paymentsData : [];
 
 	if (chartType === "bar") {
 		return (
 			<ResponsiveContainer width="100%" height={350}>
-				<BarChart data={salesData}>
-					<CartesianGrid
-						strokeDasharray="3 3"
-						vertical={false}
-						stroke="#E5E7EB"
-					/>
+				<BarChart data={sales} margin={{ right: 24 }}>
+					<CartesianGrid vertical={false} stroke="var(--hairline)" />
 					<XAxis
 						dataKey="date"
-						stroke="#888888"
-						fontSize={12}
-						tickLine={false}
-						axisLine={false}
+						minTickGap={48}
+						{...axisProps}
 						tickFormatter={(value) => formatDate(value)}
 					/>
 					<YAxis
-						stroke="#888888"
-						fontSize={12}
-						tickLine={false}
+						{...axisProps}
 						axisLine={false}
+						width={72}
 						tickFormatter={(value) => `Rp${(value / 1000).toLocaleString()}k`}
 					/>
 					<RechartsTooltip
+						{...tooltipStyle}
+						cursor={{ fill: "var(--pressed)" }}
 						// biome-ignore lint/suspicious/noExplicitAny: legacy any
 						formatter={(value: any) => formatCurrency(Number(value || 0))}
 						labelFormatter={(label) => formatDate(label)}
 					/>
 					<Bar
 						dataKey="total_sales"
-						fill="#4F46E5"
-						radius={[8, 8, 0, 0]}
+						fill="var(--chart-1)"
 						name={t("reports.sales.revenue")}
 					/>
 				</BarChart>
@@ -103,24 +124,44 @@ export default function DashboardCharts({
 		<ResponsiveContainer width="100%" height={300}>
 			<PieChart>
 				<Pie
-					data={paymentsData}
+					data={payments}
 					cx="50%"
 					cy="50%"
 					innerRadius={60}
 					outerRadius={100}
-					fill="#8884d8"
-					paddingAngle={5}
+					fill="var(--chart-1)"
+					stroke="var(--card)"
+					paddingAngle={2}
 					dataKey="order_count"
 					nameKey="payment_method_name"
 					// biome-ignore lint/suspicious/noExplicitAny: legacy any
-					label={({ percent }: any) => `${((percent || 0) * 100).toFixed(0)}%`}
+					label={({ x, y, textAnchor, percent }: any) => (
+						<text
+							x={x}
+							y={y}
+							textAnchor={textAnchor}
+							dominantBaseline="central"
+							fill="var(--ink)"
+							fontFamily="var(--font-mono)"
+							fontSize={12}
+						>
+							{`${((percent || 0) * 100).toFixed(0)}%`}
+						</text>
+					)}
 				>
-					{(paymentsData || []).map((_entry, index) => (
+					{payments.map((_entry, index) => (
 						<Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
 					))}
 				</Pie>
-				<RechartsTooltip />
-				<Legend verticalAlign="bottom" height={36} />
+				<RechartsTooltip {...tooltipStyle} />
+				<Legend
+					verticalAlign="bottom"
+					height={36}
+					iconType="square"
+					formatter={(value) => (
+						<span className="text-foreground">{value}</span>
+					)}
+				/>
 			</PieChart>
 		</ResponsiveContainer>
 	);

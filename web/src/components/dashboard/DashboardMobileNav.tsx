@@ -40,7 +40,7 @@ export function DashboardMobileNav({
 				<Button
 					variant="outline"
 					size="icon"
-					className="shrink-0 md:hidden absolute left-4 top-4 z-10 rounded-xl"
+					className="absolute left-4 top-4 z-10 size-11 shrink-0 bg-card md:hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
 				>
 					<Menu className="h-5 w-5" />
 					<span className="sr-only">{t("dashboard.toggle_nav")}</span>
@@ -48,7 +48,7 @@ export function DashboardMobileNav({
 			</SheetTrigger>
 			<SheetContent side="left" className="flex flex-col p-0 w-[280px] gap-0">
 				{/* Header */}
-				<SheetHeader className="p-4 pb-3 border-b border-border/50">
+				<SheetHeader className="p-4 pb-3 border-b border-hairline">
 					<SheetTitle className="sr-only">Navigation</SheetTitle>
 					<Link
 						to="/$locale"
@@ -60,10 +60,10 @@ export function DashboardMobileNav({
 							<img
 								src={branding.app_logo}
 								alt={t("settings.branding.logo")}
-								className="h-9 w-9 object-contain rounded-xl"
+								className="h-9 w-9 object-contain"
 							/>
 						) : (
-							<div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center">
+							<div className="h-9 w-9 bg-primary flex items-center justify-center">
 								<Zap className="h-5 w-5 text-primary-foreground" />
 							</div>
 						)}
@@ -74,7 +74,7 @@ export function DashboardMobileNav({
 				</SheetHeader>
 
 				{/* Controls */}
-				<div className="px-4 py-3 space-y-2 border-b border-border/50">
+				<div className="px-4 py-3 space-y-2 border-b border-hairline">
 					<SettingsPanel />
 					<ShiftControl />
 				</div>
@@ -90,9 +90,10 @@ export function DashboardMobileNav({
 								params={{ locale } as any}
 								activeOptions={{ exact: item.to === "/$locale" }}
 								className={cn(
-									"flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-all duration-200",
-									"hover:bg-primary/5 hover:text-primary",
-									"[&.active]:bg-primary [&.active]:text-primary-foreground [&.active]:shadow-md [&.active]:shadow-primary/20",
+									"flex min-h-11 items-center gap-3 px-3 py-2.5 text-sm font-medium text-foreground transition-colors",
+									"hover:bg-accent",
+									"[&.active]:bg-primary [&.active]:text-primary-foreground",
+									"focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
 								)}
 							>
 								<item.icon className="h-[18px] w-[18px]" />
@@ -103,7 +104,7 @@ export function DashboardMobileNav({
 				</nav>
 
 				{/* Footer */}
-				<div className="mt-auto p-3 border-t border-border/50">
+				<div className="mt-auto p-3 border-t border-hairline">
 					<DashboardUserMenu
 						t={t}
 						user={user}

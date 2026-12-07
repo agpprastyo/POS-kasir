@@ -27,15 +27,15 @@ export function DashboardUserMenu({
 	return (
 		<div
 			className={cn(
-				"rounded-2xl w-full flex items-center border",
+				"flex w-full items-center border border-hairline bg-card",
 				isMobile
-					? "flex items-center gap-4 px-2 py-4 border-t"
+					? "flex items-center gap-4 px-2 py-2"
 					: isSidebarCollapsed
 						? "justify-center p-2 h-auto flex-col gap-4"
-						: "justify-between px-2 gap-2 pl-4 h-12",
+						: "justify-between gap-2 py-1 pr-1 pl-3 min-h-12",
 			)}
 		>
-			<div className="flex items-center gap-4 cursor-default">
+			<div className="flex min-w-0 cursor-default items-center gap-3">
 				<Avatar className={cn("h-8 w-8", isSidebarCollapsed && "h-10 w-10")}>
 					<AvatarImage src={userAvatar || undefined} alt={userName} />
 					<AvatarFallback>
@@ -44,7 +44,9 @@ export function DashboardUserMenu({
 				</Avatar>
 				{(!isSidebarCollapsed || isMobile) && (
 					<div className="flex flex-col items-start truncate text-sm">
-						<span className="font-semibold">{userName}</span>
+						<span className="font-semibold truncate max-w-full">
+							{userName}
+						</span>
 						<span className="text-sm text-muted-foreground">{userRole}</span>
 					</div>
 				)}
@@ -58,18 +60,14 @@ export function DashboardUserMenu({
 					handleLogout();
 				}}
 				className={cn(
-					"h-8 w-8 hover:bg-destructive/10",
+					"size-11 shrink-0 hover:bg-destructive/10",
+					"focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
 					isMobile && "ml-auto text-destructive",
 				)}
 				title={t("common.logout")}
 			>
 				<LogOut
-					className={cn(
-						"h-4 w-4",
-						isMobile
-							? "h-5 w-5"
-							: "text-muted-foreground hover:text-background transition-colors",
-					)}
+					className={cn("h-4 w-4", isMobile ? "h-5 w-5" : "text-foreground")}
 				/>
 				<span className="sr-only">{t("common.logout")}</span>
 			</Button>

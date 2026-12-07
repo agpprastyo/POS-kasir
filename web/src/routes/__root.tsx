@@ -58,12 +58,12 @@ function RootError({ error }: { error: any }) {
 				<p className="text-muted-foreground mb-4">
 					{t("errors.unexpected_error.desc")}
 				</p>
-				<pre className="text-sm text-destructive bg-muted rounded-md p-3 overflow-auto">
+				<pre className="text-sm border border-hairline bg-muted p-3 overflow-auto text-left">
 					{String(message)}
 				</pre>
 				<a
 					href="/"
-					className="mt-6 inline-block px-6 py-3 bg-primary text-primary-foreground rounded-md hover:opacity-95"
+					className="mt-6 inline-flex min-h-11 items-center justify-center bg-primary px-6 py-3 text-primary-foreground hover:bg-inverse-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
 				>
 					{t("errors.go_home")}
 				</a>
@@ -85,7 +85,7 @@ function NotFound() {
 				</p>
 				<a
 					href="/"
-					className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm hover:opacity-95"
+					className="mt-6 inline-flex min-h-11 items-center justify-center bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:bg-inverse-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
 				>
 					{t("errors.go_home")}
 				</a>

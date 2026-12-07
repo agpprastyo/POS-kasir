@@ -10,7 +10,7 @@ Source of truth: [`design/tokens.css`](../design/tokens.css). Hex colors, fonts 
 | Surface   | State                                                      |
 | --------- | ---------------------------------------------------------- |
 | `landing` | Uses tokens, light and dark mode (this PR).                |
-| `web`     | Not migrated yet. A follow-up PR maps the shadcn variables in `web/src/styles.css` to these tokens. |
+| `web`     | Token bridge (stage 3): shadcn variables map to tokens, light and dark. Screens are restyled in stage 4/5. |
 
 ## Use in landing
 
@@ -52,6 +52,7 @@ Values per mode. Full contrast table below.
 | `ink` | `#09090B` (zinc-950) | `#F4F4F5` | body text, headings |
 | `ink-2` | `#3F3F46` (zinc-700) | `#D4D4D8` (zinc-300) | secondary text |
 | `hairline` | `#D4D4D8` (zinc-300) | `#27272A` (zinc-800) | 1px grid lines (decorative) |
+| `control` | `#71717A` (zinc-500) | same | form control border, off-state fill (switch track); 3:1 on surfaces |
 | `inverse` / `on-inverse` | `#09090B` / `#FFFFFF` | `#F4F4F5` / `#09090B` | primary button (not named `solid`: `border-solid` is a Tailwind utility) |
 | `accent` / `on-accent` | `#EA580C` / `#09090B` | same | CTA, active tab underline |
 | `ring` | `#09090B` | `#EA580C` | focus outline (2px, offset 2px) |
@@ -72,7 +73,7 @@ Other tokens:
 - Motion: `--ds-ease-out`, `--ds-ease-in-out` (reserved, no consumer yet) and a reduced-motion rule that disables animation and transition.
 - `success`, `warning`, `danger` have no consumer in landing yet. They are reserved for `web`; their contrast is verified.
 - Not defined yet: a type scale and spacing tokens (Tailwind defaults apply). Add them with the `web` bridge if needed.
-- Plain custom properties that could clash with shadcn (`--radius`) are prefixed `--ds-`. The color variables (`--paper`, `--ink`, ...) do not clash with shadcn names (`--background`, `--foreground`, ...).
+- Plain custom properties that could clash with shadcn (`--radius`) are prefixed `--ds-`. Most color variables (`--paper`, `--ink`, ...) do not clash with shadcn names (`--background`, `--foreground`, ...). Two do: `--ring` (same meaning in both) and `--accent` (token: orange; shadcn: hover surface). `web` keeps `--accent` orange and points the utility `--color-accent` at `pressed` instead, see Web.
 - Sonner toasts take `--normal-bg`, `--normal-text`, `--normal-border` from `raised`, `ink` and `ink` (see `landing/src/App.tsx`).
 
 ## Contrast (WCAG 2.x)
@@ -127,6 +128,9 @@ Rows with Min 1.1 and 2 are project rules for telling regions apart (band agains
 | light | `band` | `paper` | #0b0b0c | #f2f1ec | 17.40 | 1.1 | yes |
 | light | `band-raised` | `band` | #18181b | #0b0b0c | 1.11 | 1.1 | yes |
 | light | `band-edge` | `paper` | #0b0b0c | #f2f1ec | 17.40 | 2 | yes |
+| light | `control` | `paper` | #71717a | #f2f1ec | 4.27 | 3 | yes |
+| light | `control` | `panel` | #71717a | #eae8e1 | 3.94 | 3 | yes |
+| light | `control` | `raised` | #71717a | #ffffff | 4.83 | 3 | yes |
 | light | `receipt-ink` | `receipt` | #09090b | #ffffff | 19.90 | 4.5 | yes |
 | light | `receipt-ink-2` | `receipt` | #3f3f46 | #ffffff | 10.44 | 4.5 | yes |
 | dark | `ink` | `paper` | #f4f4f5 | #0b0b0c | 17.90 | 4.5 | yes |
@@ -174,8 +178,81 @@ Rows with Min 1.1 and 2 are project rules for telling regions apart (band agains
 | dark | `band` | `paper` | #18181b | #0b0b0c | 1.11 | 1.1 | yes |
 | dark | `band-raised` | `band` | #27272a | #18181b | 1.19 | 1.1 | yes |
 | dark | `band-edge` | `paper` | #52525b | #0b0b0c | 2.55 | 2 | yes |
+| dark | `control` | `paper` | #71717a | #0b0b0c | 4.07 | 3 | yes |
+| dark | `control` | `panel` | #71717a | #151517 | 3.77 | 3 | yes |
+| dark | `control` | `raised` | #71717a | #1c1c1f | 3.52 | 3 | yes |
 | dark | `receipt-ink` | `receipt` | #09090b | #ffffff | 19.90 | 4.5 | yes |
 | dark | `receipt-ink-2` | `receipt` | #3f3f46 | #ffffff | 10.44 | 4.5 | yes |
+| light | shadcn `foreground` | `background` | #09090b | #f2f1ec | 17.59 | 4.5 | yes |
+| light | shadcn `card-foreground` | `card` | #09090b | #ffffff | 19.90 | 4.5 | yes |
+| light | shadcn `popover-foreground` | `popover` | #09090b | #ffffff | 19.90 | 4.5 | yes |
+| light | shadcn `secondary-foreground` | `secondary` | #09090b | #eae8e1 | 16.23 | 4.5 | yes |
+| light | shadcn `muted-foreground` | `muted` | #3f3f46 | #eae8e1 | 8.52 | 4.5 | yes |
+| light | shadcn `muted-foreground` | `background` | #3f3f46 | #f2f1ec | 9.23 | 4.5 | yes |
+| light | shadcn `muted-foreground` | `card` | #3f3f46 | #ffffff | 10.44 | 4.5 | yes |
+| light | shadcn `accent-foreground` | `accent` | #09090b | #e4e4e7 | 15.68 | 4.5 | yes |
+| light | shadcn `primary-foreground` | `primary` | #ffffff | #09090b | 19.90 | 4.5 | yes |
+| light | shadcn `destructive-foreground` | `destructive` | #ffffff | #b91c1c | 6.47 | 4.5 | yes |
+| light | shadcn `sidebar-foreground` | `sidebar` | #09090b | #eae8e1 | 16.23 | 4.5 | yes |
+| light | shadcn `sidebar-primary-foreground` | `sidebar-primary` | #ffffff | #09090b | 19.90 | 4.5 | yes |
+| light | shadcn `sidebar-accent-foreground` | `sidebar-accent` | #09090b | #e4e4e7 | 15.68 | 4.5 | yes |
+| light | shadcn `destructive` | `background` | #b91c1c | #f2f1ec | 5.72 | 4.5 | yes |
+| light | shadcn `destructive` | `card` | #b91c1c | #ffffff | 6.47 | 4.5 | yes |
+| light | shadcn `destructive` | `muted` | #b91c1c | #eae8e1 | 5.28 | 4.5 | yes |
+| light | shadcn `destructive` | `sidebar` | #b91c1c | #eae8e1 | 5.28 | 4.5 | yes |
+| light | shadcn `ring` | `background` | #09090b | #f2f1ec | 17.59 | 3 | yes |
+| light | shadcn `input` | `background` | #71717a | #f2f1ec | 4.27 | 3 | yes |
+| light | shadcn `ring` | `card` | #09090b | #ffffff | 19.90 | 3 | yes |
+| light | shadcn `input` | `card` | #71717a | #ffffff | 4.83 | 3 | yes |
+| light | shadcn `ring` | `muted` | #09090b | #eae8e1 | 16.23 | 3 | yes |
+| light | shadcn `input` | `muted` | #71717a | #eae8e1 | 3.94 | 3 | yes |
+| light | shadcn `sidebar-ring` | `sidebar` | #09090b | #eae8e1 | 16.23 | 3 | yes |
+| light | shadcn `primary` | `background` | #09090b | #f2f1ec | 17.59 | 3 | yes |
+| light | shadcn `chart-1` | `background` | #ea580c | #f2f1ec | 3.15 | 3 | yes |
+| light | shadcn `chart-1` | `card` | #ea580c | #ffffff | 3.56 | 3 | yes |
+| light | shadcn `chart-2` | `background` | #09090b | #f2f1ec | 17.59 | 3 | yes |
+| light | shadcn `chart-2` | `card` | #09090b | #ffffff | 19.90 | 3 | yes |
+| light | shadcn `chart-3` | `background` | #166534 | #f2f1ec | 6.30 | 3 | yes |
+| light | shadcn `chart-3` | `card` | #166534 | #ffffff | 7.13 | 3 | yes |
+| light | shadcn `chart-4` | `background` | #b91c1c | #f2f1ec | 5.72 | 3 | yes |
+| light | shadcn `chart-4` | `card` | #b91c1c | #ffffff | 6.47 | 3 | yes |
+| light | shadcn `chart-5` | `background` | #92400e | #f2f1ec | 6.27 | 3 | yes |
+| light | shadcn `chart-5` | `card` | #92400e | #ffffff | 7.09 | 3 | yes |
+| dark | shadcn `foreground` | `background` | #f4f4f5 | #0b0b0c | 17.90 | 4.5 | yes |
+| dark | shadcn `card-foreground` | `card` | #f4f4f5 | #1c1c1f | 15.47 | 4.5 | yes |
+| dark | shadcn `popover-foreground` | `popover` | #f4f4f5 | #1c1c1f | 15.47 | 4.5 | yes |
+| dark | shadcn `secondary-foreground` | `secondary` | #f4f4f5 | #151517 | 16.59 | 4.5 | yes |
+| dark | shadcn `muted-foreground` | `muted` | #d4d4d8 | #151517 | 12.34 | 4.5 | yes |
+| dark | shadcn `muted-foreground` | `background` | #d4d4d8 | #0b0b0c | 13.31 | 4.5 | yes |
+| dark | shadcn `muted-foreground` | `card` | #d4d4d8 | #1c1c1f | 11.50 | 4.5 | yes |
+| dark | shadcn `accent-foreground` | `accent` | #f4f4f5 | #27272a | 13.55 | 4.5 | yes |
+| dark | shadcn `primary-foreground` | `primary` | #09090b | #f4f4f5 | 18.10 | 4.5 | yes |
+| dark | shadcn `destructive-foreground` | `destructive` | #09090b | #f87171 | 7.19 | 4.5 | yes |
+| dark | shadcn `sidebar-foreground` | `sidebar` | #f4f4f5 | #151517 | 16.59 | 4.5 | yes |
+| dark | shadcn `sidebar-primary-foreground` | `sidebar-primary` | #09090b | #f4f4f5 | 18.10 | 4.5 | yes |
+| dark | shadcn `sidebar-accent-foreground` | `sidebar-accent` | #f4f4f5 | #27272a | 13.55 | 4.5 | yes |
+| dark | shadcn `destructive` | `background` | #f87171 | #0b0b0c | 7.11 | 4.5 | yes |
+| dark | shadcn `destructive` | `card` | #f87171 | #1c1c1f | 6.15 | 4.5 | yes |
+| dark | shadcn `destructive` | `muted` | #f87171 | #151517 | 6.59 | 4.5 | yes |
+| dark | shadcn `destructive` | `sidebar` | #f87171 | #151517 | 6.59 | 4.5 | yes |
+| dark | shadcn `ring` | `background` | #ea580c | #0b0b0c | 5.53 | 3 | yes |
+| dark | shadcn `input` | `background` | #71717a | #0b0b0c | 4.07 | 3 | yes |
+| dark | shadcn `ring` | `card` | #ea580c | #1c1c1f | 4.78 | 3 | yes |
+| dark | shadcn `input` | `card` | #71717a | #1c1c1f | 3.52 | 3 | yes |
+| dark | shadcn `ring` | `muted` | #ea580c | #151517 | 5.12 | 3 | yes |
+| dark | shadcn `input` | `muted` | #71717a | #151517 | 3.77 | 3 | yes |
+| dark | shadcn `sidebar-ring` | `sidebar` | #ea580c | #151517 | 5.12 | 3 | yes |
+| dark | shadcn `primary` | `background` | #f4f4f5 | #0b0b0c | 17.90 | 3 | yes |
+| dark | shadcn `chart-1` | `background` | #ea580c | #0b0b0c | 5.53 | 3 | yes |
+| dark | shadcn `chart-1` | `card` | #ea580c | #1c1c1f | 4.78 | 3 | yes |
+| dark | shadcn `chart-2` | `background` | #f4f4f5 | #0b0b0c | 17.90 | 3 | yes |
+| dark | shadcn `chart-2` | `card` | #f4f4f5 | #1c1c1f | 15.47 | 3 | yes |
+| dark | shadcn `chart-3` | `background` | #4ade80 | #0b0b0c | 11.29 | 3 | yes |
+| dark | shadcn `chart-3` | `card` | #4ade80 | #1c1c1f | 9.76 | 3 | yes |
+| dark | shadcn `chart-4` | `background` | #f87171 | #0b0b0c | 7.11 | 3 | yes |
+| dark | shadcn `chart-4` | `card` | #f87171 | #1c1c1f | 6.15 | 3 | yes |
+| dark | shadcn `chart-5` | `background` | #fbbf24 | #0b0b0c | 11.79 | 3 | yes |
+| dark | shadcn `chart-5` | `card` | #fbbf24 | #1c1c1f | 10.18 | 3 | yes |
 
 ## Rules (from #79)
 
@@ -200,7 +277,7 @@ Don't:
 Check (enforced in CI by `ci-landing.yml`, step "Design guardrail"):
 
 ```sh
-sh design/check.sh landing/src   # default dir; pass more dirs, e.g. web/src after the bridge
+sh design/check.sh landing/src   # default dir; pass more dirs, e.g. web/src once its baseline is zero
 ```
 
 `design/check.sh` (POSIX sh + grep) scans `.ts`, `.tsx`, `.js`, `.jsx`, `.css`, `.html` under the given directories, skips `design/tokens.css` (also when the argument is `design`), prints `file:line:match` and exits 1 on:
@@ -226,4 +303,43 @@ Hairline grid, spec strip (4 columns, divided), dark band (architecture table, d
 
 ## Web
 
-Not part of this PR. Next step: map shadcn variables in `web/src/styles.css` (`--background`, `--foreground`, `--primary`, `--border`, `--ring`, `--radius`, sidebar and chart vars) to these tokens, import `../../design/tokens.css` with `server.fs.allow`, and add `design/**` to `ci-web.yml`.
+`web/src/styles.css` imports `../../design/tokens.css` (after `tailwindcss`, `tw-animate-css`, `shadcn/tailwind.css`). `web/vite.config.ts` sets `server.fs.allow` to the repo root. The same `design/**` is in `paths` of `ci-web.yml` and in the `web` filter of `deploy-cloudflare.yml`. The root `Dockerfile` copies `design/` next to `web/` before `bun run build`, because the import climbs out of `web/`.
+
+### shadcn variable mapping
+
+Defined once in `:root` (tokens already switch under `.dark`, so there is no `.dark` block in `styles.css`).
+
+| shadcn variable | Token |
+| --- | --- |
+| `--background` / `--foreground` | `paper` / `ink` |
+| `--card`, `--popover` (+ `-foreground`) | `raised` / `ink` |
+| `--primary` / `--primary-foreground` | `inverse` / `on-inverse` |
+| `--secondary`, `--muted` | `panel` (text `ink`, muted text `ink-2`) |
+| `--accent` / `--accent-foreground` | `pressed` / `ink` (shadcn accent is the hover and focus surface; set in `@theme inline`) |
+| `--destructive` / `-foreground` | `danger` / `on-inverse` |
+| `--border`, `--sidebar-border` | `hairline` |
+| `--input` | `control` (new token, `#71717A`, form control border and off-state fill) |
+| `--ring`, `--sidebar-ring` | `ring` |
+| `--chart-1..5` | `accent`, `ink`, `success`, `danger`, `warning` |
+| `--sidebar`, `--sidebar-foreground` | `panel` / `ink` |
+| `--sidebar-primary` (+ `-foreground`) | `inverse` / `on-inverse` |
+| `--sidebar-accent` (+ `-foreground`) | `pressed` / `ink` |
+| `--radius`, `--radius-sm` ... `--radius-4xl` | `--radius-sharp` (2px), so `rounded-md/lg/xl/2xl` render 2px |
+| `--font-sans`, `--font-heading` | IBM Plex Sans (JetBrains Mono for `font-mono`) |
+
+Notes:
+
+- The indigo/amber palette, `DM Sans`, `Plus Jakarta Sans` and their `@fontsource-variable` packages are removed. Fonts load from Google Fonts in `web/index.html`, same as landing.
+- `--color-amber` stays as an alias of the orange `accent` so old `bg-amber/10 text-amber` classes keep working. Remove it when stage 4/5 drops them.
+- Shadows: tokens reset the Tailwind shadow scales, so `shadow-*` produce nothing in `web` already.
+- `rounded-full` is not removable by `@theme`: pills and circles stay round until the screens are restyled. This is the main visible leftover.
+- `ui/` components keep their class names. Other hard-coded colors (chart hex in reports, `#10B981` toasts, `bg-white`) are baseline violations for stage 4/5.
+- Contrast: `design/contrast.py` also reads the `:root` mapping and checks the shadcn pairs (foreground, card, popover, secondary, muted on background/card/muted, accent, primary, destructive text and button, sidebar, ring and input border at 3:1, charts at 3:1) in both modes. All pass AA. Run it and paste the output into the table when a token or mapping changes.
+
+### Dark mode and storage
+
+`next-themes` (`attribute="class"`, `defaultTheme="system"`) keeps the `.dark` class, and `ThemeToggle` offers light, dark and system. `next-themes` already stores the choice in `localStorage` key `theme`, the same key as landing, so existing preferences carry over and no migration is needed. It additionally stores `system`; landing treats any value other than `dark`/`light` as "follow the system", so both apps agree. `web/index.html` has the same inline anti-flash script as landing, so the class is set before first paint.
+
+### Guardrail baseline
+
+`sh design/check.sh web/src` is **not** in CI yet. Baseline at this PR: **280 violations in 96 files** (106 in `components/ui/`, 174 elsewhere): about 220 forbidden `rounded-*`, 65 `shadow-*`, 13 arbitrary `rounded-[...]`, and chart/toast hex colors. Stage 4/5 bring it to zero, then add `web/src` to the CI step in `ci-web.yml`.

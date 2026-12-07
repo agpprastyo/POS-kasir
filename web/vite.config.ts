@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import viteReact from "@vitejs/plugin-react";
@@ -42,6 +43,7 @@ const config = defineConfig({
 		},
 	},
 	server: {
+		fs: { allow: [fileURLToPath(new URL("..", import.meta.url))] },
 		proxy: {
 			"/api": { target: "http://localhost:8787", ws: true },
 			"/swagger": "http://localhost:8787",

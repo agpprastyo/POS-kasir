@@ -6,7 +6,8 @@ WORKDIR /app/web
 COPY web/package.json web/bun.lock ./
 RUN bun install
 
-# Build the frontend as static SPA
+# Build the frontend as static SPA (styles.css imports ../design/tokens.css)
+COPY design/ ../design/
 COPY web/ ./
 RUN bun run build
 

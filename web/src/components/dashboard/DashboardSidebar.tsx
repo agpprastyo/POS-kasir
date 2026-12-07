@@ -52,7 +52,7 @@ export function DashboardSidebar({
 						// biome-ignore lint/suspicious/noExplicitAny: legacy any
 						params={{ locale } as any}
 						className={cn(
-							"flex items-center gap-3 font-heading font-bold",
+							"flex min-h-11 items-center gap-3 font-heading font-bold",
 							isSidebarCollapsed && "hidden",
 						)}
 					>

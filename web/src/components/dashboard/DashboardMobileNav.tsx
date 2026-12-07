@@ -46,15 +46,19 @@ export function DashboardMobileNav({
 					<span className="sr-only">{t("dashboard.toggle_nav")}</span>
 				</Button>
 			</SheetTrigger>
-			<SheetContent side="left" className="flex flex-col p-0 w-[280px] gap-0">
+			<SheetContent
+				side="left"
+				aria-describedby={undefined}
+				className="flex flex-col p-0 w-[280px] gap-0"
+			>
 				{/* Header */}
-				<SheetHeader className="p-4 pb-3 border-b border-hairline">
+				<SheetHeader className="p-4 pr-14 pb-3 border-b border-hairline">
 					<SheetTitle className="sr-only">Navigation</SheetTitle>
 					<Link
 						to="/$locale"
 						// biome-ignore lint/suspicious/noExplicitAny: legacy any
 						params={{ locale } as any}
-						className="flex items-center gap-3 font-heading font-bold"
+						className="flex min-h-11 items-center gap-3 font-heading font-bold"
 					>
 						{branding?.app_logo ? (
 							<img

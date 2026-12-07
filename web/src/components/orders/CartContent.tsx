@@ -74,7 +74,7 @@ export function CartContent({
 						setSelectedCustomerId(v === "walk_in" ? null : v)
 					}
 				>
-					<SelectTrigger className="w-full">
+					<SelectTrigger className="w-full data-[size=default]:h-11">
 						<div className="flex items-center gap-2 truncate">
 							<User className="h-4 w-4 shrink-0" />
 							<SelectValue
@@ -121,7 +121,7 @@ export function CartContent({
 			</div>
 
 			<div className="flex-1 min-h-0">
-				<ScrollArea className="h-full">
+				<ScrollArea className="h-full [&_[data-slot=scroll-area-viewport]>div]:block!">
 					<div className="p-4">
 						<div className="flex flex-col gap-3">
 							{cart.length === 0 ? (
@@ -133,6 +133,7 @@ export function CartContent({
 								cart.map((item) => (
 									<div
 										key={`${item.product.id}-${item.variant?.id || "base"}`}
+										data-testid="cart-line"
 										className="flex gap-3 bg-background p-3 rounded-none border group"
 									>
 										<div className="h-12 w-12 rounded-none bg-muted overflow-hidden shrink-0">
@@ -157,7 +158,7 @@ export function CartContent({
 														</span>
 													)}
 												</div>
-												<span className="text-sm font-bold ml-1 font-mono">
+												<span className="shrink-0 whitespace-nowrap text-sm font-bold ml-1 font-mono">
 													{formatRupiah(
 														((item.product.price || 0) +
 															(item.variant?.additional_price || 0)) *

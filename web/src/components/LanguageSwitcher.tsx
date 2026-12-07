@@ -33,7 +33,7 @@ export function LanguageSwitcher() {
 
 	return (
 		<Select value={i18n.language} onValueChange={handleLanguageChange}>
-			<SelectTrigger className="w-full gap-2">
+			<SelectTrigger className="w-full gap-2 data-[size=default]:h-11">
 				<Globe className="h-4 w-4 text-muted-foreground" />
 				<SelectValue placeholder={t("common.language_placeholder")} />
 			</SelectTrigger>

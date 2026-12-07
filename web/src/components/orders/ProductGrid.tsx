@@ -30,7 +30,7 @@ export function ProductGrid({
 							onClick={() => onAddToCart(product)}
 							className="relative cursor-pointer transition-transform active:scale-95"
 						>
-							<ProductCard product={product} />
+							<ProductCard product={product} hasActions={false} />
 							{isLoadingDetailsId === product.id && (
 								<div className="absolute inset-0 bg-background/50 flex items-center justify-center rounded-none z-10">
 									<Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -55,7 +55,7 @@ export function ProductGrid({
 						<div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 pb-4 opacity-60 grayscale">
 							{outOfStockProducts.map((product) => (
 								<div key={product.id} className="relative cursor-not-allowed">
-									<ProductCard product={product} />
+									<ProductCard product={product} hasActions={false} />
 								</div>
 							))}
 						</div>

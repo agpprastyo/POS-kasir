@@ -34,6 +34,10 @@ export function DashboardPaymentChart({
 			<CardContent>
 				{isLoading ? (
 					<Skeleton className="h-[300px] w-full" />
+				) : !Array.isArray(paymentsData) || paymentsData.length === 0 ? (
+					<div className="flex h-[300px] items-center justify-center text-center text-sm text-muted-foreground">
+						{t("common.no_data")}
+					</div>
 				) : (
 					<div className="h-[300px] w-full">
 						<Suspense fallback={<Skeleton className="h-[300px] w-full" />}>

@@ -340,6 +340,14 @@ Notes:
 
 `next-themes` (`attribute="class"`, `defaultTheme="system"`) keeps the `.dark` class, and `ThemeToggle` offers light, dark and system. `next-themes` already stores the choice in `localStorage` key `theme`, the same key as landing, so existing preferences carry over and no migration is needed. It additionally stores `system`; landing treats any value other than `dark`/`light` as "follow the system", so both apps agree. `web/index.html` has the same inline anti-flash script as landing, so the class is set before first paint.
 
+### Migrated screens (stage 4)
+
+Zero violations of `design/check.sh`:
+
+- Order (POS): `routes/$locale/_dashboard.order.tsx`, `components/orders/*`, `components/payment/PaymentDialog.tsx`. Numbers and prices use `font-mono`; cashier buttons (qty +/-, remove, Bayar, payment) are at least 44px high.
+
+`design/check.sh` takes directories only, so the route file is checked from a copy: `mkdir -p /tmp/chk && cp "web/src/routes/\$locale/_dashboard.order.tsx" /tmp/chk && sh design/check.sh web/src/components/orders web/src/components/payment /tmp/chk`.
+
 ### Guardrail baseline
 
 `sh design/check.sh web/src` is **not** in CI yet. Baseline at this PR: **280 violations in 96 files** (106 in `components/ui/`, 174 elsewhere): about 220 forbidden `rounded-*`, 65 `shadow-*`, 13 arbitrary `rounded-[...]`, and chart/toast hex colors. Stage 4/5 bring it to zero, then add `web/src` to the CI step in `ci-web.yml`.

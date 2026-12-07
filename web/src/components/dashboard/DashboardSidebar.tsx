@@ -39,7 +39,7 @@ export function DashboardSidebar({
 }: DashboardSidebarProps) {
 	return (
 		<div className="hidden md:block">
-			<div className="flex h-full max-h-screen flex-col gap-2 bg-card border-r border-border/50">
+			<div className="flex h-full max-h-screen flex-col gap-2 border-r border-hairline bg-sidebar">
 				{/* Logo */}
 				<div
 					className={cn(
@@ -60,10 +60,10 @@ export function DashboardSidebar({
 							<img
 								src={branding.app_logo}
 								alt={t("settings.branding.logo")}
-								className="h-9 w-9 object-contain rounded-xl"
+								className="h-9 w-9 object-contain"
 							/>
 						) : (
-							<div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center">
+							<div className="h-9 w-9 bg-primary flex items-center justify-center">
 								<Zap className="h-5 w-5 text-primary-foreground" />
 							</div>
 						)}
@@ -75,7 +75,7 @@ export function DashboardSidebar({
 						variant="ghost"
 						size="icon"
 						onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-						className="h-8 w-8 rounded-lg"
+						className="size-11 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
 					>
 						<Menu className="h-4 w-4" />
 						<span className="sr-only">Toggle Sidebar</span>
@@ -95,9 +95,10 @@ export function DashboardSidebar({
 											params={{ locale } as any}
 											activeOptions={{ exact: item.to === "/$locale" }}
 											className={cn(
-												"flex items-center gap-3 rounded-xl px-3 py-2.5 text-muted-foreground transition-all duration-200",
-												"hover:bg-primary/5 hover:text-primary",
-												"[&.active]:bg-primary [&.active]:text-primary-foreground [&.active]:shadow-md [&.active]:shadow-primary/20",
+												"flex min-h-11 items-center gap-3 px-3 py-2.5 text-foreground transition-colors",
+												"hover:bg-accent",
+												"[&.active]:bg-primary [&.active]:text-primary-foreground",
+												"focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
 												isSidebarCollapsed && "justify-center px-2",
 											)}
 										>

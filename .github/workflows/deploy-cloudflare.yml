@@ -76,6 +76,7 @@ jobs:
               - '!landing/**/*.txt'
               - '!landing/**/LICENSE*'
               - '!landing/**/.gitignore'
+              - 'design/**'
 
   deploy-api:
     name: Deploy API (Workers + D1)

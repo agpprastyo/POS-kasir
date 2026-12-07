@@ -8,6 +8,14 @@
       name="description"
       content="Landing page showcase POS-Kasir: sistem Point of Sale modern untuk UMKM berbasis Cloudflare Workers, Hono, D1, R2, KV, Durable Objects, Cron, dan Web Bluetooth."
     />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        const t = localStorage.getItem("theme");
+        if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches))
+          document.documentElement.classList.add("dark");
+      } catch {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -15,7 +23,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#F2F1EC] text-zinc-950 antialiased selection:bg-orange-600/20 selection:text-zinc-950">
+  <body class="bg-paper text-ink antialiased selection:bg-accent/20 selection:text-ink">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

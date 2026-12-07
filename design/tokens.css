@@ -1,0 +1,148 @@
+/*
+ * POS Kasir design tokens (Swiss-Industrial / Hardware Spec Sheet).
+ * Hex values equal the Tailwind v4 zinc/orange palette in sRGB, so swapping
+ * landing classes to tokens is pixel-identical in light mode.
+ * Single source for colors, fonts, radius, easing and reduced motion.
+ * Contrast ratios: docs/design-system.md (regenerate with `python3 design/contrast.py`).
+ * Dark mode: `.dark` class on <html>, same strategy as web (next-themes, attribute="class").
+ */
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+	color-scheme: light;
+	--radius: 0px;
+	--radius-max: 2px;
+
+	/* surfaces and text */
+	--paper: #f2f1ec;
+	--panel: #eae8e1;
+	--raised: #ffffff;
+	--pressed: #e4e4e7;
+	--ink: #09090b;
+	--ink-2: #3f3f46;
+	--hairline: #d4d4d8;
+
+	/* solid (primary) button */
+	--solid: #09090b;
+	--on-solid: #ffffff;
+	--solid-hover: #27272a;
+
+	/* accent, focus ring, status text */
+	--accent: #ea580c;
+	--accent-hover: #ff6900;
+	--on-accent: #09090b;
+	--ring: #09090b;
+	--success: #166534;
+	--warning: #92400e;
+	--danger: #b91c1c;
+
+	/* dark technical band (dark in both modes) */
+	--band: #0b0b0c;
+	--on-band: #f4f4f5;
+	--on-band-strong: #ffffff;
+	--on-band-soft: #e4e4e7;
+	--on-band-2: #d4d4d8;
+	--on-band-3: #9f9fa9;
+	--band-raised: #18181b;
+	--band-hover: #27272a;
+	--band-line: #27272a;
+	--band-line-2: #3f3f46;
+	--band-code: #09090b;
+
+	/* thermal receipt paper (white in both modes) */
+	--receipt: #ffffff;
+	--receipt-ink: #09090b;
+	--receipt-ink-2: #3f3f46;
+
+	/* motion */
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+.dark {
+	color-scheme: dark;
+
+	--paper: #0b0b0c;
+	--panel: #151517;
+	--raised: #1c1c1f;
+	--pressed: #27272a;
+	--ink: #f4f4f5;
+	--ink-2: #d4d4d8;
+	--hairline: #27272a;
+
+	--solid: #f4f4f5;
+	--on-solid: #09090b;
+	--solid-hover: #d4d4d8;
+
+	--ring: #ea580c;
+	--success: #4ade80;
+	--warning: #fbbf24;
+	--danger: #f87171;
+
+	--band: #050506;
+	--band-code: #000000;
+}
+
+@theme inline {
+	--color-paper: var(--paper);
+	--color-panel: var(--panel);
+	--color-raised: var(--raised);
+	--color-pressed: var(--pressed);
+	--color-ink: var(--ink);
+	--color-ink-2: var(--ink-2);
+	--color-hairline: var(--hairline);
+	--color-solid: var(--solid);
+	--color-on-solid: var(--on-solid);
+	--color-solid-hover: var(--solid-hover);
+	--color-accent: var(--accent);
+	--color-accent-hover: var(--accent-hover);
+	--color-on-accent: var(--on-accent);
+	--color-ring: var(--ring);
+	--color-success: var(--success);
+	--color-warning: var(--warning);
+	--color-danger: var(--danger);
+	--color-band: var(--band);
+	--color-on-band: var(--on-band);
+	--color-on-band-strong: var(--on-band-strong);
+	--color-on-band-soft: var(--on-band-soft);
+	--color-on-band-2: var(--on-band-2);
+	--color-on-band-3: var(--on-band-3);
+	--color-band-raised: var(--band-raised);
+	--color-band-hover: var(--band-hover);
+	--color-band-line: var(--band-line);
+	--color-band-line-2: var(--band-line-2);
+	--color-band-code: var(--band-code);
+	--color-receipt: var(--receipt);
+	--color-receipt-ink: var(--receipt-ink);
+	--color-receipt-ink-2: var(--receipt-ink-2);
+}
+
+@theme {
+	--font-sans:
+		"IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+		sans-serif;
+	--font-mono:
+		"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+		monospace;
+
+	/* square by default; 2px is the maximum */
+	--radius-*: initial;
+	--radius-sharp: 2px;
+
+	/* no shadows */
+	--shadow-*: initial;
+	--inset-shadow-*: initial;
+	--drop-shadow-*: initial;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

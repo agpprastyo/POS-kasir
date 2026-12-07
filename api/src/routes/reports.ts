@@ -37,7 +37,8 @@ const sqliteUtc = (ms: number) =>
 /** Half-open UTC range [start, end) covering Jakarta days startDate..endDate. */
 function jakartaRange(startDate: string, endDate: string) {
 	const start = Date.parse(`${startDate}T00:00:00Z`) - JAKARTA_OFFSET_MS;
-	const end = Date.parse(`${endDate}T00:00:00Z`) + 86_400_000 - JAKARTA_OFFSET_MS;
+	const end =
+		Date.parse(`${endDate}T00:00:00Z`) + 86_400_000 - JAKARTA_OFFSET_MS;
 	return { start: sqliteUtc(start), end: sqliteUtc(end) };
 }
 
@@ -102,8 +103,12 @@ reportRoutes.get("/sales", async (c) => {
 
 reportRoutes.get("/products", async (c) => {
 	const parsed = dateRangeSchema.safeParse(c.req.query());
-	if (!parsed.success) return fail(c, "Invalid date range", 400, parsed.error.issues);
-	const { start, end } = jakartaRange(parsed.data.startDate, parsed.data.endDate);
+	if (!parsed.success)
+		return fail(c, "Invalid date range", 400, parsed.error.issues);
+	const { start, end } = jakartaRange(
+		parsed.data.startDate,
+		parsed.data.endDate,
+	);
 	const db = createDb(c.env.DB);
 	const quantity = sum(schema.orderItems.quantity);
 	const rows = await db
@@ -130,8 +135,12 @@ reportRoutes.get("/products", async (c) => {
 
 reportRoutes.get("/payment-methods", async (c) => {
 	const parsed = dateRangeSchema.safeParse(c.req.query());
-	if (!parsed.success) return fail(c, "Invalid date range", 400, parsed.error.issues);
-	const { start, end } = jakartaRange(parsed.data.startDate, parsed.data.endDate);
+	if (!parsed.success)
+		return fail(c, "Invalid date range", 400, parsed.error.issues);
+	const { start, end } = jakartaRange(
+		parsed.data.startDate,
+		parsed.data.endDate,
+	);
 	const db = createDb(c.env.DB);
 	const sales = sum(schema.orders.netTotal);
 	const rows = await db

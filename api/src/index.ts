@@ -42,7 +42,7 @@ app.use("*", async (c, next) => {
 	return middleware(c, next);
 });
 
-app.use("/api/*", rateLimit(120, 60));
+app.use("/api/*", rateLimit);
 
 app.onError((err, c) => {
 	console.error(

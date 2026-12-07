@@ -29,6 +29,13 @@
 			"id": "00000000000000000000000000000000"
 		}
 	],
+	"ratelimits": [
+		{
+			"name": "RATE_LIMITER",
+			"namespace_id": "1001",
+			"simple": { "limit": 120, "period": 60 }
+		}
+	],
 	"r2_buckets": [
 		{
 			"binding": "R2",
@@ -80,6 +87,13 @@
 					"id": "887c4472f8fd47d3ac362ed24431f59c"
 				}
 			],
+			"ratelimits": [
+				{
+					"name": "RATE_LIMITER",
+					"namespace_id": "1002",
+					"simple": { "limit": 120, "period": 60 }
+				}
+			],
 			"r2_buckets": [
 				{
 					"binding": "R2",
@@ -120,6 +134,13 @@
 				{
 					"binding": "KV",
 					"id": "3fa8aa756b2846f29cd60b68c9833f46"
+				}
+			],
+			"ratelimits": [
+				{
+					"name": "RATE_LIMITER",
+					"namespace_id": "1003",
+					"simple": { "limit": 120, "period": 60 }
 				}
 			],
 			"r2_buckets": [

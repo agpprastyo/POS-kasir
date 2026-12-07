@@ -14,6 +14,10 @@ export default defineWorkersConfig(async () => {
 				workers: {
 					wrangler: { configPath: "./wrangler.jsonc" },
 					miniflare: {
+						// Bundled wrangler 4.35 in vitest-pool-workers predates `ratelimits` (4.36), so declare it here.
+						ratelimits: {
+							RATE_LIMITER: { simple: { limit: 120, period: 60 } },
+						},
 						bindings: {
 							BETTER_AUTH_SECRET:
 								"test-better-auth-secret-key-for-vitest-32chars",

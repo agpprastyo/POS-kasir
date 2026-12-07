@@ -203,15 +203,22 @@ Check (enforced in CI by `ci-landing.yml`, step "Design guardrail"):
 sh design/check.sh landing/src   # default dir; pass more dirs, e.g. web/src after the bridge
 ```
 
-`design/check.sh` (POSIX sh + grep) scans `.ts`, `.tsx`, `.css` under the given directories, skips `design/tokens.css`, prints `file:line:match` and exits 1 on:
+`design/check.sh` (POSIX sh + grep) scans `.ts`, `.tsx`, `.js`, `.jsx`, `.css`, `.html` under the given directories, skips `design/tokens.css` (also when the argument is `design`), prints `file:line:match` and exits 1 on:
 
-- `rounded-(md|lg|xl|2xl|full)`
+- `rounded-(md|lg|xl|2xl|3xl|full)` and side variants `rounded-(t|b|l|r|s|e|tl|tr|bl|br)-...`
+- `rounded-[...]` (arbitrary radius)
 - `shadow-`
 - `text-zinc-(500|600)`
-- arbitrary hex classes `[#...]` (3 to 8 hex digits)
+- arbitrary hex classes `[#...]` (3 to 8 hex digits), including `[#000]`
+- `rgb(`, `rgba(`, `hsl(`, `hsla(`, `oklch(`
 - any other hex literal (`#F2F1EC`, `#fff`)
 
-Exception: `#000` and `#0000` are allowed (alpha masks such as the receipt zigzag in `index.css`). They carry no palette color.
+Exceptions for the hex-literal rule only:
+
+- `#000` and `#0000` (alpha masks such as the receipt zigzag in `index.css`). They carry no palette color.
+- `//` line comments (`// see #123`), `href="#anchor"`, `&#169;`, and `#` preceded by a letter, digit or `/` (`a#abc123`, URL fragments). So `href="#add"` passes.
+
+Known false negatives (not checked, review by eye): named colors (`color: red`), other Tailwind palettes (`text-slate-500`, `bg-red-500`), bare `shadow`, CSS `border-radius` / `box-shadow` declarations, a hex written inside `href="#fff"` (treated as an anchor), hex in other file types (`.scss`, `.svg`, `.md`). Add a pattern to `design/check.sh` when one of these shows up.
 
 ## Component patterns
 

@@ -2,6 +2,20 @@
 @import "../../design/tokens.css";
 
 @layer base {
+	html {
+		font-family: var(--font-sans);
+		overflow-wrap: break-word;
+	}
+
+	code,
+	pre {
+		font-family: var(--font-mono);
+	}
+
+	summary {
+		list-style-position: inside;
+	}
+
 	:focus-visible {
 		outline: 2px solid var(--ring);
 		outline-offset: 2px;
@@ -10,11 +24,4 @@
 	.on-dark :focus-visible {
 		outline-color: var(--accent);
 	}
-}
-
-.receipt-zigzag {
-	mask:
-		linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat,
-		conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)
-		bottom / 12px 6px repeat-x;
 }

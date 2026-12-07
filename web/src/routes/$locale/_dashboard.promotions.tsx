@@ -10,12 +10,10 @@ import { PromotionsHeader } from "@/components/promotions/PromotionsHeader";
 import { PromotionsTable } from "@/components/promotions/PromotionsTable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-	type Promotion,
 	promotionsListQueryOptions,
 	useCreatePromotionMutation,
 	useDeletePromotionMutation,
 	useRestorePromotionMutation,
-	useUpdatePromotionMutation,
 } from "@/lib/api/query/promotions";
 import { guardRoute } from "@/lib/auth/route-guard";
 
@@ -63,27 +61,13 @@ function PromotionsPage() {
 	const deleteMutation = useDeletePromotionMutation();
 	const restoreMutation = useRestorePromotionMutation();
 	const createMutation = useCreatePromotionMutation();
-	const updateMutation = useUpdatePromotionMutation();
 
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
-	const [selectedPromotion, setSelectedPromotion] = useState<Promotion | null>(
-		null,
-	);
 	const [deleteId, setDeleteId] = useState<string | null>(null);
 	const [restoreId, setRestoreId] = useState<string | null>(null);
 
 	const handlePageChange = (newPage: number) => {
 		navigate({ search: (prev) => ({ ...prev, page: newPage }) });
-	};
-
-	const openCreateModal = () => {
-		setSelectedPromotion(null);
-		setIsDialogOpen(true);
-	};
-
-	const openEditModal = (promo: Promotion) => {
-		setSelectedPromotion(promo);
-		setIsDialogOpen(true);
 	};
 
 	const handleDelete = (id: string) => {
@@ -114,7 +98,7 @@ function PromotionsPage() {
 		<div className="flex flex-col gap-6">
 			<PromotionsHeader
 				t={t}
-				onCreateClick={openCreateModal}
+				onCreateClick={() => setIsDialogOpen(true)}
 				canCreate={createMutation.isAllowed}
 			/>
 
@@ -134,10 +118,8 @@ function PromotionsPage() {
 					<PromotionsTable
 						promotions={promotions}
 						t={t}
-						onEdit={openEditModal}
 						onDelete={handleDelete}
 						isTrash={false}
-						canEdit={updateMutation.isAllowed}
 						canDelete={deleteMutation.isAllowed}
 					/>
 				</TabsContent>
@@ -146,7 +128,6 @@ function PromotionsPage() {
 					<PromotionsTable
 						promotions={promotions}
 						t={t}
-						onEdit={openEditModal}
 						onDelete={handleDelete}
 						onRestore={handleRestore}
 						isTrash={true}
@@ -169,11 +150,7 @@ function PromotionsPage() {
 				/>
 			)}
 
-			<PromotionFormDialog
-				open={isDialogOpen}
-				onOpenChange={setIsDialogOpen}
-				promotionToEdit={selectedPromotion}
-			/>
+			<PromotionFormDialog open={isDialogOpen} onOpenChange={setIsDialogOpen} />
 
 			<PromotionsActionDialogs
 				deleteId={deleteId}

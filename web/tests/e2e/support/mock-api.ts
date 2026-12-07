@@ -98,6 +98,19 @@ const productSchema = z
 	})
 	.strict();
 
+// Mirrors `promoSchema` in `api/src/routes/promotions.ts` (POST only: the Worker has no update route).
+const promoSchema = z
+	.object({
+		name: z.string().min(1),
+		description: z.string().optional(),
+		discountType: z.enum(["percentage", "fixed"]),
+		discountValue: z.number().int().positive(),
+		maxDiscountAmount: z.number().int().positive().optional(),
+		minOrderAmount: z.number().int().nonnegative().default(0),
+		isActive: z.boolean().default(true),
+	})
+	.strict();
+
 type MockOrder = {
 	id: string;
 	orderNumber: string;
@@ -155,6 +168,8 @@ export type MockApi = {
 	payManualBodies: unknown[];
 	productBodies: { method: string; body: unknown }[];
 	products: MockProduct[];
+	promotionBodies: unknown[];
+	promotions: { id: string }[];
 	midtransCalls: string[];
 };
 
@@ -207,6 +222,8 @@ export async function mockApi(
 		payManualBodies: [],
 		productBodies: [],
 		products: PRODUCTS.map((p) => ({ ...p })),
+		promotionBodies: [],
+		promotions: [...((opts.promotions ?? []) as { id: string }[])],
 		midtransCalls: [],
 	};
 	let orderSeq = 0;
@@ -279,8 +296,32 @@ export async function mockApi(
 			return json(route, { data: opts.customers ?? [] });
 		}
 		if (path === "/cancellation-reasons") return json(route, { data: [] });
-		if (path === "/promotions") {
-			return json(route, { data: opts.promotions ?? [] });
+		if (path === "/promotions" && method === "GET") {
+			return json(route, { data: state.promotions });
+		}
+		if (path === "/promotions" && method === "POST") {
+			const body = req.postDataJSON();
+			state.promotionBodies.push(body);
+			const parsed = promoSchema.safeParse(body);
+			if (!parsed.success) return validationError(route, parsed.error);
+			const promo = {
+				id: `pr-${state.promotions.length + 1}`,
+				...parsed.data,
+				startDate: null,
+				endDate: null,
+				deletedAt: null,
+			};
+			state.promotions.push(promo);
+			return json(route, { success: true, data: promo }, 201);
+		}
+		const promoId = path.match(/^\/promotions\/([^/]+)$/)?.[1];
+		if (promoId && method === "DELETE") {
+			state.promotions = state.promotions.filter((p) => p.id !== promoId);
+			return json(route, { success: true, data: null });
+		}
+		// No other promotion route exists in the Worker (no GET/PUT/PATCH by id, no restore).
+		if (path.startsWith("/promotions")) {
+			return json(route, { message: "Not Found" }, 404);
 		}
 		if (path === "/settings/branding") {
 			return json(route, { data: { app_name: "POS Kasir" } });

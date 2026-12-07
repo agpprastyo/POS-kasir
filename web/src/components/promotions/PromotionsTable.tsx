@@ -1,4 +1,4 @@
-import { MoreHorizontal, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -6,7 +6,6 @@ import {
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuLabel,
-	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -25,11 +24,9 @@ interface PromotionsTableProps {
 	promotions: Promotion[];
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	t: any;
-	onEdit: (promo: Promotion) => void;
 	onDelete: (id: string) => void;
 	onRestore?: (id: string) => void;
 	isTrash: boolean;
-	canEdit?: boolean;
 	canDelete?: boolean;
 	canRestore?: boolean;
 }
@@ -37,16 +34,13 @@ interface PromotionsTableProps {
 export function PromotionsTable({
 	promotions,
 	t,
-	onEdit,
 	onDelete,
 	onRestore,
 	isTrash,
-	canEdit,
 	canDelete,
 	canRestore,
 }: PromotionsTableProps) {
-	const hasAnyAction =
-		((canEdit || canDelete) && !isTrash) || (canRestore && isTrash);
+	const hasAnyAction = (canDelete && !isTrash) || (canRestore && isTrash);
 
 	return (
 		<div className="rounded-md border bg-card">
@@ -136,25 +130,14 @@ export function PromotionsTable({
 												<DropdownMenuLabel>
 													{t("common.actions")}
 												</DropdownMenuLabel>
-												{!isTrash && (
-													<>
-														{canEdit && (
-															<DropdownMenuItem onClick={() => onEdit(promo)}>
-																<Pencil className="mr-2 h-4 w-4" />{" "}
-																{t("common.edit")}
-															</DropdownMenuItem>
-														)}
-														{canEdit && canDelete && <DropdownMenuSeparator />}
-														{canDelete && (
-															<DropdownMenuItem
-																onClick={() => onDelete(promo.id)}
-																className="text-destructive"
-															>
-																<Trash2 className="mr-2 h-4 w-4" />{" "}
-																{t("common.delete")}
-															</DropdownMenuItem>
-														)}
-													</>
+												{!isTrash && canDelete && (
+													<DropdownMenuItem
+														onClick={() => onDelete(promo.id)}
+														className="text-destructive"
+													>
+														<Trash2 className="mr-2 h-4 w-4" />{" "}
+														{t("common.delete")}
+													</DropdownMenuItem>
 												)}
 												{isTrash && onRestore && canRestore && (
 													<DropdownMenuItem onClick={() => onRestore(promo.id)}>

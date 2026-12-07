@@ -10,10 +10,8 @@ import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { promotionsApi } from "../../api/client";
-import { toPromotionList, unwrap } from "../adapters";
+import { type PromotionPayload, toPromotionList, unwrap } from "../adapters";
 import type {
-	InternalPromotionsCreatePromotionRequest,
-	InternalPromotionsUpdatePromotionRequest,
 	POSKasirInternalCommonErrorResponse,
 	POSKasirInternalPromotionsRepositoryDiscountType,
 	POSKasirInternalPromotionsRepositoryPromotionRuleType,
@@ -91,7 +89,7 @@ export const usePromotionsListQuery = (params?: PromotionsListParams) => {
 	return { ...query, isAllowed };
 };
 
-// ... (existing helper hooks for detail/create/update/delete)
+// The Worker has list, create and delete only: no detail or update hooks.
 
 export const useRestorePromotionMutation = () => {
 	const qc = useQueryClient();
@@ -122,27 +120,6 @@ export const useRestorePromotionMutation = () => {
 	return { ...mutation, isAllowed };
 };
 
-export const promotionDetailQueryOptions = (id: string) =>
-	queryOptions<Promotion, AxiosError<POSKasirInternalCommonErrorResponse>>({
-		queryKey: ["promotions", "detail", id],
-		queryFn: async () => {
-			const res = await promotionsApi.promotionsIdGet(id);
-			return unwrap(res);
-		},
-		enabled: !!id,
-	});
-
-export const usePromotionDetailQuery = (id: string) => {
-	const { canAccessApi } = useRBAC();
-	const isAllowed = canAccessApi("GET", "/promotions/{id}");
-	const defaultOptions = promotionDetailQueryOptions(id);
-	const query = useQuery({
-		...defaultOptions,
-		enabled: defaultOptions.enabled !== false ? isAllowed : false,
-	});
-	return { ...query, isAllowed };
-};
-
 export const useCreatePromotionMutation = () => {
 	const qc = useQueryClient();
 	const { canAccessApi } = useRBAC();
@@ -151,11 +128,11 @@ export const useCreatePromotionMutation = () => {
 	const mutation = useMutation<
 		Promotion,
 		AxiosError<POSKasirInternalCommonErrorResponse>,
-		InternalPromotionsCreatePromotionRequest
+		PromotionPayload
 	>({
 		mutationKey: ["promotions", "create"],
 		mutationFn: async (body) => {
-			const res = await promotionsApi.promotionsPost(body);
+			const res = await promotionsApi.promotionsPost(body as never);
 			return unwrap(res);
 		},
 		onSuccess: () => {
@@ -164,35 +141,6 @@ export const useCreatePromotionMutation = () => {
 		},
 		onError: (error) => {
 			const msg = error.response?.data?.message || "Gagal membuat promosi";
-			toast.error(msg);
-		},
-	});
-
-	return { ...mutation, isAllowed };
-};
-
-export const useUpdatePromotionMutation = () => {
-	const qc = useQueryClient();
-	const { canAccessApi } = useRBAC();
-	const isAllowed = canAccessApi("PUT", "/promotions/{id}");
-
-	const mutation = useMutation<
-		Promotion,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ id: string; body: InternalPromotionsUpdatePromotionRequest }
-	>({
-		mutationKey: ["promotions", "update"],
-		mutationFn: async ({ id, body }) => {
-			const res = await promotionsApi.promotionsIdPut(id, body);
-			return unwrap(res);
-		},
-		onSuccess: (data) => {
-			qc.invalidateQueries({ queryKey: ["promotions", "list"] });
-			qc.invalidateQueries({ queryKey: ["promotions", "detail", data.id] });
-			toast.success(i18n.t("promotions.messages.update_success"));
-		},
-		onError: (error) => {
-			const msg = error.response?.data?.message || "Gagal memperbarui promosi";
 			toast.error(msg);
 		},
 	});

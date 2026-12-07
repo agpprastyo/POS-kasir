@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { createDb, schema } from "../db";
+import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
 import { requireAuth, requireRole } from "../middleware/auth";
 import type { AppEnv } from "../types";
@@ -34,6 +35,14 @@ customerRoutes.post("/", requireRole("manager"), async (c) => {
 		.insert(schema.customers)
 		.values({ id: crypto.randomUUID(), ...parsed.data })
 		.returning();
+	if (inserted) {
+		logActivity(c, {
+			action: "CREATE",
+			entity: "CUSTOMER",
+			entityId: inserted.id,
+			details: { name: inserted.name },
+		});
+	}
 	return created(c, inserted);
 });
 
@@ -61,5 +70,11 @@ customerRoutes.put("/:id", requireRole("manager"), async (c) => {
 		.where(eq(schema.customers.id, c.req.param("id")))
 		.returning();
 	if (!updated) return fail(c, "Customer not found", 404);
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "CUSTOMER",
+		entityId: updated.id,
+		details: { name: updated.name, fields: Object.keys(parsed.data) },
+	});
 	return ok(c, updated);
 });

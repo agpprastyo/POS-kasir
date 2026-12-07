@@ -73,6 +73,27 @@ test.describe("RBAC route guard", () => {
 		await expect(page).toHaveURL(/\/id\/activity-logs/);
 	});
 
+	test("admin sees Worker activity rows", async ({ page }) => {
+		await mockApi(page, {
+			signedInAs: "admin",
+			activityLogs: [
+				{
+					id: "l1",
+					userId: "u-admin",
+					userName: "admin",
+					actionType: "PROCESS_PAYMENT",
+					entityType: "ORDER",
+					entityId: "ord-123",
+					details: '{"netTotal":18000}',
+					createdAt: "2026-12-07 10:00:00",
+				},
+			],
+		});
+		await page.goto("/id/activity-logs");
+		await expect(page.getByText("PROCESS_PAYMENT")).toBeVisible();
+		await expect(page.getByText("ord-123")).toBeVisible();
+	});
+
 	test("API 403 renders the friendly page instead of a raw error", async ({
 		page,
 	}) => {

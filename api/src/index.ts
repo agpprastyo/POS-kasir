@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { handleScheduled } from "./cron";
 import { OrderSyncDO } from "./durable-objects/OrderSyncDO";
+import { logActivity } from "./lib/activity";
 import { createAuth } from "./lib/betterAuth";
 import { fail } from "./lib/response";
 import { rateLimit } from "./middleware/rateLimit";
@@ -52,9 +53,26 @@ app.onError((err, c) => {
 });
 
 // Better Auth handler (/api/auth/*)
-app.on(["POST", "GET"], "/api/auth/*", (c) => {
+app.on(["POST", "GET"], "/api/auth/*", async (c) => {
 	const auth = createAuth(c.env);
-	return auth.handler(c.req.raw);
+	const res = await auth.handler(c.req.raw);
+	if (c.req.path === "/api/auth/sign-in/email" && res.ok) {
+		// Only the user id is read from the response: never the token or the request body.
+		const body: { user?: { id?: string } } | null = await res
+			.clone()
+			.json<{ user?: { id?: string } }>()
+			.catch(() => null);
+		const userId = body?.user?.id;
+		if (userId) {
+			logActivity(c, {
+				action: "LOGIN_SUCCESS",
+				entity: "USER",
+				entityId: userId,
+				userId,
+			});
+		}
+	}
+	return res;
 });
 
 app.route("/", healthRoutes);

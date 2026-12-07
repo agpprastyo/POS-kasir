@@ -380,3 +380,65 @@ export function toStockHistory(
 		pagination,
 	};
 }
+
+/** `details` is stored as a JSON string; a failed parse is shown as stored. */
+const parseDetails = (d: unknown) => {
+	if (typeof d !== "string") return d ?? undefined;
+	try {
+		return JSON.parse(d);
+	} catch {
+		return d;
+	}
+};
+
+export const toActivityLog = (l: Row) => ({
+	id: l.id,
+	user_id: l.userId ?? undefined,
+	user_name: l.userName ?? undefined,
+	action_type: l.actionType,
+	entity_type: l.entityType,
+	entity_id: l.entityId,
+	details: parseDetails(l.details),
+	created_at: utc(l.createdAt),
+});
+
+export function toActivityLogList(
+	data: unknown,
+	params?: {
+		page?: number;
+		limit?: number;
+		search?: string;
+		start_date?: string;
+		end_date?: string;
+		user_id?: string;
+		entity_type?: string;
+		action_type?: string;
+	},
+) {
+	const filtered = asArray(data).filter((l) => {
+		const date = String(l.createdAt ?? "").slice(0, 10);
+		return (
+			matches(
+				params?.search,
+				l.userName,
+				l.actionType,
+				l.entityType,
+				l.entityId,
+				l.details,
+			) &&
+			(!params?.user_id || l.userId === params.user_id) &&
+			(!params?.entity_type || l.entityType === params.entity_type) &&
+			(!params?.action_type || l.actionType === params.action_type) &&
+			(!params?.start_date || date >= params.start_date) &&
+			(!params?.end_date || date <= params.end_date)
+		);
+	});
+	const { items, pagination } = paginate(filtered, params);
+	return {
+		logs: items.map(toActivityLog),
+		page: pagination.current_page,
+		limit: pagination.per_page,
+		total_items: pagination.total_data,
+		total_pages: pagination.total_page,
+	};
+}

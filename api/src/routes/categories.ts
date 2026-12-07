@@ -2,6 +2,7 @@ import { count, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { createDb, schema } from "../db";
+import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
 import { requireAuth, requireRole } from "../middleware/auth";
 import type { AppEnv } from "../types";
@@ -34,6 +35,14 @@ categoryRoutes.post("/", requireRole("manager"), async (c) => {
 		.insert(schema.categories)
 		.values({ name: parsed.data.name })
 		.returning();
+	if (inserted) {
+		logActivity(c, {
+			action: "CREATE",
+			entity: "CATEGORY",
+			entityId: inserted.id,
+			details: { name: inserted.name },
+		});
+	}
 	return created(c, inserted);
 });
 
@@ -63,6 +72,12 @@ categoryRoutes.put("/:id", requireRole("manager"), async (c) => {
 		.returning();
 
 	if (!updated) return fail(c, "Category not found", 404);
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "CATEGORY",
+		entityId: id,
+		details: { name: updated.name },
+	});
 	return ok(c, updated);
 });
 
@@ -70,5 +85,6 @@ categoryRoutes.delete("/:id", requireRole("manager"), async (c) => {
 	const id = Number(c.req.param("id"));
 	const db = createDb(c.env.DB);
 	await db.delete(schema.categories).where(eq(schema.categories.id, id));
+	logActivity(c, { action: "DELETE", entity: "CATEGORY", entityId: id });
 	return ok(c, null, "Category deleted");
 });

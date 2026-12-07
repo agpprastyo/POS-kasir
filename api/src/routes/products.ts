@@ -2,6 +2,7 @@ import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { createDb, schema } from "../db";
+import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
 import { uploadAsset, validateImageUpload } from "../lib/storage";
 import { requireAuth, requireRole } from "../middleware/auth";
@@ -57,6 +58,12 @@ productRoutes.post("/", requireRole("manager"), async (c) => {
 		})
 		.returning();
 
+	logActivity(c, {
+		action: "CREATE",
+		entity: "PRODUCT",
+		entityId: id,
+		details: { name: parsed.data.name },
+	});
 	return created(c, inserted);
 });
 
@@ -99,6 +106,12 @@ productRoutes.patch("/:id", requireRole("manager"), async (c) => {
 		.returning();
 
 	if (!updated) return fail(c, "Product not found", 404);
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "PRODUCT",
+		entityId: id,
+		details: { name: updated.name, fields: Object.keys(parsed.data) },
+	});
 	return ok(c, updated);
 });
 
@@ -109,6 +122,7 @@ productRoutes.delete("/:id", requireRole("admin"), async (c) => {
 		.update(schema.products)
 		.set({ deletedAt: new Date().toISOString() })
 		.where(eq(schema.products.id, id));
+	logActivity(c, { action: "DELETE", entity: "PRODUCT", entityId: id });
 	return ok(c, null, "Product moved to trash");
 });
 

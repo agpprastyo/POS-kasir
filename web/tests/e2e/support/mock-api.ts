@@ -187,6 +187,8 @@ export async function mockApi(
 		promotions?: unknown[];
 		orders?: unknown[];
 		customers?: unknown[];
+		/** Worker `activity_logs` rows (+ `userName`) */
+		activityLogs?: unknown[];
 		/** product id -> Worker option rows (`additionalPrice`, ...) */
 		options?: Record<string, unknown[]>;
 		/** stock the API sees, when it differs from the list the page loaded (race with another till) */
@@ -277,6 +279,9 @@ export async function mockApi(
 			return json(route, { data: PAYMENT_METHODS });
 		if (path === "/customers") {
 			return json(route, { data: opts.customers ?? [] });
+		}
+		if (path === "/activity-logs") {
+			return json(route, { data: opts.activityLogs ?? [] });
 		}
 		if (path === "/cancellation-reasons") return json(route, { data: [] });
 		if (path === "/promotions") {

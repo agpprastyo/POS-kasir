@@ -6,6 +6,7 @@ import {
 	type InternalActivitylogActivityLogListResponse,
 } from "@/lib/api/generated";
 import { useRBAC } from "@/lib/auth/rbac";
+import { toActivityLogList, unwrap } from "../adapters";
 import { activityLogsApi } from "../client";
 
 export const activityLogsSearchSchema = z.object({
@@ -57,19 +58,11 @@ export const activityLogsListQueryOptions = (search: ActivityLogsSearch) =>
 	queryOptions({
 		queryKey: ["activity-logs", search],
 		queryFn: async () => {
-			const response = await activityLogsApi.activityLogsGet(
-				search.page,
-				search.limit,
-				search.search,
-				search.start_date,
-				search.end_date,
-				search.user_id,
-				search.entity_type,
-				search.action_type,
-			);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (response.data as any)
-				.data as InternalActivitylogActivityLogListResponse;
+			const res = await activityLogsApi.activityLogsGet();
+			return toActivityLogList(
+				unwrap(res),
+				search,
+			) as InternalActivitylogActivityLogListResponse;
 		},
 	});
 

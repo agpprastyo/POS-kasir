@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	emptyOn404,
 	paginate,
+	toActivityLogList,
 	toCreateOrderPayload,
 	toCustomerList,
 	toDashboardSummary,
@@ -301,5 +302,53 @@ describe("checkout payloads follow the Worker zod schemas", () => {
 		expect(o).toMatchObject({ net_total: 0, is_paid: false });
 		expect(o.change_due).toBeUndefined();
 		expect(o.items).toEqual([]);
+	});
+});
+
+describe("activity log adapter", () => {
+	const rows = [
+		{
+			id: "l2",
+			userId: "u1",
+			userName: "admin",
+			actionType: "PROCESS_PAYMENT",
+			entityType: "ORDER",
+			entityId: "o1",
+			details: '{"netTotal":18000}',
+			createdAt: "2026-12-07 10:00:00",
+		},
+		{
+			id: "l1",
+			userId: null,
+			userName: null,
+			actionType: "CREATE",
+			entityType: "PRODUCT",
+			entityId: "p1",
+			details: "not json",
+			createdAt: "2026-12-06 09:00:00",
+		},
+	];
+
+	it("maps rows, parses details, filters and paginates", () => {
+		const r = toActivityLogList(rows);
+		expect(r.logs[0]).toMatchObject({
+			user_name: "admin",
+			action_type: "PROCESS_PAYMENT",
+			entity_id: "o1",
+			details: { netTotal: 18000 },
+			created_at: "2026-12-07T10:00:00Z",
+		});
+		expect(r.logs[1].details).toBe("not json");
+		expect(r.total_items).toBe(2);
+		expect(
+			toActivityLogList(rows, { action_type: "CREATE" }).logs.map((l) => l.id),
+		).toEqual(["l1"]);
+		expect(
+			toActivityLogList(rows, { start_date: "2026-12-07" }).logs.map(
+				(l) => l.id,
+			),
+		).toEqual(["l2"]);
+		expect(toActivityLogList(rows, { limit: 1, page: 2 }).total_pages).toBe(2);
+		expect(toActivityLogList(null).logs).toEqual([]);
 	});
 });

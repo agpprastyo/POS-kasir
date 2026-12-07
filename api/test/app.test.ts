@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { hashPassword } from "better-auth/crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { buildEscPosReceipt } from "../src/lib/escpos";
 
 type TestEnv = Env & {
@@ -699,5 +699,101 @@ describe("POS-Kasir Worker", () => {
 			},
 		);
 		expect(salesRes.status).toBe(200);
+	});
+
+	it("writes activity rows on mutations and lists them for admin", async () => {
+		const db = (env as TestEnv).DB;
+		await seedUser({
+			id: "u-log-admin",
+			email: "log-admin@example.com",
+			password: "password123",
+			role: "admin",
+		});
+		const cookie = await signIn("log-admin@example.com", "password123");
+		const res = await SELF.fetch("http://localhost:8787/api/v1/products", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Cookie: cookie,
+				Origin: "http://localhost:5173",
+			},
+			body: JSON.stringify({ name: "Logged Item", price: 5000 }),
+		});
+		expect(res.status).toBe(201);
+		const product = (await res.json<{ data: { id: string } }>()).data;
+
+		// The insert runs in waitUntil, after the response: wait for it to land.
+		for (let i = 0; i < 50; i++) {
+			const row = await db
+				.prepare("SELECT id FROM activity_logs WHERE entity_id = ?")
+				.bind(product.id)
+				.first();
+			if (row) break;
+			await new Promise((r) => setTimeout(r, 20));
+		}
+
+		const list = await SELF.fetch(
+			"http://localhost:8787/api/v1/activity-logs",
+			{ headers: { Cookie: cookie } },
+		);
+		expect(list.status).toBe(200);
+		const rows = (await list.json<{ data: Record<string, unknown>[] }>()).data;
+		const created = rows.find((r) => r.entityId === product.id);
+		expect(created).toMatchObject({
+			userId: "u-log-admin",
+			userName: "admin",
+			actionType: "CREATE",
+			entityType: "PRODUCT",
+		});
+		expect(typeof created?.createdAt).toBe("string");
+		expect(JSON.parse(String(created?.details))).toEqual({
+			name: "Logged Item",
+		});
+		const login = rows.find(
+			(r) => r.actionType === "LOGIN_SUCCESS" && r.userId === "u-log-admin",
+		);
+		expect(login).toMatchObject({ entityType: "USER", details: null });
+	});
+
+	it("does not fail the request when the activity insert fails", async () => {
+		const db = (env as TestEnv).DB;
+		await seedUser({
+			id: "u-log-fail",
+			email: "log-fail@example.com",
+			password: "password123",
+			role: "manager",
+		});
+		const cookie = await signIn("log-fail@example.com", "password123");
+		await db
+			.prepare("ALTER TABLE activity_logs RENAME TO activity_logs_off")
+			.run();
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			const res = await SELF.fetch("http://localhost:8787/api/v1/categories", {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Cookie: cookie,
+					Origin: "http://localhost:5173",
+				},
+				body: JSON.stringify({ name: "No Log Category" }),
+			});
+			expect(res.status).toBe(201);
+			expect((await res.json<{ data: { name: string } }>()).data.name).toBe(
+				"No Log Category",
+			);
+			// The insert really failed (and was only logged) before the table is restored.
+			await vi.waitFor(() =>
+				expect(errors).toHaveBeenCalledWith(
+					expect.stringContaining("activity_log_failed"),
+				),
+			);
+			expect(String(errors.mock.calls)).not.toContain("No Log Category");
+		} finally {
+			errors.mockRestore();
+			await db
+				.prepare("ALTER TABLE activity_logs_off RENAME TO activity_logs")
+				.run();
+		}
 	});
 });

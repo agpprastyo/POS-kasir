@@ -1,0 +1,14 @@
+##### 1440 dark
+order:
+{"url":"/id/order","vw":1440,"sw":1440,"theme":"dark","close":[],"combobox":["Bahasa (ID) 191x44","Umum/Walk-in 316x44"],"theme_btn":["Ganti tema 44x44"],"logo":["POS Kasir 137x44"],"menu":[],"nav":["Toggle Sidebar 44x44"],"menuCount":0}
+variant:
+close ['Close 44x44']
+[]
+cart:
+{"url":"/id/order","vw":1440,"sw":1440,"theme":"dark","close":[],"combobox":["Bahasa (ID) 191x44","Umum/Walk-in 316x44"],"theme_btn":["Ganti tema 44x44"],"logo":["POS Kasir 137x44"],"menu":[],"nav":["Toggle Sidebar 44x44"],"menuCount":0}
+[]
+product:
+{"url":"/id/product","vw":1440,"sw":1425,"theme":"dark","close":[],"combobox":["Bahasa (ID) 191x44","Semua Kategori 180x28"],"theme_btn":["Ganti tema 44x44"],"logo":["POS Kasir 137x44"],"menu":["Buka menu 44x44"],"nav":["Toggle Sidebar 44x44"],"menuCount":10}
+product dialog:
+{"title":"Buat Produk Baru","tw":420,"close":"44x44","overlap":false,"sw":1440,"vw":1440}
+[]

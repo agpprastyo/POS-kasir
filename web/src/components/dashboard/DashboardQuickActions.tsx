@@ -1,5 +1,5 @@
 import { Link, useParams } from "@tanstack/react-router";
-import { FileText, Package } from "lucide-react";
+import { ArrowRight, FileText, Package } from "lucide-react";
 import {
 	Card,
 	CardContent,
@@ -15,6 +15,9 @@ interface DashboardQuickActionsProps {
 	role?: string;
 }
 
+const actionClass =
+	"flex min-h-14 items-center gap-3 border border-hairline px-4 py-3 text-sm font-semibold transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
 export function DashboardQuickActions({ t, role }: DashboardQuickActionsProps) {
 	const { locale } = useParams({ strict: false }) as { locale?: string };
 	const lang = locale ?? "id";
@@ -23,41 +26,41 @@ export function DashboardQuickActions({ t, role }: DashboardQuickActionsProps) {
 	if (!canProducts && !canReports) return null;
 
 	return (
-		<Card className="col-span-1 lg:col-span-4 border-0 shadow-sm">
+		<Card className="col-span-1 border border-hairline ring-0 lg:col-span-4">
 			<CardHeader>
-				<CardTitle>{t("dashboard.widgets.quick_actions")}</CardTitle>
+				<CardTitle className="text-base font-semibold">
+					{t("dashboard.widgets.quick_actions")}
+				</CardTitle>
 				<CardDescription>
 					{t("dashboard.widgets.quick_actions_desc")}
 				</CardDescription>
 			</CardHeader>
-			<CardContent className="grid gap-4 md:grid-cols-2">
+			<CardContent className="grid gap-3 md:grid-cols-2">
 				{canProducts && (
 					<Link
 						to="/$locale/product"
 						params={{ locale: lang }}
 						search={{ page: 1, limit: 10, tab: "active" }}
-						className="group h-28 flex flex-col gap-3 items-center justify-center rounded-2xl border-2 border-dashed border-border/60 bg-muted/20 transition-all duration-300 hover:border-primary/40 hover:bg-primary/5 hover:shadow-md"
+						className={actionClass}
 					>
-						<div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-							<Package className="h-6 w-6 text-primary" />
-						</div>
-						<span className="text-sm font-semibold">
+						<Package className="h-4 w-4 shrink-0" />
+						<span className="min-w-0 flex-1">
 							{t("dashboard.widgets.manage_products")}
 						</span>
+						<ArrowRight className="h-4 w-4 shrink-0" />
 					</Link>
 				)}
 				{canReports && (
 					<Link
 						to="/$locale/reports"
 						params={{ locale: lang }}
-						className="group h-28 flex flex-col gap-3 items-center justify-center rounded-2xl border-2 border-dashed border-border/60 bg-muted/20 transition-all duration-300 hover:border-amber/40 hover:bg-amber/5 hover:shadow-md"
+						className={actionClass}
 					>
-						<div className="h-12 w-12 rounded-xl bg-amber/10 flex items-center justify-center group-hover:bg-amber/20 transition-colors">
-							<FileText className="h-6 w-6 text-amber" />
-						</div>
-						<span className="text-sm font-semibold">
+						<FileText className="h-4 w-4 shrink-0" />
+						<span className="min-w-0 flex-1">
 							{t("dashboard.widgets.view_reports")}
 						</span>
+						<ArrowRight className="h-4 w-4 shrink-0" />
 					</Link>
 				)}
 			</CardContent>

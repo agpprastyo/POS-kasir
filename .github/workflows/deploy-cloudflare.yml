@@ -109,7 +109,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ "${{ needs.determine-env.outputs.environment }}" = "production" ]; then
-            npx wrangler d1 migrations apply pos_kasir_db --env production --remote
+            npx wrangler d1 migrations apply pos-kasir-db-prod --env production --remote
           else
             npx wrangler d1 migrations apply pos-kasir-db-staging --env staging --remote
           fi

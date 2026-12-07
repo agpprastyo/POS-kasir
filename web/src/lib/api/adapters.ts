@@ -274,6 +274,26 @@ export const toProductPayload = (v: {
 	stock: Number(v.stock),
 });
 
+export type PromotionPayload = ReturnType<typeof toPromotionPayload>;
+
+/** Worker `promoSchema` body. The UI discount type `fixed_amount` is `fixed` there. */
+export const toPromotionPayload = (v: {
+	name: string;
+	description?: string;
+	discount_type: string;
+	discount_value: number;
+	is_active: boolean;
+}) => ({
+	name: v.name,
+	description: v.description?.trim() || undefined,
+	discountType:
+		v.discount_type === "fixed_amount"
+			? ("fixed" as const)
+			: ("percentage" as const),
+	discountValue: Number(v.discount_value),
+	isActive: v.is_active,
+});
+
 export const toCustomer = (c: Row) => ({
 	id: c.id,
 	name: c.name,

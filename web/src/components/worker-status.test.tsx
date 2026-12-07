@@ -14,7 +14,6 @@ describe("Worker data renders without crashing", () => {
 				// biome-ignore lint/suspicious/noExplicitAny: partial row
 				promotions={[{ id: "p", name: "Promo", discount_value: 5 } as any]}
 				t={t}
-				onEdit={vi.fn()}
 				onDelete={vi.fn()}
 				isTrash={false}
 			/>,

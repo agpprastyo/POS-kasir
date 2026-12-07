@@ -14,6 +14,7 @@ import {
 	toProductList,
 	toProductPayload,
 	toPromotionList,
+	toPromotionPayload,
 	toSalesReport,
 	toStockHistory,
 	toUserList,
@@ -257,6 +258,30 @@ describe("checkout payloads follow the Worker zod schemas", () => {
 			costPrice: 2500,
 			stock: 20,
 		});
+	});
+
+	it("promoSchema: camelCase keys, fixed_amount -> fixed, no unsupported fields", () => {
+		const form = {
+			name: "Promo",
+			description: " ",
+			discount_type: "fixed_amount",
+			discount_value: 5000,
+			is_active: false,
+			scope: "ORDER",
+			rules: [],
+			targets: [],
+			start_date: new Date(),
+		};
+		expect(toPromotionPayload(form)).toStrictEqual({
+			name: "Promo",
+			description: undefined,
+			discountType: "fixed",
+			discountValue: 5000,
+			isActive: false,
+		});
+		expect(
+			toPromotionPayload({ ...form, discount_type: "percentage" }).discountType,
+		).toBe("percentage");
 	});
 
 	it("product without category sends no categoryId", () => {

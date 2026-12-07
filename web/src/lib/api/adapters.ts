@@ -156,6 +156,24 @@ export function toSalesReport(data: unknown, start?: string, end?: string) {
 		.map(([date, v]) => ({ date, ...v }));
 }
 
+/** `/reports/products` returns camelCase rows; components read the snake_case shape. */
+export const toProductPerformance = (data: unknown) => ({
+	products: asArray((data as Row | undefined)?.products).map((p) => ({
+		product_id: p.productId,
+		product_name: p.productName,
+		total_quantity: p.totalQuantity,
+		total_revenue: p.totalRevenue,
+	})),
+});
+
+export const toPaymentMethodPerformance = (data: unknown) =>
+	asArray(data).map((p) => ({
+		payment_method_id: p.paymentMethodId,
+		payment_method_name: p.paymentMethodName,
+		order_count: p.orderCount,
+		total_sales: p.totalSales,
+	}));
+
 export const toLowStock = (data: unknown) =>
 	asArray(data).map((p) => ({
 		product_id: p.id,

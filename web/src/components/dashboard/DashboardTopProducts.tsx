@@ -23,9 +23,11 @@ export function DashboardTopProducts({
 	formatCurrency,
 }: DashboardTopProductsProps) {
 	return (
-		<Card className="col-span-1 lg:col-span-3 flex flex-col border-0 shadow-sm">
+		<Card className="col-span-1 flex min-w-0 flex-col border border-hairline ring-0 lg:col-span-3">
 			<CardHeader>
-				<CardTitle>{t("dashboard.widgets.top_products")}</CardTitle>
+				<CardTitle className="text-base font-semibold">
+					{t("dashboard.widgets.top_products")}
+				</CardTitle>
 				<CardDescription>{t("reports.products.description")}</CardDescription>
 			</CardHeader>
 			<CardContent className="flex-1">
@@ -36,22 +38,25 @@ export function DashboardTopProducts({
 						<Skeleton className="h-12 w-full" />
 					</div>
 				) : (
-					<div className="space-y-8">
+					<div className="divide-y divide-hairline">
 						{/* biome-ignore lint/suspicious/noExplicitAny: legacy any */}
 						{topProducts.map((product: any, index: number) => (
-							<div key={index} className="flex items-center">
-								<div className="flex h-9 w-9 items-center justify-center rounded-full border border-muted bg-primary/10 text-sm font-medium text-primary">
+							<div
+								key={index}
+								className="flex items-center gap-3 py-3 first:pt-0"
+							>
+								<div className="flex h-9 w-9 shrink-0 items-center justify-center border border-hairline bg-panel font-mono text-sm font-medium">
 									{index + 1}
 								</div>
-								<div className="ml-4 space-y-1">
-									<p className="text-sm font-medium leading-none">
+								<div className="min-w-0 space-y-1">
+									<p className="truncate text-sm font-medium leading-none">
 										{product.product_name}
 									</p>
-									<p className="text-sm text-muted-foreground">
+									<p className="font-mono text-sm text-muted-foreground">
 										{product.total_quantity} sold
 									</p>
 								</div>
-								<div className="ml-auto font-medium">
+								<div className="ml-auto shrink-0 font-mono font-medium">
 									{formatCurrency(product.total_revenue ?? 0)}
 								</div>
 							</div>

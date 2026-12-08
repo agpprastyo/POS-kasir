@@ -49,7 +49,7 @@ export function ProfitReport({
 }: ProfitReportProps) {
 	return (
 		<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-			<Card className="col-span-4 border-0 shadow-sm">
+			<Card className="col-span-1 min-w-0 md:col-span-2 lg:col-span-4 border-0 shadow-sm">
 				<CardHeader>
 					<CardTitle>{t("reports.profit.title")}</CardTitle>
 					<CardDescription>{t("reports.profit.description")}</CardDescription>
@@ -111,7 +111,7 @@ export function ProfitReport({
 					)}
 				</CardContent>
 			</Card>
-			<Card className="col-span-3 border-0 shadow-sm">
+			<Card className="col-span-1 min-w-0 md:col-span-2 lg:col-span-3 border-0 shadow-sm">
 				<CardHeader>
 					<CardTitle>{t("reports.profit.products")}</CardTitle>
 					<CardDescription>{t("reports.profit.products_desc")}</CardDescription>

@@ -74,7 +74,7 @@ export function ActivityLogsTable({
 												<Button
 													variant="ghost"
 													size="sm"
-													className="h-6 w-6 p-0"
+													className="size-11 p-0"
 												>
 													<ChevronsUpDown className="h-4 w-4" />
 													<span className="sr-only">

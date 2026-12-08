@@ -20,6 +20,7 @@ on:
       - "package.json"
       - "bun.lock"
       - "design/**"
+      - "web/src/styles.css"
       - "perf/**"
       - "scripts/bundle-budget.mjs"
       - "scripts/lhci-summary.mjs"
@@ -36,6 +37,7 @@ on:
       - "package.json"
       - "bun.lock"
       - "design/**"
+      - "web/src/styles.css"
       - "perf/**"
       - "scripts/bundle-budget.mjs"
       - "scripts/lhci-summary.mjs"
@@ -52,6 +54,9 @@ jobs:
       - name: Design guardrail
         run: sh design/check.sh landing/src
 
+      - name: Contrast AA (design tokens)
+        run: python3 design/contrast.py
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -59,6 +64,10 @@ jobs:
 
       - name: Install Dependencies (workspace root)
         run: bun install --frozen-lockfile
+
+      - name: i18n key check (Landing)
+        working-directory: ./landing
+        run: bun src/i18n.check.ts
 
       - name: Typecheck Landing
         working-directory: ./landing

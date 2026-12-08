@@ -403,7 +403,7 @@ Zero violations of `design/check.sh`:
 
 ### Guardrail baseline
 
-`sh design/check.sh web/src` is **not** in CI yet. Baseline at this PR: **280 violations in 96 files** (106 in `components/ui/`, 174 elsewhere): about 220 forbidden `rounded-*`, 65 `shadow-*`, 13 arbitrary `rounded-[...]`, and chart/toast hex colors. Stage 4/5 bring it to zero, then add `web/src` to the CI step in `ci-web.yml`.
+`sh design/check.sh web/src` is gated in CI by a ratchet baseline (see Web baseline below). Baseline at this PR: **280 violations in 96 files** (106 in `components/ui/`, 174 elsewhere): about 220 forbidden `rounded-*`, 65 `shadow-*`, 13 arbitrary `rounded-[...]`, and chart/toast hex colors. Stage 4/5 bring it to zero, then add `web/src` to the CI step in `ci-web.yml`.
 
 ### Web baseline
 

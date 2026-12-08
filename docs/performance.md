@@ -47,7 +47,7 @@ Aturan: baseline lebih baik dari target -> batas = baseline + 10% (dibulatkan); 
 
 | Metrik | Landing | Web | Alasan |
 |---|---|---|---|
-| JS awal | 85,4 KB | 467 KB | Landing: 77,59 x 1,1. Web: **jauh di atas target 300**; sementara = baseline. Penyebab: `vendor-charts` (recharts, ~110 KB) dan chunk lain ikut modulepreload di index.html. Issue optimasi terpisah (lazy-load recharts). |
+| JS awal | 85,4 KB | 280 KB | Landing: 77,59 x 1,1. Web: di bawah target 300 setelah #179 tahap 1 (276,87 KB); batas = baseline + ~1%. |
 | JS total | 85,4 KB | 500 KB | Landing: baseline x 1,1. Web: sudah di bawah target, tetap target. |
 | CSS | 5,3 KB | 26 KB | baseline x 1,1 (dibulatkan ke atas). |
 | Performa | >= 95 | >= 78 | Landing: target. Web: **di bawah target 85** pada runner CI (0,80 s/d 0,85); sementara 78. |
@@ -55,7 +55,22 @@ Aturan: baseline lebih baik dari target -> batas = baseline + 10% (dibulatkan); 
 | TBT | <= 100 ms | <= 650 ms | Landing: target. Web: **jauh di atas target 200**; sementara di atas run CI terburuk (583 ms). |
 | CLS | <= 0,05 | <= 0,1 | Baseline ~0; pakai target. |
 
-Batas web LCP/TBT/performa diturunkan bertahap ke target lewat issue optimasi (kurangi JS awal: lazy-load recharts, pecah chunk framework).
+Batas web LCP/TBT/performa diturunkan bertahap ke target lewat issue optimasi (#179).
+
+## Optimasi bundle web (#179 tahap 1)
+
+Perubahan di `web/vite.config.ts`:
+
+- `TanStackRouterVite({ autoCodeSplitting: true })`: komponen tiap route jadi chunk sendiri, dimuat saat route dibuka.
+- `manualChunks` lama memakai `id.includes("react")` sehingga semua paket bernama "react*" (react-redux, react-day-picker, react-easy-crop, @tanstack/react-*) dan dependensi recharts ikut masuk `vendor-framework` / `vendor-charts` yang dipreload di `index.html`. Sekarang `vendor-framework` hanya `react`, `react-dom`, `scheduler`, `axios`, `i18next`, `react-i18next`; sisanya mengikuti graf import. Recharts dan dependensinya (redux toolkit, d3, es-toolkit) jadi chunk async yang hanya dimuat route dashboard dan reports.
+
+| Metrik (gzip KB) | Sebelum | Sesudah |
+|---|---|---|
+| JS awal | 466,56 | 276,87 |
+| JS total | 467,46 | 498,34 |
+| CSS | 23,84 | 23,84 |
+
+JS total naik karena pemisahan chunk (overhead per chunk), masih di bawah batas 500. Sisa: batas Lighthouse web (performa, LCP, TBT) belum diperketat; tunggu hasil CI stabil 3 run.
 
 Angka lab runner CI berbeda dari mesin lokal; batas Lighthouse web diukur dari runner CI.
 

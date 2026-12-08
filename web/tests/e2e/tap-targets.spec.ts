@@ -129,6 +129,7 @@ test("order screen has no product card menu (in stock and out of stock)", async 
 	await expect(
 		page.locator("div.cursor-pointer").filter({ hasText: "Kopi Susu" }),
 	).toHaveCount(1);
+	await page.getByRole("button", { name: /Stok Habis/ }).click();
 	await expect(
 		page.locator("div.cursor-not-allowed").filter({ hasText: "Roti Bakar" }),
 	).toHaveCount(1);

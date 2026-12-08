@@ -18,6 +18,7 @@ import {
 	toProductList,
 	toProductPayload,
 	toProductPerformance,
+	toProfitSummary,
 	toPromotionList,
 	toPromotionPayload,
 	toPromotionsReport,
@@ -499,5 +500,45 @@ describe("report adapters: cashier performance and cancellations", () => {
 		expect(toShiftSummary(undefined)).toEqual([]);
 		expect(toCashierPerformance(undefined)).toEqual([]);
 		expect(toCancellationReport(null)).toEqual([]);
+	});
+
+	it("toProfitSummary maps series to one snake_case row per day", () => {
+		expect(
+			toProfitSummary({
+				totalRevenue: 7,
+				series: [
+					{
+						date: "2026-05-10",
+						orderCount: 1,
+						totalRevenue: 7,
+						totalCogs: 2,
+						grossProfit: 5,
+					},
+					{
+						date: "2026-05-11",
+						orderCount: 0,
+						totalRevenue: 0,
+						totalCogs: 0,
+						grossProfit: 0,
+					},
+				],
+			}),
+		).toEqual([
+			{
+				date: "2026-05-10",
+				order_count: 1,
+				total_revenue: 7,
+				total_cogs: 2,
+				gross_profit: 5,
+			},
+			{
+				date: "2026-05-11",
+				order_count: 0,
+				total_revenue: 0,
+				total_cogs: 0,
+				gross_profit: 0,
+			},
+		]);
+		expect(toProfitSummary(null)).toEqual([]);
 	});
 });

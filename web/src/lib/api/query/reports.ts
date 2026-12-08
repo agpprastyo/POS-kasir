@@ -240,7 +240,7 @@ export const profitSummaryQueryOptions = (startDate: string, endDate: string) =>
 				reportsApi.reportsProfitSummaryGet(startDate, endDate),
 				null,
 			);
-			return toProfitSummary(unwrap(res), startDate);
+			return toProfitSummary(unwrap(res));
 		},
 		enabled: !!startDate && !!endDate,
 	});

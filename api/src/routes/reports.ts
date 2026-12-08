@@ -251,39 +251,69 @@ reportRoutes.get("/cancellations", async (c) => {
 // before the snapshot existed (or products with cost 0) count as cost 0, so profit = revenue.
 const cogs = sql<number>`coalesce(sum(${schema.orderItems.quantity} * ${schema.orderItems.costPriceAtSale}), 0)`;
 
-// ponytail: range totals only (no per-day series); add a daily groupBy if the chart needs it.
+// ponytail: series is dense (one row per Jakarta day, empty days 0); totals are the series sums.
+// Two queries: joining items into the revenue query would repeat net_total per item.
 reportRoutes.get("/profit-summary", async (c) => {
 	const parsed = dateRangeSchema.safeParse(c.req.query());
 	if (!parsed.success)
 		return fail(c, "Invalid date range", 400, parsed.error.issues);
-	const { start, end } = jakartaRange(
-		parsed.data.startDate,
-		parsed.data.endDate,
-	);
+	const { startDate, endDate } = parsed.data;
+	const { start, end } = jakartaRange(startDate, endDate);
 	const db = createDb(c.env.DB);
-	// Two queries: joining items into the revenue query would repeat net_total per item.
-	const [sales] = await db
+	const day = sql<string>`date(${schema.orders.createdAt}, '+7 hours')`;
+	const sales = await db
 		.select({
+			date: day,
 			orderCount: count(),
 			totalRevenue: sum(schema.orders.netTotal),
 		})
 		.from(schema.orders)
-		.where(paidInRange(start, end));
-	const [cost] = await db
-		.select({ totalCogs: cogs })
+		.where(paidInRange(start, end))
+		.groupBy(day);
+	const costs = await db
+		.select({ date: day, totalCogs: cogs })
 		.from(schema.orders)
 		.leftJoin(
 			schema.orderItems,
 			eq(schema.orderItems.orderId, schema.orders.id),
 		)
-		.where(paidInRange(start, end));
-	const totalRevenue = Number(sales?.totalRevenue ?? 0);
-	const totalCogs = Math.round(Number(cost?.totalCogs ?? 0));
+		.where(paidInRange(start, end))
+		.groupBy(day);
+	const salesByDay = new Map(sales.map((r) => [r.date, r]));
+	const costByDay = new Map(costs.map((r) => [r.date, r.totalCogs]));
+	const series: Array<{
+		date: string;
+		orderCount: number;
+		totalRevenue: number;
+		totalCogs: number;
+		grossProfit: number;
+	}> = [];
+	for (
+		let t = Date.parse(`${startDate}T00:00:00Z`);
+		t <= Date.parse(`${endDate}T00:00:00Z`);
+		t += 86_400_000
+	) {
+		const date = new Date(t).toISOString().slice(0, 10);
+		const totalRevenue = Number(salesByDay.get(date)?.totalRevenue ?? 0);
+		const totalCogs = Math.round(Number(costByDay.get(date) ?? 0));
+		series.push({
+			date,
+			orderCount: salesByDay.get(date)?.orderCount ?? 0,
+			totalRevenue,
+			totalCogs,
+			grossProfit: totalRevenue - totalCogs,
+		});
+	}
+	const total = (k: "orderCount" | "totalRevenue" | "totalCogs") =>
+		series.reduce((a, r) => a + r[k], 0);
+	const totalRevenue = total("totalRevenue");
+	const totalCogs = total("totalCogs");
 	return ok(c, {
-		orderCount: sales?.orderCount ?? 0,
+		orderCount: total("orderCount"),
 		totalRevenue,
 		totalCogs,
 		grossProfit: totalRevenue - totalCogs,
+		series,
 	});
 });
 
@@ -373,8 +403,8 @@ reportRoutes.get("/promotions", async (c) => {
 	);
 });
 
-// ponytail: shifts are selected by start_time (Jakarta day). expectedCash is the stored column,
-// which nothing fills yet, so cashDifference stays null until the shift-close flow sets it.
+// ponytail: shifts are selected by start_time (Jakarta day). expectedCash is the stored column
+// set when the shift closes (see /shifts/end); open shifts have none, so cashDifference is null.
 reportRoutes.get("/shift-summary", async (c) => {
 	const parsed = dateRangeSchema.safeParse(c.req.query());
 	if (!parsed.success)

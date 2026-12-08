@@ -473,8 +473,64 @@ describe("GET /reports/profit-summary and /reports/profit-products", () => {
 				totalRevenue: 47000,
 				totalCogs: 22000,
 				grossProfit: 25000,
+				series: [
+					{
+						date: "2026-05-10",
+						orderCount: 5,
+						totalRevenue: 47000,
+						totalCogs: 22000,
+						grossProfit: 25000,
+					},
+				],
 			},
 		});
+	});
+
+	it("profit-summary: one series row per Jakarta day (empty = 0), sums equal totals", async () => {
+		const res = await get(
+			"/profit-summary?startDate=2026-05-08&endDate=2026-05-12",
+		);
+		const { data } = (await res.json()) as Env2<{
+			orderCount: number;
+			totalRevenue: number;
+			totalCogs: number;
+			grossProfit: number;
+			series: Array<{
+				date: string;
+				orderCount: number;
+				totalRevenue: number;
+				totalCogs: number;
+				grossProfit: number;
+			}>;
+		}>;
+		expect(data.series.map((r) => r.date)).toEqual([
+			"2026-05-08",
+			"2026-05-09",
+			"2026-05-10",
+			"2026-05-11",
+			"2026-05-12",
+		]);
+		// 05-09 = p5 only (23:59:59 Jakarta), 05-11 = p7 only (00:00:00 Jakarta), p6 stays on 05-10
+		expect(data.series.map((r) => r.totalRevenue)).toEqual([
+			0, 10000, 47000, 5000, 0,
+		]);
+		expect(data.series[0]).toEqual({
+			date: "2026-05-08",
+			orderCount: 0,
+			totalRevenue: 0,
+			totalCogs: 0,
+			grossProfit: 0,
+		});
+		for (const k of [
+			"orderCount",
+			"totalRevenue",
+			"totalCogs",
+			"grossProfit",
+		] as const)
+			expect(
+				data.series.reduce((a, r) => a + r[k], 0),
+				k,
+			).toBe(data[k]);
 	});
 
 	it("profit-summary: Jakarta day bounds", async () => {
@@ -560,6 +616,22 @@ describe("GET /reports/profit-summary and /reports/profit-products", () => {
 			totalRevenue: 0,
 			totalCogs: 0,
 			grossProfit: 0,
+			series: [
+				{
+					date: "2030-01-01",
+					orderCount: 0,
+					totalRevenue: 0,
+					totalCogs: 0,
+					grossProfit: 0,
+				},
+				{
+					date: "2030-01-02",
+					orderCount: 0,
+					totalRevenue: 0,
+					totalCogs: 0,
+					grossProfit: 0,
+				},
+			],
 		});
 		expect(
 			((await (await get(`/profit-products${q}`)).json()) as Env2<unknown>)

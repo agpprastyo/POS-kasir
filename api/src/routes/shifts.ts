@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createDb, schema } from "../db";
 import { created, fail, ok } from "../lib/response";
@@ -8,6 +8,8 @@ import type { AppEnv } from "../types";
 export const shiftRoutes = new Hono<AppEnv>();
 
 shiftRoutes.use("*", requireAuth);
+
+const CASH_METHOD_ID = 1;
 
 shiftRoutes.get("/current", async (c) => {
 	const user = c.get("user");
@@ -64,9 +66,34 @@ shiftRoutes.post("/end", async (c) => {
 		.limit(1);
 	if (!shift) return fail(c, "No open shift found", 404);
 
+	// ponytail: cash sale = paid order with payment method 1 (seeded "Tunai", the manual-pay
+	// default); there is no is_cash flag. Add one if payment methods become configurable.
+	// Cash in/out come from cash_transactions; all in the shift's own rows.
+	const [cashSales] = await db
+		.select({ total: sql<number>`coalesce(sum(${schema.orders.netTotal}), 0)` })
+		.from(schema.orders)
+		.where(
+			and(
+				eq(schema.orders.shiftId, shift.id),
+				eq(schema.orders.status, "paid"),
+				eq(schema.orders.paymentMethodId, CASH_METHOD_ID),
+			),
+		);
+	const [cashMoves] = await db
+		.select({
+			net: sql<number>`coalesce(sum(case ${schema.cashTransactions.type} when 'in' then ${schema.cashTransactions.amount} else -${schema.cashTransactions.amount} end), 0)`,
+		})
+		.from(schema.cashTransactions)
+		.where(eq(schema.cashTransactions.shiftId, shift.id));
+	const expectedCash =
+		shift.startingCash +
+		Number(cashSales?.total ?? 0) +
+		Number(cashMoves?.net ?? 0);
+
 	const [closed] = await db
 		.update(schema.shifts)
 		.set({
+			expectedCash,
 			status: "closed",
 			endTime: new Date().toISOString(),
 			endingCash: body.endingCash ?? shift.startingCash,

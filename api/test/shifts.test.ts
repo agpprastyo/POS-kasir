@@ -1,0 +1,148 @@
+/// <reference types="@cloudflare/vitest-pool-workers" />
+import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { hashPassword } from "better-auth/crypto";
+import { beforeAll, describe, expect, it } from "vitest";
+
+type TestEnv = Env & {
+	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
+};
+const db = () => (env as TestEnv).DB;
+const API = "http://localhost:8787/api/v1";
+
+async function seedUser(id: string, role: "cashier" | "manager") {
+	const hash = await hashPassword("password123");
+	const now = Date.now();
+	await db()
+		.prepare(
+			"INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, 1, ?, ?)",
+		)
+		.bind(id, role, `${id}@example.com`, role, now, now)
+		.run();
+	await db()
+		.prepare(
+			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
+		)
+		.bind(`acc-${id}`, id, id, hash, now, now)
+		.run();
+	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			Origin: "http://localhost:5173",
+		},
+		body: JSON.stringify({
+			email: `${id}@example.com`,
+			password: "password123",
+		}),
+	});
+	expect(res.status).toBe(200);
+	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
+}
+
+describe("POST /shifts/end sets expected_cash", () => {
+	let mgr = "";
+	const call = (path: string, cookie: string, body?: unknown) =>
+		SELF.fetch(`${API}${path}`, {
+			method: "POST",
+			headers: { Cookie: cookie, "Content-Type": "application/json" },
+			body: JSON.stringify(body ?? {}),
+		});
+	const order = (
+		id: string,
+		shift: string,
+		status: string,
+		pm: number | null,
+		net: number,
+	) =>
+		db()
+			.prepare(
+				"INSERT INTO orders (id, order_number, status, net_total, payment_method_id, shift_id) VALUES (?, ?, ?, ?, ?, ?)",
+			)
+			.bind(id, `N-${id}`, status, net, pm, shift)
+			.run();
+	const expected = async (shiftId: string) =>
+		(
+			await db()
+				.prepare("SELECT expected_cash AS e FROM shifts WHERE id = ?")
+				.bind(shiftId)
+				.first<{ e: number | null }>()
+		)?.e;
+
+	beforeAll(async () => {
+		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
+		await db()
+			.prepare(
+				"INSERT INTO payment_methods (id, name) VALUES (1, 'Tunai'), (2, 'QRIS')",
+			)
+			.run();
+		mgr = await seedUser("mgr-sh", "manager");
+	});
+
+	it("shift without sales: expected = starting cash, difference reads ending - expected", async () => {
+		const start = (await (
+			await call("/shifts/start", mgr, { startingCash: 100000 })
+		).json()) as { data: { id: string } };
+		const end = await call("/shifts/end", mgr, { endingCash: 99000 });
+		expect(end.status).toBe(200);
+		expect(await expected(start.data.id)).toBe(100000);
+		const rep = (await (
+			await SELF.fetch(
+				`${API}/reports/shift-summary?startDate=2000-01-01&endDate=2100-01-01`,
+				{ headers: { Cookie: mgr } },
+			)
+		).json()) as {
+			data: Array<{
+				shiftId: string;
+				expectedCash: number;
+				cashDifference: number;
+			}>;
+		};
+		expect(rep.data.find((r) => r.shiftId === start.data.id)).toMatchObject({
+			expectedCash: 100000,
+			cashDifference: -1000,
+		});
+	});
+
+	it("counts only paid cash orders of the shift, plus cash in/out", async () => {
+		const start = (await (
+			await call("/shifts/start", mgr, { startingCash: 50000 })
+		).json()) as { data: { id: string } };
+		const sid = start.data.id;
+		await order("c1", sid, "paid", 1, 20000);
+		await order("c2", sid, "paid", 1, 5000);
+		await order("q1", sid, "paid", 2, 99000); // non-cash: ignored
+		await order("c3", sid, "cancelled", 1, 7000); // not paid: ignored
+		await order("c4", sid, "paid", null, 3000); // no method: ignored
+		await db()
+			.prepare(
+				"INSERT INTO shifts (id, user_id, status) VALUES ('other', 'mgr-sh', 'closed')",
+			)
+			.run();
+		await order("c5", "other", "paid", 1, 11000); // other shift: ignored
+		expect(
+			(
+				await call("/shifts/cash-transaction", mgr, {
+					shiftId: sid,
+					amount: 4000,
+					type: "out",
+					category: "supplies",
+				})
+			).status,
+		).toBe(201);
+		expect(
+			(
+				await call("/shifts/cash-transaction", mgr, {
+					shiftId: sid,
+					amount: 1000,
+					type: "in",
+					category: "float",
+				})
+			).status,
+		).toBe(201);
+		expect((await call("/shifts/end", mgr, { endingCash: 72000 })).status).toBe(
+			200,
+		);
+		// 50000 + 25000 - 4000 + 1000
+		expect(await expected(sid)).toBe(72000);
+	});
+});

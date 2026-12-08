@@ -145,24 +145,25 @@ reportRoutes.get("/payment-methods", async (c) => {
 	const sales = sum(schema.orders.netTotal);
 	const rows = await db
 		.select({
-			paymentMethodId: schema.paymentMethods.id,
+			paymentMethodId: schema.orders.paymentMethodId,
 			paymentMethodName: schema.paymentMethods.name,
 			orderCount: count(),
 			totalSales: sales,
 		})
 		.from(schema.orders)
-		.innerJoin(
+		.leftJoin(
 			schema.paymentMethods,
 			eq(schema.paymentMethods.id, schema.orders.paymentMethodId),
 		)
 		.where(paidInRange(start, end))
-		.groupBy(schema.paymentMethods.id)
-		.orderBy(desc(sales), schema.paymentMethods.id);
+		.groupBy(schema.orders.paymentMethodId)
+		.orderBy(desc(sales), schema.orders.paymentMethodId);
 	return ok(
 		c,
 		rows.map((r) => ({
 			paymentMethodId: r.paymentMethodId,
-			paymentMethodName: r.paymentMethodName,
+			// NULL method: order paid via Midtrans webhook or other path that sets no method
+			paymentMethodName: r.paymentMethodName ?? "Tidak tercatat",
 			orderCount: r.orderCount,
 			totalSales: Number(r.totalSales ?? 0),
 		})),

@@ -43,7 +43,7 @@ async function seedOrder(
 	id: string,
 	status: string,
 	createdAt: string,
-	pm: number,
+	pm: number | null,
 	items: Array<[string, number, number]>,
 ) {
 	const net = items.reduce((a, [, , n]) => a + n, 0);
@@ -95,6 +95,14 @@ describe("GET /reports/products and /reports/payment-methods", () => {
 		await seedOrder("o3", "paid", "2026-03-09 23:00:00", 1, [["pB", 4, 20000]]);
 		// 2026-03-09 16:59:59 UTC = 2026-03-09 23:59:59 Jakarta (out of range)
 		await seedOrder("o4", "paid", "2026-03-09 16:59:59", 1, [["pA", 9, 90000]]);
+		// paid via webhook: no payment method (2026-03-10 08:00 Jakarta)
+		await seedOrder("o6", "paid", "2026-03-10 01:00:00", null, [
+			["pB", 1, 7000],
+		]);
+		// exactly 2026-03-11 00:00 Jakarta = 2026-03-10 17:00:00 UTC: excluded from 03-10
+		await seedOrder("o7", "paid", "2026-03-10 17:00:00", 1, [["pA", 7, 70000]]);
+		// last second of 03-10 Jakarta: included
+		await seedOrder("o8", "paid", "2026-03-10 16:59:59", 2, [["pB", 1, 1000]]);
 		// cancelled: excluded
 		await seedOrder("o5", "cancelled", "2026-03-10 04:00:00", 1, [
 			["pA", 5, 50000],
@@ -111,8 +119,8 @@ describe("GET /reports/products and /reports/payment-methods", () => {
 			{
 				productId: "pB",
 				productName: "Name pB",
-				totalQuantity: 5,
-				totalRevenue: 25000,
+				totalQuantity: 7,
+				totalRevenue: 33000,
 			},
 			{
 				productId: "pA",
@@ -141,12 +149,15 @@ describe("GET /reports/products and /reports/payment-methods", () => {
 		});
 	});
 
-	it("payment-methods: totals per method, paid only", async () => {
+	it("payment-methods: paid only, NULL method grouped, rows sum to paid total", async () => {
 		const res = await get(
 			"/payment-methods?startDate=2026-03-10&endDate=2026-03-10",
 		);
 		expect(res.status).toBe(200);
-		expect(((await res.json()) as Env2<unknown>).data).toEqual([
+		const rows = (
+			(await res.json()) as Env2<Array<Record<string, number | string | null>>>
+		).data;
+		expect(rows).toEqual([
 			{
 				paymentMethodId: 1,
 				paymentMethodName: "Tunai",
@@ -156,10 +167,42 @@ describe("GET /reports/products and /reports/payment-methods", () => {
 			{
 				paymentMethodId: 2,
 				paymentMethodName: "QRIS",
+				orderCount: 2,
+				totalSales: 11000,
+			},
+			{
+				paymentMethodId: null,
+				paymentMethodName: "Tidak tercatat",
 				orderCount: 1,
-				totalSales: 10000,
+				totalSales: 7000,
 			},
 		]);
+		// o7 (exactly next Jakarta day 00:00) and cancelled o5 excluded
+		const paid = await db()
+			.prepare(
+				"SELECT COUNT(*) AS n, SUM(net_total) AS t FROM orders WHERE status = 'paid' AND created_at >= '2026-03-09 17:00:00' AND created_at < '2026-03-10 17:00:00'",
+			)
+			.first<{ n: number; t: number }>();
+		expect(rows.reduce((a, r) => a + Number(r.orderCount), 0)).toBe(paid?.n);
+		expect(rows.reduce((a, r) => a + Number(r.totalSales), 0)).toBe(paid?.t);
+	});
+
+	it("range upper bound: order at next Jakarta day 00:00 is excluded, 23:59:59 included", async () => {
+		const next = await get(
+			"/payment-methods?startDate=2026-03-11&endDate=2026-03-11",
+		);
+		expect(((await next.json()) as Env2<unknown>).data).toEqual([
+			{
+				paymentMethodId: 1,
+				paymentMethodName: "Tunai",
+				orderCount: 1,
+				totalSales: 70000,
+			},
+		]);
+		const prod = await get("/products?startDate=2026-03-11&endDate=2026-03-11");
+		expect(
+			((await prod.json()) as Env2<{ products: unknown[] }>).data.products,
+		).toEqual([expect.objectContaining({ productId: "pA", totalQuantity: 7 })]);
 	});
 
 	it("payment-methods: empty range returns empty array", async () => {

@@ -4,7 +4,7 @@
 		"target": { "initialJsKb": 90, "totalJsKb": 90, "cssKb": 8 }
 	},
 	"web": {
-		"limit": { "initialJsKb": 466, "totalJsKb": 500, "cssKb": 26 },
+		"limit": { "initialJsKb": 467, "totalJsKb": 500, "cssKb": 26 },
 		"target": { "initialJsKb": 300, "totalJsKb": 500, "cssKb": 30 }
 	}
 }

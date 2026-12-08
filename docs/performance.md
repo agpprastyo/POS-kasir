@@ -16,15 +16,15 @@ Refs #169. Batas disimpan di `perf/budget.json` (bundle) dan `perf/lighthouserc.
 
 Target API: `GET /products` p95 <= 300 ms, checkout <= 600 ms, `GET /reports/*` 30 hari <= 800 ms, error 0% (lihat bagian Benchmark API).
 
-## Baseline terukur (master 6cb47d5, Linux, Chromium 1255, 12 core)
+## Baseline terukur (master da0e078, Linux, Chromium 1255, 12 core)
 
 Bundle (gzip, KB = 1000 byte):
 
 | Metrik | Landing | Web |
 |---|---|---|
-| JS awal | 77,59 | 465,46 |
-| JS total | 77,59 | 466,43 |
-| CSS | 4,82 | 23,64 |
+| JS awal | 77,59 | 466,24 |
+| JS total | 77,59 | 467,21 |
+| CSS | 4,82 | 23,73 |
 
 Lighthouse (mobile, simulasi 4G lambat, 3 run; lokal = mesin dev 12 core, CI = runner GitHub ubuntu-latest):
 
@@ -47,7 +47,7 @@ Aturan: baseline lebih baik dari target -> batas = baseline + 10% (dibulatkan); 
 
 | Metrik | Landing | Web | Alasan |
 |---|---|---|---|
-| JS awal | 85,4 KB | 466 KB | Landing: 77,59 x 1,1. Web: **jauh di atas target 300**; sementara = baseline. Penyebab: `vendor-charts` (recharts, ~110 KB) dan chunk lain ikut modulepreload di index.html. Issue optimasi terpisah (lazy-load recharts). |
+| JS awal | 85,4 KB | 467 KB | Landing: 77,59 x 1,1. Web: **jauh di atas target 300**; sementara = baseline. Penyebab: `vendor-charts` (recharts, ~110 KB) dan chunk lain ikut modulepreload di index.html. Issue optimasi terpisah (lazy-load recharts). |
 | JS total | 85,4 KB | 500 KB | Landing: baseline x 1,1. Web: sudah di bawah target, tetap target. |
 | CSS | 5,3 KB | 26 KB | baseline x 1,1 (dibulatkan ke atas). |
 | Performa | >= 95 | >= 78 | Landing: target. Web: **di bawah target 85** pada runner CI (0,80 s/d 0,85); sementara 78. |

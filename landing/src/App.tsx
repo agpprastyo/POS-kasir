@@ -378,6 +378,31 @@ function SpecStrip({ specs }: { specs: Dict["specs"] }) {
 	);
 }
 
+function Benefits({ t }: { t: Dict["benefits"] }) {
+	return (
+		<section className="grid border-b border-hairline lg:grid-cols-12">
+			<div className="flex flex-col items-start gap-4 px-4 py-6 sm:px-6 sm:py-8 lg:col-span-4">
+				<h2 className="text-sm font-semibold text-ink">{t.title}</h2>
+				<p className="text-sm text-ink-2">{t.lead}</p>
+				<a
+					href={DEMO_URL}
+					className={`${btn} min-h-10 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
+				>
+					{t.demo}
+				</a>
+			</div>
+			<ul className="grid gap-px border-t border-hairline bg-hairline sm:grid-cols-2 lg:col-span-8 lg:border-l lg:border-t-0">
+				{t.items.map((i) => (
+					<li key={i.title} className="bg-paper px-4 py-6 sm:px-6 sm:py-8">
+						<h3 className="text-sm font-semibold text-ink">{i.title}</h3>
+						<p className="mt-2 text-sm text-ink-2">{i.body}</p>
+					</li>
+				))}
+			</ul>
+		</section>
+	);
+}
+
 function Faq({ t }: { t: Dict["faq"] }) {
 	return (
 		<section
@@ -670,6 +695,7 @@ export default function App() {
 			<TopBar lang={lang} t={t} dark={dark} onToggle={toggle} />
 			<main>
 				<Hero t={t} />
+				<Benefits t={t.benefits} />
 				<SpecStrip specs={t.specs} />
 				<Faq t={t.faq} />
 				<TechBand t={t} />

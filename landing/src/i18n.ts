@@ -32,6 +32,7 @@ export interface Dict {
 		cashier: string;
 		items: { name: string; price: number }[];
 	};
+	benefits: { title: string; lead: string; demo: string; items: Titled[] };
 	specs: Titled[];
 	tech: { name: string; body: string }[];
 	demo: {
@@ -109,6 +110,37 @@ const id: Dict = {
 			{ name: "Croissant", price: 20000 },
 			{ name: "Nasi Goreng", price: 28000 },
 			{ name: "Teh Tarik", price: 12000 },
+		],
+	},
+	benefits: {
+		title: "Untuk pemilik toko dan kasir",
+		lead: "Yang bisa dikerjakan LokaKas di toko Anda sehari-hari.",
+		demo: "Coba demo",
+		items: [
+			{
+				title: "Catat penjualan",
+				body: "Pilih produk, tentukan pesanan makan di tempat atau bawa pulang, lalu bayar. Pelanggan bisa dicatat di pesanan.",
+			},
+			{
+				title: "Stok berkurang sendiri",
+				body: "Setiap penjualan mengurangi stok. Stok tidak bisa jadi minus, dan produk yang hampir habis bisa dilihat.",
+			},
+			{
+				title: "Tunai, transfer, debit, QRIS",
+				body: "Terima pembayaran tunai, transfer bank, atau debit. QRIS tersedia bila toko memakai Midtrans. Kembalian tunai dihitung otomatis.",
+			},
+			{
+				title: "Laporan penjualan",
+				body: "Pemilik dan manager melihat pendapatan, produk terlaris, dan laba. Laporan penjualan bisa diunduh sebagai CSV.",
+			},
+			{
+				title: "Kasir dengan peran berbeda",
+				body: "Admin, manager, dan kasir punya akses sendiri. Kasir tidak bisa membuka laporan atau mengubah produk.",
+			},
+			{
+				title: "Cetak struk",
+				body: "Struk dicetak ke printer thermal Bluetooth 58 mm lewat browser Chrome atau Edge.",
+			},
 		],
 	},
 	specs: [
@@ -257,6 +289,37 @@ const en: Dict = {
 			{ name: "Croissant", price: 20000 },
 			{ name: "Nasi Goreng", price: 28000 },
 			{ name: "Teh Tarik", price: 12000 },
+		],
+	},
+	benefits: {
+		title: "For shop owners and cashiers",
+		lead: "What LokaKas does in your shop every day.",
+		demo: "Try the demo",
+		items: [
+			{
+				title: "Record sales",
+				body: "Pick products, choose dine in or take away, then take payment. A customer can be added to the order.",
+			},
+			{
+				title: "Stock goes down by itself",
+				body: "Every sale lowers the stock. Stock cannot go below zero, and products running low can be listed.",
+			},
+			{
+				title: "Cash, transfer, debit, QRIS",
+				body: "Accept cash, bank transfer, or debit. QRIS is available when the shop uses Midtrans. Change for cash is worked out for you.",
+			},
+			{
+				title: "Sales reports",
+				body: "Owners and managers see revenue, best-selling products, and profit. The sales report can be downloaded as CSV.",
+			},
+			{
+				title: "Cashiers with different roles",
+				body: "Admin, manager, and cashier each get their own access. A cashier cannot open reports or change products.",
+			},
+			{
+				title: "Print receipts",
+				body: "Receipts print on a 58 mm Bluetooth thermal printer from Chrome or Edge.",
+			},
 		],
 	},
 	specs: [

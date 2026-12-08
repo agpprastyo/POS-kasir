@@ -102,18 +102,36 @@ const productSchema = z
 	})
 	.strict();
 
-// Mirrors `promoSchema` in `api/src/routes/promotions.ts` (POST only: the Worker has no update route).
-const promoSchema = z
+// Mirrors `promoSchema` / `promoUpdateSchema` in `api/src/routes/promotions.ts`.
+const PERCENT_CAP = "Percentage discount must be at most 100";
+const promoCreateFields = z.object({
+	name: z.string().min(1),
+	description: z.string().optional(),
+	discountType: z.enum(["percentage", "fixed"]),
+	discountValue: z.number().int().positive(),
+	maxDiscountAmount: z.number().int().positive().optional(),
+	minOrderAmount: z.number().int().nonnegative().default(0),
+	isActive: z.boolean().default(true),
+});
+const promoSchema = promoCreateFields
+	.strict()
+	.refine((p) => p.discountType !== "percentage" || p.discountValue <= 100, {
+		path: ["discountValue"],
+		message: PERCENT_CAP,
+	});
+const promoUpdateSchema = z
 	.object({
 		name: z.string().min(1),
 		description: z.string().optional(),
 		discountType: z.enum(["percentage", "fixed"]),
 		discountValue: z.number().int().positive(),
-		maxDiscountAmount: z.number().int().positive().optional(),
-		minOrderAmount: z.number().int().nonnegative().default(0),
-		isActive: z.boolean().default(true),
+		maxDiscountAmount: z.number().int().positive().nullable(),
+		minOrderAmount: z.number().int().nonnegative(),
+		isActive: z.boolean(),
 	})
-	.strict();
+	.partial()
+	.strict()
+	.refine((p) => Object.keys(p).length > 0, "At least one field is required");
 
 type MockOrder = {
 	id: string;
@@ -148,7 +166,7 @@ const GUARDS: [RegExp, RegExp, Role][] = [
 	[/^DELETE$/, /^\/products\/[^/]+$/, "admin"],
 	[/^.*$/, /^\/products\/trash/, "admin"],
 	[/^POST$/, /^\/promotions$/, "manager"],
-	[/^DELETE$/, /^\/promotions\/[^/]+$/, "manager"],
+	[/^(PUT|DELETE)$/, /^\/promotions\/[^/]+$/, "manager"],
 	[/^(PUT|POST)$/, /^\/settings\/(branding|printer)/, "admin"],
 	[/^GET$/, /^\/activity-logs$/, "admin"],
 ];
@@ -180,6 +198,8 @@ export type MockApi = {
 	trash: MockProduct[];
 	products: MockProduct[];
 	promotionBodies: unknown[];
+	/** `PUT /promotions/:id` bodies as received */
+	promotionPuts: { id: string; body: unknown }[];
 	promotions: { id: string }[];
 	midtransCalls: string[];
 };
@@ -246,6 +266,7 @@ export async function mockApi(
 		trash: [{ id: "p-9", name: "Es Lilin", price: 3000, stock: 4 }],
 		products: PRODUCTS.map((p) => ({ ...p })),
 		promotionBodies: [],
+		promotionPuts: [],
 		promotions: [...((opts.promotions ?? []) as { id: string }[])],
 		midtransCalls: [],
 	};
@@ -347,11 +368,46 @@ export async function mockApi(
 			return json(route, { success: true, data: promo }, 201);
 		}
 		const promoId = path.match(/^\/promotions\/([^/]+)$/)?.[1];
+		if (promoId && method === "PUT") {
+			const body = req.postDataJSON();
+			state.promotionPuts.push({ id: promoId, body });
+			const parsed = promoUpdateSchema.safeParse(body);
+			if (!parsed.success) return validationError(route, parsed.error);
+			const promo = state.promotions.find((p) => p.id === promoId) as
+				| Record<string, unknown>
+				| undefined;
+			if (!promo || promo.deletedAt) {
+				return json(
+					route,
+					{ success: false, message: "Promotion not found" },
+					404,
+				);
+			}
+			const type = parsed.data.discountType ?? promo.discountType;
+			const value =
+				parsed.data.discountValue ?? (promo.discountValue as number);
+			if (type === "percentage" && value > 100) {
+				return json(
+					route,
+					{
+						success: false,
+						message: "Validation error",
+						details: {
+							formErrors: [],
+							fieldErrors: { discountValue: [PERCENT_CAP] },
+						},
+					},
+					400,
+				);
+			}
+			Object.assign(promo, parsed.data);
+			return json(route, { success: true, data: promo });
+		}
 		if (promoId && method === "DELETE") {
 			state.promotions = state.promotions.filter((p) => p.id !== promoId);
 			return json(route, { success: true, data: null });
 		}
-		// No other promotion route exists in the Worker (no GET/PUT/PATCH by id, no restore).
+		// No other promotion route exists in the Worker (no GET/PATCH by id, no restore).
 		if (path.startsWith("/promotions")) {
 			return json(route, { message: "Not Found" }, 404);
 		}

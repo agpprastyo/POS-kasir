@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { NewPagination } from "@/components/pagination";
@@ -8,12 +8,12 @@ import { PromotionFormDialog } from "@/components/promotions/PromotionFormDialog
 import { PromotionsActionDialogs } from "@/components/promotions/PromotionsActionDialogs";
 import { PromotionsHeader } from "@/components/promotions/PromotionsHeader";
 import { PromotionsTable } from "@/components/promotions/PromotionsTable";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+	type Promotion,
 	promotionsListQueryOptions,
 	useCreatePromotionMutation,
 	useDeletePromotionMutation,
-	useRestorePromotionMutation,
+	useUpdatePromotionMutation,
 } from "@/lib/api/query/promotions";
 import { guardRoute } from "@/lib/auth/route-guard";
 
@@ -45,13 +45,10 @@ function PromotionsPage() {
 	const navigate = useNavigate({ from: Route.fullPath });
 	const searchParams = Route.useSearch();
 
-	const [activeTab, setActiveTab] = useState("active");
-
 	const promotionsQuery = useQuery(
 		promotionsListQueryOptions({
 			limit: searchParams.limit,
 			page: searchParams.page,
-			trash: activeTab === "trash",
 		}),
 	);
 
@@ -59,12 +56,29 @@ function PromotionsPage() {
 	const pagination = promotionsQuery.data?.pagination || {};
 
 	const deleteMutation = useDeletePromotionMutation();
-	const restoreMutation = useRestorePromotionMutation();
+	const updateMutation = useUpdatePromotionMutation();
 	const createMutation = useCreatePromotionMutation();
 
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
+	const [editing, setEditing] = useState<Promotion | null>(null);
 	const [deleteId, setDeleteId] = useState<string | null>(null);
-	const [restoreId, setRestoreId] = useState<string | null>(null);
+
+	const togglingRef = useRef(false);
+
+	const closeForm = (open: boolean) => {
+		setIsDialogOpen(open);
+		if (!open) setEditing(null);
+	};
+
+	const handleToggleActive = (promo: Promotion, isActive: boolean) => {
+		// isPending lags one tick behind a fast double click: guard with a ref too
+		if (togglingRef.current) return;
+		togglingRef.current = true;
+		updateMutation.mutate(
+			{ id: promo.id, body: { isActive } },
+			{ onSettled: () => (togglingRef.current = false) },
+		);
+	};
 
 	const handlePageChange = (newPage: number) => {
 		navigate({ search: (prev) => ({ ...prev, page: newPage }) });
@@ -72,10 +86,6 @@ function PromotionsPage() {
 
 	const handleDelete = (id: string) => {
 		setDeleteId(id);
-	};
-
-	const handleRestore = (id: string) => {
-		setRestoreId(id);
 	};
 
 	const confirmDelete = () => {
@@ -86,55 +96,30 @@ function PromotionsPage() {
 		}
 	};
 
-	const confirmRestore = () => {
-		if (restoreId) {
-			restoreMutation.mutate(restoreId, {
-				onSuccess: () => setRestoreId(null),
-			});
-		}
-	};
-
 	return (
 		<div className="flex flex-col gap-6">
 			<PromotionsHeader
 				t={t}
-				onCreateClick={() => setIsDialogOpen(true)}
+				onCreateClick={() => {
+					setEditing(null);
+					setIsDialogOpen(true);
+				}}
 				canCreate={createMutation.isAllowed}
 			/>
 
-			<Tabs
-				defaultValue="active"
-				onValueChange={setActiveTab}
-				className="w-full"
-			>
-				<TabsList>
-					<TabsTrigger value="active">
-						{t("promotions.tabs.active")}
-					</TabsTrigger>
-					<TabsTrigger value="trash">{t("promotions.tabs.trash")}</TabsTrigger>
-				</TabsList>
-
-				<TabsContent value="active" className="mt-4">
-					<PromotionsTable
-						promotions={promotions}
-						t={t}
-						onDelete={handleDelete}
-						isTrash={false}
-						canDelete={deleteMutation.isAllowed}
-					/>
-				</TabsContent>
-
-				<TabsContent value="trash" className="mt-4">
-					<PromotionsTable
-						promotions={promotions}
-						t={t}
-						onDelete={handleDelete}
-						onRestore={handleRestore}
-						isTrash={true}
-						canRestore={restoreMutation.isAllowed}
-					/>
-				</TabsContent>
-			</Tabs>
+			<PromotionsTable
+				promotions={promotions}
+				t={t}
+				onDelete={handleDelete}
+				onEdit={(promo) => {
+					setEditing(promo);
+					setIsDialogOpen(true);
+				}}
+				onToggleActive={handleToggleActive}
+				togglePending={updateMutation.isPending}
+				canEdit={updateMutation.isAllowed}
+				canDelete={deleteMutation.isAllowed}
+			/>
 
 			{promotions.length > 0 && pagination && (
 				<NewPagination
@@ -150,17 +135,17 @@ function PromotionsPage() {
 				/>
 			)}
 
-			<PromotionFormDialog open={isDialogOpen} onOpenChange={setIsDialogOpen} />
+			<PromotionFormDialog
+				open={isDialogOpen}
+				onOpenChange={closeForm}
+				promotion={editing}
+			/>
 
 			<PromotionsActionDialogs
 				deleteId={deleteId}
 				setDeleteId={setDeleteId}
 				confirmDelete={confirmDelete}
 				isDeleting={deleteMutation.isPending}
-				restoreId={restoreId}
-				setRestoreId={setRestoreId}
-				confirmRestore={confirmRestore}
-				isRestoring={restoreMutation.isPending}
 				t={t}
 			/>
 		</div>

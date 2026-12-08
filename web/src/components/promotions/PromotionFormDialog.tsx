@@ -1,5 +1,6 @@
 import { useForm } from "@tanstack/react-form";
-import { useEffect } from "react";
+import type { TFunction } from "i18next";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
@@ -16,62 +17,144 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { toPromotionPayload } from "@/lib/api/adapters";
+import {
+	toPromotionPayload,
+	toPromotionUpdatePayload,
+} from "@/lib/api/adapters";
 import { POSKasirInternalPromotionsRepositoryDiscountType } from "@/lib/api/generated";
-import { useCreatePromotionMutation } from "@/lib/api/query/promotions";
+import {
+	type Promotion,
+	useCreatePromotionMutation,
+	useUpdatePromotionMutation,
+} from "@/lib/api/query/promotions";
 
 // Mirrors Worker `promoSchema` (`api/src/routes/promotions.ts`). Scope, dates, rules
-// and targets are not in the API, and it has no update route: create only.
-const promotionSchema = z.object({
-	name: z.string().min(1, "Name is required"),
-	description: z.string().optional(),
-	discount_type: z.nativeEnum(POSKasirInternalPromotionsRepositoryDiscountType),
-	discount_value: z.coerce.number().int().positive(),
-	is_active: z.boolean().default(true),
+// and targets are not in the API. `0` in a cap field means "no cap".
+export const createPromotionSchema = (t: TFunction) =>
+	z
+		.object({
+			name: z.string().trim().min(1, t("promotions.form.errors.name_required")),
+			description: z.string().optional(),
+			discount_type: z.nativeEnum(
+				POSKasirInternalPromotionsRepositoryDiscountType,
+			),
+			discount_value: z
+				.number(t("promotions.form.errors.discount_positive"))
+				.int(t("promotions.form.errors.discount_positive"))
+				.positive(t("promotions.form.errors.discount_positive")),
+			max_discount_amount: z
+				.number()
+				.int(t("promotions.form.errors.max_discount_invalid"))
+				.nonnegative(t("promotions.form.errors.max_discount_invalid")),
+			min_order_amount: z
+				.number()
+				.int(t("promotions.form.errors.min_order_invalid"))
+				.nonnegative(t("promotions.form.errors.min_order_invalid")),
+			is_active: z.boolean(),
+		})
+		.refine(
+			(v) =>
+				v.discount_type !==
+					POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypePercentage ||
+				v.discount_value <= 100,
+			{
+				path: ["discount_value"],
+				message: t("promotions.form.errors.percentage_max"),
+			},
+		);
+
+type PromotionFormValues = z.infer<ReturnType<typeof createPromotionSchema>>;
+
+const EMPTY: PromotionFormValues = {
+	name: "",
+	description: "",
+	discount_type:
+		POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypePercentage,
+	discount_value: 0,
+	max_discount_amount: 0,
+	min_order_amount: 0,
+	is_active: true,
+};
+
+const fromPromotion = (p: Promotion): PromotionFormValues => ({
+	name: p.name,
+	description: p.description ?? "",
+	discount_type: p.discount_type,
+	discount_value: p.discount_value,
+	max_discount_amount: p.max_discount_amount ?? 0,
+	min_order_amount: p.min_order_amount,
+	is_active: p.is_active,
 });
+
+function FieldErrors({ errors }: { errors: unknown[] }) {
+	if (errors.length === 0) return null;
+	return (
+		<p className="text-sm font-medium text-destructive">
+			{errors
+				.map((err) =>
+					typeof err === "object" && err !== null
+						? ((err as { message?: string }).message ?? JSON.stringify(err))
+						: String(err),
+				)
+				.join(", ")}
+		</p>
+	);
+}
 
 interface PromotionFormDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
+	/** Set to edit: the form is pre-filled and sends only the changed fields. */
+	promotion?: Promotion | null;
 }
 
 export function PromotionFormDialog({
 	open,
 	onOpenChange,
+	promotion,
 }: PromotionFormDialogProps) {
 	const { t } = useTranslation();
 	const createMutation = useCreatePromotionMutation();
+	const updateMutation = useUpdatePromotionMutation();
+	const initial = promotion ? fromPromotion(promotion) : EMPTY;
+	const isEdit = !!promotion;
+	const mutation = isEdit ? updateMutation : createMutation;
+	const schema = useMemo(() => createPromotionSchema(t), [t]);
 	const form = useForm({
-		defaultValues: {
-			name: "",
-			description: "",
-			discount_type:
-				POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypePercentage as POSKasirInternalPromotionsRepositoryDiscountType,
-			discount_value: 0,
-			is_active: true,
-		},
-		validators: {
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			onChange: promotionSchema as any,
-		},
+		defaultValues: initial,
+		validators: { onChange: schema },
 		onSubmit: async ({ value }) => {
-			createMutation.mutate(toPromotionPayload(value), {
-				onSuccess: () => onOpenChange(false),
-			});
+			if (mutation.isPending) return;
+			try {
+				if (promotion) {
+					const body = toPromotionUpdatePayload(value, initial);
+					// nothing changed: the API rejects an empty body, so skip the request
+					if (Object.keys(body).length > 0)
+						await updateMutation.mutateAsync({ id: promotion.id, body });
+				} else {
+					await createMutation.mutateAsync(toPromotionPayload(value));
+				}
+				onOpenChange(false);
+			} catch {
+				// the mutation's onError already toasted the API message
+			}
 		},
 	});
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the drawer opens or switches promotion
 	useEffect(() => {
-		if (open) form.reset();
-	}, [open, form]);
+		if (open) form.reset(initial);
+	}, [open, promotion?.id]);
 
-	const isLoading = createMutation.isPending;
+	const isLoading = mutation.isPending;
 
 	return (
 		<FormSheet
 			open={open}
 			onOpenChange={onOpenChange}
-			title={t("promotions.form.title_create")}
+			title={t(
+				isEdit ? "promotions.form.title_edit" : "promotions.form.title_create",
+			)}
 			description={t("promotions.form.desc")}
 			footer={
 				<form.Subscribe
@@ -112,18 +195,7 @@ export function PromotionFormDialog({
 								onChange={(e) => field.handleChange(e.target.value)}
 								placeholder={t("promotions.form.name_placeholder")}
 							/>
-							{field.state.meta.errors.length > 0 && (
-								<p className="text-sm font-medium text-destructive">
-									{field.state.meta.errors
-										.map((err) =>
-											typeof err === "object"
-												? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-													((err as any).message ?? JSON.stringify(err))
-												: String(err),
-										)
-										.join(", ")}
-								</p>
-							)}
+							<FieldErrors errors={field.state.meta.errors} />
 						</div>
 					)}
 				/>
@@ -142,18 +214,7 @@ export function PromotionFormDialog({
 								onBlur={field.handleBlur}
 								onChange={(e) => field.handleChange(e.target.value)}
 							/>
-							{field.state.meta.errors.length > 0 && (
-								<p className="text-sm font-medium text-destructive">
-									{field.state.meta.errors
-										.map((err) =>
-											typeof err === "object"
-												? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-													((err as any).message ?? JSON.stringify(err))
-												: String(err),
-										)
-										.join(", ")}
-								</p>
-							)}
+							<FieldErrors errors={field.state.meta.errors} />
 						</div>
 					)}
 				/>
@@ -194,18 +255,7 @@ export function PromotionFormDialog({
 										</SelectItem>
 									</SelectContent>
 								</Select>
-								{field.state.meta.errors.length > 0 && (
-									<p className="text-sm font-medium text-destructive">
-										{field.state.meta.errors
-											.map((err) =>
-												typeof err === "object"
-													? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-														((err as any).message ?? JSON.stringify(err))
-													: String(err),
-											)
-											.join(", ")}
-									</p>
-								)}
+								<FieldErrors errors={field.state.meta.errors} />
 							</div>
 						)}
 					/>
@@ -220,37 +270,83 @@ export function PromotionFormDialog({
 									id={field.name}
 									name={field.name}
 									type="number"
+									min={0}
 									value={field.state.value}
 									onBlur={field.handleBlur}
 									onChange={(e) => field.handleChange(Number(e.target.value))}
 								/>
-								{field.state.meta.errors.length > 0 && (
-									<p className="text-sm font-medium text-destructive">
-										{field.state.meta.errors
-											.map((err) =>
-												typeof err === "object"
-													? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-														((err as any).message ?? JSON.stringify(err))
-													: String(err),
-											)
-											.join(", ")}
-									</p>
-								)}
+								<FieldErrors errors={field.state.meta.errors} />
 							</div>
 						)}
 					/>
 				</div>
+
+				<form.Subscribe
+					selector={(state) => state.values.discount_type}
+					children={(type) =>
+						type ===
+						POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypePercentage ? (
+							<form.Field
+								name="max_discount_amount"
+								children={(field) => (
+									<div className="space-y-2">
+										<Label htmlFor={field.name}>
+											{t("promotions.form.max_discount")}
+										</Label>
+										<Input
+											id={field.name}
+											name={field.name}
+											type="number"
+											min={0}
+											value={field.state.value}
+											onBlur={field.handleBlur}
+											onChange={(e) =>
+												field.handleChange(Number(e.target.value))
+											}
+										/>
+										<p className="text-sm text-muted-foreground">
+											{t("promotions.form.max_discount_hint")}
+										</p>
+										<FieldErrors errors={field.state.meta.errors} />
+									</div>
+								)}
+							/>
+						) : null
+					}
+				/>
+
+				<form.Field
+					name="min_order_amount"
+					children={(field) => (
+						<div className="space-y-2">
+							<Label htmlFor={field.name}>
+								{t("promotions.form.min_order")}
+							</Label>
+							<Input
+								id={field.name}
+								name={field.name}
+								type="number"
+								min={0}
+								value={field.state.value}
+								onBlur={field.handleBlur}
+								onChange={(e) => field.handleChange(Number(e.target.value))}
+							/>
+							<FieldErrors errors={field.state.meta.errors} />
+						</div>
+					)}
+				/>
 
 				<form.Field
 					name="is_active"
 					children={(field) => (
 						<div className="flex flex-row items-center justify-between rounded-sharp border p-4">
 							<div className="space-y-0.5">
-								<Label className="text-sm">
+								<Label htmlFor={field.name} className="text-sm">
 									{t("promotions.form.is_active")}
 								</Label>
 							</div>
 							<Switch
+								id={field.name}
 								checked={field.state.value}
 								onCheckedChange={field.handleChange}
 							/>

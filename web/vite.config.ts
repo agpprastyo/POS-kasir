@@ -5,13 +5,21 @@ import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import viteTsConfigPaths from "vite-tsconfig-paths";
 
+const FRAMEWORK = new Set([
+	"react",
+	"react-dom",
+	"scheduler",
+	"axios",
+	"i18next",
+	"react-i18next",
+]);
 const config = defineConfig({
 	base: "/",
 	plugins: [
 		viteTsConfigPaths({
 			projects: ["./tsconfig.json"],
 		}),
-		TanStackRouterVite(),
+		TanStackRouterVite({ autoCodeSplitting: true }),
 		tailwindcss(),
 		viteReact(),
 	],
@@ -19,25 +27,12 @@ const config = defineConfig({
 		rollupOptions: {
 			output: {
 				manualChunks: (id) => {
-					if (id.includes("node_modules")) {
-						if (
-							id.includes("react") ||
-							id.includes("react-dom") ||
-							id.includes("axios") ||
-							id.includes("i18next")
-						) {
-							return "vendor-framework";
-						}
-						if (id.includes("@tanstack")) {
-							return "vendor-tanstack";
-						}
-						if (id.includes("@radix-ui") || id.includes("lucide-react")) {
-							return "vendor-ui";
-						}
-						if (id.includes("recharts") || id.includes("victory")) {
-							return "vendor-charts";
-						}
-					}
+					if (!id.includes("node_modules")) return;
+					const pkg = id.split("node_modules/").pop()?.split("/");
+					const name = pkg?.[0]?.startsWith("@")
+						? `${pkg[0]}/${pkg[1]}`
+						: pkg?.[0];
+					if (name && FRAMEWORK.has(name)) return "vendor-framework";
 				},
 			},
 		},

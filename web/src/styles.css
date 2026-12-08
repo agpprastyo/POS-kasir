@@ -29,11 +29,11 @@
 	--destructive-foreground: var(--on-inverse);
 	--border: var(--hairline);
 	--input: var(--control);
+	/* one color family: main series accent, the rest neutral tokens (docs/design-system.md, Accent usage) */
 	--chart-1: var(--accent);
-	--chart-2: var(--ink);
-	--chart-3: var(--success);
-	--chart-4: var(--danger);
-	--chart-5: var(--warning);
+	--chart-2: var(--ink-2);
+	--chart-3: var(--control);
+	--chart-4: var(--hairline);
 	--radius: var(--radius-sharp);
 	--sidebar: var(--panel);
 	--sidebar-foreground: var(--ink);
@@ -69,7 +69,6 @@
 	--color-chart-2: var(--chart-2);
 	--color-chart-3: var(--chart-3);
 	--color-chart-4: var(--chart-4);
-	--color-chart-5: var(--chart-5);
 	--color-sidebar: var(--sidebar);
 	--color-sidebar-foreground: var(--sidebar-foreground);
 	--color-sidebar-primary: var(--sidebar-primary);
@@ -88,6 +87,10 @@
 	--font-heading: var(--font-sans);
 	/* ponytail: compat alias, old indigo/amber classes; drop when stage 4/5 restyle removes bg-amber/text-amber */
 	--color-amber: var(--accent);
+	/* orange accent utilities (`accent` itself is the shadcn hover surface): bg-brand text-on-brand */
+	--color-brand: var(--accent);
+	--color-brand-hover: var(--accent-hover);
+	--color-on-brand: var(--on-accent);
 }
 
 @layer base {
@@ -96,6 +99,17 @@
 	}
 	body {
 		@apply bg-background text-foreground font-sans antialiased;
+	}
+	/* chart legend text is `ink`, never the series color (accent is not for small text) */
+	.recharts-legend-item-text {
+		color: var(--ink) !important;
+	}
+	/* 2px accent line under the page title (underline, so the layout does not move) */
+	main h1 {
+		text-decoration-line: underline;
+		text-decoration-color: var(--accent);
+		text-decoration-thickness: 2px;
+		text-underline-offset: 0.3em;
 	}
 	/* Responsive tables: horizontal scroll on small screens */
 	[data-slot="card-content"]:has(table),

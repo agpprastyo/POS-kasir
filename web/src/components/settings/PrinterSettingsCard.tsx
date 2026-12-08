@@ -318,7 +318,7 @@ function PrinterSettingsForm({ settings, t }: { settings: any; t: any }) {
 															value: p.ip,
 														})
 													}
-													className={`flex items-center justify-between p-3 rounded-md border transition-all text-sm ${state.connection === p.ip ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50"}`}
+													className={`flex items-center justify-between p-3 rounded-md border transition-all text-sm ${state.connection === p.ip ? "border-l-2 border-l-brand bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50"}`}
 												>
 													<div className="flex items-center gap-3">
 														<Printer className="h-4 w-4 text-muted-foreground" />

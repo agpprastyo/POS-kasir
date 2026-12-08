@@ -54,7 +54,7 @@ Values per mode. Full contrast table below.
 | `hairline` | `#B0B0B8` | `#5B5B62` | 1px card, panel, table and sidebar edges (1.7:1 or more on every surface) |
 | `control` | `#71717A` (zinc-500) | `#8E8E97` | form control border, off-state fill (switch track); 3:1 on surfaces |
 | `inverse` / `on-inverse` | `#09090B` / `#FFFFFF` | `#F4F4F5` / `#09090B` | primary button (not named `solid`: `border-solid` is a Tailwind utility) |
-| `accent` / `on-accent` | `#EA580C` / `#09090B` | same | CTA, active tab underline |
+| `accent` / `on-accent` | `#EA580C` / `#09090B` | same | fill with `on-accent` text, 2px lines, big numbers, chart main series: see Accent usage |
 | `ring` | `#09090B` | `#EA580C` | focus outline (2px, offset 2px) |
 | `success` | `#166534` | `#4ADE80` | status text |
 | `warning` | `#92400E` | `#FBBF24` | status text |
@@ -75,6 +75,25 @@ Other tokens:
 - Not defined yet: a type scale and spacing tokens (Tailwind defaults apply). Add them with the `web` bridge if needed.
 - Plain custom properties that could clash with shadcn (`--radius`) are prefixed `--ds-`. Most color variables (`--paper`, `--ink`, ...) do not clash with shadcn names (`--background`, `--foreground`, ...). Two do: `--ring` (same meaning in both) and `--accent` (token: orange; shadcn: hover surface). `web` keeps `--accent` orange and points the utility `--color-accent` at `pressed` instead, see Web.
 - Sonner toasts take `--normal-bg`, `--normal-text`, `--normal-border` from `raised`, `ink` and `ink` (see `landing/src/App.tsx`).
+
+## Accent usage (#128)
+
+`accent` (`#EA580C`) against `paper` is 3.15:1 (`design/contrast.py`), so it is **never** small text. In `web` the utilities are `bg-brand text-on-brand` (`brand-hover` on hover); `accent` stays the shadcn hover surface (see Web).
+
+| Use | Rule |
+| --- | --- |
+| Solid fill with `on-accent` text (5.59:1) | primary button (`Button` default), active tab (`TabsTrigger`), active sidebar and mobile menu item, order category tab, status badge (`Badge` default) |
+| 2px accent line | left edge of a selected item (`border-l-2 border-l-brand`), underline under the page title (`main h1` in `web/src/styles.css`) |
+| Big text | KPI numbers of 24px or more may use `text-brand` (accent on `raised` card is 3.56:1, large text needs 3:1; `design/contrast.py` checks `accent` on `raised`) |
+| Chart | main series only |
+| Never | body or small text, labels, links, legend text, table cells |
+
+### Charts
+
+- One color family. `--chart-1..4` in `web/src/styles.css` = `accent` (main series), `ink-2`, `control`, `hairline` (other series, neutral). The multicolor palette is gone. A fifth series would repeat a color, so charts show at most 4 series.
+- Chrome uses card tokens: grid and axis line `hairline`, tick text `ink-2`, tooltip `card` background, `hairline` border, `ink` text, radius 0, no shadow, cursor `pressed`. Legend text is `ink` (never the series color), forced in `styles.css`. Shared in `web/src/lib/chart-theme.ts` (`SERIES`, `tooltipStyle`, `axisProps`, `gridProps`).
+- Payment-method pie: more than 4 series keeps the 3 biggest and merges the rest into one slice named by i18n `common.other` ("Lainnya" / "Other"), `mergeOther()` in `chart-theme.ts`.
+- Contrast: `chart-1..3` >= 3:1 on `background` and `card`; `chart-4` (`hairline`, the faint last series) is held to the 1.7:1 border rule. Both modes, in `design/contrast.py`.
 
 ## Contrast (WCAG 2.x)
 
@@ -116,6 +135,7 @@ Rows with Min 1.05 to 2 are project rules for telling regions apart (band agains
 | light | `on-accent` | `accent` | #09090b | #ea580c | 5.59 | 4.5 | yes |
 | light | `on-accent` | `accent-hover` | #09090b | #ff6900 | 6.89 | 4.5 | yes |
 | light | `accent` | `paper` | #ea580c | #f2f1ec | 3.15 | 3 | yes |
+| light | `accent` | `raised` | #ea580c | #ffffff | 3.56 | 3 | yes |
 | light | `on-band` | `band` | #f4f4f5 | #0b0b0c | 17.90 | 4.5 | yes |
 | light | `on-band` | `band-code` | #f4f4f5 | #09090b | 18.10 | 4.5 | yes |
 | light | `on-band-strong` | `band` | #ffffff | #0b0b0c | 19.67 | 4.5 | yes |
@@ -166,6 +186,7 @@ Rows with Min 1.05 to 2 are project rules for telling regions apart (band agains
 | dark | `on-accent` | `accent` | #09090b | #ea580c | 5.59 | 4.5 | yes |
 | dark | `on-accent` | `accent-hover` | #09090b | #ff6900 | 6.89 | 4.5 | yes |
 | dark | `accent` | `paper` | #ea580c | #0b0b0c | 5.53 | 3 | yes |
+| dark | `accent` | `raised` | #ea580c | #343439 | 3.48 | 3 | yes |
 | dark | `on-band` | `band` | #f4f4f5 | #18181b | 16.12 | 4.5 | yes |
 | dark | `on-band` | `band-code` | #f4f4f5 | #0b0b0c | 17.90 | 4.5 | yes |
 | dark | `on-band-strong` | `band` | #ffffff | #18181b | 17.72 | 4.5 | yes |
@@ -231,14 +252,12 @@ Rows with Min 1.05 to 2 are project rules for telling regions apart (band agains
 | light | shadcn `primary` | `background` | #09090b | #f2f1ec | 17.59 | 3 | yes |
 | light | shadcn `chart-1` | `background` | #ea580c | #f2f1ec | 3.15 | 3 | yes |
 | light | shadcn `chart-1` | `card` | #ea580c | #ffffff | 3.56 | 3 | yes |
-| light | shadcn `chart-2` | `background` | #09090b | #f2f1ec | 17.59 | 3 | yes |
-| light | shadcn `chart-2` | `card` | #09090b | #ffffff | 19.90 | 3 | yes |
-| light | shadcn `chart-3` | `background` | #166534 | #f2f1ec | 6.30 | 3 | yes |
-| light | shadcn `chart-3` | `card` | #166534 | #ffffff | 7.13 | 3 | yes |
-| light | shadcn `chart-4` | `background` | #b91c1c | #f2f1ec | 5.72 | 3 | yes |
-| light | shadcn `chart-4` | `card` | #b91c1c | #ffffff | 6.47 | 3 | yes |
-| light | shadcn `chart-5` | `background` | #92400e | #f2f1ec | 6.27 | 3 | yes |
-| light | shadcn `chart-5` | `card` | #92400e | #ffffff | 7.09 | 3 | yes |
+| light | shadcn `chart-2` | `background` | #3f3f46 | #f2f1ec | 9.23 | 3 | yes |
+| light | shadcn `chart-2` | `card` | #3f3f46 | #ffffff | 10.44 | 3 | yes |
+| light | shadcn `chart-3` | `background` | #71717a | #f2f1ec | 4.27 | 3 | yes |
+| light | shadcn `chart-3` | `card` | #71717a | #ffffff | 4.83 | 3 | yes |
+| light | shadcn `chart-4` | `background` | #b0b0b8 | #f2f1ec | 1.90 | 1.7 | yes |
+| light | shadcn `chart-4` | `card` | #b0b0b8 | #ffffff | 2.15 | 1.7 | yes |
 | dark | shadcn `foreground` | `background` | #f4f4f5 | #0b0b0c | 17.90 | 4.5 | yes |
 | dark | shadcn `card-foreground` | `card` | #f4f4f5 | #343439 | 11.26 | 4.5 | yes |
 | dark | shadcn `popover-foreground` | `popover` | #f4f4f5 | #343439 | 11.26 | 4.5 | yes |
@@ -266,14 +285,12 @@ Rows with Min 1.05 to 2 are project rules for telling regions apart (band agains
 | dark | shadcn `primary` | `background` | #f4f4f5 | #0b0b0c | 17.90 | 3 | yes |
 | dark | shadcn `chart-1` | `background` | #ea580c | #0b0b0c | 5.53 | 3 | yes |
 | dark | shadcn `chart-1` | `card` | #ea580c | #343439 | 3.48 | 3 | yes |
-| dark | shadcn `chart-2` | `background` | #f4f4f5 | #0b0b0c | 17.90 | 3 | yes |
-| dark | shadcn `chart-2` | `card` | #f4f4f5 | #343439 | 11.26 | 3 | yes |
-| dark | shadcn `chart-3` | `background` | #4ade80 | #0b0b0c | 11.29 | 3 | yes |
-| dark | shadcn `chart-3` | `card` | #4ade80 | #343439 | 7.10 | 3 | yes |
-| dark | shadcn `chart-4` | `background` | #fa7a7a | #0b0b0c | 7.62 | 3 | yes |
-| dark | shadcn `chart-4` | `card` | #fa7a7a | #343439 | 4.79 | 3 | yes |
-| dark | shadcn `chart-5` | `background` | #fbbf24 | #0b0b0c | 11.79 | 3 | yes |
-| dark | shadcn `chart-5` | `card` | #fbbf24 | #343439 | 7.42 | 3 | yes |
+| dark | shadcn `chart-2` | `background` | #d4d4d8 | #0b0b0c | 13.31 | 3 | yes |
+| dark | shadcn `chart-2` | `card` | #d4d4d8 | #343439 | 8.38 | 3 | yes |
+| dark | shadcn `chart-3` | `background` | #8e8e97 | #0b0b0c | 6.06 | 3 | yes |
+| dark | shadcn `chart-3` | `card` | #8e8e97 | #343439 | 3.81 | 3 | yes |
+| dark | shadcn `chart-4` | `background` | #5b5b62 | #0b0b0c | 2.92 | 1.7 | yes |
+| dark | shadcn `chart-4` | `card` | #5b5b62 | #343439 | 1.84 | 1.7 | yes |
 
 ## Rules (from #79)
 
@@ -356,7 +373,7 @@ Defined once in `:root` (tokens already switch under `.dark`, so there is no `.d
 | `--border`, `--sidebar-border` | `hairline` |
 | `--input` | `control` (new token, `#71717A`, form control border and off-state fill) |
 | `--ring`, `--sidebar-ring` | `ring` |
-| `--chart-1..5` | `accent`, `ink`, `success`, `danger`, `warning` |
+| `--chart-1..4` | `accent`, `ink-2`, `control`, `hairline` (one color family, see Accent usage) |
 | `--sidebar`, `--sidebar-foreground` | `panel` / `ink` |
 | `--sidebar-primary` (+ `-foreground`) | `inverse` / `on-inverse` |
 | `--sidebar-accent` (+ `-foreground`) | `pressed` / `ink` |
@@ -369,7 +386,7 @@ Notes:
 - `--color-amber` stays as an alias of the orange `accent` so old `bg-amber/10 text-amber` classes keep working. Remove it when stage 4/5 drops them.
 - Shadows: tokens reset the Tailwind shadow scales, so `shadow-*` produce nothing in `web` already.
 - `rounded-full` is not removable by `@theme`: pills and circles stay round until the screens are restyled. This is the main visible leftover.
-- `ui/` components keep their class names. Other hard-coded colors (chart hex in reports, `#10B981` toasts, `bg-white`) are baseline violations for stage 4/5.
+- `ui/` components keep their class names. Other hard-coded colors (`#10B981` toasts, `bg-white`) are baseline violations for stage 4/5.
 - Contrast: `design/contrast.py` also reads the `:root` mapping and checks the shadcn pairs (foreground, card, popover, secondary, muted on background/card/muted, accent, primary, destructive text and button, sidebar, ring and input border at 3:1, charts at 3:1) in both modes. All pass AA. Run it and paste the output into the table when a token or mapping changes.
 
 ### Dark mode and storage

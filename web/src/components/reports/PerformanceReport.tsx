@@ -17,15 +17,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-
-const COLORS = [
-	"#4F46E5",
-	"#F59E0B",
-	"#7C3AED",
-	"#10B981",
-	"#EC4899",
-	"#06B6D4",
-];
+import { mergeOther, SERIES, tooltipStyle } from "@/lib/chart-theme";
 
 interface PerformanceReportProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -47,6 +39,12 @@ export function PerformanceReport({
 	formatCurrency,
 	t,
 }: PerformanceReportProps) {
+	const payments = mergeOther(
+		paymentsData || [],
+		"order_count",
+		"payment_method_name",
+		t("common.other"),
+	);
 	return (
 		<div className="grid gap-4 grid-cols-1 lg:grid-cols-7">
 			<Card className="col-span-1 min-w-0 lg:col-span-4 border-0 shadow-sm">
@@ -61,7 +59,7 @@ export function PerformanceReport({
 							<ResponsiveContainer width="100%" height="100%">
 								<PieChart>
 									<Pie
-										data={paymentsData}
+										data={payments}
 										cx="50%"
 										cy="50%"
 										labelLine={false}
@@ -70,19 +68,20 @@ export function PerformanceReport({
 											`${name} ${((percent || 0) * 100).toFixed(0)}%`
 										}
 										outerRadius={100}
-										fill="#4F46E5"
+										fill={SERIES[0]}
+										stroke="var(--card)"
 										dataKey="order_count"
 										nameKey="payment_method_name"
 									>
-										{(paymentsData || []).map((_entry, index) => (
+										{payments.map((_entry, index) => (
 											<Cell
 												key={`cell-${index}`}
-												fill={COLORS[index % COLORS.length]}
+												fill={SERIES[index % SERIES.length]}
 											/>
 										))}
 									</Pie>
-									<Tooltip />
-									<Legend />
+									<Tooltip {...tooltipStyle} />
+									<Legend iconType="square" />
 								</PieChart>
 							</ResponsiveContainer>
 						</div>

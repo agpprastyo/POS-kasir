@@ -1,5 +1,10 @@
-import { Loader2 } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import type { Product } from "@/lib/api/query/products";
 import { ProductCard } from "../products/ProductCard";
@@ -41,25 +46,26 @@ export function ProductGrid({
 				</div>
 
 				{outOfStockProducts.length > 0 && (
-					<>
-						<div className="relative py-4">
-							<div className="absolute inset-0 flex items-center">
-								<span className="w-full border-t" />
+					<Collapsible defaultOpen={false} className="border-t">
+						<CollapsibleTrigger className="group flex min-h-11 w-full items-center justify-between gap-2 py-2 text-sm uppercase text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
+							<span>
+								{t("order.out_of_stock")} ({outOfStockProducts.length})
+							</span>
+							<ChevronDown
+								aria-hidden="true"
+								className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180"
+							/>
+						</CollapsibleTrigger>
+						<CollapsibleContent>
+							<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 min-[1440px]:grid-cols-4 min-[1700px]:grid-cols-5 gap-4 pb-4 pt-2 opacity-60 grayscale">
+								{outOfStockProducts.map((product) => (
+									<div key={product.id} className="relative cursor-not-allowed">
+										<ProductCard product={product} />
+									</div>
+								))}
 							</div>
-							<div className="relative flex justify-center text-sm uppercase">
-								<span className="bg-background px-2 text-muted-foreground">
-									{t("order.out_of_stock")}
-								</span>
-							</div>
-						</div>
-						<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 min-[1440px]:grid-cols-4 min-[1700px]:grid-cols-5 gap-4 pb-4 opacity-60 grayscale">
-							{outOfStockProducts.map((product) => (
-								<div key={product.id} className="relative cursor-not-allowed">
-									<ProductCard product={product} />
-								</div>
-							))}
-						</div>
-					</>
+						</CollapsibleContent>
+					</Collapsible>
 				)}
 
 				{inStockProducts.length === 0 && outOfStockProducts.length === 0 && (

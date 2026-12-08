@@ -9,7 +9,7 @@ Live rule: ruleset `2d380ad5c4df482d95fd7391443c9297`, rule `61c85ab45d994a5d971
 | --- | --- | --- |
 | Phase | `http_ratelimit` | Cloudflare rate limiting phase. |
 | Action | `block` (HTTP 429) | Stop abusive clients; no challenge needed for API traffic. |
-| Expression | `(http.host in {"api-kasir.agprastyo.com" "app-kasir.agprastyo.com" "kasir.agprastyo.com"})` | Cover API, app and landing with one rule (Free plan allows 1). |
+| Expression | `(http.host in {"api-kasir.agprastyo.com" "app-kasir.agprastyo.com" "kasir.agprastyo.com" "api-lokakas.agprastyo.com" "app-lokakas.agprastyo.com" "lokakas.agprastyo.com"})` | Cover API, app and landing (old and new hosts) with one rule (Free plan allows 1). |
 | Characteristics | `cf.colo.id`, `ip.src` | Only option set Free allows: counted per client IP per Cloudflare location. |
 | Requests per period | 100 (`RL_REQUESTS`) | Above normal POS/app use, below scripted abuse. |
 | Period | 10 s (`RL_PERIOD`) | Only window Free allows. |
@@ -46,3 +46,28 @@ Exit is non-zero when Cloudflare returns `success` != true. The PUT replaces the
 ## Test result (2026-12-07)
 
 300 requests in 1.6 s against the landing: 212 x `200`, 88 x `429`. Service recovered after a pause.
+
+## Hosts (issue #148)
+
+Free Cloudflare certificate covers `*.agprastyo.com` only, so new hosts are one level (`app-lokakas`, not `app.lokakas`).
+
+| Role | Env | Old host | New host |
+| --- | --- | --- | --- |
+| Landing | production | `kasir.agprastyo.com` | `lokakas.agprastyo.com` |
+| Web | production | `app-kasir.agprastyo.com` | `app-lokakas.agprastyo.com` |
+| API | production | `api-kasir.agprastyo.com` | `api-lokakas.agprastyo.com` |
+| Landing | staging | `staging-kasir.agprastyo.com` | `staging-lokakas.agprastyo.com` |
+| Web | staging | `staging-app-kasir.agprastyo.com` | `staging-app-lokakas.agprastyo.com` |
+| API | staging | `staging-api-kasir.agprastyo.com` | `staging-api-lokakas.agprastyo.com` |
+
+Stage 1 (this repo): both hosts are routed side by side in `*/wrangler.jsonc`, and API `CORS_ORIGIN` (also Better Auth `trustedOrigins`) lists old and new web origins. Worker names (`pos-kasir-*`), DB names, landing `canonical`/`hreflang`/`og:url` and the Midtrans notification URL stay unchanged.
+
+Login on the new web host does not depend on the old one: the web Worker proxies `/api/*` to the API through a service binding, so the session cookie belongs to the web host that served the request.
+
+Cutover notes:
+
+1. Deploy, then test both hosts (login, checkout, WebSocket) on staging, then prod.
+2. Re-run `scripts/cf-rate-limit.sh` live so the rule covers the new hosts (the PUT replaces the single rule).
+3. Add the new staging hosts to the Cloudflare Access application; change Midtrans notification URL only if the API host changes.
+4. When stable, redirect old hosts with 301 via Cloudflare Redirect Rule (not a Worker) and switch landing `canonical`/`hreflang`/`og:url` to the new host.
+5. Remove old routes from `wrangler.jsonc` only with owner approval.

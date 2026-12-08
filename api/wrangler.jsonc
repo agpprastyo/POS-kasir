@@ -66,11 +66,15 @@
 				{
 					"pattern": "staging-api-kasir.agprastyo.com",
 					"custom_domain": true
+				},
+				{
+					"pattern": "staging-api-lokakas.agprastyo.com",
+					"custom_domain": true
 				}
 			],
 			"vars": {
 				"APP_NAME": "LokaKas (Staging)",
-				"CORS_ORIGIN": "https://staging-app-kasir.agprastyo.com,https://pos-kasir-web-staging.pages.dev",
+				"CORS_ORIGIN": "https://staging-app-kasir.agprastyo.com,https://staging-app-lokakas.agprastyo.com,https://pos-kasir-web-staging.pages.dev",
 				"ENABLE_DEMO_RESET": "true"
 			},
 			"d1_databases": [
@@ -115,11 +119,15 @@
 				{
 					"pattern": "api-kasir.agprastyo.com",
 					"custom_domain": true
+				},
+				{
+					"pattern": "api-lokakas.agprastyo.com",
+					"custom_domain": true
 				}
 			],
 			"vars": {
 				"APP_NAME": "LokaKas",
-				"CORS_ORIGIN": "https://app-kasir.agprastyo.com",
+				"CORS_ORIGIN": "https://app-kasir.agprastyo.com,https://app-lokakas.agprastyo.com",
 				"ENABLE_DEMO_RESET": "false"
 			},
 			"d1_databases": [

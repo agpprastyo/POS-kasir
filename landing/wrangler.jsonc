@@ -10,6 +10,10 @@
 		{
 			"pattern": "kasir.agprastyo.com",
 			"custom_domain": true
+		},
+		{
+			"pattern": "lokakas.agprastyo.com",
+			"custom_domain": true
 		}
 	],
 	"env": {
@@ -23,6 +27,10 @@
 				{
 					"pattern": "staging-kasir.agprastyo.com",
 					"custom_domain": true
+				},
+				{
+					"pattern": "staging-lokakas.agprastyo.com",
+					"custom_domain": true
 				}
 			]
 		},
@@ -35,6 +43,10 @@
 			"routes": [
 				{
 					"pattern": "kasir.agprastyo.com",
+					"custom_domain": true
+				},
+				{
+					"pattern": "lokakas.agprastyo.com",
 					"custom_domain": true
 				}
 			]

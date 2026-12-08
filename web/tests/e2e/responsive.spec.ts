@@ -10,6 +10,7 @@ const SCREENS: { name: string; path: string; role: Role | null }[] = [
 	{ name: "dashboard", path: "/id", role: "admin" },
 	{ name: "order", path: "/id/order", role: "admin" },
 	{ name: "product", path: "/id/product", role: "admin" },
+	{ name: "product-detail", path: "/id/product/p-1", role: "admin" },
 	{ name: "promotions", path: "/id/promotions", role: "admin" },
 	{ name: "customers", path: "/id/customers", role: "admin" },
 	{ name: "users", path: "/id/users", role: "admin" },
@@ -32,6 +33,17 @@ const products = [1, 2, 3].map((i) => ({
 }));
 // Long values force the widest layout the tables and cards can get.
 const data = {
+	stockHistory: {
+		"p-1": [1, 2, 3].map((i) => ({
+			id: `h${i}`,
+			productId: "p-1",
+			changeAmount: -i,
+			previousStock: 10,
+			newStock: 10 - i,
+			reason: `Catatan riwayat stok yang panjang sekali untuk menguji tabel ${"x".repeat(60)}`,
+			createdAt: stamp,
+		})),
+	},
 	customers: [1, 2].map((i) => ({
 		id: `c${i}`,
 		name: `Pelanggan Dengan Nama Panjang Sekali ${i}`,

@@ -2,13 +2,13 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { NewPagination } from "@/components/pagination.tsx";
 import { ProductFilters } from "@/components/products/ProductFilters";
 import { ProductFormDialog } from "@/components/products/ProductFormDialog";
 import { ProductGridView } from "@/components/products/ProductGridView";
 import { ProductHeader } from "@/components/products/ProductHeader";
 import { ProductTable } from "@/components/products/ProductTable";
+import { productsSearchSchema } from "@/components/products/searchSchema";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useDebounce } from "@/hooks/use-debounce";
 import { categoriesListQueryOptions } from "@/lib/api/query/categories";
@@ -16,20 +16,10 @@ import {
 	type Product,
 	productsListQueryOptions,
 	useCreateProductMutation,
-	useDeleteProductMutation,
 	useRestoreProductMutation,
 	useTrashProductsListQuery,
-	useUpdateProductMutation,
 } from "@/lib/api/query/products";
 import { guardRoute } from "@/lib/auth/route-guard";
-
-const productsSearchSchema = z.object({
-	page: z.number().catch(1),
-	limit: z.number().min(1).catch(10),
-	search: z.string().optional(),
-	category: z.number().optional(),
-	tab: z.enum(["active", "trash"]).catch("active"),
-});
 
 export const Route = createFileRoute("/$locale/_dashboard/product")({
 	beforeLoad: guardRoute("/$locale/product"),
@@ -98,7 +88,6 @@ function ProductsPage() {
 	const currentTab = searchParams.tab || "active";
 
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
-	const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 	const [viewMode, setViewMode] = useState<"list" | "grid">("grid");
 
 	const [searchTerm, setSearchTerm] = useState(searchParams.search || "");
@@ -133,22 +122,10 @@ function ProductsPage() {
 		navigate({ to: ".", search: (prev) => ({ ...prev, page: newPage }) });
 	};
 
-	const openCreateModal = () => {
-		setSelectedProduct(null);
-		setIsDialogOpen(true);
-	};
-
-	const openEditModal = (product: Product) => {
-		setSelectedProduct(product);
-		setIsDialogOpen(true);
-	};
+	const openCreateModal = () => setIsDialogOpen(true);
 
 	const canCreate = createMutation.isAllowed;
 	const canRestore = restoreMutation.isAllowed;
-
-	const { isAllowed: canEdit } = useUpdateProductMutation();
-	const { isAllowed: canDelete } = useDeleteProductMutation();
-	const hasActions = canEdit || canDelete;
 
 	const onRestoreHandler = canRestore
 		? (p: Product) => p.id && restoreMutation.mutate(p.id)
@@ -193,17 +170,13 @@ function ProductsPage() {
 						<ProductTable
 							products={products}
 							emptyMessage={t("products.table.empty")}
-							onEdit={openEditModal}
 							t={t}
-							hasActions={hasActions}
 						/>
 					) : (
 						<ProductGridView
 							products={products}
 							emptyMessage={t("products.table.empty")}
-							onEdit={openEditModal}
 							t={t}
-							hasActions={hasActions}
 						/>
 					)}
 
@@ -258,7 +231,7 @@ function ProductsPage() {
 			<ProductFormDialog
 				open={isDialogOpen}
 				onOpenChange={setIsDialogOpen}
-				productToEdit={selectedProduct}
+				productToEdit={null}
 				categories={categories}
 			/>
 		</div>

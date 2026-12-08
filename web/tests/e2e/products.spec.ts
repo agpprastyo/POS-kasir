@@ -61,9 +61,8 @@ test.describe("Products", () => {
 				"p-1": [{ id: "opt-1", name: "Large", additionalPrice: 3000 }],
 			},
 		});
-		await page.goto("/id/product");
-		await page.getByRole("button", { name: "Buka menu" }).first().click();
-		await page.getByRole("menuitem", { name: "Edit Produk" }).click();
+		await page.goto("/id/product/p-1");
+		await page.getByRole("button", { name: "Edit Produk" }).click();
 
 		const dialog = page.getByRole("dialog");
 		await expect(dialog.locator("#name")).toHaveValue("Kopi Susu");
@@ -114,5 +113,141 @@ test.describe("Products", () => {
 			dialog.getByRole("radio", { name: "Makanan" }),
 		).not.toBeChecked();
 		await expect(dialog.getByRole("radio", { name: "Minuman" })).toBeChecked();
+	});
+
+	test("detail: click a card opens it, edit saves in place, back keeps filter and page", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/product?search=s&limit=1&page=2");
+		await page.getByRole("link", { name: /Teh Manis/ }).click();
+		await expect(page).toHaveURL(/\/id\/product\/p-2\?/);
+		await expect(
+			page.getByRole("heading", { name: "Teh Manis", level: 1 }),
+		).toBeVisible();
+		await expect(
+			page.getByRole("heading", { name: "Riwayat Stok" }),
+		).toBeVisible();
+
+		await page.getByRole("button", { name: "Edit Produk" }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("Minuman").click();
+		await dialog.locator("#name").fill("Teh Manis Aren");
+		await dialog.getByRole("button", { name: "Simpan Produk" }).click();
+		await expect(dialog).toBeHidden();
+		await expect(
+			page.getByRole("heading", { name: "Teh Manis Aren", level: 1 }),
+		).toBeVisible();
+		expect(api.productBodies).toMatchObject([
+			{ method: "PATCH", body: { name: "Teh Manis Aren" } },
+		]);
+
+		await page.getByRole("link", { name: "Kembali ke daftar produk" }).click();
+		await expect(page).toHaveURL(/\/id\/product\?/);
+		const url = new URL(page.url());
+		expect(url.searchParams.get("search")).toBe("s");
+		expect(url.searchParams.get("limit")).toBe("1");
+		expect(url.searchParams.get("page")).toBe("2");
+	});
+
+	test("detail: table row opens the detail", async ({ page }) => {
+		await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/product");
+		await page.getByRole("tab", { name: "Tampilan List" }).click();
+		await page.getByRole("row", { name: /Teh Manis/ }).click();
+		await expect(page).toHaveURL(/\/id\/product\/p-2/);
+		await expect(
+			page.getByRole("heading", { name: "Teh Manis", level: 1 }),
+		).toBeVisible();
+	});
+
+	test("detail: delete asks for confirmation, then returns to the list with the same filter", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/product/p-2?search=teh&page=1");
+		await page.getByRole("button", { name: "Hapus Produk" }).click();
+		const confirm = page.getByRole("alertdialog");
+		await expect(confirm).toContainText("Teh Manis");
+		await confirm.getByRole("button", { name: "Batal" }).click();
+		expect(api.productDeletes).toEqual([]);
+
+		await page.getByRole("button", { name: "Hapus Produk" }).click();
+		await page.getByRole("button", { name: "Ya, Hapus" }).click();
+		await expect(page).toHaveURL(/\/id\/product\?.*search=teh/);
+		expect(api.productDeletes).toEqual(["p-2"]);
+		await expect(page.getByText("Tidak ada produk ditemukan.")).toBeVisible();
+	});
+
+	test("detail: stock history is listed", async ({ page }) => {
+		await mockApi(page, {
+			signedInAs: "admin",
+			stockHistory: {
+				"p-1": [
+					{
+						id: "h1",
+						productId: "p-1",
+						changeAmount: 5,
+						previousStock: 5,
+						newStock: 10,
+						reason: "Restock mingguan",
+						createdAt: "2026-12-06 10:00:00",
+					},
+				],
+			},
+		});
+		await page.goto("/id/product/p-1");
+		await expect(page.getByText("Restock mingguan")).toBeVisible();
+	});
+
+	test("list has no three-dot menu; trash keeps its own restore button", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/product");
+		await expect(page.getByRole("button", { name: "Buka menu" })).toHaveCount(
+			0,
+		);
+		await page.getByRole("tab", { name: "Tampilan List" }).click();
+		await expect(page.getByRole("button", { name: "Buka menu" })).toHaveCount(
+			0,
+		);
+
+		await page.getByRole("tab", { name: /Sampah/ }).click();
+		await page.getByRole("button", { name: "Pulihkan" }).click();
+		await expect(page).toHaveURL(/\/id\/product/);
+		expect(api.productRestores).toEqual(["p-9"]);
+	});
+
+	test("manager sees detail without delete; cashier cannot open it", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "manager" });
+		await page.goto("/id/product/p-1");
+		await expect(
+			page.getByRole("button", { name: "Edit Produk" }),
+		).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "Hapus Produk" }),
+		).toHaveCount(0);
+	});
+
+	test("cashier is sent to forbidden from the detail route", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/product/p-1");
+		await expect(page).toHaveURL(/\/id\/forbidden/);
+	});
+
+	test("unknown product id shows a not-found state with a way back", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/product/nope");
+		await expect(page.getByText("Produk tidak ditemukan")).toBeVisible();
+		await expect(
+			page.getByRole("link", { name: "Kembali ke daftar produk" }),
+		).toBeVisible();
 	});
 });

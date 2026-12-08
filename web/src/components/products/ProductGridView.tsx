@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { ProductCard } from "./ProductCard";
 
 interface ProductGridViewProps {
@@ -5,20 +6,15 @@ interface ProductGridViewProps {
 	products: any[];
 	emptyMessage: string;
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
-	onEdit?: (product: any) => void;
-	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	onRestore?: (product: any) => void;
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	t: any;
-	hasActions?: boolean;
 }
 
 export function ProductGridView({
 	products,
 	emptyMessage,
-	onEdit,
 	onRestore,
-	hasActions = true,
 }: ProductGridViewProps) {
 	if (products.length === 0) {
 		return (
@@ -31,15 +27,26 @@ export function ProductGridView({
 	return (
 		<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
 			{/* biome-ignore lint/suspicious/noExplicitAny: legacy any */}
-			{products.map((product: any) => (
-				<ProductCard
-					key={product.id}
-					product={product}
-					onEdit={onEdit}
-					onRestore={onRestore}
-					hasActions={hasActions}
-				/>
-			))}
+			{products.map((product: any) =>
+				onRestore ? (
+					<ProductCard
+						key={product.id}
+						product={product}
+						onRestore={onRestore}
+					/>
+				) : (
+					<Link
+						key={product.id}
+						from="/$locale/product"
+						to="/$locale/product/$id"
+						params={(p) => ({ ...p, id: product.id })}
+						search={(prev) => prev}
+						className="block"
+					>
+						<ProductCard product={product} />
+					</Link>
+				),
+			)}
 		</div>
 	);
 }

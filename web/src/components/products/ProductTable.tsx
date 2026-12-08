@@ -1,3 +1,4 @@
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Package } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +12,6 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { formatRupiah } from "@/lib/utils";
-import { ProductActions } from "./ProductActions";
 
 interface ProductTableProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -22,10 +22,7 @@ interface ProductTableProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	onRestore?: (product: any) => void;
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
-	onEdit?: (product: any) => void;
-	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	t: any;
-	hasActions?: boolean;
 }
 
 export function ProductTable({
@@ -34,10 +31,9 @@ export function ProductTable({
 	isTrash,
 	canRestore,
 	onRestore,
-	onEdit,
 	t,
-	hasActions = true,
 }: ProductTableProps) {
+	const navigate = useNavigate({ from: "/$locale/product" });
 	return (
 		<div className="rounded-md border bg-card">
 			<Table>
@@ -52,16 +48,18 @@ export function ProductTable({
 						</TableHead>
 						<TableHead>{t("products.table.price")}</TableHead>
 						<TableHead>{t("products.table.stock")}</TableHead>
-						<TableHead className="text-right">
-							{t("products.table.actions")}
-						</TableHead>
+						{isTrash && (
+							<TableHead className="text-right">
+								{t("products.table.actions")}
+							</TableHead>
+						)}
 					</TableRow>
 				</TableHeader>
 				<TableBody>
 					{products.length === 0 ? (
 						<TableRow>
 							<TableCell
-								colSpan={6}
+								colSpan={isTrash ? 6 : 5}
 								className="h-24 text-center text-muted-foreground"
 							>
 								{emptyMessage}
@@ -72,7 +70,21 @@ export function ProductTable({
 						products.map((product: any) => (
 							<TableRow
 								key={product.id}
-								className={isTrash ? "opacity-70 bg-muted/30" : ""}
+								className={
+									isTrash ? "opacity-70 bg-muted/30" : "cursor-pointer"
+								}
+								onClick={
+									isTrash
+										? undefined
+										: (e) => {
+												if ((e.target as HTMLElement).closest("a")) return;
+												navigate({
+													to: "/$locale/product/$id",
+													params: (p) => ({ ...p, id: product.id }),
+													search: (prev) => prev,
+												});
+											}
+								}
 							>
 								<TableCell className="hidden sm:table-cell">
 									<Avatar
@@ -91,7 +103,19 @@ export function ProductTable({
 								<TableCell
 									className={`font-medium ${isTrash ? "text-muted-foreground" : ""}`}
 								>
-									{product.name}
+									{isTrash ? (
+										product.name
+									) : (
+										<Link
+											from="/$locale/product"
+											to="/$locale/product/$id"
+											params={(p) => ({ ...p, id: product.id })}
+											search={(prev) => prev}
+											className="inline-flex min-h-11 items-center hover:underline"
+										>
+											{product.name}
+										</Link>
+									)}
 								</TableCell>
 								<TableCell className="hidden md:table-cell">
 									<div className="flex flex-wrap gap-1">
@@ -127,9 +151,9 @@ export function ProductTable({
 										</Badge>
 									)}
 								</TableCell>
-								<TableCell className="text-right">
-									{isTrash ? (
-										canRestore && (
+								{isTrash && (
+									<TableCell className="text-right">
+										{canRestore && (
 											<Button
 												size="sm"
 												variant="outline"
@@ -137,14 +161,9 @@ export function ProductTable({
 											>
 												{t("products.actions.restore")}
 											</Button>
-										)
-									) : hasActions ? (
-										<ProductActions
-											product={product}
-											onEdit={() => onEdit?.(product)}
-										/>
-									) : null}
-								</TableCell>
+										)}
+									</TableCell>
+								)}
 							</TableRow>
 						))
 					)}

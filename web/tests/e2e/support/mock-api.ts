@@ -138,6 +138,7 @@ const GUARDS: [RegExp, RegExp, Role][] = [
 	[/^(GET|PUT|DELETE)$/, /^\/categories\/[^/]+$/, "manager"],
 	[/^POST$/, /^\/products$/, "manager"],
 	[/^PATCH$/, /^\/products\/[^/]+$/, "manager"],
+	[/^GET$/, /^\/products\/[^/]+\/stock-history$/, "manager"],
 	[/^POST$/, /^\/products\/[^/]+\/options$/, "manager"],
 	[/^DELETE$/, /^\/products\/[^/]+$/, "admin"],
 	[/^.*$/, /^\/products\/trash/, "admin"],
@@ -167,6 +168,10 @@ export type MockApi = {
 	createOrderHeaders: Record<string, string>[];
 	payManualBodies: unknown[];
 	productBodies: { method: string; body: unknown }[];
+	productDeletes: string[];
+	productRestores: string[];
+	/** soft-deleted products shown in the Sampah tab */
+	trash: MockProduct[];
 	products: MockProduct[];
 	promotionBodies: unknown[];
 	promotions: { id: string }[];
@@ -210,6 +215,8 @@ export async function mockApi(
 		reports?: Record<string, unknown>;
 		/** product id -> Worker option rows (`additionalPrice`, ...) */
 		options?: Record<string, unknown[]>;
+		/** product id -> Worker `stock_history` rows (newest first) */
+		stockHistory?: Record<string, unknown[]>;
 		/** stock the API sees, when it differs from the list the page loaded (race with another till) */
 		apiStock?: Record<string, number>;
 		/** milliseconds to hold `POST /orders` and `pay/manual`, to make double clicks race */
@@ -227,6 +234,9 @@ export async function mockApi(
 		createOrderHeaders: [],
 		payManualBodies: [],
 		productBodies: [],
+		productDeletes: [],
+		productRestores: [],
+		trash: [{ id: "p-9", name: "Es Lilin", price: 3000, stock: 4 }],
 		products: PRODUCTS.map((p) => ({ ...p })),
 		promotionBodies: [],
 		promotions: [...((opts.promotions ?? []) as { id: string }[])],
@@ -357,6 +367,19 @@ export async function mockApi(
 			state.products.push(product);
 			return json(route, { success: true, data: workerProduct(product) }, 201);
 		}
+		if (path === "/products/trash" && method === "GET") {
+			return json(route, { data: state.trash.map(workerProduct) });
+		}
+		const restoreId = path.match(/^\/products\/trash\/([^/]+)\/restore$/)?.[1];
+		if (restoreId && method === "POST") {
+			state.productRestores.push(restoreId);
+			const [found] = state.trash.splice(
+				state.trash.findIndex((p) => p.id === restoreId),
+				1,
+			);
+			if (found) state.products.push(found);
+			return json(route, { success: true, data: null });
+		}
 		const productId = path.match(/^\/products\/([^/]+)$/)?.[1];
 		if (productId && method === "GET") {
 			const found = state.products.find((p) => p.id === productId);
@@ -383,6 +406,15 @@ export async function mockApi(
 			};
 			options.set(optionsOf, [...(options.get(optionsOf) ?? []), option]);
 			return json(route, { success: true, data: option }, 201);
+		}
+		if (productId && method === "DELETE") {
+			state.productDeletes.push(productId);
+			state.products = state.products.filter((p) => p.id !== productId);
+			return json(route, { success: true, data: null });
+		}
+		const historyOf = path.match(/^\/products\/([^/]+)\/stock-history$/)?.[1];
+		if (historyOf && method === "GET") {
+			return json(route, { data: opts.stockHistory?.[historyOf] ?? [] });
 		}
 		if (productId && method === "PATCH") {
 			const body = req.postDataJSON();

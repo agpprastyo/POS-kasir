@@ -843,4 +843,181 @@ describe("POS-Kasir Worker", () => {
 		expect(badJson.success).toBe(false);
 		expect(badJson.details.fieldErrors.email).toBeDefined();
 	});
+
+	it("checkout: multi-line order with options snapshots price/cost/shift, rolls back on short stock, pays with change", async () => {
+		const db = (env as TestEnv).DB;
+		const ins = (id: string, price: number, cost: number, stock: number) =>
+			db
+				.prepare(
+					"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)",
+				)
+				.bind(id, id, price, cost, stock)
+				.run();
+		await ins("co-a", 10000, 4000, 5);
+		await ins("co-b", 20000, 7000, 1);
+		await db
+			.prepare(
+				"INSERT INTO product_options (id, product_id, name, additional_price) VALUES ('co-opt', 'co-a', 'Large', 3000)",
+			)
+			.run();
+		await db
+			.prepare(
+				"INSERT OR IGNORE INTO payment_methods (id, name) VALUES (1, 'Cash')",
+			)
+			.run();
+		await seedUser({
+			id: "u-co",
+			email: "co@example.com",
+			password: "password123",
+			role: "cashier",
+		});
+		await db
+			.prepare(
+				"INSERT INTO shifts (id, user_id, status) VALUES ('co-shift', 'u-co', 'open')",
+			)
+			.run();
+		const cookie = await signIn("co@example.com", "password123");
+		const post = (path: string, key: string, body: unknown) =>
+			SELF.fetch(`http://localhost:8787/api/v1${path}`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"Idempotency-Key": key,
+					Cookie: cookie,
+					Origin: "http://localhost:5173",
+				},
+				body: JSON.stringify(body),
+			});
+		const stock = async (id: string) =>
+			(
+				await db
+					.prepare("SELECT stock FROM products WHERE id = ?")
+					.bind(id)
+					.first<{ stock: number }>()
+			)?.stock;
+
+		// unknown option, or option of another product: 400, nothing written
+		expect(
+			(
+				await post("/orders", "co-bad-opt", {
+					items: [{ productId: "co-b", quantity: 1, optionIds: ["co-opt"] }],
+				})
+			).status,
+		).toBe(400);
+		expect(
+			(
+				await post("/orders", "co-no-opt", {
+					items: [{ productId: "co-a", quantity: 1, optionIds: ["nope"] }],
+				})
+			).status,
+		).toBe(400);
+
+		// second line short on stock: 409, first line not deducted
+		expect(
+			(
+				await post("/orders", "co-short", {
+					items: [
+						{ productId: "co-a", quantity: 1 },
+						{ productId: "co-b", quantity: 2 },
+					],
+				})
+			).status,
+		).toBe(409);
+		expect(await stock("co-a")).toBe(5);
+
+		const res = await post("/orders", "co-ok", {
+			type: "take_away",
+			items: [
+				{ productId: "co-a", quantity: 2, optionIds: ["co-opt"] },
+				{ productId: "co-b", quantity: 1 },
+			],
+		});
+		expect(res.status).toBe(201);
+		const order = (
+			await res.json<{
+				data: {
+					id: string;
+					grossTotal: number;
+					shiftId: string;
+					status: string;
+				};
+			}>()
+		).data;
+		expect(order.status).toBe("open");
+		expect(order.grossTotal).toBe(2 * 13000 + 20000);
+		expect(order.shiftId).toBe("co-shift");
+		expect(await stock("co-a")).toBe(3);
+		expect(await stock("co-b")).toBe(0);
+		const items = await db
+			.prepare(
+				"SELECT product_id, price_at_sale, cost_price_at_sale FROM order_items WHERE order_id = ? ORDER BY product_id",
+			)
+			.bind(order.id)
+			.all<{
+				product_id: string;
+				price_at_sale: number;
+				cost_price_at_sale: number;
+			}>();
+		expect(items.results).toEqual([
+			{ product_id: "co-a", price_at_sale: 13000, cost_price_at_sale: 4000 },
+			{ product_id: "co-b", price_at_sale: 20000, cost_price_at_sale: 7000 },
+		]);
+		const opts = await db
+			.prepare("SELECT COUNT(*) AS n FROM order_item_options")
+			.first<{ n: number }>();
+		expect(opts?.n).toBe(1);
+		const hist = await db
+			.prepare(
+				"SELECT COUNT(*) AS n FROM stock_history WHERE reason LIKE 'Order ORD-%' AND product_id IN ('co-a','co-b')",
+			)
+			.first<{ n: number }>();
+		expect(hist?.n).toBe(2);
+
+		// pay: unknown 404, short cash 400 (stays open), exact change, then 400 once paid
+		expect((await post("/orders/nope/pay/manual", "co-p0", {})).status).toBe(
+			404,
+		);
+		expect(
+			(
+				await post(`/orders/${order.id}/pay/manual`, "co-p1", {
+					cashReceived: 100,
+				})
+			).status,
+		).toBe(400);
+		const paid = await post(`/orders/${order.id}/pay/manual`, "co-p2", {
+			cashReceived: 50000,
+		});
+		expect(paid.status).toBe(200);
+		const p = (
+			await paid.json<{
+				data: { status: string; cashReceived: number; changeDue: number };
+			}>()
+		).data;
+		expect(p).toMatchObject({
+			status: "paid",
+			cashReceived: 50000,
+			changeDue: 4000,
+		});
+		expect(
+			(await post(`/orders/${order.id}/pay/manual`, "co-p3", {})).status,
+		).toBe(400);
+
+		// no cashReceived: defaults to net total, change 0
+		await ins("co-c", 5000, 1000, 5);
+		const o2 = (
+			await (
+				await post("/orders", "co-o2", {
+					items: [{ productId: "co-c", quantity: 1 }],
+				})
+			).json<{ data: { id: string } }>()
+		).data;
+		const paid2 = (
+			await (
+				await post(`/orders/${o2.id}/pay/manual`, "co-p4", {})
+			).json<{
+				data: { cashReceived: number; changeDue: number };
+			}>()
+		).data;
+		expect(paid2).toMatchObject({ cashReceived: 5000, changeDue: 0 });
+	});
 });

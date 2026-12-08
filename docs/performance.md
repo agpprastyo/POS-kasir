@@ -122,3 +122,46 @@ Keamanan data:
 Dua run berikutnya di DB yang sama (sudah berisi 300 lalu 600 order lunas): checkout p95 740 dan 713 ms, `GET /reports/sales` p95 192 dan 231 ms, lainnya masih jauh di bawah target. Angka lab untuk mencegah regresi, bukan prediksi jaringan Indonesia nyata.
 
 Temuan: checkout melewati target 600 ms (p95 sekitar 710-880 ms); sisanya lolos dengan margin lebar. `GET /reports/sales` tidak memakai `startDate`/`endDate` dan mengembalikan semua order lunas tanpa batas, sehingga lambat seiring data tumbuh. Batas sementara checkout di `perf/api-budget.json` tetap 600 ms (target issue), jadi benchmark gagal sampai optimasi checkout masuk.
+
+## Optimasi checkout
+
+Refs #173. Checkout = `POST /orders` + `POST /orders/:id/pay/manual` (tunai).
+
+### Perubahan (`api/src/routes/orders.ts`)
+
+Query D1 per checkout satu item, tidak termasuk sesi login dan idempotency (2 query: klaim, simpan hasil; tak berubah):
+
+| Langkah | Sebelum | Sesudah |
+|---|---:|---:|
+| `POST /orders`: baca produk + opsi | 1 per produk + 1 per opsi, berurutan | 1 `db.batch` (semua dalam satu roundtrip) |
+| `POST /orders`: shift terbuka | 1 SELECT | subquery di INSERT order (0 roundtrip) |
+| `POST /orders`: tulis stok + riwayat + order + item + opsi | 1 batch | 1 batch (tak berubah), `RETURNING` pada INSERT order |
+| `POST /orders`: baca ulang order | 1 SELECT | 0 (dari `RETURNING`) |
+| `POST /orders/:id/pay/manual`: baca order lalu UPDATE | 2 | 1 UPDATE bersyarat (status, kas >= total, kembalian dihitung di SQL) |
+
+Roundtrip D1 (di luar sesi/idempotency): buat order 3 + N produk + M opsi -> 2; bayar 2 -> 1. Pesan error/status HTTP tidak berubah: bila UPDATE bayar tidak cocok, order dibaca untuk memilih 404/400/409 persis seperti sebelumnya. Stok tetap dijaga trigger DB (rollback seluruh batch bila minus), `cost_price_at_sale` dan riwayat stok tetap ditulis dalam batch yang sama, klaim/fencing idempotency (#151) tidak disentuh, log aktivitas tetap lewat `waitUntil`.
+
+Indeks: tidak ada migrasi. `order_items(order_id)`, `order_item_options(order_item_id)`, `stock_history(product_id)` sudah ada (0001); `products.id`, `orders.id`, dan kunci idempotency adalah primary key. Tabel `shifts` kecil, jadi pencarian shift terbuka tidak butuh indeks `status` sendiri.
+
+### Hasil (lab, `wrangler dev` lokal, DB bersih tiap run, 10 klien x 30 iterasi)
+
+Kondisi lab tidak stabil (beban mesin 3-15 pada 12 core; berbagi dengan agen lain), jadi dua set run dicatat. Set 1: tiga run berurutan sebelum, lalu tiga sesudah. Set 2: sebelum/sesudah berselang-seling.
+
+| Run | Checkout p50 sebelum (ms) | p95 sebelum | p99 sebelum | p50 sesudah | p95 sesudah | p99 sesudah |
+|---|---:|---:|---:|---:|---:|---:|
+| Set 1, run 1 | 469 | 753 | 779 | 313 | **363** | 389 |
+| Set 1, run 2 | 409 | 858 | 1065 | 514 | 607 | 617 |
+| Set 1, run 3 | 422 | 723 | 1143 | 534 | 806 | 828 |
+| Set 2, run 1 | 559 | 1001 | 1258 | 302 | 723 | 758 |
+| Set 2, run 2 | 335 | 1023 | 1079 | 411 | 788 | 888 |
+| Set 2, run 3 | 439 | 851 | 1025 | 431 | 926 | 1095 |
+
+Error 0% di semua run. p95 median: sebelum 858 ms, sesudah 723 ms (sekitar -16%); p50 median sekitar 420 -> 430 ms (tak berubah berarti).
+
+### Status: target 600 ms BELUM tercapai
+
+Hanya 1 dari 6 run sesudah di bawah 600 ms (run itu terjadi saat mesin idle); target tidak dilonggarkan. Penyebab sisa, berdasarkan pengukuran:
+
+- Satu klien saja (`BENCH_CLIENTS=1`, 100 iterasi, sebelum dan sesudah): checkout p50 sekitar 40 ms, p95 66-76 ms. Latensi ~10x lipat hanya muncul dengan 10 klien bersamaan, jadi sisa waktu adalah antrean pada satu isolat `wrangler dev`/miniflare (satu proses workerd, SQLite lokal serial) dan CPU, bukan jumlah query. Query yang dibuang sudah murah di D1 lokal, sehingga penghematannya kecil dibanding antrean.
+- Per request masih ada autentikasi better-auth (`createAuth` membangun instance baru dan membaca sesi + user dari D1 pada setiap request, termasuk dua kali per checkout) serta hashing body, klaim, dan simpan hasil idempotency (2 query D1 dan 1 SHA-256 per request, dua request per checkout). Itu di luar berkas yang boleh diubah di tugas ini.
+- Langkah lanjutan yang disarankan: `session.cookieCache` better-auth (menghapus 2 query per request, kandidat terbesar), dan ukur ulang di staging D1 nyata (angka lokal bukan D1).

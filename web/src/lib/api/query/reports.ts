@@ -11,6 +11,8 @@ import {
 	toLowStock,
 	toPaymentMethodPerformance,
 	toProductPerformance,
+	toProductProfit,
+	toProfitSummary,
 	toSalesReport,
 	unwrap,
 } from "../adapters";
@@ -232,12 +234,11 @@ export const profitSummaryQueryOptions = (startDate: string, endDate: string) =>
 	>({
 		queryKey: ["reports", "profit-summary", startDate, endDate],
 		queryFn: async () => {
-			// Not implemented in the Worker (404): empty state.
 			const res = await emptyOn404(
 				reportsApi.reportsProfitSummaryGet(startDate, endDate),
 				null,
 			);
-			return unwrap(res) ?? [];
+			return toProfitSummary(unwrap(res), startDate);
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -263,12 +264,11 @@ export const productProfitReportsQueryOptions = (
 	>({
 		queryKey: ["reports", "profit-products", startDate, endDate],
 		queryFn: async () => {
-			// Not implemented in the Worker (404): empty state.
 			const res = await emptyOn404(
 				reportsApi.reportsProfitProductsGet(startDate, endDate),
 				null,
 			);
-			return unwrap(res) ?? { products: [] };
+			return toProductProfit(unwrap(res));
 		},
 		enabled: !!startDate && !!endDate,
 	});

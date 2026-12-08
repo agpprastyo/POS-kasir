@@ -388,3 +388,208 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 		},
 	);
 });
+
+describe("GET /reports/profit-summary and /reports/profit-products", () => {
+	let mgr = "";
+	let cashier = "";
+	const get = (path: string, cookie = mgr) =>
+		SELF.fetch(`${BASE}${path}`, { headers: { Cookie: cookie } });
+	// items: [productId, qty, net subtotal, cost per unit]
+	const sale = async (
+		id: string,
+		status: string,
+		createdAt: string,
+		items: Array<[string, number, number, number]>,
+	) => {
+		const net = items.reduce((a, [, , n]) => a + n, 0);
+		await db()
+			.prepare(
+				"INSERT INTO orders (id, order_number, status, net_total, created_at) VALUES (?, ?, ?, ?, ?)",
+			)
+			.bind(id, `N-${id}`, status, net, createdAt)
+			.run();
+		for (const [i, [pid, qty, sub, cost]] of items.entries()) {
+			await db()
+				.prepare(
+					"INSERT INTO order_items (id, order_id, product_id, product_name, quantity, price_at_sale, cost_price_at_sale, subtotal, net_subtotal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				)
+				.bind(
+					`${id}-${i}`,
+					id,
+					pid,
+					`Name ${pid}`,
+					qty,
+					sub / qty,
+					cost,
+					sub,
+					sub,
+				)
+				.run();
+		}
+	};
+
+	beforeAll(async () => {
+		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
+		mgr = await seedUser("mgr3", "manager");
+		cashier = await seedUser("csh3", "cashier");
+		await db()
+			.prepare(
+				"INSERT INTO products (id, name, price, stock) VALUES ('pA', 'A', 10000, 9), ('pB', 'B', 5000, 9), ('pC', 'C', 1000, 9)",
+			)
+			.run();
+		// 2026-05-10 in Jakarta
+		await sale("p1", "paid", "2026-05-10 03:00:00", [
+			["pA", 2, 20000, 6000],
+			["pB", 1, 5000, 2000],
+		]);
+		await sale("p2", "paid", "2026-05-10 05:00:00", [["pA", 1, 10000, 6000]]);
+		// no cost recorded (cost 0): profit = revenue
+		await sale("p3", "paid", "2026-05-10 06:00:00", [["pC", 3, 3000, 0]]);
+		// paid order without items: still counted as an order
+		await db()
+			.prepare(
+				"INSERT INTO orders (id, order_number, status, net_total, created_at) VALUES ('p4', 'N-p4', 'paid', 4000, '2026-05-10 07:00:00')",
+			)
+			.run();
+		// Jakarta bounds: 05-09 16:59:59 UTC out, 05-10 16:59:59 UTC in, 05-10 17:00:00 UTC out
+		await sale("p5", "paid", "2026-05-09 16:59:59", [["pA", 1, 10000, 6000]]);
+		await sale("p6", "paid", "2026-05-10 16:59:59", [["pB", 1, 5000, 2000]]);
+		await sale("p7", "paid", "2026-05-10 17:00:00", [["pB", 1, 5000, 2000]]);
+		// cancelled: excluded
+		await sale("x1", "cancelled", "2026-05-10 04:00:00", [
+			["pA", 5, 50000, 6000],
+		]);
+	});
+
+	it("profit-summary: revenue, cogs, gross profit, order count (paid only)", async () => {
+		const res = await get(
+			"/profit-summary?startDate=2026-05-10&endDate=2026-05-10",
+		);
+		expect(res.status).toBe(200);
+		// orders p1,p2,p3,p4,p6; cogs 12000+2000+6000+0+0+2000
+		expect((await res.json()) as Env2<unknown>).toMatchObject({
+			data: {
+				orderCount: 5,
+				totalRevenue: 47000,
+				totalCogs: 22000,
+				grossProfit: 25000,
+			},
+		});
+	});
+
+	it("profit-summary: Jakarta day bounds", async () => {
+		for (const [d, rev] of [
+			["2026-05-09", 10000],
+			["2026-05-11", 5000],
+		] as const) {
+			const res = await get(`/profit-summary?startDate=${d}&endDate=${d}`);
+			const { data } = (await res.json()) as Env2<{
+				orderCount: number;
+				totalRevenue: number;
+				grossProfit: number;
+			}>;
+			expect(data.orderCount, d).toBe(1);
+			expect(data.totalRevenue, d).toBe(rev);
+			expect(data.grossProfit, d).toBe(rev - (rev === 10000 ? 6000 : 2000));
+		}
+	});
+
+	it("profit-products: per product profit incl. product without cost", async () => {
+		const res = await get(
+			"/profit-products?startDate=2026-05-10&endDate=2026-05-10",
+		);
+		expect(res.status).toBe(200);
+		const { data } = (await res.json()) as Env2<{
+			products: Array<Record<string, unknown>>;
+		}>;
+		expect(data.products).toEqual([
+			{
+				productId: "pA",
+				productName: "Name pA",
+				totalSold: 3,
+				totalRevenue: 30000,
+				totalCogs: 18000,
+				grossProfit: 12000,
+			},
+			{
+				productId: "pB",
+				productName: "Name pB",
+				totalSold: 2,
+				totalRevenue: 10000,
+				totalCogs: 4000,
+				grossProfit: 6000,
+			},
+			// cost 0: profit equals revenue
+			{
+				productId: "pC",
+				productName: "Name pC",
+				totalSold: 3,
+				totalRevenue: 3000,
+				totalCogs: 0,
+				grossProfit: 3000,
+			},
+		]);
+	});
+
+	it("profit-products: rows reconcile with summary (items-bearing orders)", async () => {
+		const q = "?startDate=2026-05-10&endDate=2026-05-10";
+		const s = (
+			(await (await get(`/profit-summary${q}`)).json()) as Env2<{
+				totalRevenue: number;
+				totalCogs: number;
+			}>
+		).data;
+		const p = (
+			(await (await get(`/profit-products${q}`)).json()) as Env2<{
+				products: Array<{ totalRevenue: number; totalCogs: number }>;
+			}>
+		).data.products;
+		// order p4 has no items (4000 revenue only in summary)
+		expect(p.reduce((a, r) => a + r.totalRevenue, 0)).toBe(
+			s.totalRevenue - 4000,
+		);
+		expect(p.reduce((a, r) => a + r.totalCogs, 0)).toBe(s.totalCogs);
+	});
+
+	it("empty range: zeros and empty products", async () => {
+		const q = "?startDate=2030-01-01&endDate=2030-01-02";
+		expect(
+			((await (await get(`/profit-summary${q}`)).json()) as Env2<unknown>).data,
+		).toEqual({
+			orderCount: 0,
+			totalRevenue: 0,
+			totalCogs: 0,
+			grossProfit: 0,
+		});
+		expect(
+			((await (await get(`/profit-products${q}`)).json()) as Env2<unknown>)
+				.data,
+		).toEqual({
+			products: [],
+		});
+	});
+
+	it.each(["/profit-summary", "/profit-products"])(
+		"%s: 400 on invalid dates",
+		async (p) => {
+			for (const q of [
+				"",
+				"?startDate=2026-05-10",
+				"?startDate=bad&endDate=2026-05-10",
+				"?startDate=2026-02-30&endDate=2026-05-10",
+				"?startDate=2026-05-11&endDate=2026-05-10",
+			]) {
+				expect((await get(`${p}${q}`)).status, q).toBe(400);
+			}
+		},
+	);
+
+	it.each(["/profit-summary", "/profit-products"])(
+		"%s: cashier 403, anonymous 401",
+		async (p) => {
+			const q = "?startDate=2026-05-10&endDate=2026-05-10";
+			expect((await get(`${p}${q}`, cashier)).status).toBe(403);
+			expect((await SELF.fetch(`${BASE}${p}${q}`)).status).toBe(401);
+		},
+	);
+});

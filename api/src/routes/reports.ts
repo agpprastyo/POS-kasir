@@ -8,6 +8,7 @@ import {
 	lt,
 	lte,
 	max,
+	sql,
 	sum,
 } from "drizzle-orm";
 import { Hono } from "hono";
@@ -243,4 +244,86 @@ reportRoutes.get("/cancellations", async (c) => {
 			cancelledOrders: r.cancelledOrders,
 		})),
 	);
+});
+
+// ponytail: cost comes from order_items.cost_price_at_sale (snapshot at sale). Items sold
+// before the snapshot existed (or products with cost 0) count as cost 0, so profit = revenue.
+const cogs = sql<number>`coalesce(sum(${schema.orderItems.quantity} * ${schema.orderItems.costPriceAtSale}), 0)`;
+
+// ponytail: range totals only (no per-day series); add a daily groupBy if the chart needs it.
+reportRoutes.get("/profit-summary", async (c) => {
+	const parsed = dateRangeSchema.safeParse(c.req.query());
+	if (!parsed.success)
+		return fail(c, "Invalid date range", 400, parsed.error.issues);
+	const { start, end } = jakartaRange(
+		parsed.data.startDate,
+		parsed.data.endDate,
+	);
+	const db = createDb(c.env.DB);
+	// Two queries: joining items into the revenue query would repeat net_total per item.
+	const [sales] = await db
+		.select({
+			orderCount: count(),
+			totalRevenue: sum(schema.orders.netTotal),
+		})
+		.from(schema.orders)
+		.where(paidInRange(start, end));
+	const [cost] = await db
+		.select({ totalCogs: cogs })
+		.from(schema.orders)
+		.leftJoin(
+			schema.orderItems,
+			eq(schema.orderItems.orderId, schema.orders.id),
+		)
+		.where(paidInRange(start, end));
+	const totalRevenue = Number(sales?.totalRevenue ?? 0);
+	const totalCogs = Math.round(Number(cost?.totalCogs ?? 0));
+	return ok(c, {
+		orderCount: sales?.orderCount ?? 0,
+		totalRevenue,
+		totalCogs,
+		grossProfit: totalRevenue - totalCogs,
+	});
+});
+
+reportRoutes.get("/profit-products", async (c) => {
+	const parsed = dateRangeSchema.safeParse(c.req.query());
+	if (!parsed.success)
+		return fail(c, "Invalid date range", 400, parsed.error.issues);
+	const { start, end } = jakartaRange(
+		parsed.data.startDate,
+		parsed.data.endDate,
+	);
+	const db = createDb(c.env.DB);
+	const revenue = sum(schema.orderItems.netSubtotal);
+	const rows = await db
+		.select({
+			productId: schema.orderItems.productId,
+			productName: max(schema.orderItems.productName),
+			totalSold: sum(schema.orderItems.quantity),
+			totalRevenue: revenue,
+			totalCogs: cogs,
+		})
+		.from(schema.orderItems)
+		.innerJoin(schema.orders, eq(schema.orders.id, schema.orderItems.orderId))
+		.where(paidInRange(start, end))
+		.groupBy(schema.orderItems.productId);
+	const products = rows
+		.map((r) => {
+			const totalRevenue = Number(r.totalRevenue ?? 0);
+			const totalCogs = Math.round(Number(r.totalCogs ?? 0));
+			return {
+				productId: r.productId,
+				productName: r.productName ?? "",
+				totalSold: Number(r.totalSold ?? 0),
+				totalRevenue,
+				totalCogs,
+				grossProfit: totalRevenue - totalCogs,
+			};
+		})
+		.sort(
+			(a, b) =>
+				b.grossProfit - a.grossProfit || a.productId.localeCompare(b.productId),
+		);
+	return ok(c, { products });
 });

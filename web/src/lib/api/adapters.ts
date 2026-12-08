@@ -189,6 +189,31 @@ export const toCancellationReport = (data: unknown) =>
 		cancelled_orders: c.cancelledOrders,
 	}));
 
+/** `/reports/profit-summary` returns range totals; the chart reads rows keyed by date. */
+export const toProfitSummary = (data: unknown, date: string) =>
+	data
+		? [
+				{
+					date,
+					order_count: (data as Row).orderCount,
+					total_revenue: (data as Row).totalRevenue,
+					total_cogs: (data as Row).totalCogs,
+					gross_profit: (data as Row).grossProfit,
+				},
+			]
+		: [];
+
+export const toProductProfit = (data: unknown) => ({
+	products: asArray((data as Row | undefined)?.products).map((p) => ({
+		product_id: p.productId,
+		product_name: p.productName,
+		total_sold: p.totalSold,
+		total_revenue: p.totalRevenue,
+		total_cogs: p.totalCogs,
+		gross_profit: p.grossProfit,
+	})),
+});
+
 export const toLowStock = (data: unknown) =>
 	asArray(data).map((p) => ({
 		product_id: p.id,

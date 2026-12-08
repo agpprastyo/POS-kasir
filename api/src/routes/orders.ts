@@ -164,12 +164,48 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 		quantity: number;
 	}> = [];
 
+	// One roundtrip for all product and option lookups (D1 batch of single-param
+	// SELECTs: no bound-parameter limit however many lines the order has).
+	const productIds = [...new Set(parsed.data.items.map((i) => i.productId))];
+	const optionIds = [
+		...new Set(parsed.data.items.flatMap((i) => i.optionIds ?? [])),
+	];
+	const lookups = [
+		...productIds.map((pid) =>
+			db
+				.select()
+				.from(schema.products)
+				.where(eq(schema.products.id, pid))
+				.limit(1),
+		),
+		...optionIds.map((optId) =>
+			db
+				.select()
+				.from(schema.productOptions)
+				.where(eq(schema.productOptions.id, optId))
+				.limit(1),
+		),
+	];
+	const found = (await db.batch(
+		lookups as [(typeof lookups)[0], ...typeof lookups],
+	)) as unknown[][];
+	const productById = new Map(
+		productIds.map((pid, i) => [
+			pid,
+			found[i]?.[0] as typeof schema.products.$inferSelect | undefined,
+		]),
+	);
+	const optionById = new Map(
+		optionIds.map((optId, i) => [
+			optId,
+			found[productIds.length + i]?.[0] as
+				| typeof schema.productOptions.$inferSelect
+				| undefined,
+		]),
+	);
+
 	for (const item of parsed.data.items) {
-		const [product] = await db
-			.select()
-			.from(schema.products)
-			.where(eq(schema.products.id, item.productId))
-			.limit(1);
+		const product = productById.get(item.productId);
 
 		if (!product || product.deletedAt) {
 			return fail(c, `Product ${item.productId} not found`, 404);
@@ -183,17 +219,8 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 
 		if (item.optionIds?.length) {
 			for (const optId of item.optionIds) {
-				const [opt] = await db
-					.select()
-					.from(schema.productOptions)
-					.where(
-						and(
-							eq(schema.productOptions.id, optId),
-							eq(schema.productOptions.productId, product.id),
-						),
-					)
-					.limit(1);
-				if (!opt || opt.deletedAt) {
+				const opt = optionById.get(optId);
+				if (!opt || opt.productId !== product.id || opt.deletedAt) {
 					return fail(
 						c,
 						`Product option ${optId} not found for product ${product.id}`,
@@ -234,12 +261,6 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 		});
 	}
 
-	const [openShift] = await db
-		.select()
-		.from(schema.shifts)
-		.where(eq(schema.shifts.status, "open"))
-		.limit(1);
-
 	const batchOps = [
 		// Interleave UPDATE + history so repeated products get cumulative prev/new
 		...stockDeductions.flatMap((d) => [
@@ -260,18 +281,21 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 				reason: `Order ${orderNumber}`,
 			}),
 		]),
-		db.insert(schema.orders).values({
-			id: orderId,
-			orderNumber,
-			userId: user.id,
-			customerId: parsed.data.customerId,
-			shiftId: openShift?.id,
-			type: parsed.data.type,
-			status: "open",
-			grossTotal,
-			discountAmount: 0,
-			netTotal: grossTotal,
-		}),
+		db
+			.insert(schema.orders)
+			.values({
+				id: orderId,
+				orderNumber,
+				userId: user.id,
+				customerId: parsed.data.customerId,
+				shiftId: sql`(SELECT id FROM shifts WHERE status = 'open' LIMIT 1)`,
+				type: parsed.data.type,
+				status: "open",
+				grossTotal,
+				discountAmount: 0,
+				netTotal: grossTotal,
+			})
+			.returning(),
 		db.insert(schema.orderItems).values(itemRows),
 		...(optionRows.length > 0
 			? [db.insert(schema.orderItemOptions).values(optionRows)]
@@ -281,8 +305,11 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 	// D1 batch is one transaction: the DB trigger on products.stock < 0 aborts
 	// and rolls back the whole batch (order, items, history, other deductions)
 	// when a concurrent order already took the stock.
+	let results: unknown[];
 	try {
-		await db.batch(batchOps as [(typeof batchOps)[0], ...typeof batchOps]);
+		results = await db.batch(
+			batchOps as [(typeof batchOps)[0], ...typeof batchOps],
+		);
 	} catch (err) {
 		if (
 			String(err).includes("insufficient stock") ||
@@ -293,11 +320,9 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 		throw err;
 	}
 
-	const [order] = await db
-		.select()
-		.from(schema.orders)
-		.where(eq(schema.orders.id, orderId))
-		.limit(1);
+	const [order] = results[stockDeductions.length * 2] as Array<
+		typeof schema.orders.$inferSelect
+	>;
 
 	broadcastOrder(c.env, c.executionCtx, {
 		type: "order:created",
@@ -357,49 +382,50 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
-	const [order] = await db
-		.select()
-		.from(schema.orders)
-		.where(eq(schema.orders.id, id))
-		.limit(1);
-	if (!order) return fail(c, "Order not found", 404);
-	if (
-		order.status === "paid" ||
-		order.status === "cancelled" ||
-		order.status === "refunded"
-	) {
-		return fail(c, `Order cannot be paid in status '${order.status}'`, 400);
-	}
-
-	const cashReceived = parsed.data.cashReceived ?? order.netTotal;
-	if (cashReceived < order.netTotal) {
-		return fail(c, "Cash received is less than net total", 400);
-	}
-
-	const changeDue = cashReceived - order.netTotal;
+	const now = new Date().toISOString();
+	// Happy path is one guarded UPDATE (status, cash >= total, change computed in SQL).
+	// Only when it matches nothing do we read the order to pick the exact error.
 	const [updated] = await db
 		.update(schema.orders)
 		.set({
 			status: "paid",
 			paymentMethodId: parsed.data.paymentMethodId ?? 1,
-			cashReceived,
-			changeDue,
-			updatedAt: new Date().toISOString(),
+			cashReceived: sql`coalesce(${parsed.data.cashReceived ?? null}, ${schema.orders.netTotal})`,
+			changeDue: sql`coalesce(${parsed.data.cashReceived ?? null}, ${schema.orders.netTotal}) - ${schema.orders.netTotal}`,
+			updatedAt: now,
 		})
 		.where(
 			and(
 				eq(schema.orders.id, id),
 				inArray(schema.orders.status, ["open", "in_progress", "ready"]),
+				sql`coalesce(${parsed.data.cashReceived ?? null}, ${schema.orders.netTotal}) >= ${schema.orders.netTotal}`,
 			),
 		)
 		.returning();
 
-	if (!updated) return fail(c, "Order payment conflict", 409);
-
+	if (!updated) {
+		const [order] = await db
+			.select()
+			.from(schema.orders)
+			.where(eq(schema.orders.id, id))
+			.limit(1);
+		if (!order) return fail(c, "Order not found", 404);
+		if (
+			order.status === "paid" ||
+			order.status === "cancelled" ||
+			order.status === "refunded"
+		) {
+			return fail(c, `Order cannot be paid in status '${order.status}'`, 400);
+		}
+		if ((parsed.data.cashReceived ?? order.netTotal) < order.netTotal) {
+			return fail(c, "Cash received is less than net total", 400);
+		}
+		return fail(c, "Order payment conflict", 409);
+	}
 	broadcastOrder(c.env, c.executionCtx, {
 		type: "order:paid",
 		orderId: id,
-		orderNumber: order.orderNumber,
+		orderNumber: updated.orderNumber,
 		status: "paid",
 		payload: updated,
 		timestamp: new Date().toISOString(),
@@ -410,7 +436,7 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 		entity: "ORDER",
 		entityId: id,
 		details: {
-			orderNumber: order.orderNumber,
+			orderNumber: updated.orderNumber,
 			paymentMethodId: updated.paymentMethodId,
 			netTotal: updated.netTotal,
 		},

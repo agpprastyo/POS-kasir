@@ -20,6 +20,9 @@ on:
       - "package.json"
       - "bun.lock"
       - "design/**"
+      - "perf/**"
+      - "scripts/bundle-budget.mjs"
+      - "scripts/lhci-summary.mjs"
       - ".github/workflows/ci-landing.yml"
   pull_request:
     branches:
@@ -33,6 +36,9 @@ on:
       - "package.json"
       - "bun.lock"
       - "design/**"
+      - "perf/**"
+      - "scripts/bundle-budget.mjs"
+      - "scripts/lhci-summary.mjs"
       - ".github/workflows/ci-landing.yml"
 
 jobs:
@@ -65,3 +71,23 @@ jobs:
       - name: Build Landing
         working-directory: ./landing
         run: bun run build
+
+      - name: Bundle budget (Landing)
+        run: node scripts/bundle-budget.mjs landing
+
+      - name: Lighthouse CI (Landing, median of 3, mobile slow 4G)
+        run: bunx @lhci/cli@0.16.1 autorun --config=perf/lighthouserc.landing.json
+
+      - name: Lighthouse summary
+        if: always()
+        run: |
+          if [ -d .lighthouseci ]; then node scripts/lhci-summary.mjs .lighthouseci >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-landing
+          path: .lighthouseci/
+          if-no-files-found: ignore
+          retention-days: 14

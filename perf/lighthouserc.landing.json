@@ -1,0 +1,41 @@
+{
+	"ci": {
+		"collect": {
+			"startServerCommand": "bun run --cwd landing preview --port 4180 --strictPort",
+			"startServerReadyPattern": "Local",
+			"url": ["http://localhost:4180/"],
+			"numberOfRuns": 3,
+			"settings": {
+				"preset": "perf",
+				"formFactor": "mobile",
+				"screenEmulation": {
+					"mobile": true,
+					"width": 412,
+					"height": 823,
+					"deviceScaleFactor": 1.75,
+					"disabled": false
+				},
+				"throttlingMethod": "simulate",
+				"throttling": {
+					"rttMs": 150,
+					"throughputKbps": 1638.4,
+					"requestLatencyMs": 562.5,
+					"downloadThroughputKbps": 1474.56,
+					"uploadThroughputKbps": 675,
+					"cpuSlowdownMultiplier": 4
+				},
+				"onlyCategories": ["performance"],
+				"chromeFlags": "--no-sandbox --headless=new"
+			}
+		},
+		"assert": {
+			"aggregationMethod": "median-run",
+			"assertions": {
+				"categories:performance": ["error", { "minScore": 0.95 }],
+				"largest-contentful-paint": ["error", { "maxNumericValue": 1500 }],
+				"total-blocking-time": ["error", { "maxNumericValue": 100 }],
+				"cumulative-layout-shift": ["error", { "maxNumericValue": 0.05 }]
+			}
+		}
+	}
+}

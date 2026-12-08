@@ -21,39 +21,13 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
-
-// Series colors come from the token bridge in styles.css (--chart-1..5 = accent, ink, success, danger, warning),
-// plus `control` (>= 3:1 on every surface, design/contrast.py). Text never uses these: labels and legend are `ink`.
-// ponytail: 6 series; a 7th payment method repeats a color (legend and tooltip still name it). Add a series token then.
-const COLORS = [
-	"var(--chart-1)",
-	"var(--chart-2)",
-	"var(--chart-3)",
-	"var(--chart-4)",
-	"var(--chart-5)",
-	"var(--control)",
-];
-
-const tooltipStyle = {
-	contentStyle: {
-		background: "var(--card)",
-		border: "1px solid var(--hairline)",
-		borderRadius: 0,
-		color: "var(--ink)",
-		fontFamily: "var(--font-mono)",
-		fontSize: 12,
-	},
-	labelStyle: { color: "var(--ink)" },
-	itemStyle: { color: "var(--ink)" },
-};
-
-const axisProps = {
-	stroke: "var(--ink-2)",
-	fontSize: 12,
-	fontFamily: "var(--font-mono)",
-	tickLine: false,
-	axisLine: { stroke: "var(--hairline)" },
-} as const;
+import {
+	axisProps,
+	gridProps,
+	mergeOther,
+	SERIES,
+	tooltipStyle,
+} from "@/lib/chart-theme";
 
 interface SalesData {
 	date?: string;
@@ -83,13 +57,18 @@ export default function DashboardCharts({
 	const { t } = useTranslation();
 	// API/mock data can be a non-array (object, null); recharts and .map need arrays.
 	const sales = Array.isArray(salesData) ? salesData : [];
-	const payments = Array.isArray(paymentsData) ? paymentsData : [];
+	const payments = mergeOther(
+		Array.isArray(paymentsData) ? paymentsData : [],
+		"order_count",
+		"payment_method_name",
+		t("common.other"),
+	);
 
 	if (chartType === "bar") {
 		return (
 			<ResponsiveContainer width="100%" height={350}>
 				<BarChart data={sales} margin={{ right: 24 }}>
-					<CartesianGrid vertical={false} stroke="var(--hairline)" />
+					<CartesianGrid {...gridProps} />
 					<XAxis
 						dataKey="date"
 						minTickGap={48}
@@ -150,7 +129,7 @@ export default function DashboardCharts({
 					)}
 				>
 					{payments.map((_entry, index) => (
-						<Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+						<Cell key={`cell-${index}`} fill={SERIES[index % SERIES.length]} />
 					))}
 				</Pie>
 				<RechartsTooltip {...tooltipStyle} />

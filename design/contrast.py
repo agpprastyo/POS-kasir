@@ -42,6 +42,7 @@ for bg in ("paper", "panel"):
     PAIRS += [(s, bg, T) for s in ("success", "warning", "danger")] + [("ring", bg, U)]
 PAIRS += [("on-inverse", "inverse", T), ("on-inverse", "inverse-hover", T), ("inverse", "paper", U)]
 PAIRS += [("on-accent", "accent", T), ("on-accent", "accent-hover", T), ("accent", "paper", U)]
+PAIRS += [("accent", "raised", U)]  # big KPI number (>= 24px) and chart main series on cards
 for fg in ("on-band", "on-band-strong", "on-band-soft", "on-band-2", "on-band-3"):
     PAIRS += [(fg, "band", T), (fg, "band-code", T)]
 for fg in ("on-band", "on-band-strong", "on-band-soft", "on-band-2"):
@@ -72,7 +73,10 @@ for bg in ("background", "card", "muted", "sidebar"):
 for bg in ("background", "card", "muted"):
     SH += [("ring", bg, U), ("input", bg, U)]  # focus ring, control border
 SH += [("sidebar-ring", "sidebar", U), ("primary", "background", U)]
-SH += [(f"chart-{i}", bg, U) for i in range(1, 6) for bg in ("background", "card")]
+# chart series: accent, ink-2, control are data marks (>= 3:1); chart-4 (hairline) is the faint last series, separated like a border
+SH += [(f"chart-{i}", bg, U) for i in range(1, 4) for bg in ("background", "card")]
+SH += [("chart-4", bg, B) for bg in ("background", "card")]
+
 
 def pick(tok, name):
     return tok[shadcn.get(name, name)]

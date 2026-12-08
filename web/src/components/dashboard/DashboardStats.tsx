@@ -65,7 +65,7 @@ export function DashboardStats({
 					{isLoading ? (
 						<Skeleton className="h-8 w-24" />
 					) : (
-						<div className="break-words font-mono text-2xl font-bold tracking-tight">
+						<div className="break-words font-mono text-2xl font-bold tracking-tight text-brand">
 							{value}
 						</div>
 					)}

@@ -95,7 +95,7 @@ export function DashboardSidebar({
 											className={cn(
 												"flex min-h-11 items-center gap-3 px-3 py-2.5 text-foreground transition-colors",
 												"hover:bg-accent",
-												"[&.active]:bg-primary [&.active]:text-primary-foreground",
+												"[&.active]:bg-brand [&.active]:text-on-brand",
 												"focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
 												isSidebarCollapsed && "justify-center px-2",
 											)}

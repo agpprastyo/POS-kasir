@@ -24,6 +24,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { axisProps, gridProps, SERIES, tooltipStyle } from "@/lib/chart-theme";
 
 interface ProfitReportProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -60,50 +61,40 @@ export function ProfitReport({
 					) : (
 						<ResponsiveContainer width="100%" height={400}>
 							<BarChart data={profitSummaryData}>
-								<CartesianGrid
-									strokeDasharray="3 3"
-									vertical={false}
-									stroke="#E5E7EB"
-								/>
+								<CartesianGrid {...gridProps} />
 								<XAxis
+									{...axisProps}
 									dataKey="date"
-									stroke="#888888"
-									fontSize={12}
-									tickLine={false}
-									axisLine={false}
 									tickFormatter={(value) => formatDate(value)}
 								/>
 								<YAxis
-									stroke="#888888"
-									fontSize={12}
-									tickLine={false}
+									{...axisProps}
 									axisLine={false}
 									tickFormatter={(value) =>
 										`Rp${(value / 1000).toLocaleString()}k`
 									}
 								/>
 								<Tooltip
+									{...tooltipStyle}
+									cursor={{ fill: "var(--pressed)" }}
 									// biome-ignore lint/suspicious/noExplicitAny: legacy any
 									formatter={(value: any) => formatCurrency(Number(value || 0))}
 									labelFormatter={(label) => formatDate(label)}
 								/>
-								<Legend />
+								<Legend iconType="square" />
 								<Bar
 									dataKey="total_revenue"
-									fill="#4F46E5"
-									radius={[8, 8, 0, 0]}
+									fill={SERIES[1]}
 									name={t("reports.profit.revenue")}
 								/>
 								<Bar
 									dataKey="total_cogs"
-									fill="#EC4899"
-									radius={[8, 8, 0, 0]}
+									fill={SERIES[2]}
 									name={t("reports.profit.cogs")}
 								/>
 								<Bar
 									dataKey="gross_profit"
-									fill="#10B981"
-									radius={[8, 8, 0, 0]}
+									fill={SERIES[0]}
 									name={t("reports.profit.gross_profit")}
 								/>
 							</BarChart>

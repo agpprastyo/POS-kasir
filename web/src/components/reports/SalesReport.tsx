@@ -18,6 +18,7 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { axisProps, gridProps, SERIES, tooltipStyle } from "@/lib/chart-theme";
 
 interface SalesReportProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -60,44 +61,35 @@ export function SalesReport({
 				) : (
 					<ResponsiveContainer width="100%" height={400}>
 						<BarChart data={data}>
-							<CartesianGrid
-								strokeDasharray="3 3"
-								vertical={false}
-								stroke="#E5E7EB"
-							/>
+							<CartesianGrid {...gridProps} />
 							<XAxis
+								{...axisProps}
 								dataKey="date"
-								stroke="#888888"
-								fontSize={12}
-								tickLine={false}
-								axisLine={false}
 								tickFormatter={(value) => formatDate(value)}
 							/>
 							<YAxis
-								stroke="#888888"
-								fontSize={12}
-								tickLine={false}
+								{...axisProps}
 								axisLine={false}
 								tickFormatter={(value) =>
 									`Rp${(value / 1000).toLocaleString()}k`
 								}
 							/>
 							<Tooltip
+								{...tooltipStyle}
+								cursor={{ fill: "var(--pressed)" }}
 								// biome-ignore lint/suspicious/noExplicitAny: legacy any
 								formatter={(value: any) => formatCurrency(Number(value || 0))}
 								labelFormatter={(label) => formatDate(label)}
 							/>
-							<Legend />
+							<Legend iconType="square" />
 							<Bar
 								dataKey="total_sales"
-								fill="#4F46E5"
-								radius={[8, 8, 0, 0]}
+								fill={SERIES[0]}
 								name={t("reports.sales.revenue")}
 							/>
 							<Bar
 								dataKey="order_count"
-								fill="#F59E0B"
-								radius={[8, 8, 0, 0]}
+								fill={SERIES[1]}
 								name={t("reports.sales.orders")}
 							/>
 						</BarChart>

@@ -20,7 +20,9 @@ import {
 	toProductPerformance,
 	toPromotionList,
 	toPromotionPayload,
+	toPromotionsReport,
 	toSalesReport,
+	toShiftSummary,
 	toStockHistory,
 	toUserList,
 	utc,
@@ -446,7 +448,55 @@ describe("report adapters: cashier performance and cancellations", () => {
 		).toEqual([{ reason_id: 1, reason: "Salah pesan", cancelled_orders: 2 }]);
 	});
 
+	it("promotions and shift-summary map to snake_case", () => {
+		expect(
+			toPromotionsReport([
+				{
+					promotionId: "p1",
+					name: "Promo",
+					discountType: "fixed",
+					discountValue: 5000,
+					usageCount: 2,
+					totalDiscount: 10000,
+				},
+			]),
+		).toEqual([
+			{
+				promotion_id: "p1",
+				name: "Promo",
+				discount_type: "fixed_amount",
+				discount_value: 5000,
+				usage_count: 2,
+				total_discount: 10000,
+			},
+		]);
+		expect(
+			toShiftSummary([
+				{
+					shiftId: "s1",
+					cashierName: "Ani",
+					status: "open",
+					startTime: "2026-05-10 01:00:00",
+					endTime: null,
+					startingCash: 100,
+					endingCash: null,
+					expectedCash: null,
+					cashDifference: null,
+					orderCount: 1,
+					totalSales: 5,
+				},
+			])[0],
+		).toMatchObject({
+			start_time: "2026-05-10T01:00:00Z",
+			end_time: undefined,
+			actual_cash_end: undefined,
+			cash_difference: undefined,
+		});
+	});
+
 	it("missing or malformed data yields empty", () => {
+		expect(toPromotionsReport(null)).toEqual([]);
+		expect(toShiftSummary(undefined)).toEqual([]);
 		expect(toCashierPerformance(undefined)).toEqual([]);
 		expect(toCancellationReport(null)).toEqual([]);
 	});

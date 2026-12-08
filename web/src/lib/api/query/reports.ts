@@ -13,7 +13,9 @@ import {
 	toProductPerformance,
 	toProductProfit,
 	toProfitSummary,
+	toPromotionsReport,
 	toSalesReport,
+	toShiftSummary,
 	unwrap,
 } from "../adapters";
 import type {
@@ -320,12 +322,11 @@ export const promotionsReportQueryOptions = (
 	>({
 		queryKey: ["reports", "promotions", startDate, endDate],
 		queryFn: async () => {
-			// Not implemented in the Worker (404): empty state.
 			const res = await emptyOn404(
 				reportsApi.reportsPromotionsGet(startDate, endDate),
 				null,
 			);
-			return unwrap(res) ?? [];
+			return toPromotionsReport(unwrap(res));
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -354,12 +355,11 @@ export const shiftSummaryReportQueryOptions = (
 	>({
 		queryKey: ["reports", "shift-summary", startDate, endDate],
 		queryFn: async () => {
-			// Not implemented in the Worker (404): empty state.
 			const res = await emptyOn404(
 				reportsApi.reportsShiftSummaryGet(startDate, endDate),
 				null,
 			);
-			return unwrap(res) ?? [];
+			return toShiftSummary(unwrap(res));
 		},
 		enabled: !!startDate && !!endDate,
 	});

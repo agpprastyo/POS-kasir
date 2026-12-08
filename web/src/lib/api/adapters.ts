@@ -214,6 +214,34 @@ export const toProductProfit = (data: unknown) => ({
 	})),
 });
 
+export const toPromotionsReport = (data: unknown) =>
+	asArray(data).map((p) => ({
+		promotion_id: p.promotionId,
+		name: p.name,
+		discount_type:
+			p.discountType === "fixed"
+				? "fixed_amount"
+				: (p.discountType ?? undefined),
+		discount_value: p.discountValue ?? undefined,
+		usage_count: p.usageCount,
+		total_discount: p.totalDiscount,
+	}));
+
+export const toShiftSummary = (data: unknown) =>
+	asArray(data).map((s) => ({
+		shift_id: s.shiftId,
+		cashier_name: s.cashierName,
+		status: s.status,
+		start_time: utc(s.startTime),
+		end_time: utc(s.endTime),
+		start_cash: s.startingCash,
+		expected_cash_end: s.expectedCash ?? undefined,
+		actual_cash_end: s.endingCash ?? undefined,
+		cash_difference: s.cashDifference ?? undefined,
+		order_count: s.orderCount,
+		total_sales: s.totalSales,
+	}));
+
 export const toLowStock = (data: unknown) =>
 	asArray(data).map((p) => ({
 		product_id: p.id,

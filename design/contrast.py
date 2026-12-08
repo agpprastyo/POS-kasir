@@ -70,8 +70,10 @@ for fg, bg in (("foreground", "background"), ("card-foreground", "card"), ("popo
     SH.append((fg, bg, T))
 for bg in ("background", "card", "muted", "sidebar"):
     SH.append(("destructive", bg, T))  # destructive text/icon
-for bg in ("background", "card", "muted"):
-    SH += [("ring", bg, U), ("input", bg, U)]  # focus ring, control border
+# focus ring, control border. Solid `ring-ring` (#106) sits on the page, a card, a popover (navigation-menu
+# viewport) or the `bg-muted` hover/focus fill (navigation-menu trigger/link, scroll-area)
+for bg in ("background", "card", "muted", "popover"):
+    SH += [("ring", bg, U), ("input", bg, U)]
 SH += [("sidebar-ring", "sidebar", U), ("primary", "background", U)]
 # chart series: accent, ink-2, control are data marks (>= 3:1); chart-4 (hairline) is the faint last series, separated like a border
 SH += [(f"chart-{i}", bg, U) for i in range(1, 4) for bg in ("background", "card")]

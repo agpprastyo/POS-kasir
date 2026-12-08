@@ -40,9 +40,9 @@ export interface Dict {
 const id: Dict = {
 	htmlLang: "id",
 	meta: {
-		title: "POS Kasir — Kasir untuk UMKM di Cloudflare Workers",
+		title: "LokaKas — Kasir untuk UMKM di Cloudflare Workers",
 		description:
-			"POS Kasir v0.1.0: sistem kasir untuk UMKM. Hono di Cloudflare Workers, D1, Better Auth, Durable Object untuk WebSocket, R2, dan Midtrans.",
+			"LokaKas v0.1.0: sistem kasir untuk UMKM. Hono di Cloudflare Workers, D1, Better Auth, Durable Object untuk WebSocket, R2, dan Midtrans.",
 	},
 	nav: {
 		tagline: "Cloudflare Workers · D1 · Web Bluetooth",
@@ -54,7 +54,7 @@ const id: Dict = {
 	},
 	hero: {
 		title: "Kasir yang berjalan di edge, dari pesanan sampai settlement.",
-		lead: "POS Kasir menangani checkout, shift, stok, dan pembayaran untuk toko kecil. API berjalan di Cloudflare Workers dengan Hono. Data di D1, foto produk di R2.",
+		lead: "LokaKas menangani checkout, shift, stok, dan pembayaran untuk toko kecil. API berjalan di Cloudflare Workers dengan Hono. Data di D1, foto produk di R2.",
 		demo: "Buka demo",
 		repo: "Lihat kode",
 	},
@@ -115,15 +115,15 @@ const id: Dict = {
 		demo: "Buka demo",
 		repo: "Lihat di GitHub",
 	},
-	footer: { version: "POS Kasir v0.1.0" },
+	footer: { version: "LokaKas v0.1.0" },
 };
 
 const en: Dict = {
 	htmlLang: "en",
 	meta: {
-		title: "POS Kasir — Point of sale for small shops on Cloudflare Workers",
+		title: "LokaKas — Point of sale for small shops on Cloudflare Workers",
 		description:
-			"POS Kasir v0.1.0: a point of sale for small shops. Hono on Cloudflare Workers, D1, Better Auth, Durable Object for WebSocket, R2, and Midtrans.",
+			"LokaKas v0.1.0: a point of sale for small shops. Hono on Cloudflare Workers, D1, Better Auth, Durable Object for WebSocket, R2, and Midtrans.",
 	},
 	nav: {
 		tagline: "Cloudflare Workers · D1 · Web Bluetooth",
@@ -135,7 +135,7 @@ const en: Dict = {
 	},
 	hero: {
 		title: "A point of sale that runs at the edge, from order to settlement.",
-		lead: "POS Kasir handles checkout, shifts, stock, and payments for small shops. The API runs on Cloudflare Workers with Hono. Data lives in D1, product photos in R2.",
+		lead: "LokaKas handles checkout, shifts, stock, and payments for small shops. The API runs on Cloudflare Workers with Hono. Data lives in D1, product photos in R2.",
 		demo: "Open demo",
 		repo: "View code",
 	},
@@ -196,7 +196,7 @@ const en: Dict = {
 		demo: "Open demo",
 		repo: "View on GitHub",
 	},
-	footer: { version: "POS Kasir v0.1.0" },
+	footer: { version: "LokaKas v0.1.0" },
 };
 
 export const dict: Record<Lang, Dict> = { id, en };

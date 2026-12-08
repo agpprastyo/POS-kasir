@@ -202,7 +202,7 @@
 		"active_users": "Pengguna Aktif",
 		"sales": "Penjualan",
 		"active_now": "Aktif Sekarang",
-		"brand_name": "POS Kasir",
+		"brand_name": "LokaKas",
 		"secret_reports": "Halaman Laporan Rahasia (Khusus Admin)",
 		"placeholder_content": "Content lainnya bisa ditaruh di sini..."
 	},
@@ -384,8 +384,8 @@
 			"upload_button": "Unggah Logo Baru",
 			"remove_button": "Hapus/Bersihkan",
 			"logo_help": "Ukuran disarankan: 512x512px. Maks 5MB. Nilai diperbarui segera setelah unggah.",
-			"app_name_placeholder": "POS Kasir",
-			"footer_placeholder": "© 2024 POS Kasir",
+			"app_name_placeholder": "LokaKas",
+			"footer_placeholder": "© 2024 LokaKas",
 			"logo_alt": "Logo Aplikasi",
 			"color_placeholder": "#000000",
 			"color_dark_placeholder": "#ffffff"

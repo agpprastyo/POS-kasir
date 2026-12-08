@@ -11,7 +11,7 @@
 	// Non-secret environment variables.
 	// For secrets (JWT_SECRET), run: npx wrangler secret put JWT_SECRET
 	"vars": {
-		"APP_NAME": "POS Kasir",
+		"APP_NAME": "LokaKas",
 		"CORS_ORIGIN": "http://localhost:5173",
 		"ENABLE_DEMO_RESET": "false"
 	},
@@ -69,7 +69,7 @@
 				}
 			],
 			"vars": {
-				"APP_NAME": "POS Kasir (Staging)",
+				"APP_NAME": "LokaKas (Staging)",
 				"CORS_ORIGIN": "https://staging-app-kasir.agprastyo.com,https://pos-kasir-web-staging.pages.dev",
 				"ENABLE_DEMO_RESET": "true"
 			},
@@ -118,7 +118,7 @@
 				}
 			],
 			"vars": {
-				"APP_NAME": "POS Kasir",
+				"APP_NAME": "LokaKas",
 				"CORS_ORIGIN": "https://app-kasir.agprastyo.com",
 				"ENABLE_DEMO_RESET": "false"
 			},

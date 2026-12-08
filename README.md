@@ -1,4 +1,4 @@
-# POS Kasir (Point of Sales System)
+# LokaKas (Point of Sales System)
 
 [![CI - API](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-api.yml/badge.svg)](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-api.yml)
 [![CI - Web](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-web.yml/badge.svg)](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-web.yml)
@@ -10,7 +10,9 @@
 [![Midtrans](https://img.shields.io/badge/Midtrans-QRIS-002855)](https://midtrans.com/)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
-**POS Kasir** adalah aplikasi Point of Sales (POS) modern berbasis serverless yang dirancang untuk **UMKM** dan bisnis ritel. Dibangun di atas **Cloudflare Edge Network** dengan biaya operasional minimal (gratis di Cloudflare Free Tier) tanpa perlu mengelola server.
+**LokaKas** (sebelumnya "POS Kasir") adalah aplikasi Point of Sales (POS) modern berbasis serverless yang dirancang untuk **UMKM** dan bisnis ritel. Dibangun di atas **Cloudflare Edge Network** dengan biaya operasional minimal (gratis di Cloudflare Free Tier) tanpa perlu mengelola server.
+
+> Nama produk sekarang LokaKas. Nama repo (`POS-kasir`), nama Worker (`pos-kasir-*`), nama database, dan domain tidak berubah di rilis ini.
 
 ---
 
@@ -71,7 +73,7 @@ flowchart LR
 
 ## Panduan Deploy untuk UMKM (Gratis di Cloudflare)
 
-UMKM dapat menjalankan POS Kasir secara mandiri menggunakan **Cloudflare Free Tier**:
+UMKM dapat menjalankan LokaKas secara mandiri menggunakan **Cloudflare Free Tier**:
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/agpprastyo/POS-kasir)
 

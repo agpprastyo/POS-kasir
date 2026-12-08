@@ -196,7 +196,7 @@
 		"active_users": "Active Users",
 		"sales": "Sales",
 		"active_now": "Active Now",
-		"brand_name": "POS Kasir",
+		"brand_name": "LokaKas",
 		"secret_reports": "Secret Reports Page (Admin Only)",
 		"placeholder_content": "Other content can be placed here..."
 	},
@@ -380,8 +380,8 @@
 			"upload_button": "Upload New Logo",
 			"remove_button": "Remove/Clear",
 			"logo_help": "Recommended size: 512x512px. Max 5MB. Values are updated immediately upon upload.",
-			"app_name_placeholder": "POS Kasir",
-			"footer_placeholder": "© 2024 POS Kasir",
+			"app_name_placeholder": "LokaKas",
+			"footer_placeholder": "© 2024 LokaKas",
 			"logo_alt": "App Logo",
 			"color_placeholder": "#000000",
 			"color_dark_placeholder": "#ffffff"

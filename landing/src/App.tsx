@@ -106,9 +106,10 @@ function TopBar({
 		<header className="sticky top-0 z-20 flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-hairline bg-paper px-4 py-1 sm:px-6">
 			<a
 				href={PATH[lang]}
-				className="inline-flex min-h-8 items-center font-mono text-xs font-semibold uppercase tracking-widest text-ink"
+				className="inline-flex min-h-8 items-center gap-2 font-mono text-sm font-semibold text-ink"
 			>
-				POS KASIR
+				<img src="/logo.svg" alt="" className="h-6 w-6" />
+				LokaKas
 			</a>
 			<span className="hidden font-mono text-xs uppercase tracking-widest text-ink-2 md:block">
 				{t.nav.tagline}

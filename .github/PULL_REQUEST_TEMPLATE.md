@@ -3,6 +3,7 @@
 
 ## Linked Issue
 Closes #<!-- issue number -->
+<!-- PR parsial (tahap/bagian dari issue): ganti `Closes` dengan `Refs`, lalu tulis komentar progres di issue saat merge. -->
 
 ## Type of Change
 - [ ] Feat (new feature)
@@ -14,3 +15,4 @@ Closes #<!-- issue number -->
 - [ ] Typecheck (`npm run typecheck` / `tsc --noEmit` passes)
 - [ ] Test (`npm test` / unit & integration tests pass)
 - [ ] Self-review completed according to `.github/REVIEW_TEMPLATE.md` standards
+- [ ] PR parsial (`Refs #n`): komentar progres di issue sudah ditulis (apa selesai, apa sisa) dan checklist issue dicentang

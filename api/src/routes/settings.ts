@@ -72,6 +72,11 @@ settingRoutes.post("/branding/logo", requireRole("admin"), async (c) => {
 		await file.arrayBuffer(),
 		file.type,
 	);
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "SETTINGS",
+		entityId: "logo",
+	});
 	return ok(c, { logoUrl }, "Logo uploaded");
 });
 

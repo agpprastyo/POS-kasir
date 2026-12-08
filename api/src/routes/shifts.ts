@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createDb, schema } from "../db";
+import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
 import { requireAuth } from "../middleware/auth";
 import type { AppEnv } from "../types";
@@ -47,6 +48,14 @@ shiftRoutes.post("/start", async (c) => {
 			status: "open",
 		})
 		.returning();
+	if (shift) {
+		logActivity(c, {
+			action: "CREATE",
+			entity: "SHIFT",
+			entityId: shift.id,
+			details: { startingCash: shift.startingCash },
+		});
+	}
 	return created(c, shift, "Shift started");
 });
 
@@ -103,6 +112,18 @@ shiftRoutes.post("/end", async (c) => {
 		.where(eq(schema.shifts.id, shift.id))
 		.returning();
 
+	if (closed) {
+		logActivity(c, {
+			action: "UPDATE",
+			entity: "SHIFT",
+			entityId: closed.id,
+			details: {
+				status: "closed",
+				expectedCash,
+				endingCash: closed.endingCash,
+			},
+		});
+	}
 	return ok(c, closed, "Shift closed");
 });
 

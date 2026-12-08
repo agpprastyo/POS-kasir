@@ -593,3 +593,193 @@ describe("GET /reports/profit-summary and /reports/profit-products", () => {
 		},
 	);
 });
+
+describe("GET /reports/promotions and /reports/shift-summary", () => {
+	let mgr = "";
+	let cashier = "";
+	const get = (path: string, cookie = mgr) =>
+		SELF.fetch(`${BASE}${path}`, { headers: { Cookie: cookie } });
+	const Q = "?startDate=2026-05-10&endDate=2026-05-10";
+	const order = (
+		id: string,
+		status: string,
+		createdAt: string,
+		net: number,
+		discount: number,
+		promo: string | null,
+		shift: string | null,
+	) =>
+		db()
+			.prepare(
+				"INSERT INTO orders (id, order_number, status, net_total, discount_amount, applied_promotion_id, shift_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			)
+			.bind(id, `N-${id}`, status, net, discount, promo, shift, createdAt)
+			.run();
+	const shift = (
+		id: string,
+		userId: string | null,
+		startTime: string,
+		endTime: string | null,
+		cash: number,
+		endingCash: number | null,
+		expected: number | null,
+	) =>
+		db()
+			.prepare(
+				"INSERT INTO shifts (id, user_id, start_time, end_time, starting_cash, ending_cash, expected_cash, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			)
+			.bind(
+				id,
+				userId,
+				startTime,
+				endTime,
+				cash,
+				endingCash,
+				expected,
+				endTime ? "closed" : "open",
+			)
+			.run();
+
+	beforeAll(async () => {
+		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
+		mgr = await seedUser("mgr4", "manager");
+		cashier = await seedUser("csh4", "cashier");
+		await db()
+			.prepare(
+				"INSERT INTO promotions (id, name, discount_type, discount_value) VALUES ('pr1', 'Diskon 10%', 'percentage', 10), ('pr2', 'Potongan 5rb', 'fixed', 5000)",
+			)
+			.run();
+		// shifts: s1 closed with difference, s2 open (NULL cash fields), s3 outside the day
+		await shift(
+			"s1",
+			"mgr4",
+			"2026-05-10 01:00:00",
+			"2026-05-10 09:00:00",
+			100000,
+			250000,
+			240000,
+		);
+		await shift("s2", "csh4", "2026-05-10 10:00:00", null, 50000, null, null);
+		await shift("s3", "csh4", "2026-05-10 17:00:00", null, 1, null, null);
+		// 2026-05-10 in Jakarta; pr1 used twice, pr2 once, one order with no promo
+		await order("o1", "paid", "2026-05-10 03:00:00", 9000, 1000, "pr1", "s1");
+		await order("o2", "paid", "2026-05-10 04:00:00", 18000, 2000, "pr1", "s1");
+		await order("o3", "paid", "2026-05-10 05:00:00", 5000, 5000, "pr2", "s2");
+		await order("o4", "paid", "2026-05-10 06:00:00", 7000, 0, null, "s2");
+		// NULL shift: paid order not tied to any shift
+		await order("o5", "paid", "2026-05-10 07:00:00", 3000, 0, null, null);
+		// excluded: cancelled, Jakarta bounds
+		await order(
+			"x1",
+			"cancelled",
+			"2026-05-10 04:00:00",
+			9000,
+			1000,
+			"pr1",
+			"s1",
+		);
+		await order("b1", "paid", "2026-05-09 16:59:59", 9000, 1000, "pr1", null);
+		await order("b2", "paid", "2026-05-10 17:00:00", 9000, 1000, "pr1", null);
+	});
+
+	it("promotions: usage and discount per promo, paid only, no-promo orders skipped", async () => {
+		const res = await get(`/promotions${Q}`);
+		expect(res.status).toBe(200);
+		const { data } = (await res.json()) as Env2<Array<Record<string, unknown>>>;
+		expect(data).toEqual([
+			{
+				promotionId: "pr1",
+				name: "Diskon 10%",
+				discountType: "percentage",
+				discountValue: 10,
+				usageCount: 2,
+				totalDiscount: 3000,
+			},
+			{
+				promotionId: "pr2",
+				name: "Potongan 5rb",
+				discountType: "fixed",
+				discountValue: 5000,
+				usageCount: 1,
+				totalDiscount: 5000,
+			},
+		]);
+	});
+
+	it("promotions: Jakarta day bounds and empty range", async () => {
+		const next = (await (
+			await get("/promotions?startDate=2026-05-11&endDate=2026-05-11")
+		).json()) as Env2<unknown[]>;
+		// only b2 (05-10 17:00 UTC = 05-11 Jakarta); b1 belongs to 05-09
+		expect(next.data).toMatchObject([{ promotionId: "pr1", usageCount: 1 }]);
+		const empty = (await (
+			await get("/promotions?startDate=2030-01-01&endDate=2030-01-02")
+		).json()) as Env2<unknown[]>;
+		expect(empty.data).toEqual([]);
+	});
+
+	it("shift-summary: per shift totals, NULL cash fields, row count = shifts in range", async () => {
+		const res = await get(`/shift-summary${Q}`);
+		expect(res.status).toBe(200);
+		const { data } = (await res.json()) as Env2<Array<Record<string, unknown>>>;
+		// s3 starts 2026-05-10 17:00 UTC = 05-11 Jakarta: out
+		expect(data.map((r) => r.shiftId)).toEqual(["s2", "s1"]);
+		expect(data[1]).toMatchObject({
+			cashierName: "manager",
+			status: "closed",
+			startingCash: 100000,
+			endingCash: 250000,
+			expectedCash: 240000,
+			cashDifference: 10000,
+			orderCount: 2,
+			totalSales: 27000,
+		});
+		expect(data[0]).toMatchObject({
+			status: "open",
+			endTime: null,
+			endingCash: null,
+			expectedCash: null,
+			cashDifference: null,
+			orderCount: 2,
+			totalSales: 12000,
+		});
+	});
+
+	it("shift-summary: shift without sales and empty range", async () => {
+		const r = (await (
+			await get("/shift-summary?startDate=2026-05-11&endDate=2026-05-11")
+		).json()) as Env2<Array<Record<string, unknown>>>;
+		expect(r.data).toHaveLength(1);
+		expect(r.data[0]).toMatchObject({
+			shiftId: "s3",
+			orderCount: 0,
+			totalSales: 0,
+		});
+		const e = (await (
+			await get("/shift-summary?startDate=2030-01-01&endDate=2030-01-02")
+		).json()) as Env2<unknown[]>;
+		expect(e.data).toEqual([]);
+	});
+
+	it.each(["/promotions", "/shift-summary"])(
+		"%s: 400 on invalid dates",
+		async (p) => {
+			for (const q of [
+				"",
+				"?startDate=2026-05-10",
+				"?startDate=bad&endDate=2026-05-10",
+				"?startDate=2026-05-11&endDate=2026-05-10",
+			]) {
+				expect((await get(`${p}${q}`)).status, q).toBe(400);
+			}
+		},
+	);
+
+	it.each(["/promotions", "/shift-summary"])(
+		"%s: cashier 403, anonymous 401",
+		async (p) => {
+			expect((await get(`${p}${Q}`, cashier)).status).toBe(403);
+			expect((await SELF.fetch(`${BASE}${p}${Q}`)).status).toBe(401);
+		},
+	);
+});

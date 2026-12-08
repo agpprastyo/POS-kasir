@@ -4,6 +4,7 @@ import {
 	desc,
 	eq,
 	gte,
+	isNotNull,
 	isNull,
 	lt,
 	lte,
@@ -326,4 +327,103 @@ reportRoutes.get("/profit-products", async (c) => {
 				b.grossProfit - a.grossProfit || a.productId.localeCompare(b.productId),
 		);
 	return ok(c, { products });
+});
+
+// ponytail: a promo's usage = paid orders with applied_promotion_id; discount is the order-level
+// discount_amount. Orders without a promo are not listed (they are not promo usage).
+reportRoutes.get("/promotions", async (c) => {
+	const parsed = dateRangeSchema.safeParse(c.req.query());
+	if (!parsed.success)
+		return fail(c, "Invalid date range", 400, parsed.error.issues);
+	const { start, end } = jakartaRange(
+		parsed.data.startDate,
+		parsed.data.endDate,
+	);
+	const db = createDb(c.env.DB);
+	const discount = sum(schema.orders.discountAmount);
+	const rows = await db
+		.select({
+			promotionId: schema.orders.appliedPromotionId,
+			name: max(schema.promotions.name),
+			discountType: max(schema.promotions.discountType),
+			discountValue: max(schema.promotions.discountValue),
+			usageCount: count(),
+			totalDiscount: discount,
+		})
+		.from(schema.orders)
+		.leftJoin(
+			schema.promotions,
+			eq(schema.promotions.id, schema.orders.appliedPromotionId),
+		)
+		.where(
+			and(paidInRange(start, end), isNotNull(schema.orders.appliedPromotionId)),
+		)
+		.groupBy(schema.orders.appliedPromotionId)
+		.orderBy(desc(count()), schema.orders.appliedPromotionId);
+	return ok(
+		c,
+		rows.map((r) => ({
+			promotionId: r.promotionId,
+			name: r.name ?? "Tidak tercatat",
+			discountType: r.discountType,
+			discountValue: r.discountValue,
+			usageCount: r.usageCount,
+			totalDiscount: Number(r.totalDiscount ?? 0),
+		})),
+	);
+});
+
+// ponytail: shifts are selected by start_time (Jakarta day). expectedCash is the stored column,
+// which nothing fills yet, so cashDifference stays null until the shift-close flow sets it.
+reportRoutes.get("/shift-summary", async (c) => {
+	const parsed = dateRangeSchema.safeParse(c.req.query());
+	if (!parsed.success)
+		return fail(c, "Invalid date range", 400, parsed.error.issues);
+	const { start, end } = jakartaRange(
+		parsed.data.startDate,
+		parsed.data.endDate,
+	);
+	const db = createDb(c.env.DB);
+	const s = schema.shifts;
+	const rows = await db
+		.select({
+			shiftId: s.id,
+			cashierName: max(schema.user.name),
+			status: s.status,
+			startTime: s.startTime,
+			endTime: s.endTime,
+			startingCash: s.startingCash,
+			endingCash: s.endingCash,
+			expectedCash: s.expectedCash,
+			orderCount: count(schema.orders.id),
+			totalSales: sum(schema.orders.netTotal),
+		})
+		.from(s)
+		.leftJoin(schema.user, eq(schema.user.id, s.userId))
+		.leftJoin(
+			schema.orders,
+			and(eq(schema.orders.shiftId, s.id), eq(schema.orders.status, "paid")),
+		)
+		.where(and(gte(s.startTime, start), lt(s.startTime, end)))
+		.groupBy(s.id)
+		.orderBy(desc(s.startTime), s.id);
+	return ok(
+		c,
+		rows.map((r) => ({
+			shiftId: r.shiftId,
+			cashierName: r.cashierName ?? "Tidak tercatat",
+			status: r.status,
+			startTime: r.startTime,
+			endTime: r.endTime,
+			startingCash: r.startingCash,
+			endingCash: r.endingCash,
+			expectedCash: r.expectedCash,
+			cashDifference:
+				r.endingCash !== null && r.expectedCash !== null
+					? r.endingCash - r.expectedCash
+					: null,
+			orderCount: r.orderCount,
+			totalSales: Number(r.totalSales ?? 0),
+		})),
+	);
 });

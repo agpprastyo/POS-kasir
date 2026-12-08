@@ -4,15 +4,8 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import * as z from "zod";
+import { FormSheet } from "@/components/common/FormSheet";
 import { Button } from "@/components/ui/button.tsx";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import type {
@@ -101,200 +94,198 @@ export function CustomerFormDialog({
 	}, [open, customerToEdit]);
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-[500px]">
-				<DialogHeader>
-					<DialogTitle>
-						{customerToEdit
-							? t("customers.form.title_edit", "Edit Customer")
-							: t("customers.form.title_create", "Create Customer")}
-					</DialogTitle>
-					<DialogDescription>
-						{customerToEdit
-							? t("customers.form.desc_edit", "Modify customer details")
-							: t(
-									"customers.form.desc_create",
-									"Add a new customer to the pos",
-								)}
-					</DialogDescription>
-				</DialogHeader>
-				<form
-					onSubmit={(e) => {
-						e.preventDefault();
-						e.stopPropagation();
-						form.handleSubmit();
-					}}
-				>
-					<div className="grid gap-4 py-4">
-						{/* Name */}
-						<form.Field
-							name="name"
-							children={(field) => (
-								<div className="grid grid-cols-4 items-center gap-4">
-									<Label htmlFor={field.name} className="text-right">
-										{t("customers.form.name", "Name")} *
-									</Label>
-									<div className="col-span-3 flex flex-col gap-1">
-										<Input
-											id={field.name}
-											name={field.name}
-											value={field.state.value}
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-										/>
-										{field.state.meta.errors.length > 0 && (
-											<em
-												role="alert"
-												className="text-sm font-medium text-destructive"
-											>
-												{field.state.meta.errors
-													.map((err) =>
-														typeof err === "object"
-															? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-																((err as any).message ?? JSON.stringify(err))
-															: String(err),
-													)
-													.join(", ")}
-											</em>
-										)}
-									</div>
-								</div>
+		<FormSheet
+			open={open}
+			onOpenChange={onOpenChange}
+			title={
+				customerToEdit
+					? t("customers.form.title_edit", "Edit Customer")
+					: t("customers.form.title_create", "Create Customer")
+			}
+			description={
+				customerToEdit
+					? t("customers.form.desc_edit", "Modify customer details")
+					: t("customers.form.desc_create", "Add a new customer to the pos")
+			}
+			footer={
+				<form.Subscribe
+					selector={(state) => [state.canSubmit, state.isSubmitting]}
+					children={([canSubmit, isSubmitting]) => (
+						<Button
+							type="submit"
+							form="customer-form"
+							disabled={
+								!canSubmit ||
+								isSubmitting ||
+								createMutation.isPending ||
+								updateMutation.isPending
+							}
+						>
+							{(isSubmitting ||
+								createMutation.isPending ||
+								updateMutation.isPending) && (
+								<Loader2 className="mr-2 h-4 w-4 animate-spin" />
 							)}
-						/>
-						{/* Email */}
-						<form.Field
-							name="email"
-							children={(field) => (
-								<div className="grid grid-cols-4 items-center gap-4">
-									<Label htmlFor={field.name} className="text-right">
-										{t("customers.form.email", "Email")}
-									</Label>
-									<div className="col-span-3 flex flex-col gap-1">
-										<Input
-											id={field.name}
-											name={field.name}
-											type="email"
-											value={field.state.value}
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-										/>
-										{field.state.meta.errors.length > 0 && (
-											<em
-												role="alert"
-												className="text-sm font-medium text-destructive"
-											>
-												{field.state.meta.errors
-													.map((err) =>
-														typeof err === "object"
-															? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-																((err as any).message ?? JSON.stringify(err))
-															: String(err),
-													)
-													.join(", ")}
-											</em>
-										)}
-									</div>
-								</div>
-							)}
-						/>
-						{/* Phone */}
-						<form.Field
-							name="phone"
-							children={(field) => (
-								<div className="grid grid-cols-4 items-center gap-4">
-									<Label htmlFor={field.name} className="text-right">
-										{t("customers.form.phone", "Phone")}
-									</Label>
-									<div className="col-span-3 flex flex-col gap-1">
-										<Input
-											id={field.name}
-											name={field.name}
-											value={field.state.value}
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-										/>
-										{field.state.meta.errors.length > 0 && (
-											<em
-												role="alert"
-												className="text-sm font-medium text-destructive"
-											>
-												{field.state.meta.errors
-													.map((err) =>
-														typeof err === "object"
-															? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-																((err as any).message ?? JSON.stringify(err))
-															: String(err),
-													)
-													.join(", ")}
-											</em>
-										)}
-									</div>
-								</div>
-							)}
-						/>
-						{/* Address */}
-						<form.Field
-							name="address"
-							children={(field) => (
-								<div className="grid grid-cols-4 items-center gap-4">
-									<Label htmlFor={field.name} className="text-right">
-										{t("customers.form.address", "Address")}
-									</Label>
-									<div className="col-span-3 flex flex-col gap-1">
-										<Input
-											id={field.name}
-											name={field.name}
-											value={field.state.value}
-											onBlur={field.handleBlur}
-											onChange={(e) => field.handleChange(e.target.value)}
-										/>
-										{field.state.meta.errors.length > 0 && (
-											<em
-												role="alert"
-												className="text-sm font-medium text-destructive"
-											>
-												{field.state.meta.errors
-													.map((err) =>
-														typeof err === "object"
-															? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-																((err as any).message ?? JSON.stringify(err))
-															: String(err),
-													)
-													.join(", ")}
-											</em>
-										)}
-									</div>
-								</div>
-							)}
-						/>
-					</div>
-					<DialogFooter>
-						<form.Subscribe
-							selector={(state) => [state.canSubmit, state.isSubmitting]}
-							children={([canSubmit, isSubmitting]) => (
-								<Button
-									type="submit"
-									disabled={
-										!canSubmit ||
-										isSubmitting ||
-										createMutation.isPending ||
-										updateMutation.isPending
-									}
-								>
-									{(isSubmitting ||
-										createMutation.isPending ||
-										updateMutation.isPending) && (
-										<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+							{customerToEdit
+								? t("customers.form.save_changes", "Save changes")
+								: t("customers.form.create_customer", "Add Customer")}
+						</Button>
+					)}
+				/>
+			}
+		>
+			<form
+				id="customer-form"
+				onSubmit={(e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					form.handleSubmit();
+				}}
+			>
+				<div className="grid gap-4 py-4">
+					{/* Name */}
+					<form.Field
+						name="name"
+						children={(field) => (
+							<div className="grid gap-2">
+								<Label htmlFor={field.name}>
+									{t("customers.form.name", "Name")} *
+								</Label>
+								<div className="flex flex-col gap-1">
+									<Input
+										id={field.name}
+										name={field.name}
+										value={field.state.value}
+										onBlur={field.handleBlur}
+										onChange={(e) => field.handleChange(e.target.value)}
+									/>
+									{field.state.meta.errors.length > 0 && (
+										<em
+											role="alert"
+											className="text-sm font-medium text-destructive"
+										>
+											{field.state.meta.errors
+												.map((err) =>
+													typeof err === "object"
+														? // biome-ignore lint/suspicious/noExplicitAny: legacy any
+															((err as any).message ?? JSON.stringify(err))
+														: String(err),
+												)
+												.join(", ")}
+										</em>
 									)}
-									{customerToEdit
-										? t("customers.form.save_changes", "Save changes")
-										: t("customers.form.create_customer", "Add Customer")}
-								</Button>
-							)}
-						/>
-					</DialogFooter>
-				</form>
-			</DialogContent>
-		</Dialog>
+								</div>
+							</div>
+						)}
+					/>
+					{/* Email */}
+					<form.Field
+						name="email"
+						children={(field) => (
+							<div className="grid gap-2">
+								<Label htmlFor={field.name}>
+									{t("customers.form.email", "Email")}
+								</Label>
+								<div className="flex flex-col gap-1">
+									<Input
+										id={field.name}
+										name={field.name}
+										type="email"
+										value={field.state.value}
+										onBlur={field.handleBlur}
+										onChange={(e) => field.handleChange(e.target.value)}
+									/>
+									{field.state.meta.errors.length > 0 && (
+										<em
+											role="alert"
+											className="text-sm font-medium text-destructive"
+										>
+											{field.state.meta.errors
+												.map((err) =>
+													typeof err === "object"
+														? // biome-ignore lint/suspicious/noExplicitAny: legacy any
+															((err as any).message ?? JSON.stringify(err))
+														: String(err),
+												)
+												.join(", ")}
+										</em>
+									)}
+								</div>
+							</div>
+						)}
+					/>
+					{/* Phone */}
+					<form.Field
+						name="phone"
+						children={(field) => (
+							<div className="grid gap-2">
+								<Label htmlFor={field.name}>
+									{t("customers.form.phone", "Phone")}
+								</Label>
+								<div className="flex flex-col gap-1">
+									<Input
+										id={field.name}
+										name={field.name}
+										value={field.state.value}
+										onBlur={field.handleBlur}
+										onChange={(e) => field.handleChange(e.target.value)}
+									/>
+									{field.state.meta.errors.length > 0 && (
+										<em
+											role="alert"
+											className="text-sm font-medium text-destructive"
+										>
+											{field.state.meta.errors
+												.map((err) =>
+													typeof err === "object"
+														? // biome-ignore lint/suspicious/noExplicitAny: legacy any
+															((err as any).message ?? JSON.stringify(err))
+														: String(err),
+												)
+												.join(", ")}
+										</em>
+									)}
+								</div>
+							</div>
+						)}
+					/>
+					{/* Address */}
+					<form.Field
+						name="address"
+						children={(field) => (
+							<div className="grid gap-2">
+								<Label htmlFor={field.name}>
+									{t("customers.form.address", "Address")}
+								</Label>
+								<div className="flex flex-col gap-1">
+									<Input
+										id={field.name}
+										name={field.name}
+										value={field.state.value}
+										onBlur={field.handleBlur}
+										onChange={(e) => field.handleChange(e.target.value)}
+									/>
+									{field.state.meta.errors.length > 0 && (
+										<em
+											role="alert"
+											className="text-sm font-medium text-destructive"
+										>
+											{field.state.meta.errors
+												.map((err) =>
+													typeof err === "object"
+														? // biome-ignore lint/suspicious/noExplicitAny: legacy any
+															((err as any).message ?? JSON.stringify(err))
+														: String(err),
+												)
+												.join(", ")}
+										</em>
+									)}
+								</div>
+							</div>
+						)}
+					/>
+				</div>
+			</form>
+		</FormSheet>
 	);
 }

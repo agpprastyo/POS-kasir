@@ -3,15 +3,8 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
+import { FormSheet } from "@/components/common/FormSheet";
 import { Button } from "@/components/ui/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -75,63 +68,161 @@ export function PromotionFormDialog({
 	const isLoading = createMutation.isPending;
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-				<DialogHeader>
-					<DialogTitle>{t("promotions.form.title_create")}</DialogTitle>
-					<DialogDescription>{t("promotions.form.desc")}</DialogDescription>
-				</DialogHeader>
+		<FormSheet
+			open={open}
+			onOpenChange={onOpenChange}
+			title={t("promotions.form.title_create")}
+			description={t("promotions.form.desc")}
+			footer={
+				<form.Subscribe
+					selector={(state) => [state.canSubmit, state.isSubmitting]}
+					children={([canSubmit, isSubmitting]) => (
+						<Button
+							type="submit"
+							form="promotion-form"
+							disabled={!canSubmit || isSubmitting || isLoading}
+						>
+							{isLoading || isSubmitting
+								? t("promotions.form.saving")
+								: t("promotions.form.save")}
+						</Button>
+					)}
+				/>
+			}
+		>
+			<form
+				id="promotion-form"
+				onSubmit={(e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					form.handleSubmit();
+				}}
+				className="space-y-4"
+			>
+				<form.Field
+					name="name"
+					children={(field) => (
+						<div className="space-y-2">
+							<Label htmlFor={field.name}>{t("promotions.form.name")}</Label>
+							<Input
+								id={field.name}
+								name={field.name}
+								value={field.state.value}
+								onBlur={field.handleBlur}
+								onChange={(e) => field.handleChange(e.target.value)}
+								placeholder={t("promotions.form.name_placeholder")}
+							/>
+							{field.state.meta.errors.length > 0 && (
+								<p className="text-sm font-medium text-destructive">
+									{field.state.meta.errors
+										.map((err) =>
+											typeof err === "object"
+												? // biome-ignore lint/suspicious/noExplicitAny: legacy any
+													((err as any).message ?? JSON.stringify(err))
+												: String(err),
+										)
+										.join(", ")}
+								</p>
+							)}
+						</div>
+					)}
+				/>
 
-				<form
-					onSubmit={(e) => {
-						e.preventDefault();
-						e.stopPropagation();
-						form.handleSubmit();
-					}}
-					className="space-y-4"
-				>
-					<form.Field
-						name="name"
-						children={(field) => (
-							<div className="space-y-2">
-								<Label htmlFor={field.name}>{t("promotions.form.name")}</Label>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value}
-									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.value)}
-									placeholder={t("promotions.form.name_placeholder")}
-								/>
-								{field.state.meta.errors.length > 0 && (
-									<p className="text-sm font-medium text-destructive">
-										{field.state.meta.errors
-											.map((err) =>
-												typeof err === "object"
-													? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-														((err as any).message ?? JSON.stringify(err))
-													: String(err),
-											)
-											.join(", ")}
-									</p>
-								)}
-							</div>
-						)}
-					/>
+				<form.Field
+					name="description"
+					children={(field) => (
+						<div className="space-y-2">
+							<Label htmlFor={field.name}>
+								{t("promotions.form.description")}
+							</Label>
+							<Textarea
+								id={field.name}
+								name={field.name}
+								value={field.state.value}
+								onBlur={field.handleBlur}
+								onChange={(e) => field.handleChange(e.target.value)}
+							/>
+							{field.state.meta.errors.length > 0 && (
+								<p className="text-sm font-medium text-destructive">
+									{field.state.meta.errors
+										.map((err) =>
+											typeof err === "object"
+												? // biome-ignore lint/suspicious/noExplicitAny: legacy any
+													((err as any).message ?? JSON.stringify(err))
+												: String(err),
+										)
+										.join(", ")}
+								</p>
+							)}
+						</div>
+					)}
+				/>
 
+				<div className="grid grid-cols-2 gap-4">
 					<form.Field
-						name="description"
+						name="discount_type"
 						children={(field) => (
 							<div className="space-y-2">
 								<Label htmlFor={field.name}>
-									{t("promotions.form.description")}
+									{t("promotions.form.discount_type")}
 								</Label>
-								<Textarea
+								<Select
+									onValueChange={(val) =>
+										field.handleChange(
+											val as POSKasirInternalPromotionsRepositoryDiscountType,
+										)
+									}
+									value={field.state.value}
+								>
+									<SelectTrigger id={field.name}>
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem
+											value={
+												POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypePercentage
+											}
+										>
+											{t("promotions.types.percentage")}
+										</SelectItem>
+										<SelectItem
+											value={
+												POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypeFixedAmount
+											}
+										>
+											{t("promotions.types.fixed_amount")}
+										</SelectItem>
+									</SelectContent>
+								</Select>
+								{field.state.meta.errors.length > 0 && (
+									<p className="text-sm font-medium text-destructive">
+										{field.state.meta.errors
+											.map((err) =>
+												typeof err === "object"
+													? // biome-ignore lint/suspicious/noExplicitAny: legacy any
+														((err as any).message ?? JSON.stringify(err))
+													: String(err),
+											)
+											.join(", ")}
+									</p>
+								)}
+							</div>
+						)}
+					/>
+					<form.Field
+						name="discount_value"
+						children={(field) => (
+							<div className="space-y-2">
+								<Label htmlFor={field.name}>
+									{t("promotions.form.discount_value")}
+								</Label>
+								<Input
 									id={field.name}
 									name={field.name}
+									type="number"
 									value={field.state.value}
 									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.value)}
+									onChange={(e) => field.handleChange(Number(e.target.value))}
 								/>
 								{field.state.meta.errors.length > 0 && (
 									<p className="text-sm font-medium text-destructive">
@@ -148,131 +239,25 @@ export function PromotionFormDialog({
 							</div>
 						)}
 					/>
+				</div>
 
-					<div className="grid grid-cols-2 gap-4">
-						<form.Field
-							name="discount_type"
-							children={(field) => (
-								<div className="space-y-2">
-									<Label htmlFor={field.name}>
-										{t("promotions.form.discount_type")}
-									</Label>
-									<Select
-										onValueChange={(val) =>
-											field.handleChange(
-												val as POSKasirInternalPromotionsRepositoryDiscountType,
-											)
-										}
-										value={field.state.value}
-									>
-										<SelectTrigger id={field.name}>
-											<SelectValue />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem
-												value={
-													POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypePercentage
-												}
-											>
-												{t("promotions.types.percentage")}
-											</SelectItem>
-											<SelectItem
-												value={
-													POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypeFixedAmount
-												}
-											>
-												{t("promotions.types.fixed_amount")}
-											</SelectItem>
-										</SelectContent>
-									</Select>
-									{field.state.meta.errors.length > 0 && (
-										<p className="text-sm font-medium text-destructive">
-											{field.state.meta.errors
-												.map((err) =>
-													typeof err === "object"
-														? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-															((err as any).message ?? JSON.stringify(err))
-														: String(err),
-												)
-												.join(", ")}
-										</p>
-									)}
-								</div>
-							)}
-						/>
-						<form.Field
-							name="discount_value"
-							children={(field) => (
-								<div className="space-y-2">
-									<Label htmlFor={field.name}>
-										{t("promotions.form.discount_value")}
-									</Label>
-									<Input
-										id={field.name}
-										name={field.name}
-										type="number"
-										value={field.state.value}
-										onBlur={field.handleBlur}
-										onChange={(e) => field.handleChange(Number(e.target.value))}
-									/>
-									{field.state.meta.errors.length > 0 && (
-										<p className="text-sm font-medium text-destructive">
-											{field.state.meta.errors
-												.map((err) =>
-													typeof err === "object"
-														? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-															((err as any).message ?? JSON.stringify(err))
-														: String(err),
-												)
-												.join(", ")}
-										</p>
-									)}
-								</div>
-							)}
-						/>
-					</div>
-
-					<form.Field
-						name="is_active"
-						children={(field) => (
-							<div className="flex flex-row items-center justify-between rounded-lg border p-4">
-								<div className="space-y-0.5">
-									<Label className="text-sm">
-										{t("promotions.form.is_active")}
-									</Label>
-								</div>
-								<Switch
-									checked={field.state.value}
-									onCheckedChange={field.handleChange}
-								/>
+				<form.Field
+					name="is_active"
+					children={(field) => (
+						<div className="flex flex-row items-center justify-between rounded-sharp border p-4">
+							<div className="space-y-0.5">
+								<Label className="text-sm">
+									{t("promotions.form.is_active")}
+								</Label>
 							</div>
-						)}
-					/>
-
-					<DialogFooter>
-						<Button
-							type="button"
-							variant="outline"
-							onClick={() => onOpenChange(false)}
-						>
-							{t("common.cancel")}
-						</Button>
-						<form.Subscribe
-							selector={(state) => [state.canSubmit, state.isSubmitting]}
-							children={([canSubmit, isSubmitting]) => (
-								<Button
-									type="submit"
-									disabled={!canSubmit || isSubmitting || isLoading}
-								>
-									{isLoading || isSubmitting
-										? t("promotions.form.saving")
-										: t("promotions.form.save")}
-								</Button>
-							)}
-						/>
-					</DialogFooter>
-				</form>
-			</DialogContent>
-		</Dialog>
+							<Switch
+								checked={field.state.value}
+								onCheckedChange={field.handleChange}
+							/>
+						</div>
+					)}
+				/>
+			</form>
+		</FormSheet>
 	);
 }

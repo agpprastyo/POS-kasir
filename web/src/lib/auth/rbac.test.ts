@@ -30,6 +30,11 @@ describe("hasApiAccess mirrors Worker guards", () => {
 		["admin", "DELETE", "/products/{id}", true],
 		["guest", "GET", "/products", false],
 		[undefined as unknown as string, "GET", "/products", false],
+		["cashier", "PUT", "/promotions/{id}", false],
+		["cashier", "DELETE", "/promotions/{id}", false],
+		["cashier", "GET", "/promotions", true],
+		["manager", "PUT", "/promotions/{id}", true],
+		["admin", "PUT", "/promotions/{id}", true],
 		["admin", "GET", "/not-in-rules", false],
 	];
 	for (const [role, method, path, allowed] of cases) {

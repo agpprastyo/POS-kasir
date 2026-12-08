@@ -358,23 +358,61 @@ export const toProductPayload = (v: {
 
 export type PromotionPayload = ReturnType<typeof toPromotionPayload>;
 
-/** Worker `promoSchema` body. The UI discount type `fixed_amount` is `fixed` there. */
-export const toPromotionPayload = (v: {
+type PromotionForm = {
 	name: string;
 	description?: string;
 	discount_type: string;
 	discount_value: number;
+	max_discount_amount?: number;
+	min_order_amount?: number;
 	is_active: boolean;
-}) => ({
-	name: v.name,
-	description: v.description?.trim() || undefined,
-	discountType:
-		v.discount_type === "fixed_amount"
-			? ("fixed" as const)
-			: ("percentage" as const),
-	discountValue: Number(v.discount_value),
-	isActive: v.is_active,
-});
+};
+
+/**
+ * Worker `promoSchema` body. The UI discount type `fixed_amount` is `fixed` there;
+ * `maxDiscountAmount` is percentage only and `0` means no cap.
+ */
+export const toPromotionPayload = (v: PromotionForm) => {
+	const percentage = v.discount_type !== "fixed_amount";
+	const max = Number(v.max_discount_amount) || 0;
+	return {
+		name: v.name,
+		description: v.description?.trim() || undefined,
+		discountType: percentage ? ("percentage" as const) : ("fixed" as const),
+		discountValue: Number(v.discount_value),
+		maxDiscountAmount: percentage && max > 0 ? max : undefined,
+		minOrderAmount: Number(v.min_order_amount) || 0,
+		isActive: v.is_active,
+	};
+};
+
+export type PromotionUpdatePayload = Partial<
+	Omit<PromotionPayload, "maxDiscountAmount"> & {
+		maxDiscountAmount: number | null;
+	}
+>;
+
+/** Worker `promoUpdateSchema` body: only the fields that differ from `initial`. A cleared cap is `null`. */
+export const toPromotionUpdatePayload = (
+	v: PromotionForm,
+	initial: PromotionForm,
+) => {
+	const norm = (f: PromotionForm) => {
+		const p = toPromotionPayload(f);
+		return {
+			...p,
+			description: p.description ?? "",
+			maxDiscountAmount: p.maxDiscountAmount ?? null,
+		};
+	};
+	const next = norm(v);
+	const prev = norm(initial);
+	const out: Record<string, unknown> = {};
+	for (const k of Object.keys(next) as (keyof typeof next)[]) {
+		if (next[k] !== prev[k]) out[k] = next[k];
+	}
+	return out as PromotionUpdatePayload;
+};
 
 export const toCustomer = (c: Row) => ({
 	id: c.id,
@@ -401,7 +439,6 @@ export const toPromotion = (p: Row) => ({
 	id: p.id,
 	name: p.name,
 	description: p.description ?? undefined,
-	scope: "ORDER" as const,
 	discount_type:
 		p.discountType === "fixed"
 			? ("fixed_amount" as const)
@@ -409,24 +446,17 @@ export const toPromotion = (p: Row) => ({
 	discount_value: p.discountValue,
 	max_discount_amount: p.maxDiscountAmount ?? undefined,
 	min_order_amount: p.minOrderAmount ?? 0,
-	// Worker promotions have no dates (null): keep undefined, views render a fallback.
-	start_date: utc(p.startDate),
-	end_date: utc(p.endDate),
 	is_active: !!p.isActive,
 	created_at: utc(p.createdAt),
 	updated_at: utc(p.updatedAt),
 	deleted_at: utc(p.deletedAt),
-	rules: [],
-	targets: [],
 });
 
 export function toPromotionList(
 	data: unknown,
-	params?: { page?: number; limit?: number; trash?: boolean },
+	params?: { page?: number; limit?: number },
 ) {
-	// Worker lists only non-deleted promotions: the trash tab is always empty.
-	const rows = params?.trash ? [] : asArray(data);
-	const { items, pagination } = paginate(rows, params);
+	const { items, pagination } = paginate(asArray(data), params);
 	return { promotions: items.map(toPromotion), pagination };
 }
 

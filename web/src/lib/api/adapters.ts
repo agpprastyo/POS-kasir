@@ -189,19 +189,15 @@ export const toCancellationReport = (data: unknown) =>
 		cancelled_orders: c.cancelledOrders,
 	}));
 
-/** `/reports/profit-summary` returns range totals; the chart reads rows keyed by date. */
-export const toProfitSummary = (data: unknown, date: string) =>
-	data
-		? [
-				{
-					date,
-					order_count: (data as Row).orderCount,
-					total_revenue: (data as Row).totalRevenue,
-					total_cogs: (data as Row).totalCogs,
-					gross_profit: (data as Row).grossProfit,
-				},
-			]
-		: [];
+/** `/reports/profit-summary` returns totals plus a per-day `series`; the chart reads one row per day. */
+export const toProfitSummary = (data: unknown) =>
+	asArray((data as Row | undefined)?.series).map((d) => ({
+		date: d.date,
+		order_count: d.orderCount,
+		total_revenue: d.totalRevenue,
+		total_cogs: d.totalCogs,
+		gross_profit: d.grossProfit,
+	}));
 
 export const toProductProfit = (data: unknown) => ({
 	products: asArray((data as Row | undefined)?.products).map((p) => ({

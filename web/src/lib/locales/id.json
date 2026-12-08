@@ -718,7 +718,8 @@
 			"create_failed": "Gagal membuat pesanan",
 			"cash_insufficient": "Uang tunai kurang!",
 			"payment_failed": "Pembayaran gagal",
-			"select_payment": "Pilih metode pembayaran"
+			"select_payment": "Pilih metode pembayaran",
+			"apply_promotion": "Gagal menerapkan promosi"
 		},
 		"success": {
 			"created": "Pesanan dibuat! Lanjutkan pembayaran.",
@@ -749,7 +750,9 @@
 			"click_to_generate": "Klik tombol di atas untuk membuat kode QR",
 			"generate_qris": "Buat QRIS",
 			"discount": "Diskon",
-			"promo_unavailable": "Diskon/promo belum tersedia di checkout.",
+			"promotion": "Promosi",
+			"promotion_none": "Tanpa promosi",
+			"promotion_min": "min. {{amount}}",
 			"manual_confirm_hint": "Konfirmasi setelah pembayaran {{method}} diterima untuk total pesanan.",
 			"cancel_order_btn": "Batalkan Pesanan",
 			"close": "Tutup"

@@ -4,6 +4,18 @@ import { mockApi } from "./support/mock-api";
 // Kopi Susu 15.000 + Teh Manis 8.000 = 23.000 (the Worker adds no tax)
 const TOTAL = 23000;
 
+const PROMO_10 = {
+	id: "pr-10",
+	name: "Diskon 10%",
+	discountType: "percentage",
+	discountValue: 10,
+	minOrderAmount: 0,
+	isActive: true,
+	startDate: null,
+	endDate: null,
+	deletedAt: null,
+};
+
 // Product card names are truncated to zero width, so click the clickable card.
 const product = (page: Page, name: string) =>
 	page
@@ -166,18 +178,134 @@ test.describe("POS checkout", () => {
 		).toBeVisible();
 	});
 
-	test("hides the discount control and explains why (apply-promotion is not in the API)", async ({
+	test("applies a percentage promotion, shows the net total and pays cash on it", async ({
 		page,
 	}) => {
-		await mockApi(page, { signedInAs: "cashier" });
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			promotions: [PROMO_10],
+		});
 		await addTwoProducts(page);
 		await checkout(page);
 
 		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("Promosi").click();
+		await page.getByRole("option", { name: "Diskon 10%" }).click();
+
+		// 10% of 23.000 = 2.300, net 20.700
+		await expect(dialog.getByText("-Rp 2.300")).toBeVisible();
+		await expect(dialog.getByText("Rp 20.700").first()).toBeVisible();
+		expect(api.applyPromotionBodies).toEqual([{ promotionId: "pr-10" }]);
+
+		await dialog.getByPlaceholder("Masukkan jumlah").fill("25000");
+		// change from the net total: 25.000 - 20.700
+		await expect(dialog.getByText("Rp 4.300")).toBeVisible();
+		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
+
+		await expect(dialog).toBeHidden();
+		expect(api.payManualBodies).toEqual([
+			{ paymentMethodId: 1, cashReceived: 25000 },
+		]);
+		expect(api.orders.get("o-1")).toMatchObject({
+			status: "paid",
+			discountAmount: 2300,
+			netTotal: 20700,
+			changeDue: 4300,
+		});
+	});
+
+	test("removes the promotion with Tanpa promosi (sends null)", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			promotions: [PROMO_10],
+		});
+		await addTwoProducts(page);
+		await checkout(page);
+
+		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("Promosi").click();
+		await page.getByRole("option", { name: "Diskon 10%" }).click();
+		await expect(dialog.getByText("Rp 20.700").first()).toBeVisible();
+
+		await dialog.getByLabel("Promosi").click();
+		await page.getByRole("option", { name: "Tanpa promosi" }).click();
+		await expect(dialog.getByText("-Rp 0")).toBeVisible();
+		await expect(dialog.getByText("Rp 23.000").first()).toBeVisible();
+		expect(api.applyPromotionBodies).toEqual([
+			{ promotionId: "pr-10" },
+			{ promotionId: null },
+		]);
+	});
+
+	test("shows the API error once for an inactive promotion and keeps the total", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			promotions: [
+				PROMO_10,
+				{ ...PROMO_10, id: "pr-off", name: "Diskon Mati" },
+			],
+		});
+		await addTwoProducts(page);
+		await checkout(page);
+
+		// The list only shows active promotions: flip it on the API after the dialog loaded.
+		const dialog = page.getByRole("dialog");
+		await expect.poll(() => api.requests).toContain("GET /promotions");
+		(api.promotions[1] as { isActive?: boolean }).isActive = false;
+		await dialog.getByLabel("Promosi").click();
+		await page.getByRole("option", { name: "Diskon Mati" }).click();
+
+		await expect(page.getByText("Promotion is not active")).toHaveCount(1);
+		await expect(dialog.getByText("-Rp 0")).toBeVisible();
+		await expect(dialog.getByText("Rp 23.000").first()).toBeVisible();
+		expect(api.orders.get("o-1")).toMatchObject({ discountAmount: 0 });
+	});
+
+	test("disables a promotion whose minimum order is above the total", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			promotions: [
+				{ ...PROMO_10, id: "pr-min", name: "Min 50rb", minOrderAmount: 50000 },
+			],
+		});
+		await addTwoProducts(page);
+		await checkout(page);
+
+		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("Promosi").click();
+		const option = page.getByRole("option", { name: /Min 50rb/ });
+		await expect(option).toHaveAttribute("aria-disabled", "true");
+		await expect(option).toContainText("min. Rp 50.000");
+		expect(api.applyPromotionBodies).toHaveLength(0);
+	});
+
+	test("shows the API error when the minimum order is not met", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			promotions: [PROMO_10],
+		});
+		await addTwoProducts(page);
+		await checkout(page);
+
+		// The mock raises the minimum after the list loaded (stale promotion list).
+		const dialog = page.getByRole("dialog");
+		await expect.poll(() => api.requests).toContain("GET /promotions");
+		(api.promotions[0] as { minOrderAmount?: number }).minOrderAmount = 50000;
+		await dialog.getByLabel("Promosi").click();
+		await page.getByRole("option", { name: "Diskon 10%" }).click();
+
 		await expect(
-			dialog.getByText("Diskon/promo belum tersedia di checkout."),
-		).toBeVisible();
-		await expect(dialog.getByRole("combobox")).toHaveCount(0);
+			page.getByText("Order total is below the promotion minimum of 50000"),
+		).toHaveCount(1);
+		await expect(dialog.getByText("Rp 23.000").first()).toBeVisible();
 	});
 
 	test("pays with dynamic QRIS (Midtrans) by generating a QR code", async ({

@@ -88,6 +88,10 @@ const payManualSchema = z
 		cashReceived: z.number().int().nonnegative().optional(),
 	})
 	.strict();
+// Mirrors `applyPromotionSchema` in `api/src/routes/orders.ts`.
+const applyPromotionSchema = z
+	.object({ promotionId: z.string().min(1).nullable() })
+	.strict();
 const productSchema = z
 	.object({
 		name: z.string().min(1),
@@ -119,6 +123,7 @@ type MockOrder = {
 	grossTotal: number;
 	discountAmount: number;
 	netTotal: number;
+	appliedPromotionId?: string | null;
 	paymentMethodId: number | null;
 	cashReceived: number | null;
 	changeDue: number | null;
@@ -167,6 +172,7 @@ export type MockApi = {
 	createOrderBodies: unknown[];
 	createOrderHeaders: Record<string, string>[];
 	payManualBodies: unknown[];
+	applyPromotionBodies: unknown[];
 	productBodies: { method: string; body: unknown }[];
 	productDeletes: string[];
 	productRestores: string[];
@@ -233,6 +239,7 @@ export async function mockApi(
 		createOrderBodies: [],
 		createOrderHeaders: [],
 		payManualBodies: [],
+		applyPromotionBodies: [],
 		productBodies: [],
 		productDeletes: [],
 		productRestores: [],
@@ -592,6 +599,77 @@ export async function mockApi(
 				const response = { success: true, data: { ...order } };
 				idem.set(idemKey, { status: 200, body: response });
 				return json(route, response);
+			}
+			if (sub === "/apply-promotion" && method === "POST") {
+				const body = req.postDataJSON();
+				state.applyPromotionBodies.push(body);
+				await wait();
+				const parsed = applyPromotionSchema.safeParse(body);
+				if (!parsed.success) return validationError(route, parsed.error);
+				if (order.status !== "open") {
+					return json(
+						route,
+						{
+							success: false,
+							message: `Promotion cannot be changed in status '${order.status}'`,
+						},
+						400,
+					);
+				}
+				const { promotionId } = parsed.data;
+				let discount = 0;
+				if (promotionId !== null) {
+					const promo = state.promotions.find((p) => p.id === promotionId) as
+						| {
+								isActive: boolean;
+								deletedAt?: string | null;
+								discountType: "percentage" | "fixed";
+								discountValue: number;
+								maxDiscountAmount?: number;
+								minOrderAmount?: number;
+						  }
+						| undefined;
+					if (!promo || promo.deletedAt) {
+						return json(
+							route,
+							{ success: false, message: "Promotion not found" },
+							404,
+						);
+					}
+					if (!promo.isActive) {
+						return json(
+							route,
+							{ success: false, message: "Promotion is not active" },
+							400,
+						);
+					}
+					const min = promo.minOrderAmount ?? 0;
+					if (order.grossTotal < min) {
+						return json(
+							route,
+							{
+								success: false,
+								message: `Order total is below the promotion minimum of ${min}`,
+							},
+							400,
+						);
+					}
+					// Same rule as `computeDiscount`: percentage rounds down, capped by max, never above gross.
+					discount =
+						promo.discountType === "percentage"
+							? Math.floor((order.grossTotal * promo.discountValue) / 100)
+							: promo.discountValue;
+					if (promo.maxDiscountAmount) {
+						discount = Math.min(discount, promo.maxDiscountAmount);
+					}
+					discount = Math.min(discount, order.grossTotal);
+				}
+				Object.assign(order, {
+					appliedPromotionId: promotionId,
+					discountAmount: discount,
+					netTotal: order.grossTotal - discount,
+				});
+				return json(route, { success: true, data: { ...order } });
 			}
 			if (sub === "/pay/midtrans" && method === "POST") {
 				state.midtransCalls.push(order.id);

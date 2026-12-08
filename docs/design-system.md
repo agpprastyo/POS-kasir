@@ -386,7 +386,7 @@ Defined once in `:root` (tokens already switch under `.dark`, so there is no `.d
 
 Notes:
 
-- The indigo/amber palette, `DM Sans`, `Plus Jakarta Sans` and their `@fontsource-variable` packages are removed. Fonts load from Google Fonts in `web/index.html`, same as landing.
+- The indigo/amber palette, `DM Sans`, `Plus Jakarta Sans` and their `@fontsource-variable` packages are removed. Fonts are self-hosted in `web` (#106): `@fontsource/ibm-plex-sans` 400/500/600/700 and `@fontsource/jetbrains-mono` 400/500/600, `latin` subset only, imported in `web/src/main.tsx`; no request to `fonts.googleapis.com` or `fonts.gstatic.com` (landing still uses Google Fonts).
 - `--color-amber` stays as an alias of the orange `accent` so old `bg-amber/10 text-amber` classes keep working. Remove it when stage 4/5 drops them.
 - Shadows: tokens reset the Tailwind shadow scales, so `shadow-*` produce nothing in `web` already.
 - `rounded-full` is not removable by `@theme`: pills and circles stay round until the screens are restyled. This is the main visible leftover.

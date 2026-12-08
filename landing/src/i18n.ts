@@ -7,6 +7,7 @@ export interface Dict {
 	meta: { title: string; description: string };
 	nav: {
 		tagline: string;
+		faq: string;
 		repo: string;
 		demo: string;
 		themeToDark: string;
@@ -33,7 +34,34 @@ export interface Dict {
 	};
 	specs: Titled[];
 	tech: { name: string; body: string }[];
-	cta: { title: string; body: string; demo: string; repo: string };
+	demo: {
+		title: string;
+		tablistLabel: string;
+		email: string;
+		password: string;
+		copy: string;
+		copied: string;
+		copyFailed: string;
+		open: string;
+	};
+	selfHost: {
+		title: string;
+		copyAll: string;
+		commands: string;
+		setupTitle: string;
+		deployTitle: string;
+		setup: string[];
+		deploy: string[];
+		button: string;
+	};
+	faq: { title: string; items: { q: string; a: string }[] };
+	cta: {
+		title: string;
+		body: string;
+		demo: string;
+		repo: string;
+		selfHost: string;
+	};
 	footer: { version: string };
 }
 
@@ -46,6 +74,7 @@ const id: Dict = {
 	},
 	nav: {
 		tagline: "Cloudflare Workers · D1 · Web Bluetooth",
+		faq: "FAQ",
 		repo: "GitHub",
 		demo: "Demo",
 		themeToDark: "Gelap",
@@ -109,11 +138,77 @@ const id: Dict = {
 		{ name: "Midtrans", body: "Pembayaran daring, webhook SHA-512" },
 		{ name: "Web Bluetooth", body: "Printer thermal 58 mm" },
 	],
+	demo: {
+		title: "Akun demo",
+		tablistLabel: "Peran akun demo",
+		email: "Email",
+		password: "Kata sandi",
+		copy: "Salin",
+		copied: "Disalin",
+		copyFailed: "Gagal menyalin",
+		open: "Buka app-kasir.agprastyo.com",
+	},
+	selfHost: {
+		title: "Self-host",
+		copyAll: "Salin semua perintah",
+		commands: "Perintah",
+		setupTitle: "Setup",
+		deployTitle: "Deploy",
+		setup: [
+			"git clone https://github.com/agpprastyo/POS-kasir.git",
+			"cd POS-kasir && bun install",
+			"cd api && npx wrangler login",
+			"npx wrangler d1 create pos_kasir_db",
+			"npx wrangler kv namespace create KV",
+			"npx wrangler r2 bucket create pos-kasir-assets",
+			"# salin database_id (D1) dan id (KV) ke api/wrangler.jsonc",
+		],
+		deploy: [
+			"npx wrangler secret put BETTER_AUTH_SECRET",
+			"# opsional, untuk Midtrans Snap:",
+			"npx wrangler secret put MIDTRANS_SERVER_KEY",
+			"bun run db:migrate:remote",
+			"bun run db:seed:remote",
+			"bun run deploy",
+			"node scripts/create-admin.mjs --email EMAIL --password PASSWORD --remote",
+		],
+		button: "Deploy to Cloudflare",
+	},
+	faq: {
+		title: "FAQ arsitektur",
+		items: [
+			{
+				q: "Apa stack-nya?",
+				a: "Hono di Cloudflare Workers, D1 (SQLite) untuk data, Better Auth untuk sesi, Durable Object untuk WebSocket, R2 untuk foto produk, dan Midtrans untuk pembayaran daring.",
+			},
+			{
+				q: "Bagaimana mencegah oversell saat checkout bersamaan?",
+				a: "Batch D1 berjalan sebagai satu transaksi. Trigger pada kolom stok menolak nilai negatif dan membatalkan seluruh batch. Idempotency-Key mencegah pesanan ganda: kunci diklaim di D1 dengan claim token dan hash body, jadi kirim ulang dengan kunci dan body yang sama mengembalikan respons tersimpan. Kunci sama dengan body berbeda ditolak 422. Keduanya diuji.",
+			},
+			{
+				q: "Bagaimana webhook Midtrans diamankan?",
+				a: "Signature SHA-512 dihitung dari order_id, status_code, gross_amount, dan server key, lalu dibandingkan dengan perbandingan waktu-konstan. Jumlah harus cocok dengan total pesanan.",
+			},
+			{
+				q: "Perlu server sendiri?",
+				a: "Tidak. API berjalan di Cloudflare Workers. Kode ada di GitHub dan dapat dipasang di akun Cloudflare sendiri.",
+			},
+			{
+				q: "Printer apa yang didukung?",
+				a: "Printer thermal Bluetooth lewat Web Bluetooth. Fitur ini butuh browser yang mendukungnya, misalnya Chrome atau Edge. Struk dibuat dengan perintah ESC/POS untuk kertas 58 mm.",
+			},
+			{
+				q: "Seberapa matang?",
+				a: "Versi v0.1.0, tahap awal. Halaman ini tidak memuat angka performa karena belum ada yang diukur.",
+			},
+		],
+	},
 	cta: {
 		title: "Coba sekarang",
 		body: "Buka demo atau baca kodenya.",
 		demo: "Buka demo",
 		repo: "Lihat di GitHub",
+		selfHost: "Self-host",
 	},
 	footer: { version: "POS Kasir v0.1.0" },
 };
@@ -127,6 +222,7 @@ const en: Dict = {
 	},
 	nav: {
 		tagline: "Cloudflare Workers · D1 · Web Bluetooth",
+		faq: "FAQ",
 		repo: "GitHub",
 		demo: "Demo",
 		themeToDark: "Dark",
@@ -190,11 +286,77 @@ const en: Dict = {
 		{ name: "Midtrans", body: "Online payment, SHA-512 webhook" },
 		{ name: "Web Bluetooth", body: "58 mm thermal printer" },
 	],
+	demo: {
+		title: "Demo accounts",
+		tablistLabel: "Demo account role",
+		email: "Email",
+		password: "Password",
+		copy: "Copy",
+		copied: "Copied",
+		copyFailed: "Copy failed",
+		open: "Open app-kasir.agprastyo.com",
+	},
+	selfHost: {
+		title: "Self-host",
+		copyAll: "Copy all commands",
+		commands: "Commands",
+		setupTitle: "Setup",
+		deployTitle: "Deploy",
+		setup: [
+			"git clone https://github.com/agpprastyo/POS-kasir.git",
+			"cd POS-kasir && bun install",
+			"cd api && npx wrangler login",
+			"npx wrangler d1 create pos_kasir_db",
+			"npx wrangler kv namespace create KV",
+			"npx wrangler r2 bucket create pos-kasir-assets",
+			"# copy database_id (D1) and id (KV) into api/wrangler.jsonc",
+		],
+		deploy: [
+			"npx wrangler secret put BETTER_AUTH_SECRET",
+			"# optional, for Midtrans Snap:",
+			"npx wrangler secret put MIDTRANS_SERVER_KEY",
+			"bun run db:migrate:remote",
+			"bun run db:seed:remote",
+			"bun run deploy",
+			"node scripts/create-admin.mjs --email EMAIL --password PASSWORD --remote",
+		],
+		button: "Deploy to Cloudflare",
+	},
+	faq: {
+		title: "Architecture FAQ",
+		items: [
+			{
+				q: "What is the stack?",
+				a: "Hono on Cloudflare Workers, D1 (SQLite) for data, Better Auth for sessions, a Durable Object for WebSocket, R2 for product photos, and Midtrans for online payment.",
+			},
+			{
+				q: "How is overselling prevented on concurrent checkout?",
+				a: "The D1 batch runs as one transaction. A trigger on the stock column rejects negative values and rolls back the whole batch. Idempotency-Key prevents duplicate orders: the key is claimed in D1 with a claim token and a hash of the body, so a retry with the same key and body returns the stored response. The same key with a different body is rejected with 422. Both are tested.",
+			},
+			{
+				q: "How is the Midtrans webhook secured?",
+				a: "A SHA-512 signature is computed from order_id, status_code, gross_amount, and the server key, then compared in constant time. The amount must match the order total.",
+			},
+			{
+				q: "Do I need my own server?",
+				a: "No. The API runs on Cloudflare Workers. The code is on GitHub and can be deployed to your own Cloudflare account.",
+			},
+			{
+				q: "Which printers are supported?",
+				a: "Bluetooth thermal printers through Web Bluetooth. This needs a browser that supports it, such as Chrome or Edge. Receipts are built with ESC/POS commands for 58 mm paper.",
+			},
+			{
+				q: "How mature is it?",
+				a: "Version v0.1.0, early stage. This page lists no performance numbers because none have been measured.",
+			},
+		],
+	},
 	cta: {
 		title: "Try it now",
 		body: "Open the demo or read the code.",
 		demo: "Open demo",
 		repo: "View on GitHub",
+		selfHost: "Self-host",
 	},
 	footer: { version: "POS Kasir v0.1.0" },
 };

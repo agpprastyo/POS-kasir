@@ -1,5 +1,6 @@
-import { desc, eq, getTableColumns } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, lte, sql } from "drizzle-orm";
 import { Hono } from "hono";
+import * as z from "zod";
 import { createDb, schema } from "../db";
 import { fail, ok } from "../lib/response";
 import { getAsset } from "../lib/storage";
@@ -26,22 +27,71 @@ miscRoutes.get("/api/v1/cancellation-reasons", requireAuth, async (c) => {
 	return ok(c, rows);
 });
 
+// `createdAt` is stored as 'YYYY-MM-DD HH:MM:SS' (UTC). A bare date means the whole UTC day.
+const dbTime = (edge: "from" | "to") =>
+	z
+		.union([z.iso.date(), z.iso.datetime({ offset: true })])
+		.transform((v) =>
+			v.length === 10
+				? `${v} ${edge === "from" ? "00:00:00" : "23:59:59"}`
+				: new Date(v).toISOString().slice(0, 19).replace("T", " "),
+		);
+const label = z.string().regex(/^[A-Z_]{1,32}$/);
+const activityLogsQuery = z
+	.object({
+		page: z.coerce.number().int().min(1).default(1),
+		limit: z.coerce.number().int().min(1).max(100).default(20),
+		actionType: label.optional(),
+		entityType: label.optional(),
+		userId: z.string().min(1).max(64).optional(),
+		from: dbTime("from").optional(),
+		to: dbTime("to").optional(),
+	})
+	.refine((q) => !q.from || !q.to || q.from <= q.to, {
+		message: "from must not be after to",
+		path: ["from"],
+	});
+
 miscRoutes.get(
 	"/api/v1/activity-logs",
 	requireAuth,
 	requireRole("admin"),
 	async (c) => {
+		const parsed = activityLogsQuery.safeParse(c.req.query());
+		if (!parsed.success)
+			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+		const { page, limit, actionType, entityType, userId, from, to } =
+			parsed.data;
+
+		const logs = schema.activityLogs;
+		const where = and(
+			actionType ? eq(logs.actionType, actionType) : undefined,
+			entityType ? eq(logs.entityType, entityType) : undefined,
+			userId ? eq(logs.userId, userId) : undefined,
+			from ? gte(logs.createdAt, from) : undefined,
+			to ? lte(logs.createdAt, to) : undefined,
+		);
 		const db = createDb(c.env.DB);
-		const rows = await db
-			.select({
-				...getTableColumns(schema.activityLogs),
-				userName: schema.user.name,
-			})
-			.from(schema.activityLogs)
-			.leftJoin(schema.user, eq(schema.activityLogs.userId, schema.user.id))
-			.orderBy(desc(schema.activityLogs.createdAt))
-			.limit(100);
-		return ok(c, rows);
+		const [rows, [count]] = await Promise.all([
+			db
+				.select({ ...getTableColumns(logs), userName: schema.user.name })
+				.from(logs)
+				.leftJoin(schema.user, eq(logs.userId, schema.user.id))
+				.where(where)
+				.orderBy(desc(logs.createdAt), desc(logs.id))
+				.limit(limit)
+				.offset((page - 1) * limit),
+			db.select({ total: sql<number>`count(*)` }).from(logs).where(where),
+		]);
+		// Same envelope as `ok`, plus paging meta next to `data` (web keeps reading `data` as an array).
+		return c.json({
+			success: true,
+			message: "Success",
+			data: rows,
+			total: Number(count?.total ?? 0),
+			page,
+			limit,
+		});
 	},
 );
 

@@ -124,10 +124,12 @@ productRoutes.patch("/:id", requireRole("manager"), async (c) => {
 productRoutes.delete("/:id", requireRole("admin"), async (c) => {
 	const id = c.req.param("id");
 	const db = createDb(c.env.DB);
-	await db
+	const [deleted] = await db
 		.update(schema.products)
 		.set({ deletedAt: new Date().toISOString() })
-		.where(eq(schema.products.id, id));
+		.where(and(eq(schema.products.id, id), isNull(schema.products.deletedAt)))
+		.returning({ id: schema.products.id });
+	if (!deleted) return fail(c, "Product not found", 404);
 	logActivity(c, { action: "DELETE", entity: "PRODUCT", entityId: id });
 	return ok(c, null, "Product moved to trash");
 });
@@ -141,6 +143,12 @@ productRoutes.post("/trash/:id/restore", requireRole("admin"), async (c) => {
 		.where(eq(schema.products.id, id))
 		.returning();
 	if (!restored) return fail(c, "Product not found", 404);
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "PRODUCT",
+		entityId: id,
+		details: { name: restored.name, restored: true },
+	});
 	return ok(c, restored, "Product restored");
 });
 
@@ -161,10 +169,19 @@ productRoutes.post("/:id/image", requireRole("manager"), async (c) => {
 	);
 
 	const db = createDb(c.env.DB);
-	await db
+	const [updated] = await db
 		.update(schema.products)
 		.set({ imageUrl, updatedAt: new Date().toISOString() })
-		.where(eq(schema.products.id, id));
+		.where(eq(schema.products.id, id))
+		.returning({ id: schema.products.id });
+	if (updated) {
+		logActivity(c, {
+			action: "UPDATE",
+			entity: "PRODUCT",
+			entityId: id,
+			details: { fields: ["imageUrl"] },
+		});
+	}
 
 	return ok(c, { imageUrl }, "Product image uploaded");
 });

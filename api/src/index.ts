@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { handleScheduled } from "./cron";
 import { OrderSyncDO } from "./durable-objects/OrderSyncDO";
-import { logActivity } from "./lib/activity";
+import { logActivity, logLoginFailed } from "./lib/activity";
 import { createAuth } from "./lib/betterAuth";
 import { fail } from "./lib/response";
 import { rateLimit } from "./middleware/rateLimit";
@@ -71,6 +71,14 @@ app.on(["POST", "GET"], "/api/auth/*", async (c) => {
 				userId,
 			});
 		}
+	}
+	// Better Auth answers 401 for wrong password and unknown email alike.
+	if (
+		c.req.method === "POST" &&
+		c.req.path === "/api/auth/sign-in/email" &&
+		res.status === 401
+	) {
+		logLoginFailed(c);
 	}
 	return res;
 });

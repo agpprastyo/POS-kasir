@@ -86,10 +86,12 @@ userRoutes.delete("/:id", requireRole("admin"), async (c) => {
 		return fail(c, "Cannot delete your own account", 400);
 	}
 	const db = createDb(c.env.DB);
-	await db
+	const [deactivated] = await db
 		.update(schema.user)
 		.set({ isActive: false, updatedAt: new Date() })
-		.where(eq(schema.user.id, id));
+		.where(eq(schema.user.id, id))
+		.returning({ id: schema.user.id });
+	if (!deactivated) return fail(c, "User not found", 404);
 	await db.delete(schema.session).where(eq(schema.session.userId, id));
 	logActivity(c, { action: "DELETE", entity: "USER", entityId: id });
 	return ok(c, null, "User deactivated");

@@ -84,7 +84,11 @@ categoryRoutes.put("/:id", requireRole("manager"), async (c) => {
 categoryRoutes.delete("/:id", requireRole("manager"), async (c) => {
 	const id = Number(c.req.param("id"));
 	const db = createDb(c.env.DB);
-	await db.delete(schema.categories).where(eq(schema.categories.id, id));
+	const [deleted] = await db
+		.delete(schema.categories)
+		.where(eq(schema.categories.id, id))
+		.returning({ id: schema.categories.id });
+	if (!deleted) return fail(c, "Category not found", 404);
 	logActivity(c, { action: "DELETE", entity: "CATEGORY", entityId: id });
 	return ok(c, null, "Category deleted");
 });

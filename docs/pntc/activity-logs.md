@@ -1,0 +1,24 @@
+# PNTC: Activity Logs API
+
+Covers activity log coverage, `GET /activity-logs` paging and filters, and failed login rows (#104 stage 1, follow-up of #102). Web enum (`CUSTOMER`, `SETTINGS`, `SHIFT`) and adapter paging are stage 2. Automated in `api/test/activity-log.test.ts`.
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| LOG-P01 | Positive | Order status change and refund | `POST /orders/:id/update-status` `{status: "ready"}`; as `manager` `{status: "refunded"}` on a paid order | `200`; exactly one `UPDATE` / `ORDER` row each, `details` has `orderNumber`, `from`, `to` (`cancelled` via this route logs `CANCEL`) |
+| LOG-P02 | Positive | Midtrans webhook and Snap token | Valid signed `settlement` notification; `POST /orders/:id/pay/midtrans` | One `PROCESS_PAYMENT` / `ORDER` row each (`details.via`: `midtrans-notification` with `userId` null, `midtrans-snap`). A repeated notification on a paid order writes no second row |
+| LOG-P03 | Positive | Product restore and image upload | `POST /products/trash/:id/restore`; `POST /products/:id/image` | One `UPDATE` / `PRODUCT` row each (`details.restored: true`, `details.fields: ["imageUrl"]`) |
+| LOG-P04 | Positive | Logo upload | `POST /settings/branding/logo` as `admin` | One `UPDATE` / `SETTINGS` row, `entityId` `logo` |
+| LOG-P05 | Positive | Shift open and close | `POST /shifts/start`, `POST /shifts/end` | `CREATE` / `SHIFT` row (`startingCash`), then `UPDATE` / `SHIFT` row (`status`, `expectedCash`, `endingCash`); `entityId` is the shift id |
+| LOG-P06 | Positive | DELETE with a real row | `DELETE /products/:id`, `/categories/:id`, `/users/:id` for existing ids | `200`; exactly one `DELETE` row each |
+| LOG-P07 | Positive | Default list | `GET /activity-logs` as `admin`, no params | `200`; `data` array newest first, `limit` 20, `page` 1, `total` = all rows (envelope keeps `success`, `message`, `data`) |
+| LOG-P08 | Positive | Paging beyond 100 rows | 120 seeded rows; `?page=1..3&limit=50`, `?page=2&limit=100`, `?page=9999` | Pages do not overlap and reach the oldest row; page past the end gives `data: []` with the real `total` |
+| LOG-P09 | Positive | Filters | `?actionType=`, `?entityType=`, `?userId=`, `?from=&to=` (date `2030-01-01` = whole UTC day, or ISO datetime), and all combined | Only matching rows; `total` counts the filtered set |
+| LOG-P10 | Positive | Failed login row | Wrong password for a known email; unknown email; same `CF-Connecting-IP` | Both answer the same `401` body; one `LOGIN_FAILED` / `USER` row each, `entityId` `login`, `userId` null; `details` is `{ip, failedLastHour}` and the counter rises per IP (another IP starts at 1) |
+| LOG-N01 | Negative | Missing id on mutations | `update-status` / `pay/midtrans` / `restore` / `image` / `DELETE` on an unknown id | `404` (image upload keeps its old `200`), no activity row |
+| LOG-N02 | Negative | DELETE twice | `DELETE /products/:id` again for an item already in trash | `404`; still exactly one `DELETE` row |
+| LOG-N03 | Negative | Rejected mutation | Invalid transition (`400`), cashier refund (`403`), shift start while one is open (`400`), shift end without one (`404`), bad logo file (`400`), Midtrans down (`502`) | No activity row |
+| LOG-N04 | Negative | Bad query params | `page=0`, `page=x`, `limit=0`, `limit=101`, `limit=1.5`, `from=yesterday`, `to=2030-13-45`, `from` after `to`, lowercase or spaced `actionType` / `entityType`, empty `userId` | `400 Validation error` with `details.fieldErrors` |
+| LOG-N05 | Negative | RBAC | `manager` or no session on `GET /activity-logs` | `403` / `401` |
+| LOG-N06 | Negative | Failed login leaks nothing | Inspect the `LOGIN_FAILED` row after a login with a known and an unknown email and a distinctive password | Row has no email, no email hash, no password; unknown and known email rows are indistinguishable |
+| LOG-N07 | Negative | Log insert fails | Rename `activity_logs` and sign in with a wrong password | Still `401`; only an `activity_log_failed` console line, no email or password in it |
+| LOG-N08 | Negative | Checkout hot path | `POST /orders`, `POST /orders/:id/pay/manual` | No extra awaited query: `logActivity` stays fire-and-forget (`waitUntil`) |

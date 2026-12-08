@@ -5,6 +5,8 @@ import { productsApi, reportsApi } from "../../api/client";
 import {
 	asArray,
 	emptyOn404,
+	toCancellationReport,
+	toCashierPerformance,
 	toDashboardSummary,
 	toLowStock,
 	toPaymentMethodPerformance,
@@ -167,12 +169,11 @@ export const cashierPerformanceQueryOptions = (
 	>({
 		queryKey: ["reports", "cashier-performance", startDate, endDate],
 		queryFn: async () => {
-			// Not implemented in the Worker (404): empty state.
 			const res = await emptyOn404(
 				reportsApi.reportsCashierPerformanceGet(startDate, endDate),
 				null,
 			);
-			return unwrap(res) ?? [];
+			return toCashierPerformance(unwrap(res));
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -201,12 +202,11 @@ export const cancellationReportsQueryOptions = (
 	>({
 		queryKey: ["reports", "cancellations", startDate, endDate],
 		queryFn: async () => {
-			// Not implemented in the Worker (404): empty state.
 			const res = await emptyOn404(
 				reportsApi.reportsCancellationsGet(startDate, endDate),
 				null,
 			);
-			return unwrap(res) ?? [];
+			return toCancellationReport(unwrap(res));
 		},
 		enabled: !!startDate && !!endDate,
 	});

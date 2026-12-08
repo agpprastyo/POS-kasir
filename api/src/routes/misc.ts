@@ -39,8 +39,8 @@ const dbTime = (edge: "from" | "to") =>
 const label = z.string().regex(/^[A-Z_]{1,32}$/);
 const activityLogsQuery = z
 	.object({
-		page: z.coerce.number().int().min(1).default(1),
-		limit: z.coerce.number().int().min(1).max(100).default(20),
+		page: z.coerce.number().int().min(1).optional(),
+		limit: z.coerce.number().int().min(1).max(100).optional(),
 		actionType: label.optional(),
 		entityType: label.optional(),
 		userId: z.string().min(1).max(64).optional(),
@@ -60,8 +60,12 @@ miscRoutes.get(
 		const parsed = activityLogsQuery.safeParse(c.req.query());
 		if (!parsed.success)
 			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
-		const { page, limit, actionType, entityType, userId, from, to } =
-			parsed.data;
+		const { actionType, entityType, userId, from, to } = parsed.data;
+		// Legacy callers (web, until stage 2) send neither: keep the old "newest 100" answer.
+		const legacy =
+			parsed.data.page === undefined && parsed.data.limit === undefined;
+		const page = parsed.data.page ?? 1;
+		const limit = parsed.data.limit ?? (legacy ? 100 : 20);
 
 		const logs = schema.activityLogs;
 		const where = and(

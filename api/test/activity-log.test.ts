@@ -441,16 +441,29 @@ describe("GET /activity-logs paging and filters", () => {
 		await db().batch(stmts);
 	});
 
-	it("defaults: newest first, limit 20, total counts every row", async () => {
+	it("no page and no limit keeps the legacy answer: newest 100, limit 100, real total", async () => {
 		const { res, body } = await list();
 		expect(res.status).toBe(200);
-		expect(body.data).toHaveLength(20);
+		expect(body.data).toHaveLength(100);
 		expect(body.page).toBe(1);
-		expect(body.limit).toBe(20);
+		expect(body.limit).toBe(100);
 		expect(body.total).toBeGreaterThanOrEqual(120);
 		expect(body.data[0]?.id).toBe("seed-119");
 		const times = body.data.map((r) => r.createdAt);
 		expect([...times].sort().reverse()).toEqual(times);
+		const filtered = await list("?actionType=DELETE");
+		expect(filtered.body.limit).toBe(100);
+		expect(filtered.body.data).toHaveLength(40);
+	});
+
+	it("page alone defaults limit to 20; limit alone starts at page 1", async () => {
+		const p = await list("?page=2");
+		expect(p.body.limit).toBe(20);
+		expect(p.body.data).toHaveLength(20);
+		expect(p.body.data[0]?.id).toBe("seed-099");
+		const l = await list("?limit=5");
+		expect(l.body.page).toBe(1);
+		expect(l.body.data).toHaveLength(5);
 	});
 
 	it("pages past 100 rows without overlap", async () => {

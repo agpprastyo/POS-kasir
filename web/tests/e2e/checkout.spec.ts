@@ -34,7 +34,7 @@ test.describe("POS checkout", () => {
 		await product(page, "Teh Manis").click();
 		await product(page, "Kopi Susu").click();
 
-		const cart = page.locator("div.md\\:flex");
+		const cart = page.locator("div.lg\\:flex");
 		await expect(cart.getByText("2 item")).toBeVisible();
 		await expect(cart.getByText(/x 2$/)).toBeVisible();
 		// 2 x 15.000 + 8.000 = 38.000 subtotal
@@ -144,7 +144,7 @@ test.describe("POS checkout", () => {
 		await page.getByText("Large").click();
 		await expect(page.getByText("1 item").first()).toBeVisible();
 
-		const cart = page.locator("div.md\\:flex");
+		const cart = page.locator("div.lg\\:flex");
 		await cart.getByRole("combobox").click();
 		await page.getByRole("option", { name: "Budi" }).click();
 		await cart.getByRole("tab", { name: "Bawa Pulang" }).click();
@@ -277,7 +277,7 @@ test.describe("POS checkout", () => {
 		expect(second).toBe(first);
 
 		await page
-			.locator("div.md\\:flex")
+			.locator("div.lg\\:flex")
 			.getByRole("button")
 			.filter({ has: page.locator("svg.lucide-trash-2") })
 			.last()
@@ -320,7 +320,7 @@ test.describe("POS checkout", () => {
 		);
 		await page.goto("/id/order");
 		await product(page, "Kopi Susu").click();
-		await page.locator("div.md\\:flex").getByRole("combobox").click();
+		await page.locator("div.lg\\:flex").getByRole("combobox").click();
 		await page.getByRole("option", { name: "Hantu" }).click();
 		await page.getByRole("button", { name: /^Bayar/ }).click();
 		await expect(page.getByText("Customer c-gone not found")).toBeVisible();

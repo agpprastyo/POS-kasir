@@ -23,7 +23,7 @@ export function ProductGrid({
 	return (
 		<ScrollArea className="h-full">
 			<div className="p-4">
-				<div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 pb-4">
+				<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 min-[1440px]:grid-cols-4 min-[1700px]:grid-cols-5 gap-4 pb-4">
 					{inStockProducts.map((product) => (
 						<div
 							key={product.id}
@@ -52,7 +52,7 @@ export function ProductGrid({
 								</span>
 							</div>
 						</div>
-						<div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 pb-4 opacity-60 grayscale">
+						<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 min-[1440px]:grid-cols-4 min-[1700px]:grid-cols-5 gap-4 pb-4 opacity-60 grayscale">
 							{outOfStockProducts.map((product) => (
 								<div key={product.id} className="relative cursor-not-allowed">
 									<ProductCard product={product} hasActions={false} />

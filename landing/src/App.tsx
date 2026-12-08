@@ -98,7 +98,7 @@ const darkBtn =
 	"border border-band-line-2 bg-band-raised text-on-band-soft hover:bg-band-hover";
 
 const btn =
-	"inline-flex min-h-8 items-center justify-center gap-1.5 rounded-none px-3 text-sm font-medium transition-colors duration-150";
+	"inline-flex min-h-11 items-center justify-center gap-1.5 rounded-none px-3 text-sm font-medium transition-colors duration-150";
 
 function TopBar({
 	lang,
@@ -112,10 +112,10 @@ function TopBar({
 	onToggle: () => void;
 }) {
 	return (
-		<header className="sticky top-0 z-20 flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-hairline bg-paper px-4 py-1 sm:px-6">
+		<header className="sticky top-0 z-20 flex min-h-12 flex-wrap items-center justify-between gap-x-3 border-b border-hairline bg-paper px-4 py-1 sm:px-6">
 			<a
 				href={PATH[lang]}
-				className="inline-flex min-h-8 items-center gap-2 font-mono text-sm font-semibold text-ink"
+				className="inline-flex min-h-11 min-w-11 items-center gap-2 font-mono text-sm font-semibold text-ink"
 			>
 				<img src="/logo.svg" alt="" className="h-6 w-6" />
 				LokaKas
@@ -136,7 +136,7 @@ function TopBar({
 								lang={l}
 								hrefLang={l}
 								aria-current={l === lang ? "true" : undefined}
-								className={`inline-flex min-h-8 items-center ${
+								className={`inline-flex min-h-11 min-w-11 items-center justify-center ${
 									l === lang
 										? "font-semibold underline underline-offset-4"
 										: "hover:underline"
@@ -150,19 +150,19 @@ function TopBar({
 				<button
 					type="button"
 					onClick={onToggle}
-					className="inline-flex min-h-8 cursor-pointer items-center text-sm font-medium text-ink underline-offset-4 hover:underline"
+					className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-sm font-medium text-ink underline-offset-4 hover:underline"
 				>
 					{dark ? t.nav.themeToLight : t.nav.themeToDark}
 				</button>
 				<a
 					href="#faq"
-					className="inline-flex min-h-8 items-center text-sm font-medium text-ink underline-offset-4 hover:underline"
+					className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-medium text-ink underline-offset-4 hover:underline"
 				>
 					{t.nav.faq}
 				</a>
 				<a
 					href={REPO_URL}
-					className="inline-flex min-h-8 items-center text-sm font-medium text-ink underline-offset-4 hover:underline"
+					className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-medium text-ink underline-offset-4 hover:underline"
 				>
 					{t.nav.repo}
 				</a>
@@ -235,7 +235,7 @@ function Receipt({
 			<button
 				type="button"
 				onClick={onPrint}
-				className={`${btn} min-h-10 bg-inverse text-on-inverse hover:bg-inverse-hover`}
+				className={`${btn} min-h-11 bg-inverse text-on-inverse hover:bg-inverse-hover`}
 			>
 				{t.print}
 			</button>
@@ -311,7 +311,7 @@ function Workbench({ t }: { t: Dict["workbench"] }) {
 									onClick={() => sub(p.name)}
 									disabled={!n}
 									aria-label={`${t.reduce} ${p.name}`}
-									className="absolute bottom-2 right-2 inline-flex size-7 items-center justify-center border border-ink bg-paper font-mono text-sm text-ink hover:bg-inverse hover:text-on-inverse disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-paper disabled:hover:text-ink"
+									className="absolute bottom-2 right-2 inline-flex size-11 items-center justify-center border border-ink bg-paper font-mono text-sm text-ink hover:bg-inverse hover:text-on-inverse disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-paper disabled:hover:text-ink"
 								>
 									-
 								</button>
@@ -347,13 +347,13 @@ function Hero({ t }: { t: Dict }) {
 					<div className="flex flex-wrap gap-3">
 						<a
 							href={DEMO_URL}
-							className={`${btn} min-h-10 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
+							className={`${btn} min-h-11 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
 						>
 							{t.hero.demo}
 						</a>
 						<a
 							href={REPO_URL}
-							className={`${btn} min-h-10 border border-ink px-4 text-ink hover:bg-inverse hover:text-on-inverse`}
+							className={`${btn} min-h-11 border border-ink px-4 text-ink hover:bg-inverse hover:text-on-inverse`}
 						>
 							{t.hero.repo}
 						</a>
@@ -386,7 +386,7 @@ function Benefits({ t }: { t: Dict["benefits"] }) {
 				<p className="text-sm text-ink-2">{t.lead}</p>
 				<a
 					href={DEMO_URL}
-					className={`${btn} min-h-10 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
+					className={`${btn} min-h-11 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
 				>
 					{t.demo}
 				</a>
@@ -457,7 +457,7 @@ function CopyButton({
 				type="button"
 				onClick={copy}
 				aria-label={`${t.copy} ${label}`}
-				className={`${btn} ${darkBtn} min-h-10 shrink-0`}
+				className={`${btn} ${darkBtn} min-h-11 shrink-0`}
 			>
 				{state === "ok" ? t.copied : t.copy}
 			</button>
@@ -531,7 +531,7 @@ function Tabs({ t }: { t: Dict["demo"] }) {
 						tabIndex={role === i ? 0 : -1}
 						onClick={() => setRole(i)}
 						onKeyDown={onKey}
-						className={`min-h-10 flex-1 border-b-2 text-sm font-medium transition-colors duration-150 ${
+						className={`min-h-11 flex-1 border-b-2 text-sm font-medium transition-colors duration-150 ${
 							role === i
 								? "border-accent bg-band-raised text-on-band-strong"
 								: "border-transparent text-on-band-2 hover:bg-band-raised"
@@ -550,7 +550,7 @@ function Tabs({ t }: { t: Dict["demo"] }) {
 				<DemoRow label={t.email} value={email} t={t} />
 				<DemoRow label={t.password} value={PASSWORD} t={t} />
 			</div>
-			<a href={DEMO_URL} className={`${btn} ${darkBtn} mt-5 min-h-10 px-4`}>
+			<a href={DEMO_URL} className={`${btn} ${darkBtn} mt-5 min-h-11 px-4`}>
 				{t.open} ↗
 			</a>
 		</div>
@@ -606,7 +606,7 @@ function SelfHost({ t, copy }: { t: Dict["selfHost"]; copy: Dict["demo"] }) {
 			</div>
 			<CliBlock title={t.setupTitle} label={t.commands} lines={t.setup} />
 			<CliBlock title={t.deployTitle} label={t.commands} lines={t.deploy} />
-			<a href={DEPLOY_URL} className={`${btn} ${darkBtn} mt-5 min-h-10 px-4`}>
+			<a href={DEPLOY_URL} className={`${btn} ${darkBtn} mt-5 min-h-11 px-4`}>
 				{t.button} ↗
 			</a>
 		</div>
@@ -640,19 +640,19 @@ function TechBand({ t }: { t: Dict }) {
 				<div className="mt-5 flex flex-wrap gap-3">
 					<a
 						href={DEMO_URL}
-						className={`${btn} min-h-10 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
+						className={`${btn} min-h-11 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
 					>
 						{t.cta.demo}
 					</a>
 					<a
 						href={REPO_URL}
-						className={`${btn} min-h-10 border border-band-line-2 px-4 text-on-band-soft hover:bg-band-hover`}
+						className={`${btn} min-h-11 border border-band-line-2 px-4 text-on-band-soft hover:bg-band-hover`}
 					>
 						{t.cta.repo}
 					</a>
 					<a
 						href="#self-host"
-						className={`${btn} min-h-10 border border-band-line-2 px-4 text-on-band-soft hover:bg-band-hover`}
+						className={`${btn} min-h-11 border border-band-line-2 px-4 text-on-band-soft hover:bg-band-hover`}
 					>
 						{t.cta.selfHost}
 					</a>
@@ -667,16 +667,16 @@ function Footer({ t }: { t: Dict }) {
 		<footer className="on-dark flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-band-line bg-band px-4 py-4 text-sm text-on-band-2 sm:px-6">
 			<span className="font-semibold text-on-band">{t.footer.version}</span>
 			<span className="font-mono">kasir.agprastyo.com</span>
-			<span className="flex gap-5">
+			<span className="flex gap-2">
 				<a
 					href={DEMO_URL}
-					className="inline-flex min-h-6 items-center hover:text-on-band-strong hover:underline"
+					className="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-on-band-strong hover:underline"
 				>
 					{t.nav.demo}
 				</a>
 				<a
 					href={REPO_URL}
-					className="inline-flex min-h-6 items-center hover:text-on-band-strong hover:underline"
+					className="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-on-band-strong hover:underline"
 				>
 					{t.nav.repo}
 				</a>

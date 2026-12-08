@@ -7,6 +7,8 @@ import {
 	emptyOn404,
 	toDashboardSummary,
 	toLowStock,
+	toPaymentMethodPerformance,
+	toProductPerformance,
 	toSalesReport,
 	unwrap,
 } from "../adapters";
@@ -96,12 +98,11 @@ export const productPerformanceQueryOptions = (
 	>({
 		queryKey: ["reports", "products", startDate, endDate],
 		queryFn: async () => {
-			// Not implemented in the Worker (404): empty state.
 			const res = await emptyOn404(
 				reportsApi.reportsProductsGet(startDate, endDate),
 				null,
 			);
-			return unwrap(res) ?? { products: [] };
+			return toProductPerformance(unwrap(res));
 		},
 		enabled: !!startDate && !!endDate,
 	});
@@ -130,12 +131,11 @@ export const paymentMethodPerformanceQueryOptions = (
 	>({
 		queryKey: ["reports", "payment-methods", startDate, endDate],
 		queryFn: async () => {
-			// Not implemented in the Worker (404): empty state.
 			const res = await emptyOn404(
 				reportsApi.reportsPaymentMethodsGet(startDate, endDate),
 				null,
 			);
-			return unwrap(res) ?? [];
+			return toPaymentMethodPerformance(unwrap(res));
 		},
 		enabled: !!startDate && !!endDate,
 	});

@@ -11,9 +11,11 @@ import {
 	toOrderDetail,
 	toOrderList,
 	toPayManualPayload,
+	toPaymentMethodPerformance,
 	toProduct,
 	toProductList,
 	toProductPayload,
+	toProductPerformance,
 	toPromotionList,
 	toPromotionPayload,
 	toSalesReport,
@@ -375,5 +377,53 @@ describe("activity log adapter", () => {
 		).toEqual(["l2"]);
 		expect(toActivityLogList(rows, { limit: 1, page: 2 }).total_pages).toBe(2);
 		expect(toActivityLogList(null).logs).toEqual([]);
+	});
+});
+
+describe("report adapters: products and payment methods", () => {
+	it("maps camelCase rows to the snake_case shape", () => {
+		expect(
+			toProductPerformance({
+				products: [
+					{
+						productId: "p1",
+						productName: "A",
+						totalQuantity: 3,
+						totalRevenue: 30000,
+					},
+				],
+			}),
+		).toEqual({
+			products: [
+				{
+					product_id: "p1",
+					product_name: "A",
+					total_quantity: 3,
+					total_revenue: 30000,
+				},
+			],
+		});
+		expect(
+			toPaymentMethodPerformance([
+				{
+					paymentMethodId: 1,
+					paymentMethodName: "Tunai",
+					orderCount: 2,
+					totalSales: 45000,
+				},
+			]),
+		).toEqual([
+			{
+				payment_method_id: 1,
+				payment_method_name: "Tunai",
+				order_count: 2,
+				total_sales: 45000,
+			},
+		]);
+	});
+
+	it("missing or malformed data yields empty", () => {
+		expect(toProductPerformance(undefined)).toEqual({ products: [] });
+		expect(toPaymentMethodPerformance(null)).toEqual([]);
 	});
 });

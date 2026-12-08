@@ -1,7 +1,7 @@
 {
 	"ci": {
 		"collect": {
-			"startServerCommand": "bun run --cwd web preview --port 4181 --strictPort",
+			"startServerCommand": "sh scripts/lhci-serve.sh web 4181",
 			"startServerReadyPattern": "Local",
 			"url": ["http://localhost:4181/id/login"],
 			"numberOfRuns": 3,
@@ -25,21 +25,37 @@
 					"cpuSlowdownMultiplier": 4
 				},
 				"onlyCategories": ["performance"],
-				"blockedUrlPatterns": [
-					"*/api/*",
-					"*fonts.googleapis.com*",
-					"*fonts.gstatic.com*"
-				],
+				"blockedUrlPatterns": ["*/api/*"],
 				"chromeFlags": "--no-sandbox --headless=new"
 			}
 		},
 		"assert": {
 			"aggregationMethod": "median-run",
 			"assertions": {
-				"categories:performance": ["error", { "minScore": 0.85 }],
-				"largest-contentful-paint": ["error", { "maxNumericValue": 1600 }],
-				"total-blocking-time": ["error", { "maxNumericValue": 530 }],
-				"cumulative-layout-shift": ["error", { "maxNumericValue": 0.1 }]
+				"categories:performance": [
+					"error",
+					{
+						"minScore": 0.85
+					}
+				],
+				"largest-contentful-paint": [
+					"error",
+					{
+						"maxNumericValue": 1600
+					}
+				],
+				"total-blocking-time": [
+					"error",
+					{
+						"maxNumericValue": 530
+					}
+				],
+				"cumulative-layout-shift": [
+					"error",
+					{
+						"maxNumericValue": 0.1
+					}
+				]
 			}
 		}
 	}

@@ -34,8 +34,34 @@ export interface Dict {
 	};
 	specs: Titled[];
 	tech: { name: string; body: string }[];
+	demo: {
+		title: string;
+		tablistLabel: string;
+		email: string;
+		password: string;
+		copy: string;
+		copied: string;
+		copyFailed: string;
+		open: string;
+	};
+	selfHost: {
+		title: string;
+		copyAll: string;
+		commands: string;
+		setupTitle: string;
+		deployTitle: string;
+		setup: string[];
+		deploy: string[];
+		button: string;
+	};
 	faq: { title: string; items: { q: string; a: string }[] };
-	cta: { title: string; body: string; demo: string; repo: string };
+	cta: {
+		title: string;
+		body: string;
+		demo: string;
+		repo: string;
+		selfHost: string;
+	};
 	footer: { version: string };
 }
 
@@ -112,6 +138,42 @@ const id: Dict = {
 		{ name: "Midtrans", body: "Pembayaran daring, webhook SHA-512" },
 		{ name: "Web Bluetooth", body: "Printer thermal 58 mm" },
 	],
+	demo: {
+		title: "Akun demo",
+		tablistLabel: "Peran akun demo",
+		email: "Email",
+		password: "Kata sandi",
+		copy: "Salin",
+		copied: "Disalin",
+		copyFailed: "Gagal menyalin",
+		open: "Buka app-kasir.agprastyo.com",
+	},
+	selfHost: {
+		title: "Self-host",
+		copyAll: "Salin semua perintah",
+		commands: "Perintah",
+		setupTitle: "Setup",
+		deployTitle: "Deploy",
+		setup: [
+			"git clone https://github.com/agpprastyo/POS-kasir.git",
+			"cd POS-kasir && bun install",
+			"cd api && npx wrangler login",
+			"npx wrangler d1 create pos_kasir_db",
+			"npx wrangler kv namespace create KV",
+			"npx wrangler r2 bucket create pos-kasir-assets",
+			"# salin database_id (D1) dan id (KV) ke api/wrangler.jsonc",
+		],
+		deploy: [
+			"npx wrangler secret put BETTER_AUTH_SECRET",
+			"# opsional, untuk Midtrans Snap:",
+			"npx wrangler secret put MIDTRANS_SERVER_KEY",
+			"bun run db:migrate:remote",
+			"bun run db:seed:remote",
+			"bun run deploy",
+			"node scripts/create-admin.mjs --email EMAIL --password PASSWORD --remote",
+		],
+		button: "Deploy to Cloudflare",
+	},
 	faq: {
 		title: "FAQ arsitektur",
 		items: [
@@ -146,6 +208,7 @@ const id: Dict = {
 		body: "Buka demo atau baca kodenya.",
 		demo: "Buka demo",
 		repo: "Lihat di GitHub",
+		selfHost: "Self-host",
 	},
 	footer: { version: "POS Kasir v0.1.0" },
 };
@@ -223,6 +286,42 @@ const en: Dict = {
 		{ name: "Midtrans", body: "Online payment, SHA-512 webhook" },
 		{ name: "Web Bluetooth", body: "58 mm thermal printer" },
 	],
+	demo: {
+		title: "Demo accounts",
+		tablistLabel: "Demo account role",
+		email: "Email",
+		password: "Password",
+		copy: "Copy",
+		copied: "Copied",
+		copyFailed: "Copy failed",
+		open: "Open app-kasir.agprastyo.com",
+	},
+	selfHost: {
+		title: "Self-host",
+		copyAll: "Copy all commands",
+		commands: "Commands",
+		setupTitle: "Setup",
+		deployTitle: "Deploy",
+		setup: [
+			"git clone https://github.com/agpprastyo/POS-kasir.git",
+			"cd POS-kasir && bun install",
+			"cd api && npx wrangler login",
+			"npx wrangler d1 create pos_kasir_db",
+			"npx wrangler kv namespace create KV",
+			"npx wrangler r2 bucket create pos-kasir-assets",
+			"# copy database_id (D1) and id (KV) into api/wrangler.jsonc",
+		],
+		deploy: [
+			"npx wrangler secret put BETTER_AUTH_SECRET",
+			"# optional, for Midtrans Snap:",
+			"npx wrangler secret put MIDTRANS_SERVER_KEY",
+			"bun run db:migrate:remote",
+			"bun run db:seed:remote",
+			"bun run deploy",
+			"node scripts/create-admin.mjs --email EMAIL --password PASSWORD --remote",
+		],
+		button: "Deploy to Cloudflare",
+	},
 	faq: {
 		title: "Architecture FAQ",
 		items: [
@@ -257,6 +356,7 @@ const en: Dict = {
 		body: "Open the demo or read the code.",
 		demo: "Open demo",
 		repo: "View on GitHub",
+		selfHost: "Self-host",
 	},
 	footer: { version: "POS Kasir v0.1.0" },
 };

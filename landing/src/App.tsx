@@ -1,9 +1,15 @@
-import { useEffect, useState } from "react";
+import type { KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Dict, dict, type Lang } from "./i18n.ts";
 
 const ORIGIN = "https://kasir.agprastyo.com";
 const DEMO_URL = "https://app-kasir.agprastyo.com";
 const REPO_URL = "https://github.com/agpprastyo/POS-kasir";
+const ROLES = ["Admin", "Manager", "Cashier"] as const;
+// Public on purpose: the production instance is a demo.
+const PASSWORD = "passwordrahasia";
+const DEPLOY_URL =
+	"https://deploy.workers.cloudflare.com/?url=https://github.com/agpprastyo/POS-kasir";
 const PATH: Record<Lang, string> = { id: "/", en: "/en" };
 
 const langFromPath = (): Lang =>
@@ -87,6 +93,9 @@ function useDark() {
 	};
 	return [dark, toggle] as const;
 }
+
+const darkBtn =
+	"border border-band-line-2 bg-band-raised text-on-band-soft hover:bg-band-hover";
 
 const btn =
 	"inline-flex min-h-8 items-center justify-center gap-1.5 rounded-none px-3 text-sm font-medium transition-colors duration-150";
@@ -393,6 +402,191 @@ function Faq({ t }: { t: Dict["faq"] }) {
 	);
 }
 
+function CopyButton({
+	text,
+	label,
+	t,
+}: {
+	text: string;
+	label: string;
+	t: Dict["demo"];
+}) {
+	const [state, setState] = useState<"idle" | "ok" | "fail">("idle");
+	useEffect(() => {
+		if (state === "idle") return;
+		const id = setTimeout(() => setState("idle"), 2000);
+		return () => clearTimeout(id);
+	}, [state]);
+	const copy = async () => {
+		try {
+			await navigator.clipboard.writeText(text);
+			setState("ok");
+		} catch {
+			setState("fail");
+		}
+	};
+	return (
+		<>
+			<button
+				type="button"
+				onClick={copy}
+				aria-label={`${t.copy} ${label}`}
+				className={`${btn} ${darkBtn} min-h-10 shrink-0`}
+			>
+				{state === "ok" ? t.copied : t.copy}
+			</button>
+			<span role="status" className="sr-only">
+				{state === "ok" ? t.copied : state === "fail" ? t.copyFailed : ""}
+			</span>
+		</>
+	);
+}
+
+function DemoRow({
+	label,
+	value,
+	t,
+}: {
+	label: string;
+	value: string;
+	t: Dict["demo"];
+}) {
+	return (
+		<div className="flex items-center justify-between gap-3 border-b border-band-line py-3">
+			<div className="min-w-0">
+				<div className="text-xs text-on-band-2">{label}</div>
+				<div className="break-all font-mono text-sm text-on-band">{value}</div>
+			</div>
+			<CopyButton text={value} label={label} t={t} />
+		</div>
+	);
+}
+
+function Tabs({ t }: { t: Dict["demo"] }) {
+	const [role, setRole] = useState(0);
+	const refs = useRef<(HTMLButtonElement | null)[]>([]);
+	const email = `${ROLES[role].toLowerCase()}@example.com`;
+	const onKey = (e: KeyboardEvent) => {
+		const last = ROLES.length - 1;
+		const next =
+			e.key === "ArrowRight"
+				? (role + 1) % ROLES.length
+				: e.key === "ArrowLeft"
+					? (role + last) % ROLES.length
+					: e.key === "Home"
+						? 0
+						: e.key === "End"
+							? last
+							: -1;
+		if (next < 0) return;
+		e.preventDefault();
+		setRole(next);
+		refs.current[next]?.focus();
+	};
+	return (
+		<div className="min-w-0 px-4 py-8 sm:px-6 lg:py-12">
+			<h2 className="text-sm font-semibold">{t.title}</h2>
+			<div
+				role="tablist"
+				aria-label={t.tablistLabel}
+				className="mt-4 flex border border-band-line"
+			>
+				{ROLES.map((r, i) => (
+					<button
+						key={r}
+						ref={(el) => {
+							refs.current[i] = el;
+						}}
+						type="button"
+						role="tab"
+						id={`tab-${r}`}
+						aria-selected={role === i}
+						aria-controls="demo-panel"
+						tabIndex={role === i ? 0 : -1}
+						onClick={() => setRole(i)}
+						onKeyDown={onKey}
+						className={`min-h-10 flex-1 border-b-2 text-sm font-medium transition-colors duration-150 ${
+							role === i
+								? "border-accent bg-band-raised text-on-band-strong"
+								: "border-transparent text-on-band-2 hover:bg-band-raised"
+						}`}
+					>
+						{r}
+					</button>
+				))}
+			</div>
+			<div
+				role="tabpanel"
+				id="demo-panel"
+				aria-labelledby={`tab-${ROLES[role]}`}
+				className="mt-2 scroll-mt-14"
+			>
+				<DemoRow label={t.email} value={email} t={t} />
+				<DemoRow label={t.password} value={PASSWORD} t={t} />
+			</div>
+			<a href={DEMO_URL} className={`${btn} ${darkBtn} mt-5 min-h-10 px-4`}>
+				{t.open} ↗
+			</a>
+		</div>
+	);
+}
+
+function CliBlock({
+	title,
+	label,
+	lines,
+}: {
+	title: string;
+	label: string;
+	lines: string[];
+}) {
+	return (
+		<div className="mt-4 first:mt-0">
+			<h3 className="text-sm font-semibold">{title}</h3>
+			<section
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard reachable
+				tabIndex={0}
+				aria-label={`${label} ${title}`}
+				className="mt-2 overflow-x-auto border border-band-line bg-band-code p-4"
+			>
+				<pre className="font-mono text-xs leading-relaxed text-on-band">
+					{lines.map((c) => (
+						<span
+							key={c}
+							className={`block ${c.startsWith("#") ? "text-on-band-3" : ""}`}
+						>
+							{c.startsWith("#") ? null : (
+								<span className="select-none text-on-band-3">$ </span>
+							)}
+							{c}
+						</span>
+					))}
+				</pre>
+			</section>
+		</div>
+	);
+}
+
+function SelfHost({ t, copy }: { t: Dict["selfHost"]; copy: Dict["demo"] }) {
+	return (
+		<div className="min-w-0 px-4 py-8 sm:px-6 lg:py-12">
+			<div className="flex items-center justify-between gap-3">
+				<h2 className="text-sm font-semibold">{t.title}</h2>
+				<CopyButton
+					text={[...t.setup, ...t.deploy].join("\n")}
+					label={t.copyAll}
+					t={copy}
+				/>
+			</div>
+			<CliBlock title={t.setupTitle} label={t.commands} lines={t.setup} />
+			<CliBlock title={t.deployTitle} label={t.commands} lines={t.deploy} />
+			<a href={DEPLOY_URL} className={`${btn} ${darkBtn} mt-5 min-h-10 px-4`}>
+				{t.button} ↗
+			</a>
+		</div>
+	);
+}
+
 function TechBand({ t }: { t: Dict }) {
 	return (
 		<section className="on-dark border-band-edge bg-band dark:border-t text-on-band">
@@ -407,6 +601,13 @@ function TechBand({ t }: { t: Dict }) {
 					</div>
 				))}
 			</dl>
+			<div
+				id="self-host"
+				className="grid scroll-mt-14 grid-cols-[minmax(0,1fr)] divide-y divide-band-line border-b border-band-line lg:grid-cols-2 lg:divide-x lg:divide-y-0"
+			>
+				<Tabs t={t.demo} />
+				<SelfHost t={t.selfHost} copy={t.demo} />
+			</div>
 			<div className="px-4 py-8 sm:px-6 lg:py-12">
 				<h2 className="text-sm font-semibold">{t.cta.title}</h2>
 				<p className="mt-2 text-sm text-on-band-2">{t.cta.body}</p>
@@ -422,6 +623,12 @@ function TechBand({ t }: { t: Dict }) {
 						className={`${btn} min-h-10 border border-band-line-2 px-4 text-on-band-soft hover:bg-band-hover`}
 					>
 						{t.cta.repo}
+					</a>
+					<a
+						href="#self-host"
+						className={`${btn} min-h-10 border border-band-line-2 px-4 text-on-band-soft hover:bg-band-hover`}
+					>
+						{t.cta.selfHost}
 					</a>
 				</div>
 			</div>

@@ -65,6 +65,7 @@ test.describe("POS checkout", () => {
 	}) => {
 		await mockApi(page, { signedInAs: "cashier" });
 		await page.goto("/id/order");
+		await page.getByRole("button", { name: /Stok Habis/ }).click();
 		await expect(
 			page.locator("div.cursor-not-allowed").filter({ hasText: "Roti Bakar" }),
 		).toHaveCount(1);

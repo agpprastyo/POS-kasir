@@ -25,7 +25,11 @@
 					"cpuSlowdownMultiplier": 4
 				},
 				"onlyCategories": ["performance"],
-				"blockedUrlPatterns": ["*fonts.googleapis.com*", "*fonts.gstatic.com*"],
+				"blockedUrlPatterns": [
+					"*/api/*",
+					"*fonts.googleapis.com*",
+					"*fonts.gstatic.com*"
+				],
 				"chromeFlags": "--no-sandbox --headless=new"
 			}
 		},

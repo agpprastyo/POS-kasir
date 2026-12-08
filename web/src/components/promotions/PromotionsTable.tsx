@@ -1,4 +1,4 @@
-import { MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -8,6 +8,7 @@ import {
 	DropdownMenuLabel,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
 import {
 	Table,
 	TableBody,
@@ -18,39 +19,40 @@ import {
 } from "@/components/ui/table";
 import { POSKasirInternalPromotionsRepositoryDiscountType } from "@/lib/api/generated";
 import type { Promotion } from "@/lib/api/query/promotions";
-import { formatDate, formatRupiah } from "@/lib/utils";
+import { formatRupiah } from "@/lib/utils";
 
 interface PromotionsTableProps {
 	promotions: Promotion[];
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	t: any;
 	onDelete: (id: string) => void;
-	onRestore?: (id: string) => void;
-	isTrash: boolean;
+	onEdit: (promotion: Promotion) => void;
+	onToggleActive: (promotion: Promotion, isActive: boolean) => void;
+	/** an update is in flight: every switch is disabled */
+	togglePending?: boolean;
+	canEdit?: boolean;
 	canDelete?: boolean;
-	canRestore?: boolean;
 }
 
 export function PromotionsTable({
 	promotions,
 	t,
 	onDelete,
-	onRestore,
-	isTrash,
+	onEdit,
+	onToggleActive,
+	togglePending,
+	canEdit,
 	canDelete,
-	canRestore,
 }: PromotionsTableProps) {
-	const hasAnyAction = (canDelete && !isTrash) || (canRestore && isTrash);
+	const hasAnyAction = canEdit || canDelete;
 
 	return (
-		<div className="rounded-md border bg-card">
+		<div className="rounded-sharp border bg-card">
 			<Table>
 				<TableHeader>
 					<TableRow>
 						<TableHead>{t("promotions.table.name")}</TableHead>
-						<TableHead>{t("promotions.table.scope")}</TableHead>
 						<TableHead>{t("promotions.table.discount")}</TableHead>
-						<TableHead>{t("promotions.table.period")}</TableHead>
 						<TableHead>{t("promotions.table.status")}</TableHead>
 						{hasAnyAction && (
 							<TableHead className="text-right">
@@ -63,7 +65,7 @@ export function PromotionsTable({
 					{promotions.length === 0 ? (
 						<TableRow>
 							<TableCell
-								colSpan={hasAnyAction ? 6 : 5}
+								colSpan={hasAnyAction ? 4 : 3}
 								className="h-24 text-center text-muted-foreground"
 							>
 								{t("promotions.table.empty")}
@@ -83,9 +85,6 @@ export function PromotionsTable({
 									</div>
 								</TableCell>
 								<TableCell>
-									<Badge variant="outline">{promo.scope}</Badge>
-								</TableCell>
-								<TableCell>
 									<div className="flex flex-col">
 										<span className="font-bold">
 											{promo.discount_type ===
@@ -103,17 +102,24 @@ export function PromotionsTable({
 									</div>
 								</TableCell>
 								<TableCell>
-									<div className="text-sm">
-										{promo.start_date ? formatDate(promo.start_date) : "-"} -{" "}
-										{promo.end_date ? formatDate(promo.end_date) : "-"}
+									<div className="flex items-center gap-2">
+										{canEdit && (
+											<Switch
+												checked={promo.is_active}
+												disabled={togglePending}
+												className="after:-inset-x-2 after:-inset-y-3.5"
+												aria-label={t("promotions.table.toggle_active", {
+													name: promo.name,
+												})}
+												onCheckedChange={(v) => onToggleActive(promo, v)}
+											/>
+										)}
+										<Badge variant={promo.is_active ? "default" : "secondary"}>
+											{promo.is_active
+												? t("promotions.status.active")
+												: t("promotions.status.inactive")}
+										</Badge>
 									</div>
-								</TableCell>
-								<TableCell>
-									<Badge variant={promo.is_active ? "default" : "secondary"}>
-										{promo.is_active
-											? t("promotions.status.active")
-											: t("promotions.status.inactive")}
-									</Badge>
 								</TableCell>
 								{hasAnyAction && (
 									<TableCell className="text-right">
@@ -130,19 +136,19 @@ export function PromotionsTable({
 												<DropdownMenuLabel>
 													{t("common.actions")}
 												</DropdownMenuLabel>
-												{!isTrash && canDelete && (
+												{canEdit && (
+													<DropdownMenuItem onClick={() => onEdit(promo)}>
+														<Pencil className="mr-2 h-4 w-4" />{" "}
+														{t("common.edit")}
+													</DropdownMenuItem>
+												)}
+												{canDelete && (
 													<DropdownMenuItem
 														onClick={() => onDelete(promo.id)}
 														className="text-destructive"
 													>
 														<Trash2 className="mr-2 h-4 w-4" />{" "}
 														{t("common.delete")}
-													</DropdownMenuItem>
-												)}
-												{isTrash && onRestore && canRestore && (
-													<DropdownMenuItem onClick={() => onRestore(promo.id)}>
-														<RotateCcw className="mr-2 h-4 w-4" />{" "}
-														{t("common.restore")}
 													</DropdownMenuItem>
 												)}
 											</DropdownMenuContent>

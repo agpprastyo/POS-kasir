@@ -8,20 +8,20 @@ afterEach(cleanup);
 const t = (k: string) => k;
 
 describe("Worker data renders without crashing", () => {
-	it("promotion without dates renders '-' instead of throwing", () => {
+	it("promotion row without optional fields renders and has no scope or period column", () => {
 		render(
 			<PromotionsTable
 				// biome-ignore lint/suspicious/noExplicitAny: partial row
 				promotions={[{ id: "p", name: "Promo", discount_value: 5 } as any]}
 				t={t}
 				onDelete={vi.fn()}
-				isTrash={false}
+				onEdit={vi.fn()}
+				onToggleActive={vi.fn()}
 			/>,
 		);
 		expect(screen.getByText("Promo")).toBeTruthy();
-		expect(
-			screen.getByText((c) => c.replace(/\s+/g, "") === "---"),
-		).toBeTruthy();
+		expect(screen.queryByText("promotions.table.scope")).toBeNull();
+		expect(screen.queryByText("promotions.table.period")).toBeNull();
 	});
 
 	const renderOrders = (status: string, is_paid: boolean) =>

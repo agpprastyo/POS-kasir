@@ -102,6 +102,16 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 				payload: updated,
 				timestamp: new Date().toISOString(),
 			});
+			logActivity(c, {
+				action: "PROCESS_PAYMENT",
+				entity: "ORDER",
+				entityId: order.id,
+				details: {
+					orderNumber: order.orderNumber,
+					via: "midtrans-notification",
+					netTotal: order.netTotal,
+				},
+			});
 		}
 	}
 
@@ -672,6 +682,16 @@ orderRoutes.post("/:id/pay/midtrans", async (c) => {
 		token: string;
 		redirect_url: string;
 	};
+	logActivity(c, {
+		action: "PROCESS_PAYMENT",
+		entity: "ORDER",
+		entityId: id,
+		details: {
+			orderNumber: order.orderNumber,
+			via: "midtrans-snap",
+			netTotal: order.netTotal,
+		},
+	});
 	return ok(c, snapData, "Midtrans Snap token created");
 });
 
@@ -744,6 +764,16 @@ orderRoutes.post("/:id/update-status", async (c) => {
 		timestamp: new Date().toISOString(),
 	});
 
+	logActivity(c, {
+		action: targetStatus === "cancelled" ? "CANCEL" : "UPDATE",
+		entity: "ORDER",
+		entityId: id,
+		details: {
+			orderNumber: updated.orderNumber,
+			from: existing.status,
+			to: targetStatus,
+		},
+	});
 	return ok(c, updated, "Order status updated");
 });
 

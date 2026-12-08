@@ -22,6 +22,7 @@ import {
 	toPromotionList,
 	toPromotionPayload,
 	toPromotionsReport,
+	toPromotionUpdatePayload,
 	toSalesReport,
 	toShiftSummary,
 	toStockHistory,
@@ -168,12 +169,6 @@ describe("worker adapters (negative)", () => {
 		expect(toDashboardSummary(undefined).total_sales).toBe(0);
 	});
 
-	it("promotion trash tab is empty", () => {
-		expect(
-			toPromotionList([{ id: "x", name: "P" }], { trash: true }).promotions,
-		).toEqual([]);
-	});
-
 	it("emptyOn404 swallows 404 only", async () => {
 		const err = (status: number) =>
 			Promise.reject(
@@ -200,14 +195,6 @@ describe("worker adapters (dates)", () => {
 			{ id: "o", status: "open", createdAt: "2026-12-06 23:30:00" },
 		]);
 		expect(r.orders[0].created_at).toBe("2026-12-06T23:30:00Z");
-	});
-
-	it("keeps null promotion dates undefined (no empty string)", () => {
-		const p = toPromotionList([
-			{ id: "x", name: "P", startDate: null, endDate: null },
-		]).promotions[0];
-		expect(p.start_date).toBeUndefined();
-		expect(p.end_date).toBeUndefined();
 	});
 });
 
@@ -274,22 +261,57 @@ describe("checkout payloads follow the Worker zod schemas", () => {
 			description: " ",
 			discount_type: "fixed_amount",
 			discount_value: 5000,
+			max_discount_amount: 2000,
+			min_order_amount: 10000,
 			is_active: false,
 			scope: "ORDER",
 			rules: [],
 			targets: [],
 			start_date: new Date(),
 		};
+		// cap is percentage only: dropped for fixed
 		expect(toPromotionPayload(form)).toStrictEqual({
 			name: "Promo",
 			description: undefined,
 			discountType: "fixed",
 			discountValue: 5000,
+			maxDiscountAmount: undefined,
+			minOrderAmount: 10000,
 			isActive: false,
 		});
+		const pct = toPromotionPayload({ ...form, discount_type: "percentage" });
+		expect(pct.discountType).toBe("percentage");
+		expect(pct.maxDiscountAmount).toBe(2000);
+		// 0 = no cap
 		expect(
-			toPromotionPayload({ ...form, discount_type: "percentage" }).discountType,
-		).toBe("percentage");
+			toPromotionPayload({
+				...form,
+				discount_type: "percentage",
+				max_discount_amount: 0,
+			}).maxDiscountAmount,
+		).toBeUndefined();
+	});
+
+	it("promoUpdateSchema: partial body with changed fields only, cleared cap is null", () => {
+		const base = {
+			name: "Promo",
+			description: "",
+			discount_type: "percentage",
+			discount_value: 10,
+			max_discount_amount: 5000,
+			min_order_amount: 0,
+			is_active: true,
+		};
+		expect(toPromotionUpdatePayload(base, base)).toStrictEqual({});
+		expect(
+			toPromotionUpdatePayload({ ...base, is_active: false }, base),
+		).toStrictEqual({ isActive: false });
+		expect(
+			toPromotionUpdatePayload(
+				{ ...base, discount_value: 20, max_discount_amount: 0 },
+				base,
+			),
+		).toStrictEqual({ discountValue: 20, maxDiscountAmount: null });
 	});
 
 	it("product without category sends no categoryId", () => {

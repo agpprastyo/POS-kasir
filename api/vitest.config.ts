@@ -22,6 +22,7 @@ export default defineWorkersConfig(async () => {
 							BETTER_AUTH_SECRET:
 								"test-better-auth-secret-key-for-vitest-32chars",
 							BETTER_AUTH_URL: "http://localhost:8787",
+							MIDTRANS_SERVER_KEY: "test-midtrans-key",
 							TEST_MIGRATIONS: migrations,
 						},
 					},

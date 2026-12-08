@@ -1,0 +1,9 @@
+{
+	"maxErrorRate": 0,
+	"p95Ms": {
+		"GET /products": 300,
+		"Checkout (create + pay cash)": 600,
+		"GET /reports/sales": 800,
+		"GET /reports/dashboard-summary": 800
+	}
+}

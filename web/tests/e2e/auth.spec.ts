@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { mockApi, type Role, USERS } from "./support/mock-api";
+import { expect, test } from "./support/test";
 
 async function signIn(
 	page: import("@playwright/test").Page,

@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { mockApi } from "./support/mock-api";
+import { expect, test } from "./support/test";
 
 test.describe("Worker list data", () => {
 	test("promotions without dates render instead of crashing", async ({

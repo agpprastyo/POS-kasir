@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { mockApi, type Role } from "./support/mock-api";
+import { expect, test } from "./support/test";
 
 const MENU = {
 	Ringkasan: ["admin", "manager", "cashier"],

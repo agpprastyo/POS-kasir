@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { mockApi } from "./support/mock-api";
+import { expect, test } from "./support/test";
 
 // Order screen: collapsible "Stok Habis" section (#123).
 const header = (page: import("@playwright/test").Page) =>

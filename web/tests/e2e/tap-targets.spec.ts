@@ -1,5 +1,5 @@
-import { expect, type Locator, test } from "@playwright/test";
 import { mockApi } from "./support/mock-api";
+import { expect, type Locator, test } from "./support/test";
 
 const MIN = 44;
 

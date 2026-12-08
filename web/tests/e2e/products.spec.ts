@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { mockApi } from "./support/mock-api";
+import { expect, test } from "./support/test";
 
 test.describe("Products", () => {
 	test("create sends camelCase categoryId and costPrice and they are kept", async ({

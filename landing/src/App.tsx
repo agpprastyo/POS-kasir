@@ -145,6 +145,12 @@ function TopBar({
 					{dark ? t.nav.themeToLight : t.nav.themeToDark}
 				</button>
 				<a
+					href="#faq"
+					className="inline-flex min-h-8 items-center text-sm font-medium text-ink underline-offset-4 hover:underline"
+				>
+					{t.nav.faq}
+				</a>
+				<a
 					href={REPO_URL}
 					className="inline-flex min-h-8 items-center text-sm font-medium text-ink underline-offset-4 hover:underline"
 				>
@@ -362,6 +368,31 @@ function SpecStrip({ specs }: { specs: Dict["specs"] }) {
 	);
 }
 
+function Faq({ t }: { t: Dict["faq"] }) {
+	return (
+		<section
+			id="faq"
+			className="grid scroll-mt-14 border-b border-hairline lg:grid-cols-12"
+		>
+			<h2 className="px-4 py-6 text-sm font-semibold text-ink sm:px-6 sm:py-8 lg:col-span-4">
+				{t.title}
+			</h2>
+			<div className="divide-y divide-hairline border-t border-hairline lg:col-span-8 lg:border-l lg:border-t-0">
+				{t.items.map((i) => (
+					<details key={i.q}>
+						<summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-medium text-ink hover:bg-raised sm:px-6">
+							{i.q}
+						</summary>
+						<p className="max-w-3xl px-4 pb-4 text-sm text-ink-2 sm:px-6">
+							{i.a}
+						</p>
+					</details>
+				))}
+			</div>
+		</section>
+	);
+}
+
 function TechBand({ t }: { t: Dict }) {
 	return (
 		<section className="on-dark border-band-edge bg-band dark:border-t text-on-band">
@@ -432,6 +463,7 @@ export default function App() {
 			<main>
 				<Hero t={t} />
 				<SpecStrip specs={t.specs} />
+				<Faq t={t.faq} />
 				<TechBand t={t} />
 			</main>
 			<Footer t={t} />

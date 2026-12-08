@@ -7,6 +7,7 @@ export interface Dict {
 	meta: { title: string; description: string };
 	nav: {
 		tagline: string;
+		faq: string;
 		repo: string;
 		demo: string;
 		themeToDark: string;
@@ -33,6 +34,7 @@ export interface Dict {
 	};
 	specs: Titled[];
 	tech: { name: string; body: string }[];
+	faq: { title: string; items: { q: string; a: string }[] };
 	cta: { title: string; body: string; demo: string; repo: string };
 	footer: { version: string };
 }
@@ -46,6 +48,7 @@ const id: Dict = {
 	},
 	nav: {
 		tagline: "Cloudflare Workers · D1 · Web Bluetooth",
+		faq: "FAQ",
 		repo: "GitHub",
 		demo: "Demo",
 		themeToDark: "Gelap",
@@ -109,6 +112,35 @@ const id: Dict = {
 		{ name: "Midtrans", body: "Pembayaran daring, webhook SHA-512" },
 		{ name: "Web Bluetooth", body: "Printer thermal 58 mm" },
 	],
+	faq: {
+		title: "FAQ arsitektur",
+		items: [
+			{
+				q: "Apa stack-nya?",
+				a: "Hono di Cloudflare Workers, D1 (SQLite) untuk data, Better Auth untuk sesi, Durable Object untuk WebSocket, R2 untuk foto produk, dan Midtrans untuk pembayaran daring.",
+			},
+			{
+				q: "Bagaimana mencegah oversell saat checkout bersamaan?",
+				a: "Batch D1 berjalan sebagai satu transaksi. Trigger pada kolom stok menolak nilai negatif dan membatalkan seluruh batch. Idempotency-Key mencegah pesanan ganda: kunci diklaim di D1 dengan claim token dan hash body, jadi kirim ulang dengan kunci dan body yang sama mengembalikan respons tersimpan. Kunci sama dengan body berbeda ditolak 422. Keduanya diuji.",
+			},
+			{
+				q: "Bagaimana webhook Midtrans diamankan?",
+				a: "Signature SHA-512 dihitung dari order_id, status_code, gross_amount, dan server key, lalu dibandingkan dengan perbandingan waktu-konstan. Jumlah harus cocok dengan total pesanan.",
+			},
+			{
+				q: "Perlu server sendiri?",
+				a: "Tidak. API berjalan di Cloudflare Workers. Kode ada di GitHub dan dapat dipasang di akun Cloudflare sendiri.",
+			},
+			{
+				q: "Printer apa yang didukung?",
+				a: "Printer thermal Bluetooth lewat Web Bluetooth. Fitur ini butuh browser yang mendukungnya, misalnya Chrome atau Edge. Struk dibuat dengan perintah ESC/POS untuk kertas 58 mm.",
+			},
+			{
+				q: "Seberapa matang?",
+				a: "Versi v0.1.0, tahap awal. Halaman ini tidak memuat angka performa karena belum ada yang diukur.",
+			},
+		],
+	},
 	cta: {
 		title: "Coba sekarang",
 		body: "Buka demo atau baca kodenya.",
@@ -127,6 +159,7 @@ const en: Dict = {
 	},
 	nav: {
 		tagline: "Cloudflare Workers · D1 · Web Bluetooth",
+		faq: "FAQ",
 		repo: "GitHub",
 		demo: "Demo",
 		themeToDark: "Dark",
@@ -190,6 +223,35 @@ const en: Dict = {
 		{ name: "Midtrans", body: "Online payment, SHA-512 webhook" },
 		{ name: "Web Bluetooth", body: "58 mm thermal printer" },
 	],
+	faq: {
+		title: "Architecture FAQ",
+		items: [
+			{
+				q: "What is the stack?",
+				a: "Hono on Cloudflare Workers, D1 (SQLite) for data, Better Auth for sessions, a Durable Object for WebSocket, R2 for product photos, and Midtrans for online payment.",
+			},
+			{
+				q: "How is overselling prevented on concurrent checkout?",
+				a: "The D1 batch runs as one transaction. A trigger on the stock column rejects negative values and rolls back the whole batch. Idempotency-Key prevents duplicate orders: the key is claimed in D1 with a claim token and a hash of the body, so a retry with the same key and body returns the stored response. The same key with a different body is rejected with 422. Both are tested.",
+			},
+			{
+				q: "How is the Midtrans webhook secured?",
+				a: "A SHA-512 signature is computed from order_id, status_code, gross_amount, and the server key, then compared in constant time. The amount must match the order total.",
+			},
+			{
+				q: "Do I need my own server?",
+				a: "No. The API runs on Cloudflare Workers. The code is on GitHub and can be deployed to your own Cloudflare account.",
+			},
+			{
+				q: "Which printers are supported?",
+				a: "Bluetooth thermal printers through Web Bluetooth. This needs a browser that supports it, such as Chrome or Edge. Receipts are built with ESC/POS commands for 58 mm paper.",
+			},
+			{
+				q: "How mature is it?",
+				a: "Version v0.1.0, early stage. This page lists no performance numbers because none have been measured.",
+			},
+		],
+	},
 	cta: {
 		title: "Try it now",
 		body: "Open the demo or read the code.",

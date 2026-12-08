@@ -1,5 +1,6 @@
 import { and, eq, lt, sql } from "drizzle-orm";
 import { createDb, schema } from "./db";
+import { IDEMPOTENCY_TTL_MS } from "./middleware/idempotency";
 
 export async function handleScheduled(
 	_controller: ScheduledController,
@@ -30,6 +31,20 @@ export async function handleScheduled(
 		JSON.stringify({
 			event: "cron_auto_close_shifts",
 			closedCount: closed.length,
+			timestamp: new Date().toISOString(),
+		}),
+	);
+
+	const expired = await env.DB.prepare(
+		"DELETE FROM idempotency_keys WHERE created_at < ?",
+	)
+		.bind(Date.now() - IDEMPOTENCY_TTL_MS)
+		.run();
+
+	console.log(
+		JSON.stringify({
+			event: "cron_cleanup_idempotency_keys",
+			deletedCount: expired.meta.changes,
 			timestamp: new Date().toISOString(),
 		}),
 	);

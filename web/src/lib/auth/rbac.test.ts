@@ -56,7 +56,11 @@ describe("route coverage", () => {
 			(f) => f.startsWith("_dashboard.") && f !== "_dashboard.tsx",
 		);
 		for (const f of files) {
-			const name = f.replace("_dashboard.", "").replace(".tsx", "");
+			// `product_.$id` (detail) is guarded with its list route's key
+			const name = f
+				.replace("_dashboard.", "")
+				.replace(".tsx", "")
+				.replace(/_\..*$/, "");
 			if (name === "forbidden") continue;
 			const key = name === "index" ? "/$locale" : `/$locale/${name}`;
 			expect(ROUTE_ROLES[key], `${f} missing in ROUTE_ROLES`).toBeDefined();

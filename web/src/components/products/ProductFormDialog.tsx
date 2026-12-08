@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label.tsx";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useImageCropper } from "@/hooks/use-image-cropper.ts";
 import { toProductPayload } from "@/lib/api/adapters";
 import {
@@ -22,7 +21,6 @@ import {
 	useUpdateProductMutation,
 	useUploadProductImageMutation,
 } from "@/lib/api/query/products";
-import { StockHistoryTable } from "./StockHistoryTable";
 
 interface VariantItem {
 	id?: string;
@@ -47,8 +45,6 @@ export function ProductFormDialog({
 	const createMutation = useCreateProductMutation();
 	const updateMutation = useUpdateProductMutation();
 	const uploadImageMutation = useUploadProductImageMutation();
-
-	const [tab, setTab] = useState("details");
 
 	const createOptionMutation = useCreateProductOptionMutation();
 
@@ -158,7 +154,6 @@ export function ProductFormDialog({
 
 	useEffect(() => {
 		if (open) {
-			setTab("details");
 			// Need setTimeout to ensure form is fully mounted before resetting values in Tanstack Form
 			setTimeout(() => {
 				if (productToEdit) {
@@ -294,358 +289,329 @@ export function ProductFormDialog({
 						<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
 					</div>
 				) : (
-					<Tabs value={tab} onValueChange={setTab} className="w-full">
-						<TabsList className="grid h-auto! w-full grid-cols-2">
-							<TabsTrigger value="details">
-								{t("products.form.tab_details")}
-							</TabsTrigger>
-							<TabsTrigger value="history" disabled={!productToEdit}>
-								{t("products.form.tab_history")}
-							</TabsTrigger>
-						</TabsList>
-						<TabsContent
-							value="details"
-							forceMount
-							className="mt-4 space-y-4 data-[state=inactive]:hidden"
-						>
-							<form
-								id="product-form"
-								onSubmit={(e) => {
-									e.preventDefault();
-									e.stopPropagation();
-									form.handleSubmit();
-								}}
-								className="grid gap-6 py-4"
+					<form
+						id="product-form"
+						onSubmit={(e) => {
+							e.preventDefault();
+							e.stopPropagation();
+							form.handleSubmit();
+						}}
+						className="grid gap-6 py-4"
+					>
+						{/* Image Upload Section */}
+						<div className="flex flex-col items-center gap-4">
+							<Avatar
+								className="h-24 w-24 border-2 border-muted cursor-pointer hover:opacity-80 transition-opacity"
+								onClick={triggerMainImageUpload}
 							>
-								{/* Image Upload Section */}
-								<div className="flex flex-col items-center gap-4">
-									<Avatar
-										className="h-24 w-24 border-2 border-muted cursor-pointer hover:opacity-80 transition-opacity"
-										onClick={triggerMainImageUpload}
-									>
-										<AvatarImage
-											src={preview || undefined}
-											className="object-cover"
-										/>
-										<AvatarFallback className="bg-muted">
-											<ImageIcon className="h-8 w-8 text-muted-foreground" />
-										</AvatarFallback>
-									</Avatar>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										onClick={triggerMainImageUpload}
-									>
-										{preview
-											? t("products.form.change_image")
-											: t("products.form.upload_image")}
-									</Button>
+								<AvatarImage
+									src={preview || undefined}
+									className="object-cover"
+								/>
+								<AvatarFallback className="bg-muted">
+									<ImageIcon className="h-8 w-8 text-muted-foreground" />
+								</AvatarFallback>
+							</Avatar>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={triggerMainImageUpload}
+							>
+								{preview
+									? t("products.form.change_image")
+									: t("products.form.upload_image")}
+							</Button>
 
-									{/* Input File Hidden terhubung ke hook */}
-									<input
-										ref={fileInputRef}
-										type="file"
-										accept="image/*"
-										className="hidden"
-										onChange={cropper.onFileChange}
-									/>
-								</div>
+							{/* Input File Hidden terhubung ke hook */}
+							<input
+								ref={fileInputRef}
+								type="file"
+								accept="image/*"
+								className="hidden"
+								onChange={cropper.onFileChange}
+							/>
+						</div>
 
-								<div className="grid gap-4">
-									{/* Name */}
-									<form.Field
-										name="name"
-										children={(field) => (
-											<div className="grid gap-2">
-												<Label htmlFor={field.name}>
-													{t("products.form.name")}
-												</Label>
-												<div className="space-y-1">
-													<Input
-														id={field.name}
-														name={field.name}
-														value={field.state.value}
-														onBlur={field.handleBlur}
-														onChange={(e) => field.handleChange(e.target.value)}
-													/>
-													{field.state.meta.errors.length > 0 && (
-														<p className="text-sm font-medium text-destructive">
-															{formatError(field.state.meta.errors)}
-														</p>
-													)}
-												</div>
-											</div>
-										)}
-									/>
+						<div className="grid gap-4">
+							{/* Name */}
+							<form.Field
+								name="name"
+								children={(field) => (
+									<div className="grid gap-2">
+										<Label htmlFor={field.name}>
+											{t("products.form.name")}
+										</Label>
+										<div className="space-y-1">
+											<Input
+												id={field.name}
+												name={field.name}
+												value={field.state.value}
+												onBlur={field.handleBlur}
+												onChange={(e) => field.handleChange(e.target.value)}
+											/>
+											{field.state.meta.errors.length > 0 && (
+												<p className="text-sm font-medium text-destructive">
+													{formatError(field.state.meta.errors)}
+												</p>
+											)}
+										</div>
+									</div>
+								)}
+							/>
 
-									{/* Category: the Worker stores a single `categoryId` */}
-									<form.Field
-										name="categoryIds"
-										children={(field) => (
-											<div className="grid gap-2">
-												<Label>{t("products.form.category")}</Label>
-												<div className="space-y-2">
-													<RadioGroup
-														value={String(field.state.value?.[0] ?? "")}
-														onValueChange={(v) =>
-															field.handleChange([Number(v)])
-														}
-														className="grid grid-cols-2 gap-2 border rounded-sharp p-3 max-h-[150px] overflow-y-auto"
+							{/* Category: the Worker stores a single `categoryId` */}
+							<form.Field
+								name="categoryIds"
+								children={(field) => (
+									<div className="grid gap-2">
+										<Label>{t("products.form.category")}</Label>
+										<div className="space-y-2">
+											<RadioGroup
+												value={String(field.state.value?.[0] ?? "")}
+												onValueChange={(v) => field.handleChange([Number(v)])}
+												className="grid grid-cols-2 gap-2 border rounded-sharp p-3 max-h-[150px] overflow-y-auto"
+											>
+												{/* biome-ignore lint/suspicious/noExplicitAny: legacy any */}
+												{categories.map((cat: any) => (
+													<div
+														key={cat.id}
+														className="flex min-h-11 items-center space-x-2"
 													>
-														{/* biome-ignore lint/suspicious/noExplicitAny: legacy any */}
-														{categories.map((cat: any) => (
-															<div
-																key={cat.id}
-																className="flex min-h-11 items-center space-x-2"
-															>
-																<RadioGroupItem
-																	id={`cat-${cat.id}`}
-																	value={String(cat.id)}
-																/>
-																<label
-																	htmlFor={`cat-${cat.id}`}
-																	className="flex min-h-11 flex-1 items-center text-sm font-medium leading-none cursor-pointer"
-																>
-																	{cat.name}
-																</label>
-															</div>
-														))}
-													</RadioGroup>
-													{field.state.meta.errors.length > 0 && (
-														<p className="text-sm font-medium text-destructive">
-															{formatError(field.state.meta.errors)}
-														</p>
-													)}
-												</div>
-											</div>
-										)}
-									/>
-
-									{/* Price */}
-									<form.Field
-										name="price"
-										children={(field) => (
-											<div className="grid gap-2">
-												<Label htmlFor={field.name}>
-													{t("products.form.price")}
-												</Label>
-												<div className="space-y-1">
-													<div className="relative">
-														<span className="absolute left-3 top-2.5 text-sm text-muted-foreground">
-															Rp
-														</span>
-														<Input
-															id={field.name}
-															name={field.name}
-															type="text"
-															inputMode="numeric"
-															value={
-																field.state.value
-																	? field.state.value.toLocaleString("id-ID")
-																	: ""
-															}
-															onBlur={field.handleBlur}
-															onChange={(e) => {
-																const val = e.target.value.replace(/\D/g, "");
-																field.handleChange(Number(val));
-															}}
-															className="pl-9"
-															placeholder="0"
+														<RadioGroupItem
+															id={`cat-${cat.id}`}
+															value={String(cat.id)}
 														/>
+														<label
+															htmlFor={`cat-${cat.id}`}
+															className="flex min-h-11 flex-1 items-center text-sm font-medium leading-none cursor-pointer"
+														>
+															{cat.name}
+														</label>
 													</div>
-													{field.state.meta.errors.length > 0 && (
-														<p className="text-sm font-medium text-destructive">
-															{formatError(field.state.meta.errors)}
-														</p>
-													)}
-												</div>
-											</div>
-										)}
-									/>
+												))}
+											</RadioGroup>
+											{field.state.meta.errors.length > 0 && (
+												<p className="text-sm font-medium text-destructive">
+													{formatError(field.state.meta.errors)}
+												</p>
+											)}
+										</div>
+									</div>
+								)}
+							/>
 
-									{/* Cost Price */}
-									<form.Field
-										name="costPrice"
-										children={(field) => (
-											<div className="grid gap-2">
-												<Label htmlFor={field.name}>
-													{t("products.form.cost_price")}
-												</Label>
-												<div className="space-y-1">
-													<div className="relative">
-														<span className="absolute left-3 top-2.5 text-sm text-muted-foreground">
-															Rp
-														</span>
-														<Input
-															id={field.name}
-															name={field.name}
-															type="text"
-															inputMode="numeric"
-															value={
-																field.state.value
-																	? field.state.value.toLocaleString("id-ID")
-																	: ""
-															}
-															onBlur={field.handleBlur}
-															onChange={(e) => {
-																const val = e.target.value.replace(/\D/g, "");
-																field.handleChange(Number(val));
-															}}
-															className="pl-9"
-															placeholder="0"
-														/>
-													</div>
-													{field.state.meta.errors.length > 0 && (
-														<p className="text-sm font-medium text-destructive">
-															{formatError(field.state.meta.errors)}
-														</p>
-													)}
-												</div>
+							{/* Price */}
+							<form.Field
+								name="price"
+								children={(field) => (
+									<div className="grid gap-2">
+										<Label htmlFor={field.name}>
+											{t("products.form.price")}
+										</Label>
+										<div className="space-y-1">
+											<div className="relative">
+												<span className="absolute left-3 top-2.5 text-sm text-muted-foreground">
+													Rp
+												</span>
+												<Input
+													id={field.name}
+													name={field.name}
+													type="text"
+													inputMode="numeric"
+													value={
+														field.state.value
+															? field.state.value.toLocaleString("id-ID")
+															: ""
+													}
+													onBlur={field.handleBlur}
+													onChange={(e) => {
+														const val = e.target.value.replace(/\D/g, "");
+														field.handleChange(Number(val));
+													}}
+													className="pl-9"
+													placeholder="0"
+												/>
 											</div>
-										)}
-									/>
+											{field.state.meta.errors.length > 0 && (
+												<p className="text-sm font-medium text-destructive">
+													{formatError(field.state.meta.errors)}
+												</p>
+											)}
+										</div>
+									</div>
+								)}
+							/>
 
-									{/* Stock */}
-									<form.Field
-										name="stock"
-										children={(field) => (
-											<div className="grid gap-2">
-												<Label htmlFor={field.name}>
-													{t("products.form.stock")}
-												</Label>
-												<div className="space-y-1">
-													<Input
-														id={field.name}
-														name={field.name}
-														type="text"
-														inputMode="numeric"
-														value={
-															field.state.value
-																? field.state.value.toLocaleString("id-ID")
-																: ""
-														}
-														onBlur={field.handleBlur}
-														onChange={(e) => {
-															const val = e.target.value.replace(/\D/g, "");
-															field.handleChange(Number(val));
-														}}
-														placeholder="0"
-													/>
-													{field.state.meta.errors.length > 0 && (
-														<p className="text-sm font-medium text-destructive">
-															{formatError(field.state.meta.errors)}
-														</p>
-													)}
-												</div>
+							{/* Cost Price */}
+							<form.Field
+								name="costPrice"
+								children={(field) => (
+									<div className="grid gap-2">
+										<Label htmlFor={field.name}>
+											{t("products.form.cost_price")}
+										</Label>
+										<div className="space-y-1">
+											<div className="relative">
+												<span className="absolute left-3 top-2.5 text-sm text-muted-foreground">
+													Rp
+												</span>
+												<Input
+													id={field.name}
+													name={field.name}
+													type="text"
+													inputMode="numeric"
+													value={
+														field.state.value
+															? field.state.value.toLocaleString("id-ID")
+															: ""
+													}
+													onBlur={field.handleBlur}
+													onChange={(e) => {
+														const val = e.target.value.replace(/\D/g, "");
+														field.handleChange(Number(val));
+													}}
+													className="pl-9"
+													placeholder="0"
+												/>
 											</div>
-										)}
-									/>
-								</div>
+											{field.state.meta.errors.length > 0 && (
+												<p className="text-sm font-medium text-destructive">
+													{formatError(field.state.meta.errors)}
+												</p>
+											)}
+										</div>
+									</div>
+								)}
+							/>
 
-								{/* Variants Section */}
-								<div className="space-y-4">
-									<div className="flex items-center justify-between">
-										<Label>{t("products.form.variants")}</Label>
+							{/* Stock */}
+							<form.Field
+								name="stock"
+								children={(field) => (
+									<div className="grid gap-2">
+										<Label htmlFor={field.name}>
+											{t("products.form.stock")}
+										</Label>
+										<div className="space-y-1">
+											<Input
+												id={field.name}
+												name={field.name}
+												type="text"
+												inputMode="numeric"
+												value={
+													field.state.value
+														? field.state.value.toLocaleString("id-ID")
+														: ""
+												}
+												onBlur={field.handleBlur}
+												onChange={(e) => {
+													const val = e.target.value.replace(/\D/g, "");
+													field.handleChange(Number(val));
+												}}
+												placeholder="0"
+											/>
+											{field.state.meta.errors.length > 0 && (
+												<p className="text-sm font-medium text-destructive">
+													{formatError(field.state.meta.errors)}
+												</p>
+											)}
+										</div>
+									</div>
+								)}
+							/>
+						</div>
+
+						{/* Variants Section */}
+						<div className="space-y-4">
+							<div className="flex items-center justify-between">
+								<Label>{t("products.form.variants")}</Label>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={handleAddVariant}
+								>
+									<Plus className="mr-2 h-3 w-3" />{" "}
+									{t("products.form.add_variant")}
+								</Button>
+							</div>
+
+							<div className="space-y-3">
+								{variants.map((variant, index) => (
+									<div
+										key={index}
+										className="flex items-start gap-3 p-3 border rounded-sharp"
+									>
+										<div className="grid grid-cols-2 gap-2 flex-1">
+											<div className="space-y-1">
+												<Input
+													placeholder={t("products.form.variant_name")}
+													value={variant.name}
+													disabled={!variant.isNew}
+													onChange={(e) =>
+														handleVariantChange(index, "name", e.target.value)
+													}
+													required
+												/>
+											</div>
+											<div className="space-y-1 relative">
+												<span className="absolute left-3 top-2.5 text-sm text-muted-foreground">
+													Rp
+												</span>
+												<Input
+													type="text"
+													inputMode="numeric"
+													placeholder={t("products.form.additional_price")}
+													className="pl-8"
+													disabled={!variant.isNew}
+													value={
+														variant.additional_price
+															? variant.additional_price.toLocaleString("id-ID")
+															: ""
+													}
+													onChange={(e) => {
+														const val = e.target.value.replace(/\D/g, "");
+														handleVariantChange(
+															index,
+															"additional_price",
+															Number(val),
+														);
+													}}
+												/>
+											</div>
+										</div>
+
 										<Button
 											type="button"
-											variant="outline"
-											size="sm"
-											onClick={handleAddVariant}
+											variant="ghost"
+											size="icon"
+											className="text-destructive"
+											onClick={() => handleRemoveVariant(index)}
+											disabled={!variant.isNew}
+											title={
+												!variant.isNew
+													? t("products.form.error_delete_variant")
+													: t("products.actions.delete")
+											}
 										>
-											<Plus className="mr-2 h-3 w-3" />{" "}
-											{t("products.form.add_variant")}
+											<Trash className="h-4 w-4" />
 										</Button>
 									</div>
-
-									<div className="space-y-3">
-										{variants.map((variant, index) => (
-											<div
-												key={index}
-												className="flex items-start gap-3 p-3 border rounded-sharp"
-											>
-												<div className="grid grid-cols-2 gap-2 flex-1">
-													<div className="space-y-1">
-														<Input
-															placeholder={t("products.form.variant_name")}
-															value={variant.name}
-															disabled={!variant.isNew}
-															onChange={(e) =>
-																handleVariantChange(
-																	index,
-																	"name",
-																	e.target.value,
-																)
-															}
-															required
-														/>
-													</div>
-													<div className="space-y-1 relative">
-														<span className="absolute left-3 top-2.5 text-sm text-muted-foreground">
-															Rp
-														</span>
-														<Input
-															type="text"
-															inputMode="numeric"
-															placeholder={t("products.form.additional_price")}
-															className="pl-8"
-															disabled={!variant.isNew}
-															value={
-																variant.additional_price
-																	? variant.additional_price.toLocaleString(
-																			"id-ID",
-																		)
-																	: ""
-															}
-															onChange={(e) => {
-																const val = e.target.value.replace(/\D/g, "");
-																handleVariantChange(
-																	index,
-																	"additional_price",
-																	Number(val),
-																);
-															}}
-														/>
-													</div>
-												</div>
-
-												<Button
-													type="button"
-													variant="ghost"
-													size="icon"
-													className="text-destructive"
-													onClick={() => handleRemoveVariant(index)}
-													disabled={!variant.isNew}
-													title={
-														!variant.isNew
-															? t("products.form.error_delete_variant")
-															: t("products.actions.delete")
-													}
-												>
-													<Trash className="h-4 w-4" />
-												</Button>
-											</div>
-										))}
-										{variants.some((v) => !v.isNew) && (
-											<p className="text-xs text-muted-foreground">
-												{t("products.form.variant_readonly")}
-											</p>
-										)}
-										{variants.length === 0 && (
-											<p className="text-sm text-center text-muted-foreground py-2">
-												{t("products.form.no_variants")}
-											</p>
-										)}
-									</div>
-								</div>
-							</form>
-						</TabsContent>
-						<TabsContent value="history" className="mt-4">
-							{productToEdit && (
-								<StockHistoryTable productId={productToEdit.id!} />
-							)}
-						</TabsContent>
-					</Tabs>
+								))}
+								{variants.some((v) => !v.isNew) && (
+									<p className="text-xs text-muted-foreground">
+										{t("products.form.variant_readonly")}
+									</p>
+								)}
+								{variants.length === 0 && (
+									<p className="text-sm text-center text-muted-foreground py-2">
+										{t("products.form.no_variants")}
+									</p>
+								)}
+							</div>
+						</div>
+					</form>
 				)}
 			</FormSheet>
 

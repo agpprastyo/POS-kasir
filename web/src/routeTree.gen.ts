@@ -25,6 +25,7 @@ import { Route as LocaleDashboardForbiddenRouteImport } from './routes/$locale/_
 import { Route as LocaleDashboardCustomersRouteImport } from './routes/$locale/_dashboard.customers'
 import { Route as LocaleDashboardActivityLogsRouteImport } from './routes/$locale/_dashboard.activity-logs'
 import { Route as LocaleDashboardAccountRouteImport } from './routes/$locale/_dashboard.account'
+import { Route as LocaleDashboardProductIdRouteImport } from './routes/$locale/_dashboard.product_.$id'
 
 const LocaleRoute = LocaleRouteImport.update({
   id: '/$locale',
@@ -110,6 +111,12 @@ const LocaleDashboardAccountRoute = LocaleDashboardAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => LocaleDashboardRoute,
 } as any)
+const LocaleDashboardProductIdRoute =
+  LocaleDashboardProductIdRouteImport.update({
+    id: '/product_/$id',
+    path: '/product/$id',
+    getParentRoute: () => LocaleDashboardRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -127,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/$locale/transactions': typeof LocaleDashboardTransactionsRoute
   '/$locale/users': typeof LocaleDashboardUsersRoute
   '/$locale/': typeof LocaleDashboardIndexRoute
+  '/$locale/product/$id': typeof LocaleDashboardProductIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -143,6 +151,7 @@ export interface FileRoutesByTo {
   '/$locale/settings': typeof LocaleDashboardSettingsRoute
   '/$locale/transactions': typeof LocaleDashboardTransactionsRoute
   '/$locale/users': typeof LocaleDashboardUsersRoute
+  '/$locale/product/$id': typeof LocaleDashboardProductIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -162,6 +171,7 @@ export interface FileRoutesById {
   '/$locale/_dashboard/transactions': typeof LocaleDashboardTransactionsRoute
   '/$locale/_dashboard/users': typeof LocaleDashboardUsersRoute
   '/$locale/_dashboard/': typeof LocaleDashboardIndexRoute
+  '/$locale/_dashboard/product_/$id': typeof LocaleDashboardProductIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -181,6 +191,7 @@ export interface FileRouteTypes {
     | '/$locale/transactions'
     | '/$locale/users'
     | '/$locale/'
+    | '/$locale/product/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -197,6 +208,7 @@ export interface FileRouteTypes {
     | '/$locale/settings'
     | '/$locale/transactions'
     | '/$locale/users'
+    | '/$locale/product/$id'
   id:
     | '__root__'
     | '/'
@@ -215,6 +227,7 @@ export interface FileRouteTypes {
     | '/$locale/_dashboard/transactions'
     | '/$locale/_dashboard/users'
     | '/$locale/_dashboard/'
+    | '/$locale/_dashboard/product_/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -336,6 +349,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleDashboardAccountRouteImport
       parentRoute: typeof LocaleDashboardRoute
     }
+    '/$locale/_dashboard/product_/$id': {
+      id: '/$locale/_dashboard/product_/$id'
+      path: '/product/$id'
+      fullPath: '/$locale/product/$id'
+      preLoaderRoute: typeof LocaleDashboardProductIdRouteImport
+      parentRoute: typeof LocaleDashboardRoute
+    }
   }
 }
 
@@ -352,6 +372,7 @@ interface LocaleDashboardRouteChildren {
   LocaleDashboardTransactionsRoute: typeof LocaleDashboardTransactionsRoute
   LocaleDashboardUsersRoute: typeof LocaleDashboardUsersRoute
   LocaleDashboardIndexRoute: typeof LocaleDashboardIndexRoute
+  LocaleDashboardProductIdRoute: typeof LocaleDashboardProductIdRoute
 }
 
 const LocaleDashboardRouteChildren: LocaleDashboardRouteChildren = {
@@ -367,6 +388,7 @@ const LocaleDashboardRouteChildren: LocaleDashboardRouteChildren = {
   LocaleDashboardTransactionsRoute: LocaleDashboardTransactionsRoute,
   LocaleDashboardUsersRoute: LocaleDashboardUsersRoute,
   LocaleDashboardIndexRoute: LocaleDashboardIndexRoute,
+  LocaleDashboardProductIdRoute: LocaleDashboardProductIdRoute,
 }
 
 const LocaleDashboardRouteWithChildren = LocaleDashboardRoute._addFileChildren(

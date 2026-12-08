@@ -70,6 +70,15 @@ export function ProductFormDialog({
 
 	const cropper = useImageCropper();
 
+	// Edit: the form only mounts once the detail has loaded, after FormSheet already
+	// picked an initial focus. Move focus to the name field then, unless the user is typing.
+	useEffect(() => {
+		if (!open || (productToEdit && isLoadingDetail)) return;
+		const active = document.activeElement;
+		if (active?.matches("input, textarea, select, [role=combobox]")) return;
+		document.getElementById("name")?.focus();
+	}, [open, productToEdit, isLoadingDetail]);
+
 	const form = useForm({
 		defaultValues: {
 			name: "",
@@ -254,32 +263,30 @@ export function ProductFormDialog({
 				}
 				description={t("products.form.desc")}
 				footer={
-					tab === "details" && (
-						<form.Subscribe
-							selector={(state) => [state.canSubmit, state.isSubmitting]}
-							children={([canSubmit, isSubmittingForm]) => (
-								<Button
-									type="submit"
-									form="product-form"
-									disabled={
-										!canSubmit ||
-										isSubmittingForm ||
-										isSubmitting ||
-										(!!productToEdit && isLoadingDetail)
-									}
-								>
-									{isSubmitting || isSubmittingForm ? (
-										<>
-											<Loader2 className="mr-2 h-4 w-4 animate-spin" />{" "}
-											{t("products.form.saving")}
-										</>
-									) : (
-										t("products.form.save")
-									)}
-								</Button>
-							)}
-						/>
-					)
+					<form.Subscribe
+						selector={(state) => [state.canSubmit, state.isSubmitting]}
+						children={([canSubmit, isSubmittingForm]) => (
+							<Button
+								type="submit"
+								form="product-form"
+								disabled={
+									!canSubmit ||
+									isSubmittingForm ||
+									isSubmitting ||
+									(!!productToEdit && isLoadingDetail)
+								}
+							>
+								{isSubmitting || isSubmittingForm ? (
+									<>
+										<Loader2 className="mr-2 h-4 w-4 animate-spin" />{" "}
+										{t("products.form.saving")}
+									</>
+								) : (
+									t("products.form.save")
+								)}
+							</Button>
+						)}
+					/>
 				}
 			>
 				{productToEdit && isLoadingDetail ? (
@@ -296,7 +303,11 @@ export function ProductFormDialog({
 								{t("products.form.tab_history")}
 							</TabsTrigger>
 						</TabsList>
-						<TabsContent value="details" className="mt-4 space-y-4">
+						<TabsContent
+							value="details"
+							forceMount
+							className="mt-4 space-y-4 data-[state=inactive]:hidden"
+						>
 							<form
 								id="product-form"
 								onSubmit={(e) => {

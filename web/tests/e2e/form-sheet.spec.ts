@@ -72,3 +72,26 @@ test("product form at 375px fills the screen width", async ({ page }) => {
 		expect(box?.width).toBe(375);
 	}).toPass({ timeout: 5000 });
 });
+
+test("product edit: focus lands on name once a slow detail loads, and footer stays on the history tab", async ({
+	page,
+}) => {
+	await mockApi(page, { signedInAs: "admin" });
+	await page.route("**/api/v1/products/p-1", async (route) => {
+		await new Promise((r) => setTimeout(r, 800));
+		await route.fallback();
+	});
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/id/product");
+	await page.getByRole("button", { name: "Buka menu" }).first().click();
+	await page.getByRole("menuitem", { name: "Edit Produk" }).click();
+
+	const sheet = page.getByRole("dialog");
+	await expect(sheet.locator("#name")).toHaveValue("Kopi Susu");
+	await expect(sheet.locator("#name")).toBeFocused();
+
+	await sheet.getByRole("tab", { name: "Riwayat" }).click();
+	await expect(
+		sheet.getByRole("button", { name: "Simpan Produk" }),
+	).toBeVisible();
+});

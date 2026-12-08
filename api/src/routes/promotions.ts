@@ -1,4 +1,4 @@
-import { eq, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { createDb, schema } from "../db";
@@ -20,15 +20,34 @@ promotionRoutes.get("/", async (c) => {
 	return ok(c, rows);
 });
 
-const promoSchema = z.object({
+const promoFields = z.object({
 	name: z.string().min(1),
 	description: z.string().optional(),
 	discountType: z.enum(["percentage", "fixed"]),
 	discountValue: z.number().int().positive(),
 	maxDiscountAmount: z.number().int().positive().optional(),
-	minOrderAmount: z.number().int().nonnegative().default(0),
-	isActive: z.boolean().default(true),
+	minOrderAmount: z.number().int().nonnegative(),
+	isActive: z.boolean(),
 });
+
+const PERCENT_CAP = "Percentage discount must be at most 100";
+
+const promoSchema = promoFields
+	.extend({
+		minOrderAmount: promoFields.shape.minOrderAmount.default(0),
+		isActive: promoFields.shape.isActive.default(true),
+	})
+	.refine((p) => p.discountType !== "percentage" || p.discountValue <= 100, {
+		path: ["discountValue"],
+		message: PERCENT_CAP,
+	});
+
+// partial edit; maxDiscountAmount nullable so it can be cleared
+const promoUpdateSchema = promoFields
+	.extend({ maxDiscountAmount: z.number().int().positive().nullable() })
+	.partial()
+	.strict()
+	.refine((p) => Object.keys(p).length > 0, "At least one field is required");
 
 promotionRoutes.post("/", requireRole("manager"), async (c) => {
 	const body = await c.req.json().catch(() => null);
@@ -52,13 +71,59 @@ promotionRoutes.post("/", requireRole("manager"), async (c) => {
 	return created(c, inserted);
 });
 
+promotionRoutes.put("/:id", requireRole("manager"), async (c) => {
+	const body = await c.req.json().catch(() => null);
+	const parsed = promoUpdateSchema.safeParse(body);
+	if (!parsed.success)
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+
+	const id = c.req.param("id");
+	const db = createDb(c.env.DB);
+	const [existing] = await db
+		.select()
+		.from(schema.promotions)
+		.where(
+			and(eq(schema.promotions.id, id), isNull(schema.promotions.deletedAt)),
+		)
+		.limit(1);
+	if (!existing) return fail(c, "Promotion not found", 404);
+
+	const type = parsed.data.discountType ?? existing.discountType;
+	const value = parsed.data.discountValue ?? existing.discountValue;
+	if (type === "percentage" && value > 100)
+		return fail(c, "Validation error", 400, {
+			formErrors: [],
+			fieldErrors: { discountValue: [PERCENT_CAP] },
+		});
+
+	const [updated] = await db
+		.update(schema.promotions)
+		.set({ ...parsed.data, updatedAt: new Date().toISOString() })
+		.where(
+			and(eq(schema.promotions.id, id), isNull(schema.promotions.deletedAt)),
+		)
+		.returning();
+	if (!updated) return fail(c, "Promotion not found", 404);
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "PROMOTION",
+		entityId: updated.id,
+		details: { name: updated.name, fields: Object.keys(parsed.data) },
+	});
+	return ok(c, updated);
+});
+
 promotionRoutes.delete("/:id", requireRole("manager"), async (c) => {
 	const id = c.req.param("id");
 	const db = createDb(c.env.DB);
-	await db
+	const [deleted] = await db
 		.update(schema.promotions)
 		.set({ deletedAt: new Date().toISOString() })
-		.where(eq(schema.promotions.id, id));
+		.where(
+			and(eq(schema.promotions.id, id), isNull(schema.promotions.deletedAt)),
+		)
+		.returning({ id: schema.promotions.id });
+	if (!deleted) return fail(c, "Promotion not found", 404);
 	logActivity(c, { action: "DELETE", entity: "PROMOTION", entityId: id });
 	return ok(c, null, "Promotion deleted");
 });

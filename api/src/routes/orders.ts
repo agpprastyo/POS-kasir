@@ -369,6 +369,180 @@ orderRoutes.get("/:id", async (c) => {
 	return ok(c, { ...order, items });
 });
 
+const applyPromotionSchema = z.object({
+	promotionId: z.string().min(1).nullable(),
+});
+
+const PAYABLE_STATUSES = ["open", "in_progress", "ready"] as const;
+
+/**
+ * Order-level discount in whole rupiah, integers only. Percentage rounds DOWN
+ * (the shop never gives away a fraction of a rupiah); gross * value stays far
+ * below 2^53 for any realistic order, so the float multiply is exact.
+ * Capped by maxDiscountAmount, and never above gross (net never below 0).
+ */
+function computeDiscount(
+	promo: typeof schema.promotions.$inferSelect,
+	gross: number,
+): number {
+	let discount =
+		promo.discountType === "percentage"
+			? Math.floor((gross * promo.discountValue) / 100)
+			: promo.discountValue;
+	if (promo.discountType === "percentage" && promo.maxDiscountAmount != null) {
+		discount = Math.min(discount, promo.maxDiscountAmount);
+	}
+	return Math.min(discount, gross);
+}
+
+/**
+ * Splits the order discount over the lines pro rata (floor), then hands the
+ * leftover rupiah out one by one so line discounts sum exactly to `discount`
+ * (product reports sum order_items.net_subtotal). BigInt: discount * subtotal
+ * can exceed 2^53.
+ */
+function splitDiscount(subtotals: number[], discount: number): number[] {
+	const gross = subtotals.reduce((a, b) => a + b, 0);
+	if (discount === 0 || gross === 0) return subtotals.map(() => 0);
+	const shares = subtotals.map((s) =>
+		Number((BigInt(discount) * BigInt(s)) / BigInt(gross)),
+	);
+	let rest = discount - shares.reduce((a, b) => a + b, 0);
+	while (rest > 0) {
+		for (let i = 0; i < shares.length && rest > 0; i++) {
+			if ((shares[i] ?? 0) < (subtotals[i] ?? 0)) {
+				shares[i] = (shares[i] ?? 0) + 1;
+				rest--;
+			}
+		}
+	}
+	return shares;
+}
+
+orderRoutes.post("/:id/apply-promotion", async (c) => {
+	const id = c.req.param("id");
+	const rawBody = await c.req.json().catch(() => null);
+	const parsed = applyPromotionSchema.safeParse(rawBody);
+	if (!parsed.success)
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+	const { promotionId } = parsed.data;
+
+	const db = createDb(c.env.DB);
+	// One roundtrip for order, lines and promotion.
+	const reads = [
+		db.select().from(schema.orders).where(eq(schema.orders.id, id)).limit(1),
+		db
+			.select()
+			.from(schema.orderItems)
+			.where(eq(schema.orderItems.orderId, id)),
+		db
+			.select()
+			.from(schema.promotions)
+			.where(eq(schema.promotions.id, promotionId ?? "")) // "" matches nothing
+			.limit(1),
+	] as const;
+	const [orderRows, items, promoRows] = (await db.batch(reads)) as [
+		Array<typeof schema.orders.$inferSelect>,
+		Array<typeof schema.orderItems.$inferSelect>,
+		Array<typeof schema.promotions.$inferSelect>,
+	];
+	const order = orderRows[0];
+	if (!order) return fail(c, "Order not found", 404);
+	if (!(PAYABLE_STATUSES as readonly string[]).includes(order.status)) {
+		return fail(
+			c,
+			`Promotion cannot be changed in status '${order.status}'`,
+			400,
+		);
+	}
+
+	let promo: typeof schema.promotions.$inferSelect | undefined;
+	if (promotionId !== null) {
+		promo = promoRows[0];
+		if (!promo || promo.deletedAt) return fail(c, "Promotion not found", 404);
+		if (!promo.isActive) return fail(c, "Promotion is not active", 400);
+		if (order.grossTotal < promo.minOrderAmount) {
+			return fail(
+				c,
+				`Order total is below the promotion minimum of ${promo.minOrderAmount}`,
+				400,
+			);
+		}
+	}
+
+	const discount = promo ? computeDiscount(promo, order.grossTotal) : 0;
+	const shares = splitDiscount(
+		items.map((i) => i.subtotal),
+		discount,
+	);
+	const lines = items.map((item, i) => ({
+		...item,
+		discountAmount: shares[i] ?? 0,
+		netSubtotal: item.subtotal - (shares[i] ?? 0),
+	}));
+	const stillOpen = sql`EXISTS (SELECT 1 FROM orders WHERE id = ${id} AND status IN ('open', 'in_progress', 'ready'))`;
+	const writes = [
+		db
+			.update(schema.orders)
+			.set({
+				appliedPromotionId: promo?.id ?? null,
+				discountAmount: discount,
+				netTotal: sql`${schema.orders.grossTotal} - ${discount}`,
+				updatedAt: new Date().toISOString(),
+			})
+			.where(
+				and(
+					eq(schema.orders.id, id),
+					inArray(schema.orders.status, [...PAYABLE_STATUSES]),
+				),
+			)
+			.returning(),
+		...lines.map((line) =>
+			db
+				.update(schema.orderItems)
+				.set({
+					discountAmount: line.discountAmount,
+					netSubtotal: line.netSubtotal,
+				})
+				.where(and(eq(schema.orderItems.id, line.id), stillOpen)),
+		),
+	];
+	const [[updated]] = (await db.batch(
+		writes as [(typeof writes)[0], ...typeof writes],
+	)) as [Array<typeof schema.orders.$inferSelect>];
+	// Paid/cancelled between the read and the write: nothing was changed.
+	if (!updated) return fail(c, "Order status conflict", 409);
+
+	broadcastOrder(c.env, c.executionCtx, {
+		type: "order:updated",
+		orderId: id,
+		orderNumber: updated.orderNumber,
+		status: updated.status,
+		payload: updated,
+		timestamp: new Date().toISOString(),
+	});
+
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "ORDER",
+		entityId: id,
+		details: {
+			orderNumber: updated.orderNumber,
+			promotionId: promo?.id ?? null,
+			discountAmount: discount,
+			netTotal: updated.netTotal,
+		},
+	});
+	return ok(
+		c,
+		{
+			...updated,
+			items: lines,
+		},
+		promo ? "Promotion applied" : "Promotion removed",
+	);
+});
+
 const payManualSchema = z.object({
 	paymentMethodId: z.number().int().positive().optional(),
 	cashReceived: z.number().int().nonnegative().optional(),

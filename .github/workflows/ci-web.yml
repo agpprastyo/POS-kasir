@@ -67,6 +67,15 @@ jobs:
         working-directory: ./web
         run: bunx biome ci .
 
+      # Ratchet (#168): the count may only go down. Never raise design/web-baseline.txt
+      # without owner approval; fix the violation instead.
+      - name: Design violation baseline (Web)
+        run: |
+          n=$(sh design/check.sh web/src 2>/dev/null | wc -l || true); b=$(cat design/web-baseline.txt)
+          echo "design violations: $n (baseline $b)"
+          [ "$n" -le "$b" ] || { echo "::error::$n violations > baseline $b. Fix them (see docs/design-system.md); do not raise the baseline."; exit 1; }
+          [ "$n" -ge "$b" ] || echo "::notice::$n < baseline $b. Lower design/web-baseline.txt to $n in this PR."
+
       - name: Run Frontend Tests (Vitest)
         working-directory: ./web
         run: bun run test

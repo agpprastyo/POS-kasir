@@ -26,14 +26,20 @@ Bundle (gzip, KB = 1000 byte):
 | JS total | 77,59 | 466,43 |
 | CSS | 4,82 | 23,64 |
 
-Lighthouse (mobile, simulasi 4G lambat, median 3 run):
+Lighthouse (mobile, simulasi 4G lambat, 3 run; lokal = mesin dev 12 core, CI = runner GitHub ubuntu-latest):
 
 | Metrik | Landing `/` | Web `/id/login` |
 |---|---|---|
-| Performa | 96 s/d 100 | 88 |
-| LCP | 1438 ms | 1436 ms |
-| TBT | 8 s/d 214 ms (run pertama dingin; median 9) | 457 s/d 478 ms |
-| CLS | 0 | 0 |
+| Performa | lokal 93 s/d 100, CI 90 s/d 100 | lokal 87 s/d 90, CI 80 s/d 99 |
+| LCP | lokal 0,75 s, CI 1,39 s | lokal 0,9 s, CI **0,91 s atau 3,3 s s/d 4,0 s** (dua mode) |
+| TBT | lokal 16 s/d 20 ms (run dingin 309), CI 0 ms (run dingin 417) | lokal 400 s/d 460 ms, CI 93 s/d 583 ms |
+| CLS | 0 s/d 0,0005 | 0 s/d 0,006 |
+
+Catatan pengukuran:
+
+- Preview tidak punya backend (`/api/*` diblokir) dan link Google Fonts dibuang dari salinan `dist` yang disajikan (`scripts/lhci-serve.sh`): permintaan font eksternal yang gagal membuat LCP simulasi loncat antar run. Font nyata tidak termasuk angka ini.
+- LCP web bimodal. Kadang Lighthouse memangkas chunk modulepreload dari jalur FCP (0,9 s), kadang tidak (3,3 s). Mode kedua yang realistis: ~490 KB gzip lewat 1,6 Mbps = ~2,4 s transfer saja. Jadi target LCP web 2,5 s tak tercapai selama JS awal ~465 KB; kuncinya mengurangi JS awal.
+- TBT run pertama (dingin) selalu lebih tinggi; karena itu gerbang memakai median 3 run.
 
 ## Batas aktif (gerbang CI)
 
@@ -44,12 +50,14 @@ Aturan: baseline lebih baik dari target -> batas = baseline + 10% (dibulatkan); 
 | JS awal | 85,4 KB | 466 KB | Landing: 77,59 x 1,1. Web: **jauh di atas target 300**; sementara = baseline. Penyebab: `vendor-charts` (recharts, ~110 KB) dan chunk lain ikut modulepreload di index.html. Issue optimasi terpisah (lazy-load recharts). |
 | JS total | 85,4 KB | 500 KB | Landing: baseline x 1,1. Web: sudah di bawah target, tetap target. |
 | CSS | 5,3 KB | 26 KB | baseline x 1,1 (dibulatkan ke atas). |
-| Performa | >= 95 | >= 85 | Sama target (baseline 88 di web). |
-| LCP | <= 1500 ms | <= 1600 ms | Landing: baseline x 1,1 (1582) lebih longgar dari target, pakai target. Web: baseline x 1,1; target 2500 terlalu longgar. |
-| TBT | <= 100 ms | <= 530 ms | Landing: sama target. Web: **jauh di atas target 200**; sementara = baseline + 10%. Turun ke 200 lewat optimasi (kurangi JS awal). |
-| CLS | <= 0,05 | <= 0,1 | Baseline 0; margin 10% tak bermakna, pakai target. |
+| Performa | >= 95 | >= 78 | Landing: target. Web: **di bawah target 85** pada runner CI (0,80 s/d 0,85); sementara 78. |
+| LCP | <= 1500 ms | <= 4200 ms | Landing: target (CI 1,39 s). Web: **jauh di atas target 2500**; sementara di atas run CI terburuk (4,03 s). |
+| TBT | <= 100 ms | <= 650 ms | Landing: target. Web: **jauh di atas target 200**; sementara di atas run CI terburuk (583 ms). |
+| CLS | <= 0,05 | <= 0,1 | Baseline ~0; pakai target. |
 
-Catatan: angka lab berasal dari mesin berbeda dengan runner CI; bila CI konsisten berbeda, batas Lighthouse disesuaikan dari angka CI pertama (dicatat di PR).
+Batas web LCP/TBT/performa diturunkan bertahap ke target lewat issue optimasi (kurangi JS awal: lazy-load recharts, pecah chunk framework).
+
+Angka lab runner CI berbeda dari mesin lokal; batas Lighthouse web diukur dari runner CI.
 
 ## Cara kerja
 
@@ -69,7 +77,7 @@ bunx @lhci/cli@0.16.1 autorun --config=perf/lighthouserc.web.json
 node scripts/lhci-summary.mjs .lighthouseci   # tabel median
 ```
 
-Hasil ada di `.lighthouseci/` (diabaikan git). Jalankan satu konfigurasi sekali; hapus folder itu sebelum yang lain agar median tidak tercampur.
+Hasil ada di `.lighthouseci/` dan salinan dist di `.lhci-dist/` (diabaikan git). Jalankan satu konfigurasi sekali; hapus folder itu sebelum yang lain agar median tidak tercampur.
 
 ## Mengubah batas
 

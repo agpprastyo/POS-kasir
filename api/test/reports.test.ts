@@ -237,3 +237,154 @@ describe("GET /reports/products and /reports/payment-methods", () => {
 		},
 	);
 });
+
+describe("GET /reports/cashier-performance and /reports/cancellations", () => {
+	let mgr = "";
+	let cashier = "";
+	const get = (path: string, cookie = mgr) =>
+		SELF.fetch(`${BASE}${path}`, { headers: { Cookie: cookie } });
+	const order = (
+		id: string,
+		status: string,
+		createdAt: string,
+		net: number,
+		userId: string | null,
+		reasonId: number | null = null,
+	) =>
+		db()
+			.prepare(
+				"INSERT INTO orders (id, order_number, status, net_total, user_id, cancellation_reason_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+			)
+			.bind(id, `N-${id}`, status, net, userId, reasonId, createdAt)
+			.run();
+
+	beforeAll(async () => {
+		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
+		mgr = await seedUser("mgr2", "manager");
+		cashier = await seedUser("csh2", "cashier");
+		await db()
+			.prepare(
+				"INSERT INTO cancellation_reasons (id, reason) VALUES (1, 'Salah pesan'), (2, 'Pelanggan batal')",
+			)
+			.run();
+		// 2026-04-10 in Jakarta
+		await order("c1", "paid", "2026-04-10 03:00:00", 20000, "mgr2");
+		await order("c2", "paid", "2026-04-10 05:00:00", 10000, "mgr2");
+		await order("c3", "paid", "2026-04-10 06:00:00", 5000, "csh2");
+		// paid without cashier: must not disappear
+		await order("c4", "paid", "2026-04-10 07:00:00", 7000, null);
+		// Jakarta day bounds: 04-09 16:59:59 UTC is 04-09 23:59:59 Jakarta; 04-10 17:00:00 UTC is 04-11 00:00 Jakarta
+		await order("c5", "paid", "2026-04-09 16:59:59", 90000, "csh2");
+		await order("c6", "paid", "2026-04-10 17:00:00", 70000, "csh2");
+		await order("c7", "paid", "2026-04-10 16:59:59", 1000, "csh2");
+		// cancelled: not counted as sales
+		await order("x1", "cancelled", "2026-04-10 04:00:00", 50000, "mgr2", 1);
+		await order("x2", "cancelled", "2026-04-10 08:00:00", 1, "csh2", 1);
+		await order("x3", "cancelled", "2026-04-10 09:00:00", 1, "csh2", 2);
+		await order("x4", "cancelled", "2026-04-10 10:00:00", 1, "csh2", null);
+		await order("x5", "cancelled", "2026-04-10 17:00:00", 1, "csh2", 2);
+		await order("x6", "cancelled", "2026-04-09 16:59:59", 1, "csh2", 2);
+		await order("x7", "paid", "2026-04-10 11:00:00", 1, "csh2");
+	});
+
+	it("cashier-performance: per cashier paid only, NULL cashier kept, rows sum to paid total", async () => {
+		const res = await get(
+			"/cashier-performance?startDate=2026-04-10&endDate=2026-04-10",
+		);
+		expect(res.status).toBe(200);
+		const rows = ((await res.json()) as Env2<Array<Record<string, unknown>>>)
+			.data;
+		expect(rows).toEqual([
+			{ userId: "mgr2", username: "manager", orderCount: 2, totalSales: 30000 },
+			{
+				userId: null,
+				username: "Tidak tercatat",
+				orderCount: 1,
+				totalSales: 7000,
+			},
+			{ userId: "csh2", username: "cashier", orderCount: 3, totalSales: 6001 },
+		]);
+		const paid = await db()
+			.prepare(
+				"SELECT COUNT(*) AS n, SUM(net_total) AS t FROM orders WHERE status = 'paid' AND created_at >= '2026-04-09 17:00:00' AND created_at < '2026-04-10 17:00:00'",
+			)
+			.first<{ n: number; t: number }>();
+		expect(rows.reduce((a, r) => a + Number(r.orderCount), 0)).toBe(paid?.n);
+		expect(rows.reduce((a, r) => a + Number(r.totalSales), 0)).toBe(paid?.t);
+	});
+
+	it("cashier-performance: Jakarta day bounds", async () => {
+		const res = await get(
+			"/cashier-performance?startDate=2026-04-09&endDate=2026-04-09",
+		);
+		expect(((await res.json()) as Env2<unknown>).data).toEqual([
+			{ userId: "csh2", username: "cashier", orderCount: 1, totalSales: 90000 },
+		]);
+		const next = await get(
+			"/cashier-performance?startDate=2026-04-11&endDate=2026-04-11",
+		);
+		expect(((await next.json()) as Env2<unknown>).data).toEqual([
+			{ userId: "csh2", username: "cashier", orderCount: 1, totalSales: 70000 },
+		]);
+	});
+
+	it("cancellations: count per reason, NULL reason kept, paid excluded", async () => {
+		const res = await get(
+			"/cancellations?startDate=2026-04-10&endDate=2026-04-10",
+		);
+		expect(res.status).toBe(200);
+		expect(((await res.json()) as Env2<unknown>).data).toEqual([
+			{ reasonId: 1, reason: "Salah pesan", cancelledOrders: 2 },
+			{ reasonId: null, reason: "Tidak tercatat", cancelledOrders: 1 },
+			{ reasonId: 2, reason: "Pelanggan batal", cancelledOrders: 1 },
+		]);
+	});
+
+	it("cancellations: Jakarta day bounds", async () => {
+		const prev = await get(
+			"/cancellations?startDate=2026-04-09&endDate=2026-04-09",
+		);
+		expect(((await prev.json()) as Env2<unknown>).data).toEqual([
+			{ reasonId: 2, reason: "Pelanggan batal", cancelledOrders: 1 },
+		]);
+		const next = await get(
+			"/cancellations?startDate=2026-04-11&endDate=2026-04-11",
+		);
+		expect(((await next.json()) as Env2<unknown>).data).toEqual([
+			{ reasonId: 2, reason: "Pelanggan batal", cancelledOrders: 1 },
+		]);
+	});
+
+	it.each(["/cashier-performance", "/cancellations"])(
+		"%s: empty range returns empty array",
+		async (p) => {
+			const res = await get(`${p}?startDate=2030-01-01&endDate=2030-01-02`);
+			expect(res.status).toBe(200);
+			expect(((await res.json()) as Env2<unknown>).data).toEqual([]);
+		},
+	);
+
+	it.each(["/cashier-performance", "/cancellations"])(
+		"%s: 400 on invalid dates",
+		async (p) => {
+			for (const q of [
+				"",
+				"?startDate=2026-04-10",
+				"?startDate=bad&endDate=2026-04-10",
+				"?startDate=2026-02-30&endDate=2026-04-10",
+				"?startDate=2026-04-11&endDate=2026-04-10",
+			]) {
+				expect((await get(`${p}${q}`)).status, q).toBe(400);
+			}
+		},
+	);
+
+	it.each(["/cashier-performance", "/cancellations"])(
+		"%s: cashier 403, anonymous 401",
+		async (p) => {
+			const q = "?startDate=2026-04-10&endDate=2026-04-10";
+			expect((await get(`${p}${q}`, cashier)).status).toBe(403);
+			expect((await SELF.fetch(`${BASE}${p}${q}`)).status).toBe(401);
+		},
+	);
+});

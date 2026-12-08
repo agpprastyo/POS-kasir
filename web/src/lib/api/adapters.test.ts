@@ -4,6 +4,8 @@ import {
 	emptyOn404,
 	paginate,
 	toActivityLogList,
+	toCancellationReport,
+	toCashierPerformance,
 	toCreateOrderPayload,
 	toCustomerList,
 	toDashboardSummary,
@@ -425,5 +427,27 @@ describe("report adapters: products and payment methods", () => {
 	it("missing or malformed data yields empty", () => {
 		expect(toProductPerformance(undefined)).toEqual({ products: [] });
 		expect(toPaymentMethodPerformance(null)).toEqual([]);
+	});
+});
+
+describe("report adapters: cashier performance and cancellations", () => {
+	it("maps camelCase rows to the snake_case shape", () => {
+		expect(
+			toCashierPerformance([
+				{ userId: "u1", username: "Ani", orderCount: 2, totalSales: 30000 },
+			]),
+		).toEqual([
+			{ user_id: "u1", username: "Ani", order_count: 2, total_sales: 30000 },
+		]);
+		expect(
+			toCancellationReport([
+				{ reasonId: 1, reason: "Salah pesan", cancelledOrders: 2 },
+			]),
+		).toEqual([{ reason_id: 1, reason: "Salah pesan", cancelled_orders: 2 }]);
+	});
+
+	it("missing or malformed data yields empty", () => {
+		expect(toCashierPerformance(undefined)).toEqual([]);
+		expect(toCancellationReport(null)).toEqual([]);
 	});
 });

@@ -174,6 +174,21 @@ export const toPaymentMethodPerformance = (data: unknown) =>
 		total_sales: p.totalSales,
 	}));
 
+export const toCashierPerformance = (data: unknown) =>
+	asArray(data).map((c) => ({
+		user_id: c.userId,
+		username: c.username,
+		order_count: c.orderCount,
+		total_sales: c.totalSales,
+	}));
+
+export const toCancellationReport = (data: unknown) =>
+	asArray(data).map((c) => ({
+		reason_id: c.reasonId,
+		reason: c.reason,
+		cancelled_orders: c.cancelledOrders,
+	}));
+
 export const toLowStock = (data: unknown) =>
 	asArray(data).map((p) => ({
 		product_id: p.id,

@@ -169,3 +169,78 @@ reportRoutes.get("/payment-methods", async (c) => {
 		})),
 	);
 });
+
+reportRoutes.get("/cashier-performance", async (c) => {
+	const parsed = dateRangeSchema.safeParse(c.req.query());
+	if (!parsed.success)
+		return fail(c, "Invalid date range", 400, parsed.error.issues);
+	const { start, end } = jakartaRange(
+		parsed.data.startDate,
+		parsed.data.endDate,
+	);
+	const db = createDb(c.env.DB);
+	const sales = sum(schema.orders.netTotal);
+	const rows = await db
+		.select({
+			userId: schema.orders.userId,
+			username: max(schema.user.name),
+			orderCount: count(),
+			totalSales: sales,
+		})
+		.from(schema.orders)
+		.leftJoin(schema.user, eq(schema.user.id, schema.orders.userId))
+		.where(paidInRange(start, end))
+		.groupBy(schema.orders.userId)
+		.orderBy(desc(sales), schema.orders.userId);
+	return ok(
+		c,
+		rows.map((r) => ({
+			userId: r.userId,
+			// NULL cashier: order has no user_id (e.g. paid via webhook-only path)
+			username: r.username ?? "Tidak tercatat",
+			orderCount: r.orderCount,
+			totalSales: Number(r.totalSales ?? 0),
+		})),
+	);
+});
+
+// ponytail: orders have no cancelled_at; the range filters on created_at (like paid reports).
+reportRoutes.get("/cancellations", async (c) => {
+	const parsed = dateRangeSchema.safeParse(c.req.query());
+	if (!parsed.success)
+		return fail(c, "Invalid date range", 400, parsed.error.issues);
+	const { start, end } = jakartaRange(
+		parsed.data.startDate,
+		parsed.data.endDate,
+	);
+	const db = createDb(c.env.DB);
+	const cancelled = count();
+	const rows = await db
+		.select({
+			reasonId: schema.orders.cancellationReasonId,
+			reason: schema.cancellationReasons.reason,
+			cancelledOrders: cancelled,
+		})
+		.from(schema.orders)
+		.leftJoin(
+			schema.cancellationReasons,
+			eq(schema.cancellationReasons.id, schema.orders.cancellationReasonId),
+		)
+		.where(
+			and(
+				eq(schema.orders.status, "cancelled"),
+				gte(schema.orders.createdAt, start),
+				lt(schema.orders.createdAt, end),
+			),
+		)
+		.groupBy(schema.orders.cancellationReasonId)
+		.orderBy(desc(cancelled), schema.orders.cancellationReasonId);
+	return ok(
+		c,
+		rows.map((r) => ({
+			reasonId: r.reasonId,
+			reason: r.reason ?? "Tidak tercatat",
+			cancelledOrders: r.cancelledOrders,
+		})),
+	);
+});

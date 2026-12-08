@@ -724,7 +724,8 @@
 			"create_failed": "Failed to create order",
 			"cash_insufficient": "Cash insufficient!",
 			"payment_failed": "Payment failed",
-			"select_payment": "Please select a payment method"
+			"select_payment": "Please select a payment method",
+			"apply_promotion": "Failed to apply promotion"
 		},
 		"success": {
 			"created": "Order created! Proceed to payment.",
@@ -756,7 +757,9 @@
 			"click_to_generate": "Click button above to generate QR code",
 			"generate_qris": "Generate QRIS",
 			"discount": "Discount",
-			"promo_unavailable": "Discounts/promotions are not available at checkout yet.",
+			"promotion": "Promotion",
+			"promotion_none": "No promotion",
+			"promotion_min": "min. {{amount}}",
 			"manual_confirm_hint": "Confirm once the {{method}} payment for the order total has been received.",
 			"cancel_order_btn": "Cancel Order",
 			"close": "Close"

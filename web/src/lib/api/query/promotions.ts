@@ -9,8 +9,14 @@ import type { AxiosError } from "axios";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
-import { promotionsApi } from "../../api/client";
-import { type PromotionPayload, toPromotionList, unwrap } from "../adapters";
+import { ordersApi, promotionsApi } from "../../api/client";
+import {
+	type OrderDetail,
+	type PromotionPayload,
+	toOrderDetail,
+	toPromotionList,
+	unwrap,
+} from "../adapters";
 import type {
 	POSKasirInternalCommonErrorResponse,
 	POSKasirInternalPromotionsRepositoryDiscountType,
@@ -40,6 +46,7 @@ export interface Promotion {
 	discount_type: POSKasirInternalPromotionsRepositoryDiscountType;
 	discount_value: number;
 	max_discount_amount?: number;
+	min_order_amount: number;
 	start_date?: string;
 	end_date?: string;
 	is_active: boolean;
@@ -90,6 +97,33 @@ export const usePromotionsListQuery = (params?: PromotionsListParams) => {
 };
 
 // The Worker has list, create and delete only: no detail or update hooks.
+
+/** `POST /orders/:id/apply-promotion`; `null` removes the promotion. onError toasts the API message once. */
+export const useApplyPromotionMutation = () => {
+	const qc = useQueryClient();
+	return useMutation<
+		OrderDetail,
+		AxiosError<POSKasirInternalCommonErrorResponse>,
+		{ id: string; promotionId: string | null }
+	>({
+		mutationKey: ["orders", "apply-promotion"],
+		mutationFn: async ({ id, promotionId }) => {
+			const res = await ordersApi.ordersIdApplyPromotionPost(id, {
+				promotionId,
+			} as never);
+			return toOrderDetail(unwrap(res));
+		},
+		onSuccess: (order, { id }) => {
+			qc.setQueryData(["orders", "detail", id], order);
+			qc.invalidateQueries({ queryKey: ["orders", "list"] });
+		},
+		onError: (error) => {
+			toast.error(
+				error.response?.data?.message || i18n.t("order.errors.apply_promotion"),
+			);
+		},
+	});
+};
 
 export const useRestorePromotionMutation = () => {
 	const qc = useQueryClient();

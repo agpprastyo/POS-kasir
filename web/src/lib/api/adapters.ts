@@ -408,6 +408,7 @@ export const toPromotion = (p: Row) => ({
 			: ("percentage" as const),
 	discount_value: p.discountValue,
 	max_discount_amount: p.maxDiscountAmount ?? undefined,
+	min_order_amount: p.minOrderAmount ?? 0,
 	// Worker promotions have no dates (null): keep undefined, views render a fallback.
 	start_date: utc(p.startDate),
 	end_date: utc(p.endDate),

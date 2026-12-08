@@ -22,6 +22,14 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toPayManualPayload } from "@/lib/api/adapters";
 import {
@@ -34,9 +42,15 @@ import {
 	paymentKind,
 	usePaymentMethodsListQuery,
 } from "@/lib/api/query/payment-methods";
+import {
+	useApplyPromotionMutation,
+	usePromotionsListQuery,
+} from "@/lib/api/query/promotions";
 import { usePrinterSettingsQuery } from "@/lib/api/query/settings";
 import { printerService } from "@/lib/printer";
 import { formatRupiah } from "@/lib/utils";
+
+const NO_PROMOTION = "none";
 
 interface PaymentDialogProps {
 	open: boolean;
@@ -179,6 +193,11 @@ function PaymentDialogForm({
 	const confirmManualPaymentMutation = useConfirmManualPaymentMutation();
 	const initiateMidtransPaymentMutation = useInitiateMidtransPaymentMutation();
 	const { data: printerSettings } = usePrinterSettingsQuery();
+	const { data: promoList } = usePromotionsListQuery();
+	const applyPromotionMutation = useApplyPromotionMutation();
+	const promotions = (promoList?.promotions ?? []).filter(
+		(p) => p.is_active && !p.deleted_at,
+	);
 
 	// Tabs only report changes, so the first method is selected until the user picks another.
 	const activeMethodId = selectedPaymentMethod ?? paymentMethods?.[0]?.id;
@@ -290,6 +309,21 @@ function PaymentDialogForm({
 		}
 	};
 
+	// The order from the API is the source of truth: a failed call leaves the select on the old value. onError toasts once.
+	const handleSelectPromotion = async (value: string) => {
+		if (!orderId || applyPromotionMutation.isPending) return;
+		const promotionId = value === NO_PROMOTION ? null : value;
+		if (promotionId === (order?.applied_promotion_id ?? null)) return;
+		try {
+			await applyPromotionMutation.mutateAsync({ id: orderId, promotionId });
+			// Net total changed: the next payment is a new attempt.
+			payKey.current = null;
+			setQrisUrl(null);
+		} catch (error) {
+			console.error(error);
+		}
+	};
+
 	const handleMidtrans = async () => {
 		if (!orderId) return;
 		try {
@@ -337,9 +371,45 @@ function PaymentDialogForm({
 						-{formatRupiah(order?.discount_amount || 0)}
 					</span>
 				</div>
-				<p className="text-xs text-muted-foreground pt-2 border-t border-dashed">
-					{t("order.payment_dialog.promo_unavailable")}
-				</p>
+				<div className="space-y-2 pt-2 border-t border-dashed">
+					<Label htmlFor="payment-promotion" className="text-sm">
+						{t("order.payment_dialog.promotion")}
+					</Label>
+					<Select
+						value={order?.applied_promotion_id ?? NO_PROMOTION}
+						onValueChange={handleSelectPromotion}
+						disabled={applyPromotionMutation.isPending}
+					>
+						<SelectTrigger id="payment-promotion" className="w-full">
+							<SelectValue
+								placeholder={t("order.payment_dialog.promotion_none")}
+							/>
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value={NO_PROMOTION} className="min-h-11">
+								{t("order.payment_dialog.promotion_none")}
+							</SelectItem>
+							{promotions.map((p) => {
+								const tooSmall = (order?.gross_total ?? 0) < p.min_order_amount;
+								return (
+									<SelectItem
+										key={p.id}
+										value={p.id}
+										disabled={tooSmall}
+										className="min-h-11"
+									>
+										{p.name}
+										{tooSmall
+											? ` (${t("order.payment_dialog.promotion_min", {
+													amount: formatRupiah(p.min_order_amount),
+												})})`
+											: ""}
+									</SelectItem>
+								);
+							})}
+						</SelectContent>
+					</Select>
+				</div>
 				<div className="flex justify-between items-center font-bold text-sm border-t pt-2">
 					<span>{t("order.total")}</span>
 					<span className="text-primary font-mono">
@@ -425,7 +495,10 @@ function PaymentDialogForm({
 												size="sm"
 												className="w-full h-11"
 												onClick={handlePayment}
-												disabled={confirmManualPaymentMutation.isPending}
+												disabled={
+													confirmManualPaymentMutation.isPending ||
+													applyPromotionMutation.isPending
+												}
 											>
 												{confirmManualPaymentMutation.isPending ? (
 													<Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -510,7 +583,11 @@ function PaymentDialogForm({
 							type="button"
 							className="flex-1 h-11"
 							onClick={handlePayment}
-							disabled={!cashReceived || confirmManualPaymentMutation.isPending}
+							disabled={
+								!cashReceived ||
+								confirmManualPaymentMutation.isPending ||
+								applyPromotionMutation.isPending
+							}
 						>
 							{confirmManualPaymentMutation.isPending ? (
 								<Loader2 className="h-4 w-4 animate-spin mr-2" />

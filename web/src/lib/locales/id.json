@@ -538,8 +538,8 @@
 			"delete_desc": "Apakah Anda yakin ingin menghapus",
 			"delete_desc_2": "Tindakan ini tidak dapat dibatalkan.",
 			"deleting": "Menghapus...",
-			"cancel": "products.actions.cancel",
-			"delete_confirm": "products.actions.delete_confirm"
+			"cancel": "Batal",
+			"delete_confirm": "Ya, Hapus"
 		},
 		"form": {
 			"title_create": "Buat Produk Baru",
@@ -586,6 +586,12 @@
 			"upload_variant_image_error": "Gagal upload gambar varian",
 			"restore_success": "Produk berhasil dipulihkan",
 			"restore_error": "Gagal memulihkan produk"
+		},
+		"detail": {
+			"back": "Kembali ke daftar produk",
+			"not_found": "Produk tidak ditemukan",
+			"not_found_desc": "Produk ini tidak ada atau sudah dihapus.",
+			"history": "Riwayat Stok"
 		},
 		"stock_history": {
 			"no_history": "Tidak ada riwayat stok ditemukan.",

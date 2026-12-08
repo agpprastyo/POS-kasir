@@ -543,8 +543,8 @@
 			"delete_desc": "Are you sure you want to delete",
 			"delete_desc_2": "This action cannot be undone.",
 			"deleting": "Deleting...",
-			"cancel": "products.actions.cancel",
-			"delete_confirm": "products.actions.delete_confirm"
+			"cancel": "Cancel",
+			"delete_confirm": "Yes, Delete"
 		},
 		"form": {
 			"title_create": "Create New Product",
@@ -591,6 +591,12 @@
 			"upload_variant_image_error": "Failed to upload variant image",
 			"restore_success": "Product restored successfully",
 			"restore_error": "Failed to restore product"
+		},
+		"detail": {
+			"back": "Back to products",
+			"not_found": "Product not found",
+			"not_found_desc": "This product does not exist or was already deleted.",
+			"history": "Stock History"
 		},
 		"stock_history": {
 			"no_history": "No stock history found.",

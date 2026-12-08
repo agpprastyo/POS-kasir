@@ -38,13 +38,19 @@ for (const theme of ["light", "dark"]) {
 			);
 		});
 
-		test("product card menu and dialog Close", async ({ page }) => {
+		test("product detail actions, trash restore and dialog Close", async ({
+			page,
+		}) => {
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await mockApi(page, { signedInAs: "admin" });
-			await page.goto("/id/product");
+			await page.goto("/id/product/p-1");
+			for (const name of ["Edit Produk", "Hapus Produk"])
+				await expectTapTarget(page.getByRole("button", { name }));
 			await expectTapTarget(
-				page.getByRole("button", { name: "Buka menu" }).first(),
+				page.getByRole("link", { name: "Kembali ke daftar produk" }),
 			);
+			await page.goto("/id/product?tab=trash");
+			await expectTapTarget(page.getByRole("button", { name: "Pulihkan" }));
 			await page.getByRole("button", { name: /Tambah Produk/ }).click();
 			await expectTapTarget(
 				page.getByRole("dialog").getByRole("button", { name: "Close" }),

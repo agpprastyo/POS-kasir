@@ -4,21 +4,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Product } from "@/lib/api/query/products";
 import { cn, formatRupiah } from "@/lib/utils";
-import { ProductActions } from "./ProductActions";
 
 interface ProductCardProps {
 	product: Product;
-	onEdit?: (product: Product) => void;
 	onRestore?: (product: Product) => void;
-	hasActions?: boolean;
 }
 
-export function ProductCard({
-	product,
-	onEdit,
-	onRestore,
-	hasActions = true,
-}: ProductCardProps) {
+export function ProductCard({ product, onRestore }: ProductCardProps) {
 	const { t } = useTranslation();
 	return (
 		<div
@@ -40,23 +32,13 @@ export function ProductCard({
 					</div>
 				)}
 
-				{hasActions && !onRestore && (
-					<div className="absolute top-2 right-2 z-10">
-						<div className="rounded-full bg-background/90 backdrop-blur-sm p-1 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
-							<ProductActions
-								product={product}
-								onEdit={onEdit ? () => onEdit(product) : undefined}
-							/>
-						</div>
-					</div>
-				)}
-
 				{onRestore && (
 					<div className="absolute top-2 right-2 z-10">
 						<Button
 							size="icon"
 							variant="secondary"
-							className="h-8 w-8 rounded-full bg-background/90 backdrop-blur-sm opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 hover:bg-accent hover:text-accent-foreground shadow-sm"
+							aria-label={t("products.actions.restore")}
+							className="rounded-full bg-background/90 backdrop-blur-sm hover:bg-accent hover:text-accent-foreground shadow-sm"
 							onClick={(e) => {
 								e.stopPropagation();
 								onRestore(product);

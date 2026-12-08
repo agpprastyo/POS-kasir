@@ -12,10 +12,19 @@ Covers product/category catalog, CRUD permissions, and atomic oversell preventio
 | PROD-P04 | Positive | Create product from the UI keeps category and cost price | Open `/id/product`, `Tambah Produk`, fill name, pick a category, price `7000`, cost price `2500`, stock `20`, save | `POST /products` body is `{ name, categoryId, price, costPrice, stock }` (camelCase); D1 row has `category_id` and `cost_price = 2500` |
 | PROD-P05 | Positive | Edit product keeps category and cost price; saved variants are read-only | Open `Edit Produk` for a product with a saved variant, change cost price, add a new variant, save | Form preloaded with saved category and cost price; `PATCH /products/:id` body is camelCase; saved variant name and price inputs are disabled with a note (the Worker has no PATCH/option-image route, so edits would be dropped); only new variants are `POST /products/:id/options` with `{ name, additionalPrice }` (E2E `edit sends camelCase PATCH`) |
 | PROD-P06 | Positive | Category is a single choice | Pick one category, then another in the form | Radio group; only the last pick is kept and sent as `categoryId` (E2E `category is a single choice`) |
+| PROD-P07 | Positive | Click a product opens its detail | On `/id/product` click a card (grid) or row (list) | Opens `/id/product/:id` with name, category, price, cost price, stock, variants and stock history; the list URL's `search`, `category`, `page`, `limit`, `tab` travel in the detail URL (E2E `detail: click a card opens it`, `table row opens the detail`) |
+| PROD-P08 | Positive | Edit in place from detail | On the detail page click `Edit Produk`, change the name, save | Same drawer as create (`PATCH /products/:id`); detail heading shows the new name without reload |
+| PROD-P09 | Positive | Back keeps filter and page | From `/id/product?search=s&limit=1&page=2` open a product, click `Kembali ke daftar produk` | List URL has the same `search`, `limit`, `page` |
+| PROD-P10 | Positive | Delete from detail with confirmation | `admin` clicks `Hapus Produk`, confirms `Ya, Hapus` | `DELETE /products/:id` sent once, returns to the list with the same filter; product gone from the list (E2E `detail: delete asks for confirmation`) |
+| PROD-P11 | Positive | Trash tab keeps its own restore button | `admin` opens tab `Sampah`, clicks `Pulihkan` | `POST /products/trash/:id/restore`; no three-dot menu anywhere in the active list (grid or list view) |
 | PROD-N01 | Negative | `cashier` creates/deletes product | `cashier` sends `POST`/`DELETE` to products endpoint | Rejected with `403 Forbidden` |
 | PROD-N02 | Negative | Invalid product payload | Negative price or missing required name/category | Rejected with `400 Bad Request` |
 | PROD-N03 | Negative | Empty product list | `GET /api/v1/products` returns `data: []` | Page shows the empty state ("Tidak ada produk ditemukan."), no crash |
 | PROD-N04 | Negative | Create product without a category in the UI | Fill name and price but select no category | `Simpan Produk` stays disabled (`Silakan pilih kategori`); no `POST /products` request is sent |
+| PROD-N05 | Negative | Cancel delete confirmation | On detail click `Hapus Produk`, then `Batal` | Dialog closes; no `DELETE` request is sent; stays on detail |
+| PROD-N06 | Negative | `manager` on detail | `manager` opens `/id/product/:id` | `Edit Produk` visible, `Hapus Produk` hidden (`DELETE /products/{id}` is admin-only in `rbacRules.ts`) |
+| PROD-N07 | Negative | `cashier` opens detail URL | `cashier` visits `/id/product/:id` directly | Redirected to `/id/forbidden` (route guard, same as `/id/product`) |
+| PROD-N08 | Negative | Unknown product id | Open `/id/product/nope` | `GET /products/nope` returns `404`; page shows "Produk tidak ditemukan" with a back link, no crash |
 
 ## Stock / Inventory (Atomic Oversell Prevention)
 

@@ -6,7 +6,7 @@ set -eu
 RL_REQUESTS=${RL_REQUESTS:-100}
 RL_PERIOD=${RL_PERIOD:-10}
 RL_TIMEOUT=${RL_TIMEOUT:-10}
-RL_HOSTS=${RL_HOSTS:-"api-kasir.agprastyo.com app-kasir.agprastyo.com kasir.agprastyo.com"}
+RL_HOSTS=${RL_HOSTS:-"api-kasir.agprastyo.com app-kasir.agprastyo.com kasir.agprastyo.com api-lokakas.agprastyo.com app-lokakas.agprastyo.com lokakas.agprastyo.com"}
 
 dry=0
 case "${1:-}" in

@@ -20,9 +20,9 @@
 
 | Layanan | URL |
 |---------|-----|
-| **Landing Page** | https://kasir.agprastyo.com |
-| **Web App (POS)** | https://app-kasir.agprastyo.com |
-| **API Endpoint** | https://api-kasir.agprastyo.com |
+| **Landing Page** | https://lokakas.agprastyo.com (lama: https://kasir.agprastyo.com) |
+| **Web App (POS)** | https://app-lokakas.agprastyo.com (lama: https://app-kasir.agprastyo.com) |
+| **API Endpoint** | https://api-lokakas.agprastyo.com (lama: https://api-kasir.agprastyo.com) |
 
 ### Akun Demo
 

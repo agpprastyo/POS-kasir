@@ -119,7 +119,7 @@ export function PromotionsTable({
 									<TableCell className="text-right">
 										<DropdownMenu>
 											<DropdownMenuTrigger asChild>
-												<Button variant="ghost" className="h-8 w-8 p-0">
+												<Button variant="ghost" className="size-11 p-0">
 													<span className="sr-only">
 														{t("promotions.actions.open_menu")}
 													</span>

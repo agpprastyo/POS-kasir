@@ -210,7 +210,7 @@ export function TransactionTable({
 										}
 									}}
 								>
-									<SelectTrigger className="w-[140px] h-8 border-none bg-transparent hover:bg-muted focus:ring-0 p-0">
+									<SelectTrigger className="w-[140px] h-11 border-none bg-transparent hover:bg-muted focus:ring-0 p-0">
 										<Badge
 											variant={
 												order.status ===
@@ -258,7 +258,7 @@ export function TransactionTable({
 										<Button
 											size="sm"
 											variant="default"
-											className="h-8 gap-1"
+											className="gap-1"
 											onClick={() => handleOpenPayment(order)}
 										>
 											<Banknote className="h-3.5 w-3.5" />
@@ -269,7 +269,7 @@ export function TransactionTable({
 										<Button
 											size="sm"
 											variant="destructive"
-											className="h-8 gap-1"
+											className="gap-1"
 											onClick={() => handleOpenCancel(order)}
 										>
 											<XCircle className="h-3.5 w-3.5" />
@@ -283,7 +283,7 @@ export function TransactionTable({
 											<Button
 												size="sm"
 												variant="destructive"
-												className="h-8 gap-1"
+												className="gap-1"
 												onClick={() => handleOpenRefund(order)}
 											>
 												<XCircle className="h-3.5 w-3.5" />

@@ -49,7 +49,7 @@ export function PerformanceReport({
 }: PerformanceReportProps) {
 	return (
 		<div className="grid gap-4 grid-cols-1 lg:grid-cols-7">
-			<Card className="col-span-1 lg:col-span-4 border-0 shadow-sm">
+			<Card className="col-span-1 min-w-0 lg:col-span-4 border-0 shadow-sm">
 				<CardHeader>
 					<CardTitle>{t("reports.performance.payment_methods")}</CardTitle>
 				</CardHeader>
@@ -89,7 +89,7 @@ export function PerformanceReport({
 					)}
 				</CardContent>
 			</Card>
-			<Card className="col-span-3 border-0 shadow-sm">
+			<Card className="col-span-1 min-w-0 lg:col-span-3 border-0 shadow-sm">
 				<CardHeader>
 					<CardTitle>{t("reports.performance.cashier")}</CardTitle>
 				</CardHeader>

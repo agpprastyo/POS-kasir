@@ -380,7 +380,7 @@ Notes:
 
 Zero violations of `design/check.sh`:
 
-- Order (POS): `routes/$locale/_dashboard.order.tsx`, `components/orders/*`, `components/payment/PaymentDialog.tsx`. Numbers and prices use `font-mono`; cashier buttons (qty +/-, remove, Bayar, payment) are at least 44px high.
+- Order (POS): `routes/$locale/_dashboard.order.tsx`, `components/orders/*`, `components/payment/PaymentDialog.tsx`. Numbers and prices use `font-mono`; cashier buttons (qty +/-, remove, Bayar, payment) are at least 44px high. Web `Button`, `Input`, `Select`, tabs and menu items default to `h-11` (44px); on tablet (768px) the order cart stays a sheet and the side cart appears from `lg` (1024px).
 
 `design/check.sh` takes directories only, so the route file is checked from a copy: `mkdir -p /tmp/chk && cp "web/src/routes/\$locale/_dashboard.order.tsx" /tmp/chk && sh design/check.sh web/src/components/orders web/src/components/payment /tmp/chk`.
 

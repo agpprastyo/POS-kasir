@@ -51,7 +51,7 @@ export function ProductFilters({
 				<Tabs
 					value={viewMode}
 					onValueChange={(v) => onViewModeChange(v as "list" | "grid")}
-					className="w-[80px]"
+					className="w-[104px]"
 				>
 					<TabsList className="grid w-full grid-cols-2">
 						<TabsTrigger

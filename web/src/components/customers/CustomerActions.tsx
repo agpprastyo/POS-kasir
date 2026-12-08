@@ -51,7 +51,7 @@ export function CustomerActions({
 		<>
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
-					<Button variant="ghost" className="h-8 w-8 p-0">
+					<Button variant="ghost" className="size-11 p-0">
 						<span className="sr-only">
 							{t("customers.actions.open_menu", "Open menu")}
 						</span>

@@ -67,7 +67,7 @@ for (const theme of ["light", "dark"]) {
 				.locator("div.cursor-pointer")
 				.filter({ hasText: LONG_NAME })
 				.click();
-			await page.locator("div.md\\:hidden button").last().click();
+			await page.locator("div.lg\\:hidden button").last().click();
 
 			const sheet = page.getByRole("dialog");
 			await expect(sheet).toBeVisible();

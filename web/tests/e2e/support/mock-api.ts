@@ -204,6 +204,10 @@ export async function mockApi(
 		customers?: unknown[];
 		/** Worker `activity_logs` rows (+ `userName`) */
 		activityLogs?: unknown[];
+		/** Worker `users` rows */
+		users?: unknown[];
+		/** `/reports/*` path -> `data` payload (default: empty `{}`) */
+		reports?: Record<string, unknown>;
 		/** product id -> Worker option rows (`additionalPrice`, ...) */
 		options?: Record<string, unknown[]>;
 		/** stock the API sees, when it differs from the list the page loaded (race with another till) */
@@ -299,6 +303,12 @@ export async function mockApi(
 		}
 		if (path === "/activity-logs") {
 			return json(route, { data: opts.activityLogs ?? [] });
+		}
+		if (path === "/users" && method === "GET") {
+			return json(route, { data: opts.users ?? [] });
+		}
+		if (path.startsWith("/reports/") && opts.reports?.[path]) {
+			return json(route, { data: opts.reports[path] });
 		}
 		if (path === "/cancellation-reasons") return json(route, { data: [] });
 		if (path === "/promotions" && method === "GET") {

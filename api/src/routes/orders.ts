@@ -655,7 +655,7 @@ orderRoutes.get("/:id/print-data", async (c) => {
 		createdAt: order.createdAt,
 		type: order.type,
 		cashierName: user.name,
-		storeName: branding?.storeName ?? c.env.APP_NAME ?? "POS Kasir",
+		storeName: branding?.storeName ?? c.env.APP_NAME ?? "LokaKas",
 		storeAddress: branding?.storeAddress,
 		storePhone: branding?.storePhone,
 		receiptFooter: branding?.receiptFooter,

@@ -329,7 +329,7 @@ export async function mockApi(
 			return json(route, { message: "Not Found" }, 404);
 		}
 		if (path === "/settings/branding") {
-			return json(route, { data: { app_name: "POS Kasir" } });
+			return json(route, { data: { app_name: "LokaKas" } });
 		}
 		if (path === "/settings/printer") {
 			return json(route, { data: { auto_print: false } });

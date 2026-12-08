@@ -1,5 +1,4 @@
 import { useForm } from "@tanstack/react-form";
-import { Zap } from "lucide-react";
 import { useState } from "react";
 import * as z from "zod";
 import { Button } from "@/components/ui/button";
@@ -64,10 +63,11 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 	return (
 		<Card className="w-full max-w-md border-0 shadow-2xl shadow-primary/10 relative z-10">
 			<CardHeader className="text-center pb-2 pt-8">
-				<div className="flex justify-center mb-4">
-					<div className="h-14 w-14 rounded-2xl bg-primary flex items-center justify-center shadow-lg shadow-primary/30">
-						<Zap className="h-7 w-7 text-primary-foreground" />
-					</div>
+				<div className="flex items-center justify-center gap-3 mb-4">
+					<img src="/logo.svg" alt="" className="h-14 w-14" />
+					<span className="font-mono text-3xl font-semibold tracking-tight">
+						{t("dashboard.brand_name")}
+					</span>
 				</div>
 				<CardTitle className="text-2xl font-heading font-bold">
 					{t("auth.welcome_back")}

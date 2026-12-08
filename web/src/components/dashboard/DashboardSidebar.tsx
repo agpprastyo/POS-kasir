@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Menu, Zap } from "lucide-react";
+import { Menu } from "lucide-react";
 import { DashboardUserMenu } from "@/components/dashboard/DashboardUserMenu";
 import { ShiftControl } from "@/components/dashboard/ShiftControl";
 import { SettingsPanel } from "@/components/SettingsPanel.tsx";
@@ -63,11 +63,9 @@ export function DashboardSidebar({
 								className="h-9 w-9 object-contain"
 							/>
 						) : (
-							<div className="h-9 w-9 bg-primary flex items-center justify-center">
-								<Zap className="h-5 w-5 text-primary-foreground" />
-							</div>
+							<img src="/logo.svg" alt="" className="h-9 w-9" />
 						)}
-						<span className="text-xl truncate tracking-tight">
+						<span className="font-mono text-xl font-semibold truncate tracking-tight">
 							{branding?.app_name || t("dashboard.brand_name")}
 						</span>
 					</Link>

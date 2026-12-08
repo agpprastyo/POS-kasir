@@ -25,7 +25,7 @@ settingRoutes.get("/branding", async (c) => {
 
 	const value = row
 		? JSON.parse(row.value)
-		: { storeName: c.env.APP_NAME ?? "POS Kasir" };
+		: { storeName: c.env.APP_NAME ?? "LokaKas" };
 	c.executionCtx.waitUntil(
 		setCachedJson(c.env.KV, "settings:branding", value, 300),
 	);

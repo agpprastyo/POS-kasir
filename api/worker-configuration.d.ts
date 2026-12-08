@@ -6,7 +6,7 @@ interface __BaseEnv_Env {
 	R2: R2Bucket;
 	DB: D1Database;
 	RATE_LIMITER: RateLimit;
-	APP_NAME: "POS Kasir";
+	APP_NAME: "LokaKas";
 	CORS_ORIGIN: "http://localhost:5173";
 	ENABLE_DEMO_RESET: "false";
 	ORDER_SYNC_DO: DurableObjectNamespace<import("./src/index").OrderSyncDO>;

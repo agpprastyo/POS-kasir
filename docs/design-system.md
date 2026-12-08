@@ -318,6 +318,21 @@ Exceptions for the hex-literal rule only:
 
 Known false negatives (not checked, review by eye): named colors (`color: red`), other Tailwind palettes (`text-slate-500`, `bg-red-500`), bare `shadow`, CSS `border-radius` / `box-shadow` declarations, a hex written inside `href="#fff"` (treated as an anchor), hex in other file types (`.scss`, `.svg`, `.md`). Add a pattern to `design/check.sh` when one of these shows up.
 
+## Logo (LokaKas)
+
+Monogram "L" in a square, one orange accent square, no radius, no gradient. Source: `web/public/logo.svg` (copy in `landing/public/logo.svg`).
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><style>.bg{fill:#09090b}.l{fill:#f2f1ec}@media (prefers-color-scheme:dark){.bg{fill:#f4f4f5}.l{fill:#09090b}}</style><rect class="bg" width="64" height="64"/><path class="l" d="M16 12h10v30h22v10H16z"/><rect fill="#ea580c" x="34" y="14" width="14" height="14"/></svg>
+```
+
+- Colors: `--ink` #09090b, `--paper` #f2f1ec, `--accent` #ea580c. In dark mode the tile inverts (light tile, dark L); the accent square stays.
+- Wordmark: "LokaKas" in JetBrains Mono semibold, mixed case, next to the logo with a 8-12px gap.
+- Minimum size: 24px for the logo with the accent square. Below 24px use the favicon variant.
+- Favicon variant (`favicon.svg`, `favicon.ico` 16/32/48): same tile and "L" but thicker strokes and no accent square, which is too small to read at 16px.
+- Touch and install icons (`apple-touch-icon.png` 180, `logo192.png`, `logo512.png`): dark tile, mark scaled to 90% (maskable safe zone for 192/512), `og.png` 1200x630 for link previews. Rendered with headless Chromium from the SVG; no tooling is kept in the repo.
+- Logo inside the web header uses `<img src="/logo.svg" alt="">` next to the text name (decorative, the text is the label). A store-uploaded logo (`app_logo`) replaces the mark, not the name logic.
+
 ## Component patterns
 
 Hairline grid, spec strip (4 columns, divided), dark band (architecture table, demo tabs, CLI block), square buttons (`inverse`, outline `ink`, accent), tabs with 2px accent underline, thermal receipt (`receipt` tokens, zigzag mask). See `landing/src/App.tsx`.

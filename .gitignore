@@ -8,3 +8,5 @@ tmp/
 
 WORKFLOW.md
 node_modules/
+.lighthouseci/
+.lhci-dist/

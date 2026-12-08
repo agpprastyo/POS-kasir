@@ -21,6 +21,9 @@ on:
       - "package.json"
       - "bun.lock"
       - "design/**"
+      - "perf/**"
+      - "scripts/bundle-budget.mjs"
+      - "scripts/lhci-summary.mjs"
       - ".github/workflows/ci-web.yml"
   pull_request:
     branches:
@@ -35,6 +38,9 @@ on:
       - "package.json"
       - "bun.lock"
       - "design/**"
+      - "perf/**"
+      - "scripts/bundle-budget.mjs"
+      - "scripts/lhci-summary.mjs"
       - ".github/workflows/ci-web.yml"
 
 jobs:
@@ -68,6 +74,27 @@ jobs:
       - name: Build Frontend (SPA)
         working-directory: ./web
         run: bun run build
+
+      - name: Bundle budget (Web)
+        run: node scripts/bundle-budget.mjs web
+
+      - name: Lighthouse CI (Web, median of 3, mobile slow 4G)
+        run: bunx @lhci/cli@0.16.1 autorun --config=perf/lighthouserc.web.json
+
+      - name: Lighthouse summary
+        if: always()
+        run: |
+          if [ -d .lighthouseci ]; then node scripts/lhci-summary.mjs .lighthouseci >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-web
+          path: .lighthouseci/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Install Playwright Browsers
         working-directory: ./web

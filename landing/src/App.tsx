@@ -2,7 +2,7 @@ import type { KeyboardEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { type Dict, dict, type Lang } from "./i18n.ts";
 
-const ORIGIN = "https://kasir.agprastyo.com";
+const ORIGIN = "https://lokakas.agprastyo.com";
 const DEMO_URL =
 	import.meta.env.VITE_DEMO_URL || "https://app-kasir.agprastyo.com";
 const REPO_URL = "https://github.com/agpprastyo/POS-kasir";
@@ -667,7 +667,7 @@ function Footer({ t }: { t: Dict }) {
 	return (
 		<footer className="on-dark flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-band-line bg-band px-4 py-4 text-sm text-on-band-2 sm:px-6">
 			<span className="font-semibold text-on-band">{t.footer.version}</span>
-			<span className="font-mono">kasir.agprastyo.com</span>
+			<span className="font-mono">lokakas.agprastyo.com</span>
 			<span className="flex gap-2">
 				<a
 					href={DEMO_URL}

@@ -100,7 +100,8 @@
 		"settings": "Settings",
 		"account": "Account",
 		"activity_logs": "Activity Logs",
-		"customers": "Customers"
+		"customers": "Customers",
+		"resize": "Resize sidebar"
 	},
 	"transactions": {
 		"title": "Transactions",

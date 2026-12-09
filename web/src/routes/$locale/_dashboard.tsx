@@ -15,6 +15,7 @@ import { OpenShiftModal } from "@/components/modals/OpenShiftModal";
 import { useAuth } from "@/context/AuthContext";
 import { useAppWebSocket } from "@/hooks/useAppWebSocket";
 import { useNavigationMenu } from "@/hooks/useNavigationMenu";
+import { useSidebarWidth } from "@/hooks/useSidebarWidth";
 import { meQueryOptions } from "@/lib/api/query/auth";
 import { useBrandingSettingsQuery } from "@/lib/api/query/settings";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,7 @@ function DashboardLayout() {
 	const router = useRouter();
 	const [isLoggingOut, setIsLoggingOut] = useState(false);
 	const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+	const resize = useSidebarWidth();
 	const { data: branding } = useBrandingSettingsQuery();
 	const queryClient = useQueryClient();
 
@@ -83,11 +85,13 @@ function DashboardLayout() {
 
 	return (
 		<div
+			style={isSidebarCollapsed ? undefined : resize.style}
 			className={cn(
-				"grid h-screen w-full overflow-hidden transition-all duration-300",
+				"grid h-screen w-full overflow-hidden",
+				!resize.resizing && "transition-all duration-300",
 				isSidebarCollapsed
 					? "md:grid-cols-[80px_1fr]"
-					: "md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]",
+					: "md:grid-cols-[var(--sidebar-w,220px)_1fr] lg:grid-cols-[var(--sidebar-w,280px)_1fr]",
 			)}
 		>
 			<DashboardSidebar
@@ -99,6 +103,7 @@ function DashboardLayout() {
 				filteredMenu={filteredMenu}
 				user={auth.user}
 				handleLogout={handleLogout}
+				resize={resize}
 			/>
 
 			<div className="min-w-0 overflow-hidden">

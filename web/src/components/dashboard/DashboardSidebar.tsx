@@ -10,6 +10,11 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+	SIDEBAR_MAX,
+	SIDEBAR_MIN,
+	type useSidebarWidth,
+} from "@/hooks/useSidebarWidth";
 import { cn } from "@/lib/utils";
 
 interface DashboardSidebarProps {
@@ -25,6 +30,7 @@ interface DashboardSidebarProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	user: any;
 	handleLogout: () => void;
+	resize: ReturnType<typeof useSidebarWidth>;
 }
 
 export function DashboardSidebar({
@@ -36,9 +42,10 @@ export function DashboardSidebar({
 	filteredMenu,
 	user,
 	handleLogout,
+	resize,
 }: DashboardSidebarProps) {
 	return (
-		<div className="hidden md:block">
+		<div ref={resize.ref} className="relative hidden md:block">
 			<div className="flex h-full max-h-screen flex-col gap-2 border-r border-hairline bg-sidebar">
 				{/* Logo */}
 				<div
@@ -141,6 +148,28 @@ export function DashboardSidebar({
 					/>
 				</div>
 			</div>
+			{!isSidebarCollapsed && (
+				// biome-ignore lint/a11y/useSemanticElements: <hr> cannot be focusable or take pointer capture
+				<div
+					role="separator"
+					aria-orientation="vertical"
+					aria-label={t("sidebar.resize")}
+					aria-valuenow={resize.value}
+					aria-valuemin={SIDEBAR_MIN}
+					aria-valuemax={SIDEBAR_MAX}
+					tabIndex={0}
+					onPointerDown={resize.onPointerDown}
+					onPointerMove={resize.onPointerMove}
+					onPointerUp={resize.onPointerUp}
+					onPointerCancel={resize.onPointerUp}
+					onKeyDown={resize.onKeyDown}
+					className={cn(
+						"absolute inset-y-0 right-0 z-10 w-2 cursor-col-resize touch-none hover:bg-brand/30",
+						"focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
+						resize.resizing && "bg-brand/30",
+					)}
+				/>
+			)}
 		</div>
 	);
 }

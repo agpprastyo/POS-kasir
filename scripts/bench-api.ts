@@ -2,9 +2,10 @@
  * API latency benchmark (#169 stage 3). Zero dependencies, run from repo root:
  *   bun scripts/bench-api.ts
  * Env: BENCH_URL (default http://localhost:8787), BENCH_ORIGIN (Origin header, derived from BENCH_URL),
- * BENCH_CLIENTS (10), BENCH_ITERATIONS (30),
+ * BENCH_CLIENTS (10), BENCH_ITERATIONS (30), BENCH_DELAY_MS (0, sleep per client between iterations),
  * CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET (Cloudflare Access service token, staging).
- * Exit 1 when a p95 passes perf/api-budget.json or any request fails.
+ * Percentiles use successful requests only. Exit 1 when a p95 passes perf/api-budget.json, any request
+ * fails, or any request got HTTP 429 (rate-limited run: latency not representative).
  */
 import budget from "../perf/api-budget.json";
 
@@ -14,6 +15,7 @@ const BASE = (process.env.BENCH_URL ?? "http://localhost:8787").replace(
 );
 const CLIENTS = Number(process.env.BENCH_CLIENTS ?? 10);
 const ITERATIONS = Number(process.env.BENCH_ITERATIONS ?? 30);
+const DELAY_MS = Number(process.env.BENCH_DELAY_MS ?? 0);
 const EMAIL = "admin@example.com";
 const PASSWORD = "passwordrahasia";
 const PREFIX = "E2E-";
@@ -27,8 +29,10 @@ if (!isLocal && !hostname.startsWith("staging-")) {
 	);
 	process.exit(2);
 }
-if (!(CLIENTS > 0 && ITERATIONS > 0)) {
-	console.error("BENCH_CLIENTS and BENCH_ITERATIONS must be positive numbers");
+if (!(CLIENTS > 0 && ITERATIONS > 0 && DELAY_MS >= 0)) {
+	console.error(
+		"BENCH_CLIENTS and BENCH_ITERATIONS must be positive numbers, BENCH_DELAY_MS >= 0",
+	);
 	process.exit(2);
 }
 
@@ -106,35 +110,40 @@ const [PRODUCTS, CHECKOUT, SALES, DASHBOARD] = names as [
 	string,
 	string,
 ];
-const samples = new Map<string, { ms: number[]; errors: number }>(
-	names.map((n) => [n, { ms: [], errors: 0 }]),
+// ms holds successful requests only; failures are counted per HTTP status ("network" = no response).
+const samples = new Map<string, { ms: number[]; errors: Map<string, number> }>(
+	names.map((n) => [n, { ms: [], errors: new Map() }]),
 );
 
-async function timed(name: string, run: () => Promise<boolean>) {
+async function timed(name: string, run: () => Promise<Response>) {
 	const s = samples.get(name);
 	if (!s) throw new Error(`unknown endpoint ${name}`);
 	const t0 = performance.now();
-	let ok = false;
+	let failure: string | undefined;
 	try {
-		ok = await run();
-	} catch {}
-	s.ms.push(performance.now() - t0);
-	if (!ok) s.errors++;
+		const res = await run();
+		if (!res.ok) failure = String(res.status);
+	} catch {
+		failure = "network";
+	}
+	if (failure === undefined) s.ms.push(performance.now() - t0);
+	else s.errors.set(failure, (s.errors.get(failure) ?? 0) + 1);
 }
 
 const day = (offset: number) =>
 	new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
 const range = `?startDate=${day(30)}&endDate=${day(0)}`;
 
-async function checkout(call: Call, productId: string): Promise<boolean> {
+async function checkout(call: Call, productId: string): Promise<Response> {
 	const created = await call(
 		"POST",
 		"/orders",
 		{ type: "take_away", items: [{ productId, quantity: 1 }] },
 		{ "Idempotency-Key": crypto.randomUUID() },
 	);
+	if (!created.ok) return created;
 	const id = (await json(created)).data?.id;
-	if (!created.ok || !id) return false;
+	if (!id) throw new Error("order response has no id");
 	const paid = await call(
 		"POST",
 		`/orders/${id}/pay/manual`,
@@ -142,7 +151,7 @@ async function checkout(call: Call, productId: string): Promise<boolean> {
 		{ "Idempotency-Key": crypto.randomUUID() },
 	);
 	await paid.arrayBuffer();
-	return paid.ok;
+	return paid;
 }
 
 async function client(cookie: string, productId: string) {
@@ -150,13 +159,14 @@ async function client(cookie: string, productId: string) {
 	const get = (path: string) => async () => {
 		const res = await call("GET", path);
 		await res.arrayBuffer();
-		return res.ok;
+		return res;
 	};
 	for (let i = 0; i < ITERATIONS; i++) {
 		await timed(PRODUCTS, get("/products"));
 		await timed(CHECKOUT, () => checkout(call, productId));
 		await timed(SALES, get(`/reports/sales${range}`));
 		await timed(DASHBOARD, get(`/reports/dashboard-summary${range}`));
+		if (DELAY_MS > 0) await new Promise((r) => setTimeout(r, DELAY_MS));
 	}
 }
 
@@ -200,29 +210,46 @@ async function main() {
 	}
 
 	let failed = false;
+	let rateLimited = false;
 	const rows: string[] = [];
+	const breakdown: string[] = [];
 	for (const name of names) {
 		const s = samples.get(name);
 		if (!s) continue;
 		const sorted = [...s.ms].sort((a, b) => a - b);
 		const p95 = pct(sorted, 95);
 		const limit = budget.p95Ms[name as keyof typeof budget.p95Ms];
-		const errRate = (s.errors / s.ms.length) * 100;
+		const errors = [...s.errors.values()].reduce((a, b) => a + b, 0);
+		const errRate = (errors / (s.ms.length + errors)) * 100;
 		const bad = p95 > limit || errRate > budget.maxErrorRate;
 		failed ||= bad;
+		rateLimited ||= s.errors.has("429");
 		rows.push(
-			`| ${name} | ${s.ms.length} | ${pct(sorted, 50).toFixed(0)} | ${p95.toFixed(0)} | ${pct(sorted, 99).toFixed(0)} | ${(s.ms.length / elapsed).toFixed(1)} | ${errRate.toFixed(1)}% (${s.errors}) | ${limit} | ${bad ? "FAIL" : "ok"} |`,
+			`| ${name} | ${s.ms.length} | ${pct(sorted, 50).toFixed(0)} | ${p95.toFixed(0)} | ${pct(sorted, 99).toFixed(0)} | ${(s.ms.length / elapsed).toFixed(1)} | ${errRate.toFixed(1)}% (${errors}) | ${limit} | ${bad ? "FAIL" : "ok"} |`,
 		);
+		if (errors > 0) {
+			const parts = [...s.errors].map(([k, n]) =>
+				k === "network" ? `network x${n}` : `${k}x${n}`,
+			);
+			breakdown.push(`- ${name} errors: ${parts.join(", ")}`);
+		}
 	}
 	console.log(
-		`Benchmark API: ${BASE}, ${CLIENTS} clients x ${ITERATIONS} iterations, ${elapsed.toFixed(1)} s\n`,
+		`Benchmark API: ${BASE}, ${CLIENTS} clients x ${ITERATIONS} iterations, delay ${DELAY_MS} ms, ${elapsed.toFixed(1)} s\n`,
 	);
 	console.log(
-		"| Endpoint | Requests | p50 (ms) | p95 (ms) | p99 (ms) | Throughput (req/s) | Errors | p95 target (ms) | Status |",
+		"| Endpoint | Requests (ok) | p50 (ms) | p95 (ms) | p99 (ms) | Throughput (ok req/s) | Errors | p95 target (ms) | Status |",
 	);
 	console.log("|---|---:|---:|---:|---:|---:|---:|---:|---|");
 	console.log(rows.join("\n"));
-	if (failed) process.exit(1);
+	if (breakdown.length) console.log(`\n${breakdown.join("\n")}`);
+	console.log("\nPercentiles use successful requests only.");
+	if (rateLimited) {
+		console.error(
+			"\nWARNING: run was rate-limited (HTTP 429). Latency is not representative. Lower BENCH_CLIENTS or set BENCH_DELAY_MS (e.g. BENCH_CLIENTS=2 BENCH_DELAY_MS=1000), or raise the staging limit.",
+		);
+	}
+	if (failed || rateLimited) process.exit(1);
 }
 
 main().catch((err) => {

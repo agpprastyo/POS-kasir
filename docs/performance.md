@@ -116,7 +116,7 @@ cd ..
 bun scripts/bench-api.ts                    # BENCH_URL default http://localhost:8787
 ```
 
-Env opsional: `BENCH_URL`, `BENCH_ORIGIN` (header `Origin`, wajib masuk `CORS_ORIGIN` API; default `http://localhost:5173` lokal, `staging-api-` diganti `staging-app-` di host staging), `BENCH_CLIENTS` (10), `BENCH_ITERATIONS` (30), `CF_ACCESS_CLIENT_ID` + `CF_ACCESS_CLIENT_SECRET` (header service token Cloudflare Access untuk staging).
+Env opsional: `BENCH_URL`, `BENCH_ORIGIN` (header `Origin`, wajib masuk `CORS_ORIGIN` API; default `http://localhost:5173` lokal, `staging-api-` diganti `staging-app-` di host staging), `BENCH_CLIENTS` (10), `BENCH_ITERATIONS` (30), `BENCH_DELAY_MS` (0; jeda tiap klien antar iterasi, mis. `BENCH_CLIENTS=2 BENCH_DELAY_MS=1000` agar tetap di bawah rate limit), `CF_ACCESS_CLIENT_ID` + `CF_ACCESS_CLIENT_SECRET` (header service token Cloudflare Access untuk staging).
 
 Keamanan data:
 

@@ -9,7 +9,7 @@ const PROMO = {
 	discountValue: 10,
 	maxDiscountAmount: 5000,
 	minOrderAmount: 20000,
-	isActive: 1,
+	isActive: true,
 	startDate: null,
 	endDate: null,
 	deletedAt: null,
@@ -25,7 +25,7 @@ test.describe("Promotions", () => {
 
 		const dialog = page.getByRole("dialog");
 		await dialog.locator("#name").fill("E2E-Promo 1207");
-		await dialog.locator("#discount_value").fill("10");
+		await dialog.locator("#discountValue").fill("10");
 		// fields the Worker does not store are not offered
 		await expect(dialog.getByText("Cakupan Promosi")).toHaveCount(0);
 		await expect(dialog.getByText("Aturan Promosi")).toHaveCount(0);
@@ -61,9 +61,9 @@ test.describe("Promotions", () => {
 		await page.getByRole("button", { name: "Tambah Promosi" }).click();
 		const dialog = page.getByRole("dialog");
 		await dialog.locator("#name").fill("Capped");
-		await dialog.locator("#discount_value").fill("20");
-		await dialog.locator("#max_discount_amount").fill("15000");
-		await dialog.locator("#min_order_amount").fill("50000");
+		await dialog.locator("#discountValue").fill("20");
+		await dialog.locator("#maxDiscountAmount").fill("15000");
+		await dialog.locator("#minOrderAmount").fill("50000");
 		await dialog.getByRole("button", { name: "Simpan Promosi" }).click();
 		await expect(dialog).toBeHidden();
 		expect(api.promotionBodies).toEqual([
@@ -83,8 +83,8 @@ test.describe("Promotions", () => {
 		await dialog.locator("#name").fill("Fixed");
 		await dialog.getByRole("combobox").click();
 		await page.getByRole("option", { name: "Nominal Tetap" }).click();
-		await expect(dialog.locator("#max_discount_amount")).toHaveCount(0);
-		await dialog.locator("#discount_value").fill("5000");
+		await expect(dialog.locator("#maxDiscountAmount")).toHaveCount(0);
+		await dialog.locator("#discountValue").fill("5000");
 		await dialog.getByRole("button", { name: "Simpan Promosi" }).click();
 		await expect(dialog).toBeHidden();
 		expect(api.promotionBodies[1]).toEqual({
@@ -119,11 +119,11 @@ test.describe("Promotions", () => {
 
 		const dialog = page.getByRole("dialog", { name: "Edit Promosi" });
 		await expect(dialog.locator("#name")).toHaveValue("Diskon Akhir Tahun");
-		await expect(dialog.locator("#discount_value")).toHaveValue("10");
-		await expect(dialog.locator("#max_discount_amount")).toHaveValue("5000");
-		await expect(dialog.locator("#min_order_amount")).toHaveValue("20000");
+		await expect(dialog.locator("#discountValue")).toHaveValue("10");
+		await expect(dialog.locator("#maxDiscountAmount")).toHaveValue("5000");
+		await expect(dialog.locator("#minOrderAmount")).toHaveValue("20000");
 
-		await dialog.locator("#discount_value").fill("15");
+		await dialog.locator("#discountValue").fill("15");
 		await dialog.getByRole("button", { name: "Simpan Promosi" }).click();
 		await expect(dialog).toBeHidden();
 		expect(api.promotionPuts).toEqual([
@@ -144,7 +144,7 @@ test.describe("Promotions", () => {
 		await page.getByRole("button", { name: "Buka menu" }).click();
 		await page.getByRole("menuitem", { name: "Ubah" }).click();
 		const dialog = page.getByRole("dialog");
-		await dialog.locator("#max_discount_amount").fill("0");
+		await dialog.locator("#maxDiscountAmount").fill("0");
 		await dialog.getByRole("button", { name: "Simpan Promosi" }).click();
 		await expect(dialog).toBeHidden();
 		expect(api.promotionPuts[0].body).toEqual({ maxDiscountAmount: null });
@@ -212,31 +212,31 @@ test.describe("Promotions", () => {
 		const save = dialog.getByRole("button", { name: "Simpan Promosi" });
 		await dialog.locator("#name").fill("Bad");
 
-		await dialog.locator("#discount_value").fill("101");
+		await dialog.locator("#discountValue").fill("101");
 		await expect(
 			dialog.getByText("Diskon persentase maksimal 100"),
 		).toBeVisible();
 		await expect(save).toBeDisabled();
-		await dialog.locator("#discount_value").fill("100");
+		await dialog.locator("#discountValue").fill("100");
 		await expect(save).toBeEnabled();
 
 		for (const v of ["0", "-5"]) {
-			await dialog.locator("#discount_value").fill(v);
+			await dialog.locator("#discountValue").fill(v);
 			await expect(
 				dialog.getByText("Nilai diskon harus bilangan bulat lebih dari 0"),
 			).toBeVisible();
 			await expect(save).toBeDisabled();
 		}
 
-		await dialog.locator("#discount_value").fill("10");
-		await dialog.locator("#min_order_amount").fill("-1");
+		await dialog.locator("#discountValue").fill("10");
+		await dialog.locator("#minOrderAmount").fill("-1");
 		await expect(
 			dialog.getByText("Minimal pesanan harus bilangan bulat 0 atau lebih"),
 		).toBeVisible();
 		await expect(save).toBeDisabled();
 		// fixed amounts may exceed 100
-		await dialog.locator("#min_order_amount").fill("0");
-		await dialog.locator("#discount_value").fill("101");
+		await dialog.locator("#minOrderAmount").fill("0");
+		await dialog.locator("#discountValue").fill("101");
 		await dialog.getByRole("combobox").click();
 		await page.getByRole("option", { name: "Nominal Tetap" }).click();
 		await expect(save).toBeEnabled();
@@ -256,7 +256,7 @@ test.describe("Promotions", () => {
 		await page.getByRole("button", { name: "Tambah Promosi" }).click();
 		const dialog = page.getByRole("dialog");
 		await dialog.locator("#name").fill("Twice");
-		await dialog.locator("#discount_value").fill("10");
+		await dialog.locator("#discountValue").fill("10");
 		await dialog
 			.getByRole("button", { name: "Simpan Promosi" })
 			.dblclick({ force: true });
@@ -282,7 +282,7 @@ test.describe("Promotions", () => {
 		);
 		await page.getByRole("button", { name: "Tambah Promosi" }).click();
 		await dialog.locator("#name").fill("Dup");
-		await dialog.locator("#discount_value").fill("10");
+		await dialog.locator("#discountValue").fill("10");
 		await dialog
 			.getByRole("button", { name: "Simpan Promosi" })
 			.dblclick({ force: true });

@@ -12,7 +12,7 @@ describe("Worker data renders without crashing", () => {
 		render(
 			<PromotionsTable
 				// biome-ignore lint/suspicious/noExplicitAny: partial row
-				promotions={[{ id: "p", name: "Promo", discount_value: 5 } as any]}
+				promotions={[{ id: "p", name: "Promo", discountValue: 5 } as any]}
 				t={t}
 				onDelete={vi.fn()}
 				onEdit={vi.fn()}

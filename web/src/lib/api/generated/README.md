@@ -101,12 +101,6 @@ Class | Method | HTTP request | Description
 *ProductsApi* | [**productsTrashIdGet**](docs/ProductsApi.md#productstrashidget) | **GET** /products/trash/{id} | Get a deleted product
 *ProductsApi* | [**productsTrashIdRestorePost**](docs/ProductsApi.md#productstrashidrestorepost) | **POST** /products/trash/{id}/restore | Restore a deleted product
 *ProductsApi* | [**productsTrashRestoreBulkPost**](docs/ProductsApi.md#productstrashrestorebulkpost) | **POST** /products/trash/restore-bulk | Bulk restore deleted products
-*PromotionsApi* | [**promotionsGet**](docs/PromotionsApi.md#promotionsget) | **GET** /promotions | List all promotions
-*PromotionsApi* | [**promotionsIdDelete**](docs/PromotionsApi.md#promotionsiddelete) | **DELETE** /promotions/{id} | Delete (deactivate) a promotion
-*PromotionsApi* | [**promotionsIdGet**](docs/PromotionsApi.md#promotionsidget) | **GET** /promotions/{id} | Get a promotion by ID
-*PromotionsApi* | [**promotionsIdPut**](docs/PromotionsApi.md#promotionsidput) | **PUT** /promotions/{id} | Update a promotion
-*PromotionsApi* | [**promotionsIdRestorePost**](docs/PromotionsApi.md#promotionsidrestorepost) | **POST** /promotions/{id}/restore | Restore a deleted promotion
-*PromotionsApi* | [**promotionsPost**](docs/PromotionsApi.md#promotionspost) | **POST** /promotions | Create a new promotion
 *ReportsApi* | [**reportsCancellationsGet**](docs/ReportsApi.md#reportscancellationsget) | **GET** /reports/cancellations | Get cancellation reports
 *ReportsApi* | [**reportsCashierPerformanceGet**](docs/ReportsApi.md#reportscashierperformanceget) | **GET** /reports/cashier-performance | Get cashier performance
 *ReportsApi* | [**reportsDashboardSummaryGet**](docs/ReportsApi.md#reportsdashboardsummaryget) | **GET** /reports/dashboard-summary | Get dashboard summary
@@ -187,14 +181,6 @@ Class | Method | HTTP request | Description
  - [InternalProductsStockHistoryResponse](docs/InternalProductsStockHistoryResponse.md)
  - [InternalProductsUpdateProductOptionRequest](docs/InternalProductsUpdateProductOptionRequest.md)
  - [InternalProductsUpdateProductRequest](docs/InternalProductsUpdateProductRequest.md)
- - [InternalPromotionsCreatePromotionRequest](docs/InternalPromotionsCreatePromotionRequest.md)
- - [InternalPromotionsCreatePromotionRuleRequest](docs/InternalPromotionsCreatePromotionRuleRequest.md)
- - [InternalPromotionsCreatePromotionTargetRequest](docs/InternalPromotionsCreatePromotionTargetRequest.md)
- - [InternalPromotionsPagedPromotionResponse](docs/InternalPromotionsPagedPromotionResponse.md)
- - [InternalPromotionsPromotionResponse](docs/InternalPromotionsPromotionResponse.md)
- - [InternalPromotionsPromotionRuleResponse](docs/InternalPromotionsPromotionRuleResponse.md)
- - [InternalPromotionsPromotionTargetResponse](docs/InternalPromotionsPromotionTargetResponse.md)
- - [InternalPromotionsUpdatePromotionRequest](docs/InternalPromotionsUpdatePromotionRequest.md)
  - [InternalReportCancellationReportResponse](docs/InternalReportCancellationReportResponse.md)
  - [InternalReportCashierPerformanceResponse](docs/InternalReportCashierPerformanceResponse.md)
  - [InternalReportDashboardSummaryResponse](docs/InternalReportDashboardSummaryResponse.md)
@@ -235,10 +221,6 @@ Class | Method | HTTP request | Description
  - [POSKasirInternalCommonSuccessResponse](docs/POSKasirInternalCommonSuccessResponse.md)
  - [POSKasirInternalOrdersRepositoryOrderStatus](docs/POSKasirInternalOrdersRepositoryOrderStatus.md)
  - [POSKasirInternalOrdersRepositoryOrderType](docs/POSKasirInternalOrdersRepositoryOrderType.md)
- - [POSKasirInternalPromotionsRepositoryDiscountType](docs/POSKasirInternalPromotionsRepositoryDiscountType.md)
- - [POSKasirInternalPromotionsRepositoryPromotionRuleType](docs/POSKasirInternalPromotionsRepositoryPromotionRuleType.md)
- - [POSKasirInternalPromotionsRepositoryPromotionScope](docs/POSKasirInternalPromotionsRepositoryPromotionScope.md)
- - [POSKasirInternalPromotionsRepositoryPromotionTargetType](docs/POSKasirInternalPromotionsRepositoryPromotionTargetType.md)
  - [POSKasirInternalShiftRepositoryCashTransactionType](docs/POSKasirInternalShiftRepositoryCashTransactionType.md)
  - [POSKasirInternalShiftRepositoryShiftStatus](docs/POSKasirInternalShiftRepositoryShiftStatus.md)
  - [POSKasirInternalUserRepositoryUserRole](docs/POSKasirInternalUserRepositoryUserRole.md)
@@ -248,8 +230,6 @@ Class | Method | HTTP request | Description
  - [ProductsIdStockHistoryGet200Response](docs/ProductsIdStockHistoryGet200Response.md)
  - [ProductsPost201Response](docs/ProductsPost201Response.md)
  - [ProductsProductIdOptionsPost201Response](docs/ProductsProductIdOptionsPost201Response.md)
- - [PromotionsGet200Response](docs/PromotionsGet200Response.md)
- - [PromotionsPost201Response](docs/PromotionsPost201Response.md)
  - [ReportsCancellationsGet200Response](docs/ReportsCancellationsGet200Response.md)
  - [ReportsCashierPerformanceGet200Response](docs/ReportsCashierPerformanceGet200Response.md)
  - [ReportsDashboardSummaryGet200Response](docs/ReportsDashboardSummaryGet200Response.md)

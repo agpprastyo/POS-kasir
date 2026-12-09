@@ -21,10 +21,7 @@ import {
 	toProductPayload,
 	toProductPerformance,
 	toProfitSummary,
-	toPromotionList,
-	toPromotionPayload,
 	toPromotionsReport,
-	toPromotionUpdatePayload,
 	toSalesReport,
 	toShiftSummary,
 	toStockHistory,
@@ -118,21 +115,10 @@ describe("worker adapters (positive)", () => {
 		});
 	});
 
-	it("maps customers, promotions, users, low stock, stock history", () => {
+	it("maps customers, users, low stock, stock history", () => {
 		expect(
 			toCustomerList([{ id: "c", name: "Ann", phone: null }]).customers[0],
 		).toMatchObject({ name: "Ann" });
-		expect(
-			toPromotionList([
-				{
-					id: "x",
-					name: "P",
-					discountType: "fixed",
-					discountValue: 5,
-					isActive: true,
-				},
-			]).promotions[0],
-		).toMatchObject({ discount_type: "fixed_amount", is_active: true });
 		expect(
 			toUserList([
 				{ id: "u", name: "Adm", email: "a@b", role: "admin", isActive: true },
@@ -180,7 +166,6 @@ describe("worker adapters (negative)", () => {
 			expect(toOrderList(bad).orders).toEqual([]);
 			expect(toCustomerList(bad).customers).toEqual([]);
 			expect(toUserList(bad).users).toEqual([]);
-			expect(toPromotionList(bad).promotions).toEqual([]);
 			expect(toSalesReport(bad)).toEqual([]);
 		}
 		expect(paginate([]).pagination.total_page).toBe(1);
@@ -271,65 +256,6 @@ describe("checkout payloads follow the Worker zod schemas", () => {
 			costPrice: 2500,
 			stock: 20,
 		});
-	});
-
-	it("promoSchema: camelCase keys, fixed_amount -> fixed, no unsupported fields", () => {
-		const form = {
-			name: "Promo",
-			description: " ",
-			discount_type: "fixed_amount",
-			discount_value: 5000,
-			max_discount_amount: 2000,
-			min_order_amount: 10000,
-			is_active: false,
-			scope: "ORDER",
-			rules: [],
-			targets: [],
-			start_date: new Date(),
-		};
-		// cap is percentage only: dropped for fixed
-		expect(toPromotionPayload(form)).toStrictEqual({
-			name: "Promo",
-			description: undefined,
-			discountType: "fixed",
-			discountValue: 5000,
-			maxDiscountAmount: undefined,
-			minOrderAmount: 10000,
-			isActive: false,
-		});
-		const pct = toPromotionPayload({ ...form, discount_type: "percentage" });
-		expect(pct.discountType).toBe("percentage");
-		expect(pct.maxDiscountAmount).toBe(2000);
-		// 0 = no cap
-		expect(
-			toPromotionPayload({
-				...form,
-				discount_type: "percentage",
-				max_discount_amount: 0,
-			}).maxDiscountAmount,
-		).toBeUndefined();
-	});
-
-	it("promoUpdateSchema: partial body with changed fields only, cleared cap is null", () => {
-		const base = {
-			name: "Promo",
-			description: "",
-			discount_type: "percentage",
-			discount_value: 10,
-			max_discount_amount: 5000,
-			min_order_amount: 0,
-			is_active: true,
-		};
-		expect(toPromotionUpdatePayload(base, base)).toStrictEqual({});
-		expect(
-			toPromotionUpdatePayload({ ...base, is_active: false }, base),
-		).toStrictEqual({ isActive: false });
-		expect(
-			toPromotionUpdatePayload(
-				{ ...base, discount_value: 20, max_discount_amount: 0 },
-				base,
-			),
-		).toStrictEqual({ discountValue: 20, maxDiscountAmount: null });
 	});
 
 	it("product without category sends no categoryId", () => {

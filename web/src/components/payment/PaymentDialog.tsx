@@ -196,7 +196,7 @@ function PaymentDialogForm({
 	const { data: promoList } = usePromotionsListQuery();
 	const applyPromotionMutation = useApplyPromotionMutation();
 	const promotions = (promoList?.promotions ?? []).filter(
-		(p) => p.is_active && !p.deleted_at,
+		(p) => p.isActive && !p.deletedAt,
 	);
 
 	// Tabs only report changes, so the first method is selected until the user picks another.
@@ -390,7 +390,7 @@ function PaymentDialogForm({
 								{t("order.payment_dialog.promotion_none")}
 							</SelectItem>
 							{promotions.map((p) => {
-								const tooSmall = (order?.gross_total ?? 0) < p.min_order_amount;
+								const tooSmall = (order?.gross_total ?? 0) < p.minOrderAmount;
 								return (
 									<SelectItem
 										key={p.id}
@@ -401,7 +401,7 @@ function PaymentDialogForm({
 										{p.name}
 										{tooSmall
 											? ` (${t("order.payment_dialog.promotion_min", {
-													amount: formatRupiah(p.min_order_amount),
+													amount: formatRupiah(p.minOrderAmount),
 												})})`
 											: ""}
 									</SelectItem>

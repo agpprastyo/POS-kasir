@@ -1,3 +1,9 @@
+import {
+	PROMOTION_PERCENT_CAP,
+	type Promotion,
+	promotionCreate,
+	promotionUpdate,
+} from "@pos-kasir/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
@@ -13,50 +19,21 @@ promotionRoutes.use("*", requireAuth);
 
 promotionRoutes.get("/", async (c) => {
 	const db = createDb(c.env.DB);
-	const rows = await db
+	const rows: Promotion[] = await db
 		.select()
 		.from(schema.promotions)
 		.where(isNull(schema.promotions.deletedAt));
 	return ok(c, rows);
 });
 
-const promoFields = z.object({
-	name: z.string().min(1),
-	description: z.string().optional(),
-	discountType: z.enum(["percentage", "fixed"]),
-	discountValue: z.number().int().positive(),
-	maxDiscountAmount: z.number().int().positive().optional(),
-	minOrderAmount: z.number().int().nonnegative(),
-	isActive: z.boolean(),
-});
-
-const PERCENT_CAP = "Percentage discount must be at most 100";
-
-const promoSchema = promoFields
-	.extend({
-		minOrderAmount: promoFields.shape.minOrderAmount.default(0),
-		isActive: promoFields.shape.isActive.default(true),
-	})
-	.refine((p) => p.discountType !== "percentage" || p.discountValue <= 100, {
-		path: ["discountValue"],
-		message: PERCENT_CAP,
-	});
-
-// partial edit; maxDiscountAmount nullable so it can be cleared
-const promoUpdateSchema = promoFields
-	.extend({ maxDiscountAmount: z.number().int().positive().nullable() })
-	.partial()
-	.strict()
-	.refine((p) => Object.keys(p).length > 0, "At least one field is required");
-
 promotionRoutes.post("/", requireRole("manager"), async (c) => {
 	const body = await c.req.json().catch(() => null);
-	const parsed = promoSchema.safeParse(body);
+	const parsed = promotionCreate.safeParse(body);
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
-	const [inserted] = await db
+	const [inserted]: Promotion[] = await db
 		.insert(schema.promotions)
 		.values({ id: crypto.randomUUID(), ...parsed.data })
 		.returning();
@@ -73,7 +50,7 @@ promotionRoutes.post("/", requireRole("manager"), async (c) => {
 
 promotionRoutes.put("/:id", requireRole("manager"), async (c) => {
 	const body = await c.req.json().catch(() => null);
-	const parsed = promoUpdateSchema.safeParse(body);
+	const parsed = promotionUpdate.safeParse(body);
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
@@ -93,10 +70,10 @@ promotionRoutes.put("/:id", requireRole("manager"), async (c) => {
 	if (type === "percentage" && value > 100)
 		return fail(c, "Validation error", 400, {
 			formErrors: [],
-			fieldErrors: { discountValue: [PERCENT_CAP] },
+			fieldErrors: { discountValue: [PROMOTION_PERCENT_CAP] },
 		});
 
-	const [updated] = await db
+	const [updated]: Promotion[] = await db
 		.update(schema.promotions)
 		.set({ ...parsed.data, updatedAt: new Date().toISOString() })
 		.where(

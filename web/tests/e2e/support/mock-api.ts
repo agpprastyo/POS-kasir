@@ -102,7 +102,7 @@ const productSchema = z
 	})
 	.strict();
 
-// Mirrors `promoSchema` / `promoUpdateSchema` in `api/src/routes/promotions.ts`.
+// Mirrors `promotionCreate` / `promotionUpdate` in `shared/src/promotions.ts`.
 const PERCENT_CAP = "Percentage discount must be at most 100";
 const promoCreateFields = z.object({
 	name: z.string().min(1),

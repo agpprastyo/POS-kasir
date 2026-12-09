@@ -1,5 +1,7 @@
 import { type ClassValue, clsx } from "clsx";
 import { format } from "date-fns";
+import { enUS, id as idID } from "date-fns/locale";
+import i18n from "i18next";
 import type { Area } from "react-easy-crop";
 import { twMerge } from "tailwind-merge";
 
@@ -7,12 +9,22 @@ export function cn(...inputs: ClassValue[]) {
 	return twMerge(clsx(inputs));
 }
 
+const isEn = () => i18n.language?.startsWith("en");
+
+export const intlLocale = () => (isEn() ? "en-US" : "id-ID");
+
+export const formatNumber = (n: number) => n.toLocaleString(intlLocale());
+
 export const formatDate = (date: Date | string | number) => {
-	return format(new Date(date), "d MMM yyyy");
+	return format(new Date(date), "d MMM yyyy", {
+		locale: isEn() ? enUS : idID,
+	});
 };
 
 export const formatDateTime = (date: Date | string | number) => {
-	return format(new Date(date), "d MMM yyyy HH:mm");
+	return format(new Date(date), "d MMM yyyy HH:mm", {
+		locale: isEn() ? enUS : idID,
+	});
 };
 
 export const formatTime = (date: Date | string | number) => {

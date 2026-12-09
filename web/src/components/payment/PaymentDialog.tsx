@@ -48,7 +48,7 @@ import {
 } from "@/lib/api/query/promotions";
 import { usePrinterSettingsQuery } from "@/lib/api/query/settings";
 import { printerService } from "@/lib/printer";
-import { formatRupiah } from "@/lib/utils";
+import { formatNumber, formatRupiah } from "@/lib/utils";
 
 const NO_PROMOTION = "none";
 
@@ -457,7 +457,7 @@ function PaymentDialogForm({
 													inputMode="numeric"
 													value={
 														cashReceived
-															? Number(cashReceived).toLocaleString("id-ID")
+															? formatNumber(Number(cashReceived))
 															: ""
 													}
 													onChange={(e) => {

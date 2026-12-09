@@ -31,7 +31,7 @@ export function ReportsHeader({
 			<div className="flex items-center gap-2">
 				<div className="grid gap-1">
 					<label className="text-sm font-medium text-muted-foreground">
-						{t("reports.date_range") || "Date Range"}
+						{t("reports.date_range")}
 					</label>
 					<DateRangePicker
 						date={{ from: dateRange.start, to: dateRange.end }}

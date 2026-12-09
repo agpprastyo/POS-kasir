@@ -60,7 +60,14 @@
 			"title": "Halaman Tidak Ditemukan",
 			"description": "Maaf, halaman yang Anda cari tidak ada atau sudah dipindahkan.",
 			"go_home": "Kembali ke Beranda"
-		}
+		},
+		"pick_date_range": "Pilih rentang tanggal",
+		"apply": "Terapkan",
+		"searching": "Mencari...",
+		"connected": "Terhubung",
+		"disconnected": "Terputus",
+		"navigation": "Navigasi",
+		"toggle_sidebar": "Buka/tutup sidebar"
 	},
 	"auth": {
 		"welcome_back": "Selamat Datang Kembali",
@@ -217,9 +224,9 @@
 			"profit": "Keuntungan",
 			"performance": "Performa",
 			"cancellations": "Pembatalan",
-			"low_stock": "Low Stock",
-			"promotions": "Promotions",
-			"shifts": "Shifts"
+			"low_stock": "Stok Menipis",
+			"promotions": "Promosi",
+			"shifts": "Shift"
 		},
 		"sales": {
 			"title": "Ringkasan Penjualan",
@@ -233,7 +240,7 @@
 			"product": "Produk",
 			"quantity": "Terjual",
 			"revenue": "Total Pendapatan",
-			"stock": "Stock"
+			"stock": "Stok"
 		},
 		"performance": {
 			"payment_methods": "Distribusi Metode Pembayaran",
@@ -259,26 +266,34 @@
 			"products_desc": "Analisis margin keuntungan per produk.",
 			"profit": "Keuntungan"
 		},
-		"start_date": "Start Date",
-		"end_date": "End Date",
+		"start_date": "Tanggal Mulai",
+		"end_date": "Tanggal Akhir",
 		"low_stock": {
-			"title": "Low Stock Products",
-			"description": "Products with stock below minimum threshold."
+			"title": "Produk Stok Menipis",
+			"description": "Produk dengan stok di bawah batas minimum."
 		},
 		"promotions": {
-			"title": "Active Promotions",
-			"description": "Check promotions efficacy.",
-			"name": "Promo Name",
-			"discount": "Discount",
-			"type": "Type"
+			"title": "Promosi Aktif",
+			"description": "Pantau efektivitas promosi.",
+			"name": "Nama Promo",
+			"discount": "Diskon",
+			"type": "Tipe"
 		},
 		"shifts": {
-			"title": "Work Shifts",
-			"description": "Monitor cash reconcile accurately.",
+			"title": "Shift Kerja",
+			"description": "Pantau selisih kas dengan akurat.",
 			"status": "Status",
-			"expected": "Expected",
-			"actual": "Actual",
-			"diff": "Difference"
+			"expected": "Seharusnya",
+			"actual": "Aktual",
+			"diff": "Selisih"
+		},
+		"date_range": "Rentang Tanggal",
+		"date_ranges": {
+			"today": "Hari Ini",
+			"yesterday": "Kemarin",
+			"last_7_days": "7 Hari Terakhir",
+			"last_30_days": "30 Hari Terakhir",
+			"quick_select": "Pilih Cepat"
 		}
 	},
 	"account": {
@@ -389,7 +404,9 @@
 			"footer_placeholder": "© 2024 LokaKas",
 			"logo_alt": "Logo Aplikasi",
 			"color_placeholder": "#000000",
-			"color_dark_placeholder": "#ffffff"
+			"color_dark_placeholder": "#ffffff",
+			"save_error": "Gagal menyimpan pengaturan",
+			"save_success": "Pengaturan berhasil disimpan"
 		},
 		"printer": {
 			"title": "Pengaturan Printer",
@@ -433,7 +450,11 @@
 			"lan": "LAN / Jaringan",
 			"lan_placeholder": "misal 192.168.1.200 atau http://192.168.1.200:80/print",
 			"paper_58": "58mm",
-			"paper_80": "80mm"
+			"paper_80": "80mm",
+			"not_paired": "Belum ada printer terpasang",
+			"unknown_device": "Perangkat tidak dikenal",
+			"auto_print_desc": "Cetak struk otomatis setelah pembayaran",
+			"print_failed_check": "Pencetakan gagal. Periksa koneksi printer."
 		}
 	},
 	"users": {
@@ -499,7 +520,11 @@
 			"delete_failed": "Gagal menghapus pengguna: {{message}}",
 			"update_status_success": "Status pengguna berhasil diubah",
 			"update_status_failed": "Gagal mengubah status: {{message}}"
-		}
+		},
+		"loading": "Memuat status shift...",
+		"open_register": "Buka Mesin Kasir",
+		"open_shift_title": "Buka Shift",
+		"register_open": "Mesin Kasir Terbuka"
 	},
 	"products": {
 		"title": "Produk",
@@ -597,9 +622,9 @@
 		"stock_history": {
 			"no_history": "Tidak ada riwayat stok ditemukan.",
 			"type_sale": "Penjualan",
-			"type_restock": "Restock",
+			"type_restock": "Stok Masuk",
 			"type_correction": "Koreksi",
-			"type_return": "Return",
+			"type_return": "Retur",
 			"type_damage": "Rusak",
 			"type_other": "Lainnya",
 			"date": "Tanggal",
@@ -732,12 +757,13 @@
 			"promotion_min": "min. {{amount}}",
 			"manual_confirm_hint": "Konfirmasi setelah pembayaran {{method}} diterima untuk total pesanan.",
 			"cancel_order_btn": "Batalkan Pesanan",
-			"close": "Tutup"
+			"close": "Tutup",
+			"payment_complete": "Pembayaran selesai"
 		},
 		"variant_dialog": {
 			"title": "Pilih Varian",
 			"desc": "Pilih opsi untuk",
-			"original": "Original",
+			"original": "Asli",
 			"no_image": "Tidak Ada Gambar"
 		},
 		"cancel_confirm": {
@@ -776,13 +802,14 @@
 			"all_entities": "Semua Entitas",
 			"action_type": "Tipe Aksi",
 			"entity_type": "Tipe Entitas",
-			"user_id": "User ID",
+			"user_id": "ID Pengguna",
 			"date_range": "Pilih rentang tanggal"
 		},
 		"table": {
 			"empty": "Tidak ada log aktivitas ditemukan.",
 			"id_prefix": "ID:",
-			"toggle": "Beralih"
+			"toggle": "Beralih",
+			"details": "Detail"
 		},
 		"columns": {
 			"date": "Tanggal",

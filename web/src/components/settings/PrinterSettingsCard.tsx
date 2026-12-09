@@ -392,7 +392,8 @@ function PrinterSettingsForm({ settings, t }: { settings: any; t: any }) {
 									<div className="flex items-center justify-between bg-background p-4 rounded-md border shadow-sm">
 										<span className="text-sm font-medium truncate mr-4">
 											{state.feConnected
-												? state.feDeviceName || "Unknown Device"
+												? state.feDeviceName ||
+													t("settings.printer.unknown_device")
 												: t("settings.printer.not_paired", {
 														defaultValue: "No printer paired",
 													})}
@@ -455,7 +456,7 @@ function PrinterSettingsForm({ settings, t }: { settings: any; t: any }) {
 								{t("settings.printer.auto_print")}
 							</Label>
 							<p className="text-xs text-muted-foreground leading-tight">
-								Print receipt automatically after payment
+								{t("settings.printer.auto_print_desc")}
 							</p>
 						</div>
 						<Switch

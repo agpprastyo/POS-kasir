@@ -76,7 +76,7 @@ export function DashboardSidebar({
 						className="size-11 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
 					>
 						<Menu className="h-4 w-4" />
-						<span className="sr-only">Toggle Sidebar</span>
+						<span className="sr-only">{t("common.toggle_sidebar")}</span>
 					</Button>
 				</div>
 

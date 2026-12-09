@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { createDb, schema } from "../db";
@@ -105,11 +105,24 @@ productRoutes.patch("/:id", requireRole("manager"), async (c) => {
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
-	const [updated] = await db
+	const update = db
 		.update(schema.products)
 		.set({ ...parsed.data, updatedAt: new Date().toISOString() })
 		.where(eq(schema.products.id, id))
 		.returning();
+	const newStock = parsed.data.stock;
+	let updated: typeof schema.products.$inferSelect | undefined;
+	if (newStock === undefined) {
+		[updated] = await update;
+	} else {
+		// History row first: reads pre-update stock, inserts nothing if unchanged or product missing.
+		const history = db
+			.insert(schema.stockHistory)
+			.select(
+				sql`SELECT ${crypto.randomUUID()}, id, ${c.get("user").id}, ${newStock} - stock, stock, ${newStock}, 'Manual adjustment', ${new Date().toISOString()} FROM products WHERE id = ${id} AND stock != ${newStock}`,
+			);
+		[, [updated]] = await db.batch([history, update]);
+	}
 
 	if (!updated) return fail(c, "Product not found", 404);
 	logActivity(c, {

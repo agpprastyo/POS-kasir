@@ -1,6 +1,5 @@
 import axios from "axios";
 import {
-	ActivityLogsApi,
 	AuthApi,
 	CancellationReasonsApi,
 	CategoriesApi,
@@ -77,11 +76,6 @@ export const paymentMethodsApi = new PaymentMethodsApi(
 	axiosInstance,
 );
 export const reportsApi = new ReportsApi(config, undefined, axiosInstance);
-export const activityLogsApi = new ActivityLogsApi(
-	config,
-	undefined,
-	axiosInstance,
-);
 export const settingsApi = new SettingsApi(config, undefined, axiosInstance);
 export const printerApi = new PrinterApi(config, undefined, axiosInstance);
 export const customersApi = new CustomersApi(config, undefined, axiosInstance);

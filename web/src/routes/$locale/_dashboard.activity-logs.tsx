@@ -81,7 +81,7 @@ function ActivityLogsPage() {
 						t={t}
 						logs={data?.logs}
 						page={search.page}
-						totalPages={data?.total_pages || 1}
+						totalPages={data?.totalPages || 1}
 						onPageChange={handlePageChange}
 					/>
 				</CardContent>

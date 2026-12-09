@@ -13,13 +13,13 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import type { InternalActivitylogActivityLogResponse } from "@/lib/api/generated";
+import type { ActivityLogRow } from "@/lib/api/query/activity-logs";
 import { formatDateTime } from "@/lib/utils";
 
 interface ActivityLogsTableProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	t: any;
-	logs: InternalActivitylogActivityLogResponse[] | undefined;
+	logs: ActivityLogRow[] | undefined;
 	page: number;
 	totalPages: number;
 	onPageChange: (newPage: number) => void;
@@ -46,25 +46,25 @@ export function ActivityLogsTable({
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						{logs?.map((log: InternalActivitylogActivityLogResponse) => (
+						{logs?.map((log: ActivityLogRow) => (
 							<TableRow key={log.id}>
-								<TableCell>{formatDateTime(log.created_at!)}</TableCell>
+								<TableCell>{formatDateTime(log.createdAt)}</TableCell>
 								<TableCell>
-									<div className="font-medium">{log.user_name}</div>
+									<div className="font-medium">{log.userName}</div>
 									<div className="text-sm text-muted-foreground">
 										{t("activity_logs.table.id_prefix")}{" "}
-										{log.user_id?.substring(0, 8)}...
+										{log.userId?.substring(0, 8)}...
 									</div>
 								</TableCell>
 								<TableCell>
 									<span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary text-primary-foreground hover:bg-primary/80">
-										{log.action_type}
+										{log.actionType}
 									</span>
 								</TableCell>
 								<TableCell>
-									<div className="font-medium">{log.entity_type}</div>
+									<div className="font-medium">{log.entityType}</div>
 									<div className="text-sm text-muted-foreground">
-										{log.entity_id}
+										{log.entityId}
 									</div>
 								</TableCell>
 								<TableCell>

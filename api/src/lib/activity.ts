@@ -1,31 +1,8 @@
+import type { ActivityAction, ActivityEntity } from "@pos-kasir/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { createDb, schema } from "../db";
 import type { AppEnv } from "../types";
-
-// Values match the web enums (`ActivityLogs{Action,Entity}TypeEnum`) so the page filters work.
-// CUSTOMER, SETTINGS and SHIFT have no web counterpart yet and only show in the unfiltered list.
-export const ACTIVITY_ACTIONS = [
-	"CREATE",
-	"UPDATE",
-	"DELETE",
-	"CANCEL",
-	"PROCESS_PAYMENT",
-	"LOGIN_SUCCESS",
-	"LOGIN_FAILED",
-] as const;
-export const ACTIVITY_ENTITIES = [
-	"PRODUCT",
-	"CATEGORY",
-	"PROMOTION",
-	"ORDER",
-	"USER",
-	"CUSTOMER",
-	"SETTINGS",
-	"SHIFT",
-] as const;
-export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
-export type ActivityEntity = (typeof ACTIVITY_ENTITIES)[number];
 
 /**
  * Records one activity row after the response is sent. Never throws: a failed

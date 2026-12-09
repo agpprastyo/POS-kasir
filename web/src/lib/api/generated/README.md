@@ -51,7 +51,6 @@ All URIs are relative to *http://localhost:8080/api/v1*
 
 Class | Method | HTTP request | Description
 ------------ | ------------- | ------------- | -------------
-*ActivityLogsApi* | [**activityLogsGet**](docs/ActivityLogsApi.md#activitylogsget) | **GET** /activity-logs | Get activity logs
 *AuthApi* | [**authAddPost**](docs/AuthApi.md#authaddpost) | **POST** /auth/add | Add new user
 *AuthApi* | [**authLoginPost**](docs/AuthApi.md#authloginpost) | **POST** /auth/login | Login
 *AuthApi* | [**authLogoutPost**](docs/AuthApi.md#authlogoutpost) | **POST** /auth/logout | Logout
@@ -131,7 +130,6 @@ Class | Method | HTTP request | Description
 
 ### Documentation For Models
 
- - [ActivityLogsGet200Response](docs/ActivityLogsGet200Response.md)
  - [AuthAddPost200Response](docs/AuthAddPost200Response.md)
  - [AuthLoginPost200Response](docs/AuthLoginPost200Response.md)
  - [AuthRefreshPost200Response](docs/AuthRefreshPost200Response.md)
@@ -140,8 +138,6 @@ Class | Method | HTTP request | Description
  - [CategoriesPost201Response](docs/CategoriesPost201Response.md)
  - [CustomersGet200Response](docs/CustomersGet200Response.md)
  - [CustomersPost201Response](docs/CustomersPost201Response.md)
- - [InternalActivitylogActivityLogListResponse](docs/InternalActivitylogActivityLogListResponse.md)
- - [InternalActivitylogActivityLogResponse](docs/InternalActivitylogActivityLogResponse.md)
  - [InternalCancellationReasonsCancellationReasonResponse](docs/InternalCancellationReasonsCancellationReasonResponse.md)
  - [InternalCategoriesCategoryResponse](docs/InternalCategoriesCategoryResponse.md)
  - [InternalCategoriesCategoryWithCountResponse](docs/InternalCategoriesCategoryWithCountResponse.md)
@@ -214,8 +210,6 @@ Class | Method | HTTP request | Description
  - [OrdersGet200Response](docs/OrdersGet200Response.md)
  - [OrdersIdPayMidtransPost200Response](docs/OrdersIdPayMidtransPost200Response.md)
  - [OrdersPost201Response](docs/OrdersPost201Response.md)
- - [POSKasirInternalActivitylogRepositoryLogActionType](docs/POSKasirInternalActivitylogRepositoryLogActionType.md)
- - [POSKasirInternalActivitylogRepositoryLogEntityType](docs/POSKasirInternalActivitylogRepositoryLogEntityType.md)
  - [POSKasirInternalCommonErrorResponse](docs/POSKasirInternalCommonErrorResponse.md)
  - [POSKasirInternalCommonPaginationPagination](docs/POSKasirInternalCommonPaginationPagination.md)
  - [POSKasirInternalCommonSuccessResponse](docs/POSKasirInternalCommonSuccessResponse.md)

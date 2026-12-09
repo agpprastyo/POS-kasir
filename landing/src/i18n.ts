@@ -178,7 +178,7 @@ const id: Dict = {
 		copy: "Salin",
 		copied: "Disalin",
 		copyFailed: "Gagal menyalin",
-		open: "Buka app-kasir.agprastyo.com",
+		open: "Buka aplikasi",
 	},
 	selfHost: {
 		title: "Self-host",
@@ -357,7 +357,7 @@ const en: Dict = {
 		copy: "Copy",
 		copied: "Copied",
 		copyFailed: "Copy failed",
-		open: "Open app-kasir.agprastyo.com",
+		open: "Open app",
 	},
 	selfHost: {
 		title: "Self-host",

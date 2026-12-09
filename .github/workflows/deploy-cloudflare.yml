@@ -195,6 +195,8 @@ jobs:
       - name: Build Landing
         if: steps.check_landing.outputs.exists == 'true'
         working-directory: ./landing
+        env:
+          VITE_DEMO_URL: ${{ needs.determine-env.outputs.environment == 'staging' && 'https://staging-app-kasir.agprastyo.com' || 'https://app-kasir.agprastyo.com' }}
         run: bun run build
 
       - name: Deploy Landing to Cloudflare Workers

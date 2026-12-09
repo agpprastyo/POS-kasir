@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { type Dict, dict, type Lang } from "./i18n.ts";
 
 const ORIGIN = "https://kasir.agprastyo.com";
-const DEMO_URL = "https://app-kasir.agprastyo.com";
+const DEMO_URL =
+	import.meta.env.VITE_DEMO_URL || "https://app-kasir.agprastyo.com";
 const REPO_URL = "https://github.com/agpprastyo/POS-kasir";
 const ROLES = ["Admin", "Manager", "Cashier"] as const;
 // Public on purpose: the production instance is a demo.

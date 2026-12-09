@@ -69,6 +69,10 @@ jobs:
         working-directory: ./landing
         run: bun src/i18n.check.ts
 
+      - name: Demo URL check (Landing)
+        working-directory: ./landing
+        run: sh demo-url.check.sh
+
       - name: Typecheck Landing
         working-directory: ./landing
         run: bunx tsc --noEmit

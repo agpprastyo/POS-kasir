@@ -34,3 +34,5 @@ Without a Cloudflare Access session or service token, all three staging endpoint
 ## Automated Playwright E2E Results (`web/tests/e2e`)
 
 Executed via `cd web && bun run build && bun run test:e2e` against local `vite preview --port 4173` with `mockApi`: **13 passed (5.6s)** (`auth.spec.ts`: 6, `checkout.spec.ts`: 6, `smoke.spec.ts`: 1).
+
+Guard (#106): every spec imports `test` from `web/tests/e2e/support/test.ts`, which fails the test on any uncaught `pageerror` or when the app error page (`[data-error-page]`) is shown. Do not import `test` from `@playwright/test` directly.

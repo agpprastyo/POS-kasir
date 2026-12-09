@@ -97,7 +97,7 @@ Other tokens:
 
 ## Contrast (WCAG 2.x)
 
-Rules: text >= 4.5:1, focus ring and UI boundaries >= 3:1. Hairlines are decorative; every control that sits on one also has a text label or a stronger border (`ink`/`ring`).
+Rules: text >= 4.5:1, focus ring and UI boundaries >= 3:1. Focus is always a solid `ring-ring` (never `ring-ring/30` or `/50`, a translucent halo drops under 3:1); `input-group`, `input-otp`, `navigation-menu`, `slider` and `scroll-area` follow this (#106). Hairlines are decorative; every control that sits on one also has a text label or a stronger border (`ink`/`ring`).
 Border and surface thresholds (issue #107, project rules, both modes, checked by `design/contrast.py`):
 
 | Check | Min | Why |
@@ -248,6 +248,8 @@ Rows with Min 1.05 to 2 are project rules for telling regions apart (band agains
 | light | shadcn `input` | `card` | #71717a | #ffffff | 4.83 | 3 | yes |
 | light | shadcn `ring` | `muted` | #09090b | #eae8e1 | 16.23 | 3 | yes |
 | light | shadcn `input` | `muted` | #71717a | #eae8e1 | 3.94 | 3 | yes |
+| light | shadcn `ring` | `popover` | #09090b | #ffffff | 19.90 | 3 | yes |
+| light | shadcn `input` | `popover` | #71717a | #ffffff | 4.83 | 3 | yes |
 | light | shadcn `sidebar-ring` | `sidebar` | #09090b | #eae8e1 | 16.23 | 3 | yes |
 | light | shadcn `primary` | `background` | #09090b | #f2f1ec | 17.59 | 3 | yes |
 | light | shadcn `chart-1` | `background` | #ea580c | #f2f1ec | 3.15 | 3 | yes |
@@ -281,6 +283,8 @@ Rows with Min 1.05 to 2 are project rules for telling regions apart (band agains
 | dark | shadcn `input` | `card` | #8e8e97 | #343439 | 3.81 | 3 | yes |
 | dark | shadcn `ring` | `muted` | #ea580c | #232327 | 4.40 | 3 | yes |
 | dark | shadcn `input` | `muted` | #8e8e97 | #232327 | 4.82 | 3 | yes |
+| dark | shadcn `ring` | `popover` | #ea580c | #343439 | 3.48 | 3 | yes |
+| dark | shadcn `input` | `popover` | #8e8e97 | #343439 | 3.81 | 3 | yes |
 | dark | shadcn `sidebar-ring` | `sidebar` | #ea580c | #232327 | 4.40 | 3 | yes |
 | dark | shadcn `primary` | `background` | #f4f4f5 | #0b0b0c | 17.90 | 3 | yes |
 | dark | shadcn `chart-1` | `background` | #ea580c | #0b0b0c | 5.53 | 3 | yes |
@@ -382,12 +386,12 @@ Defined once in `:root` (tokens already switch under `.dark`, so there is no `.d
 
 Notes:
 
-- The indigo/amber palette, `DM Sans`, `Plus Jakarta Sans` and their `@fontsource-variable` packages are removed. Fonts load from Google Fonts in `web/index.html`, same as landing.
+- The indigo/amber palette, `DM Sans`, `Plus Jakarta Sans` and their `@fontsource-variable` packages are removed. Fonts are self-hosted in `web` (#106): `@fontsource/ibm-plex-sans` 400/500/600/700 and `@fontsource/jetbrains-mono` 400/500/600, `latin` subset only, imported in `web/src/main.tsx`; no request to `fonts.googleapis.com` or `fonts.gstatic.com` (landing still uses Google Fonts).
 - `--color-amber` stays as an alias of the orange `accent` so old `bg-amber/10 text-amber` classes keep working. Remove it when stage 4/5 drops them.
 - Shadows: tokens reset the Tailwind shadow scales, so `shadow-*` produce nothing in `web` already.
 - `rounded-full` is not removable by `@theme`: pills and circles stay round until the screens are restyled. This is the main visible leftover.
 - `ui/` components keep their class names. Other hard-coded colors (`#10B981` toasts, `bg-white`) are baseline violations for stage 4/5.
-- Contrast: `design/contrast.py` also reads the `:root` mapping and checks the shadcn pairs (foreground, card, popover, secondary, muted on background/card/muted, accent, primary, destructive text and button, sidebar, ring and input border at 3:1, charts at 3:1) in both modes. All pass AA. Run it and paste the output into the table when a token or mapping changes.
+- Contrast: `design/contrast.py` also reads the `:root` mapping and checks the shadcn pairs (foreground, card, popover, secondary, muted on background/card/muted, accent, primary, destructive text and button, sidebar, ring and input border at 3:1 on background/card/muted/popover, charts at 3:1) in both modes. All pass AA. Run it and paste the output into the table when a token or mapping changes.
 
 ### Dark mode and storage
 

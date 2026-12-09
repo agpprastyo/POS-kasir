@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
 import { mockApi } from "./support/mock-api";
+import { expect, type Page, test } from "./support/test";
 
 // Kopi Susu 15.000 + Teh Manis 8.000 = 23.000 (the Worker adds no tax)
 const TOTAL = 23000;

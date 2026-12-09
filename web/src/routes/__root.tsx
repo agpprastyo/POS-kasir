@@ -50,7 +50,10 @@ function RootError({ error }: { error: any }) {
 		t("errors.default_message");
 
 	return (
-		<div className="min-h-screen flex items-center justify-center p-6 ">
+		<div
+			data-error-page
+			className="min-h-screen flex items-center justify-center p-6"
+		>
 			<div className="text-center max-w-md">
 				<h1 className="text-4xl font-extrabold text-foreground mb-2">
 					{t("errors.unexpected_error.title")}

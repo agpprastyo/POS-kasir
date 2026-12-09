@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { mockApi, type Role } from "./support/mock-api";
+import { expect, test } from "./support/test";
 
 // Responsive guardrail (#124): no horizontal page overflow at phone, tablet and desktop widths.
 const WIDTHS = [375, 768, 1024, 1440];

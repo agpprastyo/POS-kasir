@@ -222,6 +222,17 @@ const json = (route: Route, data: unknown, status = 200) =>
 		body: JSON.stringify(data),
 	});
 
+/** Report endpoints whose `data` is an array in the Worker. */
+const REPORT_LISTS = new Set([
+	"/reports/sales",
+	"/reports/payment-methods",
+	"/reports/cashier-performance",
+	"/reports/cancellations",
+	"/reports/promotions",
+	"/reports/low-stock",
+	"/reports/shift-summary",
+]);
+
 /**
  * Stubs the Better Auth (`/api/auth/*`) and POS (`/api/v1/*`) backends so the
  * E2E suite runs against the built SPA only, without a live API.
@@ -237,7 +248,7 @@ export async function mockApi(
 		activityLogs?: unknown[];
 		/** Worker `users` rows */
 		users?: unknown[];
-		/** `/reports/*` path -> `data` payload (default: empty `{}`) */
+		/** `/reports/*` path -> `data` payload (default: `[]` for list endpoints, `{}` otherwise) */
 		reports?: Record<string, unknown>;
 		/** product id -> Worker option rows (`additionalPrice`, ...) */
 		options?: Record<string, unknown[]>;
@@ -348,6 +359,7 @@ export async function mockApi(
 		if (path.startsWith("/reports/") && opts.reports?.[path]) {
 			return json(route, { data: opts.reports[path] });
 		}
+		if (REPORT_LISTS.has(path)) return json(route, { data: [] });
 		if (path === "/cancellation-reasons") return json(route, { data: [] });
 		if (path === "/promotions" && method === "GET") {
 			return json(route, { data: state.promotions });

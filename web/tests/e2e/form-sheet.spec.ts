@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { mockApi } from "./support/mock-api";
+import { expect, test } from "./support/test";
 
 const RADIX_A11Y =
 	/requires a `?DialogTitle|Missing `?Description`? or `?aria-describedby/;

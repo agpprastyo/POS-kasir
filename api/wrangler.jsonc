@@ -9,7 +9,6 @@
 		"head_sampling_rate": 1
 	},
 	// Non-secret environment variables.
-	// For secrets (JWT_SECRET), run: npx wrangler secret put JWT_SECRET
 	"vars": {
 		"APP_NAME": "LokaKas",
 		"CORS_ORIGIN": "http://localhost:5173",

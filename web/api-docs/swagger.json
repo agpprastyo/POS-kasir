@@ -3097,14 +3097,14 @@
 					{
 						"type": "string",
 						"description": "Start Date (YYYY-MM-DD)",
-						"name": "start_date",
+						"name": "startDate",
 						"in": "query",
 						"required": true
 					},
 					{
 						"type": "string",
 						"description": "End Date (YYYY-MM-DD)",
-						"name": "end_date",
+						"name": "endDate",
 						"in": "query",
 						"required": true
 					}
@@ -3158,14 +3158,14 @@
 					{
 						"type": "string",
 						"description": "Start Date (YYYY-MM-DD)",
-						"name": "start_date",
+						"name": "startDate",
 						"in": "query",
 						"required": true
 					},
 					{
 						"type": "string",
 						"description": "End Date (YYYY-MM-DD)",
-						"name": "end_date",
+						"name": "endDate",
 						"in": "query",
 						"required": true
 					}
@@ -3219,14 +3219,14 @@
 					{
 						"type": "string",
 						"description": "Start Date (YYYY-MM-DD)",
-						"name": "start_date",
+						"name": "startDate",
 						"in": "query",
 						"required": true
 					},
 					{
 						"type": "string",
 						"description": "End Date (YYYY-MM-DD)",
-						"name": "end_date",
+						"name": "endDate",
 						"in": "query",
 						"required": true
 					}
@@ -3330,14 +3330,14 @@
 					{
 						"type": "string",
 						"description": "Start Date (YYYY-MM-DD)",
-						"name": "start_date",
+						"name": "startDate",
 						"in": "query",
 						"required": true
 					},
 					{
 						"type": "string",
 						"description": "End Date (YYYY-MM-DD)",
-						"name": "end_date",
+						"name": "endDate",
 						"in": "query",
 						"required": true
 					}
@@ -3391,14 +3391,14 @@
 					{
 						"type": "string",
 						"description": "Start Date (YYYY-MM-DD)",
-						"name": "start_date",
+						"name": "startDate",
 						"in": "query",
 						"required": true
 					},
 					{
 						"type": "string",
 						"description": "End Date (YYYY-MM-DD)",
-						"name": "end_date",
+						"name": "endDate",
 						"in": "query",
 						"required": true
 					}
@@ -3452,14 +3452,14 @@
 					{
 						"type": "string",
 						"description": "Start Date (YYYY-MM-DD)",
-						"name": "start_date",
+						"name": "startDate",
 						"in": "query",
 						"required": true
 					},
 					{
 						"type": "string",
 						"description": "End Date (YYYY-MM-DD)",
-						"name": "end_date",
+						"name": "endDate",
 						"in": "query",
 						"required": true
 					}
@@ -3513,14 +3513,14 @@
 					{
 						"type": "string",
 						"description": "Start Date (YYYY-MM-DD)",
-						"name": "start_date",
+						"name": "startDate",
 						"in": "query",
 						"required": true
 					},
 					{
 						"type": "string",
 						"description": "End Date (YYYY-MM-DD)",
-						"name": "end_date",
+						"name": "endDate",
 						"in": "query",
 						"required": true
 					}
@@ -3574,14 +3574,14 @@
 					{
 						"type": "string",
 						"description": "Start Date (YYYY-MM-DD)",
-						"name": "start_date",
+						"name": "startDate",
 						"in": "query",
 						"required": true
 					},
 					{
 						"type": "string",
 						"description": "End Date (YYYY-MM-DD)",
-						"name": "end_date",
+						"name": "endDate",
 						"in": "query",
 						"required": true
 					},
@@ -3641,14 +3641,14 @@
 					{
 						"type": "string",
 						"description": "Start Date (YYYY-MM-DD)",
-						"name": "start_date",
+						"name": "startDate",
 						"in": "query",
 						"required": true
 					},
 					{
 						"type": "string",
 						"description": "End Date (YYYY-MM-DD)",
-						"name": "end_date",
+						"name": "endDate",
 						"in": "query",
 						"required": true
 					}
@@ -3702,14 +3702,14 @@
 					{
 						"type": "string",
 						"description": "Start Date (YYYY-MM-DD)",
-						"name": "start_date",
+						"name": "startDate",
 						"in": "query",
 						"required": true
 					},
 					{
 						"type": "string",
 						"description": "End Date (YYYY-MM-DD)",
-						"name": "end_date",
+						"name": "endDate",
 						"in": "query",
 						"required": true
 					},

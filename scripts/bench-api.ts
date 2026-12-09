@@ -1,7 +1,8 @@
 /**
  * API latency benchmark (#169 stage 3). Zero dependencies, run from repo root:
  *   bun scripts/bench-api.ts
- * Env: BENCH_URL (default http://localhost:8787), BENCH_CLIENTS (10), BENCH_ITERATIONS (30),
+ * Env: BENCH_URL (default http://localhost:8787), BENCH_ORIGIN (Origin header, derived from BENCH_URL),
+ * BENCH_CLIENTS (10), BENCH_ITERATIONS (30),
  * CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET (Cloudflare Access service token, staging).
  * Exit 1 when a p95 passes perf/api-budget.json or any request fails.
  */
@@ -31,7 +32,13 @@ if (!(CLIENTS > 0 && ITERATIONS > 0)) {
 	process.exit(2);
 }
 
-const baseHeaders: Record<string, string> = {};
+// better-auth rejects POSTs without an allowed Origin (403 MISSING_OR_NULL_ORIGIN).
+const ORIGIN =
+	process.env.BENCH_ORIGIN ??
+	(isLocal
+		? "http://localhost:5173"
+		: `${new URL(BASE).protocol}//${hostname.replace("staging-api-", "staging-app-")}`);
+const baseHeaders: Record<string, string> = { Origin: ORIGIN };
 if (process.env.CF_ACCESS_CLIENT_ID && process.env.CF_ACCESS_CLIENT_SECRET) {
 	baseHeaders["CF-Access-Client-Id"] = process.env.CF_ACCESS_CLIENT_ID;
 	baseHeaders["CF-Access-Client-Secret"] = process.env.CF_ACCESS_CLIENT_SECRET;

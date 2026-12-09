@@ -12,9 +12,9 @@ const m = vi.hoisted(() => ({
 	promos: [] as {
 		id: string;
 		name: string;
-		is_active: boolean;
-		min_order_amount: number;
-		deleted_at?: string;
+		isActive: boolean;
+		minOrderAmount: number;
+		deletedAt?: string;
 	}[],
 	order: {
 		id: "o1",
@@ -164,9 +164,9 @@ describe("PaymentDialog promotion select", () => {
 		Element.prototype.hasPointerCapture ??= () => false;
 		Element.prototype.scrollIntoView ??= () => {};
 		m.promos = [
-			{ id: "pr-1", name: "Diskon 10%", is_active: true, min_order_amount: 0 },
-			{ id: "pr-off", name: "Mati", is_active: false, min_order_amount: 0 },
-			{ id: "pr-big", name: "Besar", is_active: true, min_order_amount: 99000 },
+			{ id: "pr-1", name: "Diskon 10%", isActive: true, minOrderAmount: 0 },
+			{ id: "pr-off", name: "Mati", isActive: false, minOrderAmount: 0 },
+			{ id: "pr-big", name: "Besar", isActive: true, minOrderAmount: 99000 },
 		];
 	});
 

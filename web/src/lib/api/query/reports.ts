@@ -19,7 +19,6 @@ import {
 	unwrap,
 } from "../adapters";
 import type {
-	InternalPromotionsPromotionResponse,
 	InternalReportCancellationReportResponse,
 	InternalReportCashierPerformanceResponse,
 	InternalReportDashboardSummaryResponse,
@@ -317,7 +316,7 @@ export const promotionsReportQueryOptions = (
 	endDate: string,
 ) =>
 	queryOptions<
-		InternalPromotionsPromotionResponse[],
+		ReturnType<typeof toPromotionsReport>,
 		AxiosError<POSKasirInternalCommonErrorResponse>
 	>({
 		queryKey: ["reports", "promotions", startDate, endDate],

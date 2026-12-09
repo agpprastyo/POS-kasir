@@ -10,7 +10,6 @@ import {
 	PaymentMethodsApi,
 	PrinterApi,
 	ProductsApi,
-	PromotionsApi,
 	ReportsApi,
 	SettingsApi,
 	UsersApi,
@@ -73,11 +72,6 @@ export const categoriesApi = new CategoriesApi(
 export const productsApi = new ProductsApi(config, undefined, axiosInstance);
 export const ordersApi = new OrdersApi(config, undefined, axiosInstance);
 export const paymentMethodsApi = new PaymentMethodsApi(
-	config,
-	undefined,
-	axiosInstance,
-);
-export const promotionsApi = new PromotionsApi(
 	config,
 	undefined,
 	axiosInstance,

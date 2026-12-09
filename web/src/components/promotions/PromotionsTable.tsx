@@ -17,7 +17,6 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { POSKasirInternalPromotionsRepositoryDiscountType } from "@/lib/api/generated";
 import type { Promotion } from "@/lib/api/query/promotions";
 import { formatRupiah } from "@/lib/utils";
 
@@ -87,25 +86,23 @@ export function PromotionsTable({
 								<TableCell>
 									<div className="flex flex-col">
 										<span className="font-bold">
-											{promo.discount_type ===
-											POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypePercentage
-												? `${promo.discount_value}%`
-												: formatRupiah(promo.discount_value)}
+											{promo.discountType === "percentage"
+												? `${promo.discountValue}%`
+												: formatRupiah(promo.discountValue)}
 										</span>
-										{promo.max_discount_amount &&
-											promo.max_discount_amount > 0 && (
-												<span className="text-sm text-muted-foreground">
-													{t("promotions.table.max")}{" "}
-													{formatRupiah(promo.max_discount_amount)}
-												</span>
-											)}
+										{promo.maxDiscountAmount && promo.maxDiscountAmount > 0 && (
+											<span className="text-sm text-muted-foreground">
+												{t("promotions.table.max")}{" "}
+												{formatRupiah(promo.maxDiscountAmount)}
+											</span>
+										)}
 									</div>
 								</TableCell>
 								<TableCell>
 									<div className="flex items-center gap-2">
 										{canEdit && (
 											<Switch
-												checked={promo.is_active}
+												checked={promo.isActive}
 												disabled={togglePending}
 												className="after:-inset-x-2 after:-inset-y-3.5"
 												aria-label={t("promotions.table.toggle_active", {
@@ -114,8 +111,8 @@ export function PromotionsTable({
 												onCheckedChange={(v) => onToggleActive(promo, v)}
 											/>
 										)}
-										<Badge variant={promo.is_active ? "default" : "secondary"}>
-											{promo.is_active
+										<Badge variant={promo.isActive ? "default" : "secondary"}>
+											{promo.isActive
 												? t("promotions.status.active")
 												: t("promotions.status.inactive")}
 										</Badge>

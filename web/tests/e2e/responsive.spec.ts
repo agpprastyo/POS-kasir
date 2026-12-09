@@ -78,7 +78,7 @@ const data = {
 			description: "Deskripsi promosi yang panjang untuk menguji pembungkusan",
 			discountType: "percentage",
 			discountValue: 10,
-			isActive: 1,
+			isActive: true,
 			startDate: null,
 			endDate: null,
 			createdAt: stamp,

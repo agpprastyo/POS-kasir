@@ -1,3 +1,4 @@
+import { type DiscountType, discountType } from "@pos-kasir/shared";
 import { useForm } from "@tanstack/react-form";
 import type { TFunction } from "i18next";
 import { useEffect, useMemo } from "react";
@@ -18,15 +19,15 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
-	toPromotionPayload,
-	toPromotionUpdatePayload,
-} from "@/lib/api/adapters";
-import { POSKasirInternalPromotionsRepositoryDiscountType } from "@/lib/api/generated";
-import {
 	type Promotion,
 	useCreatePromotionMutation,
 	useUpdatePromotionMutation,
 } from "@/lib/api/query/promotions";
+import {
+	type PromotionForm,
+	toPromotionPayload,
+	toPromotionUpdatePayload,
+} from "./payload";
 
 // Mirrors Worker `promoSchema` (`api/src/routes/promotions.ts`). Scope, dates, rules
 // and targets are not in the API. `0` in a cap field means "no cap".
@@ -35,55 +36,47 @@ export const createPromotionSchema = (t: TFunction) =>
 		.object({
 			name: z.string().trim().min(1, t("promotions.form.errors.name_required")),
 			description: z.string().optional(),
-			discount_type: z.nativeEnum(
-				POSKasirInternalPromotionsRepositoryDiscountType,
-			),
-			discount_value: z
+			discountType,
+			discountValue: z
 				.number(t("promotions.form.errors.discount_positive"))
 				.int(t("promotions.form.errors.discount_positive"))
 				.positive(t("promotions.form.errors.discount_positive")),
-			max_discount_amount: z
+			maxDiscountAmount: z
 				.number()
 				.int(t("promotions.form.errors.max_discount_invalid"))
 				.nonnegative(t("promotions.form.errors.max_discount_invalid")),
-			min_order_amount: z
+			minOrderAmount: z
 				.number()
 				.int(t("promotions.form.errors.min_order_invalid"))
 				.nonnegative(t("promotions.form.errors.min_order_invalid")),
-			is_active: z.boolean(),
+			isActive: z.boolean(),
 		})
-		.refine(
-			(v) =>
-				v.discount_type !==
-					POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypePercentage ||
-				v.discount_value <= 100,
-			{
-				path: ["discount_value"],
-				message: t("promotions.form.errors.percentage_max"),
-			},
-		);
+		.refine((v) => v.discountType !== "percentage" || v.discountValue <= 100, {
+			path: ["discountValue"],
+			message: t("promotions.form.errors.percentage_max"),
+		});
 
-type PromotionFormValues = z.infer<ReturnType<typeof createPromotionSchema>>;
+type PromotionFormValues = PromotionForm &
+	z.infer<ReturnType<typeof createPromotionSchema>>;
 
 const EMPTY: PromotionFormValues = {
 	name: "",
 	description: "",
-	discount_type:
-		POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypePercentage,
-	discount_value: 0,
-	max_discount_amount: 0,
-	min_order_amount: 0,
-	is_active: true,
+	discountType: "percentage",
+	discountValue: 0,
+	maxDiscountAmount: 0,
+	minOrderAmount: 0,
+	isActive: true,
 };
 
 const fromPromotion = (p: Promotion): PromotionFormValues => ({
 	name: p.name,
 	description: p.description ?? "",
-	discount_type: p.discount_type,
-	discount_value: p.discount_value,
-	max_discount_amount: p.max_discount_amount ?? 0,
-	min_order_amount: p.min_order_amount,
-	is_active: p.is_active,
+	discountType: p.discountType,
+	discountValue: p.discountValue,
+	maxDiscountAmount: p.maxDiscountAmount ?? 0,
+	minOrderAmount: p.minOrderAmount,
+	isActive: p.isActive,
 });
 
 function FieldErrors({ errors }: { errors: unknown[] }) {
@@ -221,7 +214,7 @@ export function PromotionFormDialog({
 
 				<div className="grid grid-cols-2 gap-4">
 					<form.Field
-						name="discount_type"
+						name="discountType"
 						children={(field) => (
 							<div className="space-y-2">
 								<Label htmlFor={field.name}>
@@ -229,9 +222,7 @@ export function PromotionFormDialog({
 								</Label>
 								<Select
 									onValueChange={(val) =>
-										field.handleChange(
-											val as POSKasirInternalPromotionsRepositoryDiscountType,
-										)
+										field.handleChange(val as DiscountType)
 									}
 									value={field.state.value}
 								>
@@ -239,18 +230,10 @@ export function PromotionFormDialog({
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
-										<SelectItem
-											value={
-												POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypePercentage
-											}
-										>
+										<SelectItem value="percentage">
 											{t("promotions.types.percentage")}
 										</SelectItem>
-										<SelectItem
-											value={
-												POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypeFixedAmount
-											}
-										>
+										<SelectItem value="fixed">
 											{t("promotions.types.fixed_amount")}
 										</SelectItem>
 									</SelectContent>
@@ -260,7 +243,7 @@ export function PromotionFormDialog({
 						)}
 					/>
 					<form.Field
-						name="discount_value"
+						name="discountValue"
 						children={(field) => (
 							<div className="space-y-2">
 								<Label htmlFor={field.name}>
@@ -282,12 +265,11 @@ export function PromotionFormDialog({
 				</div>
 
 				<form.Subscribe
-					selector={(state) => state.values.discount_type}
+					selector={(state) => state.values.discountType}
 					children={(type) =>
-						type ===
-						POSKasirInternalPromotionsRepositoryDiscountType.DiscountTypePercentage ? (
+						type === "percentage" ? (
 							<form.Field
-								name="max_discount_amount"
+								name="maxDiscountAmount"
 								children={(field) => (
 									<div className="space-y-2">
 										<Label htmlFor={field.name}>
@@ -316,7 +298,7 @@ export function PromotionFormDialog({
 				/>
 
 				<form.Field
-					name="min_order_amount"
+					name="minOrderAmount"
 					children={(field) => (
 						<div className="space-y-2">
 							<Label htmlFor={field.name}>
@@ -337,7 +319,7 @@ export function PromotionFormDialog({
 				/>
 
 				<form.Field
-					name="is_active"
+					name="isActive"
 					children={(field) => (
 						<div className="flex flex-row items-center justify-between rounded-sharp border p-4">
 							<div className="space-y-0.5">

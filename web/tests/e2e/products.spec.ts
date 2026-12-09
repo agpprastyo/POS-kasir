@@ -245,7 +245,9 @@ test.describe("Products", () => {
 		await expect(rows.filter({ hasText: "Restock mingguan" })).toContainText(
 			"Restock",
 		);
-		await expect(rows.filter({ hasText: "Hitung ulang" })).toContainText("Koreksi");
+		await expect(rows.filter({ hasText: "Hitung ulang" })).toContainText(
+			"Koreksi",
+		);
 	});
 
 	test("list has no three-dot menu; trash keeps its own restore button", async ({

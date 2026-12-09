@@ -1,6 +1,6 @@
-# PNTC: Activity Logs API
+# PNTC: Activity Logs (API and web)
 
-Covers activity log coverage, `GET /activity-logs` paging and filters, and failed login rows (#104 stage 1, follow-up of #102). Web enum (`CUSTOMER`, `SETTINGS`, `SHIFT`) and adapter paging are stage 2. Automated in `api/test/activity-log.test.ts`.
+Covers activity log coverage, `GET /activity-logs` paging and filters, and failed login rows (#104 stage 1, follow-up of #102). Web filters and server paging are stage 2 (`LOG-W*`). Automated in `api/test/activity-log.test.ts` (API), `web/src/lib/api/adapters.test.ts` and `web/tests/e2e/activity-logs.spec.ts` (web).
 
 | ID | Type | Scenario | Input / Steps | Expected Result |
 | --- | --- | --- | --- | --- |
@@ -23,3 +23,11 @@ Covers activity log coverage, `GET /activity-logs` paging and filters, and faile
 | LOG-N06 | Negative | Failed login leaks nothing | Inspect the `LOGIN_FAILED` row after a login with a known and an unknown email and a distinctive password | Row has no email, no email hash, no password; unknown and known email rows are indistinguishable |
 | LOG-N07 | Negative | Log insert fails | Rename `activity_logs` and sign in with a wrong password | Still `401`; only an `activity_log_failed` console line, no email or password in it |
 | LOG-N08 | Negative | Checkout hot path | `POST /orders`, `POST /orders/:id/pay/manual` | No extra awaited query: `logActivity` stays fire-and-forget (`waitUntil`) |
+| LOG-W01 | Positive | Server paging | As `admin`, open `/id/activity-logs?page=2&limit=20` with 120 rows | Request carries `page=2&limit=20`; rows 21-40 shown; pager reads "Halaman 2 dari 6" from `total`; no client-side slicing |
+| LOG-W02 | Positive | Pager beyond 100 rows | `?page=5&limit=20`, click Selanjutnya | URL becomes `page=6`, 20 rows ending at row 120, Selanjutnya disabled |
+| LOG-W03 | Positive | Entity filter SHIFT | Pick entity `Shift` | URL has `entity_type=SHIFT`; request sends `entityType=SHIFT`; only SHIFT rows; labels exist in `id` and `en` for `CUSTOMER`, `SETTINGS`, `SHIFT` |
+| LOG-W04 | Positive | Action filter LOGIN_FAILED | Pick action `Login gagal` | URL has `action_type=LOGIN_FAILED`; only those rows |
+| LOG-W05 | Positive | Filter change resets page | On page 3, change any filter | URL goes to `page=1`; pager recomputed from the filtered `total` |
+| LOG-W06 | Positive | Date range | `start_date` / `end_date` in URL | Request sends `from` / `to` (`YYYY-MM-DD`, whole UTC day) |
+| LOG-W07 | Negative | Empty result | No rows (or a filter that matches none) | "Tidak ada hasil." row; pager "Halaman 1 dari 1" |
+| LOG-W08 | Negative | Server `400` | `GET /activity-logs` answers `400 Validation error` | Exactly one error toast; no raw crash page |

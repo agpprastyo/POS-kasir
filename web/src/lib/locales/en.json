@@ -795,6 +795,25 @@
 			"action": "Action",
 			"entity": "Entity",
 			"details": "Details"
+		},
+		"actions": {
+			"CREATE": "Create",
+			"UPDATE": "Update",
+			"DELETE": "Delete",
+			"CANCEL": "Cancel",
+			"PROCESS_PAYMENT": "Process payment",
+			"LOGIN_SUCCESS": "Login success",
+			"LOGIN_FAILED": "Login failed"
+		},
+		"entities": {
+			"PRODUCT": "Product",
+			"CATEGORY": "Category",
+			"PROMOTION": "Promotion",
+			"ORDER": "Order",
+			"USER": "User",
+			"CUSTOMER": "Customer",
+			"SETTINGS": "Settings",
+			"SHIFT": "Shift"
 		}
 	},
 	"category": {

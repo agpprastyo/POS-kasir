@@ -351,7 +351,38 @@ export async function mockApi(
 			return json(route, { data: opts.customers ?? [] });
 		}
 		if (path === "/activity-logs") {
-			return json(route, { data: opts.activityLogs ?? [] });
+			// Mirrors the Worker: rows are newest first; no page/limit = newest 100; bad params = 400.
+			const q = Object.fromEntries(new URL(req.url()).searchParams);
+			const n = (v?: string) => (v === undefined ? undefined : Number(v));
+			const [pg, lim] = [n(q.page), n(q.limit)];
+			const bad =
+				(pg !== undefined && !(Number.isInteger(pg) && pg >= 1)) ||
+				(lim !== undefined &&
+					!(Number.isInteger(lim) && lim >= 1 && lim <= 100));
+			if (bad)
+				return json(
+					route,
+					{ success: false, message: "Validation error" },
+					400,
+				);
+			const page = pg ?? 1;
+			const limit = lim ?? (pg === undefined ? 100 : 20);
+			const rows = (
+				(opts.activityLogs ?? []) as Record<string, string>[]
+			).filter(
+				(l) =>
+					(!q.actionType || l.actionType === q.actionType) &&
+					(!q.entityType || l.entityType === q.entityType) &&
+					(!q.userId || l.userId === q.userId) &&
+					(!q.from || l.createdAt.slice(0, 10) >= q.from) &&
+					(!q.to || l.createdAt.slice(0, 10) <= q.to),
+			);
+			return json(route, {
+				data: rows.slice((page - 1) * limit, page * limit),
+				total: rows.length,
+				page,
+				limit,
+			});
 		}
 		if (path === "/users" && method === "GET") {
 			return json(route, { data: opts.users ?? [] });

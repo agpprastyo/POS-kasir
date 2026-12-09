@@ -110,7 +110,7 @@ export function TransactionTable({
 					orders.map((order) => (
 						<TableRow key={order.id} className="hover:bg-muted/30">
 							<TableCell className="font-medium">
-								<div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10 text-primary font-mono ">
+								<div className="inline-flex items-center px-2 py-1 bg-primary/10 text-primary font-mono whitespace-nowrap">
 									{order.queue_number}
 								</div>
 							</TableCell>
@@ -218,7 +218,7 @@ export function TransactionTable({
 														? "destructive"
 														: "secondary"
 											}
-											className={`capitalize cursor-pointer w-full justify-center gap-2`}
+											className={`capitalize cursor-pointer min-w-0 flex-1 justify-center gap-2`}
 										>
 											{mutatingOrderId === order.id && (
 												<Loader2 className="h-3 w-3 animate-spin" />

@@ -606,6 +606,7 @@
 			"type_correction": "Correction",
 			"type_return": "Return",
 			"type_damage": "Damage",
+			"type_other": "Other",
 			"date": "Date",
 			"type": "Type",
 			"amount": "Amount",

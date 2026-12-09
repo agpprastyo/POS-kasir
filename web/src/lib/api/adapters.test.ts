@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	emptyOn404,
 	paginate,
+	stockChangeType,
 	toActivityLogList,
 	toCancellationReport,
 	toCashierPerformance,
@@ -151,11 +152,27 @@ describe("worker adapters (positive)", () => {
 					reason: "sale",
 				},
 			]).history[0],
-		).toMatchObject({ current_stock: 4, note: "sale" });
+		).toMatchObject({
+			current_stock: 4,
+			note: "sale",
+			change_type: "correction",
+		});
+	});
+
+	it("derives stock change type from reason and amount", () => {
+		expect(stockChangeType("Order ORD-1", -2)).toBe("sale");
+		expect(stockChangeType("Restock mingguan", 5)).toBe("restock");
+		expect(stockChangeType("Hitung ulang", -1)).toBe("correction");
 	});
 });
 
 describe("worker adapters (negative)", () => {
+	it("unknown or malformed stock reason still gets a type", () => {
+		expect(stockChangeType(undefined, undefined)).toBe("correction");
+		expect(stockChangeType("", 0)).toBe("correction");
+		expect(stockChangeType("Orderly", -1)).toBe("correction");
+	});
+
 	it("empty or malformed data yields empty lists, no throw", () => {
 		for (const bad of [[], undefined, null, {}]) {
 			expect(toProductList(bad, []).products).toEqual([]);

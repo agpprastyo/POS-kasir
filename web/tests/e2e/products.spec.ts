@@ -200,6 +200,54 @@ test.describe("Products", () => {
 		await expect(page.getByText("Restock mingguan")).toBeVisible();
 	});
 
+	test("detail: stock history Type badge is never empty (#175)", async ({
+		page,
+	}) => {
+		await mockApi(page, {
+			signedInAs: "admin",
+			stockHistory: {
+				"p-1": [
+					{
+						id: "h2",
+						productId: "p-1",
+						changeAmount: -2,
+						previousStock: 10,
+						newStock: 8,
+						reason: "Order ORD-20261206-0001",
+						createdAt: "2026-12-06 11:00:00",
+					},
+					{
+						id: "h1",
+						productId: "p-1",
+						changeAmount: 5,
+						previousStock: 5,
+						newStock: 10,
+						reason: "Restock mingguan",
+						createdAt: "2026-12-06 10:00:00",
+					},
+					{
+						id: "h0",
+						productId: "p-1",
+						changeAmount: -1,
+						previousStock: 6,
+						newStock: 5,
+						reason: "Hitung ulang",
+						createdAt: "2026-12-06 09:00:00",
+					},
+				],
+			},
+		});
+		await page.goto("/id/product/p-1");
+		const rows = page.getByRole("row");
+		await expect(rows.filter({ hasText: "ORD-20261206-0001" })).toContainText(
+			"Penjualan",
+		);
+		await expect(rows.filter({ hasText: "Restock mingguan" })).toContainText(
+			"Restock",
+		);
+		await expect(rows.filter({ hasText: "Hitung ulang" })).toContainText("Koreksi");
+	});
+
 	test("list has no three-dot menu; trash keeps its own restore button", async ({
 		page,
 	}) => {

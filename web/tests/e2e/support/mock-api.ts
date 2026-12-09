@@ -387,6 +387,17 @@ export async function mockApi(
 		if (path === "/users" && method === "GET") {
 			return json(route, { data: opts.users ?? [] });
 		}
+		// Mirrors `dateRangeSchema`: camelCase `startDate`/`endDate` are required (#202).
+		if (path.startsWith("/reports/") && path !== "/reports/low-stock") {
+			const q = new URL(req.url()).searchParams;
+			if (!q.get("startDate") || !q.get("endDate")) {
+				return json(
+					route,
+					{ success: false, message: "Invalid date range" },
+					400,
+				);
+			}
+		}
 		if (path.startsWith("/reports/") && opts.reports?.[path]) {
 			return json(route, { data: opts.reports[path] });
 		}

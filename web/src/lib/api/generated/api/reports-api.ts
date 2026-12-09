@@ -76,11 +76,11 @@ export const ReportsApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             if (startDate !== undefined) {
-                localVarQueryParameter['start_date'] = startDate;
+                localVarQueryParameter['startDate'] = startDate;
             }
 
             if (endDate !== undefined) {
-                localVarQueryParameter['end_date'] = endDate;
+                localVarQueryParameter['endDate'] = endDate;
             }
 
 
@@ -120,11 +120,11 @@ export const ReportsApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             if (startDate !== undefined) {
-                localVarQueryParameter['start_date'] = startDate;
+                localVarQueryParameter['startDate'] = startDate;
             }
 
             if (endDate !== undefined) {
-                localVarQueryParameter['end_date'] = endDate;
+                localVarQueryParameter['endDate'] = endDate;
             }
 
 
@@ -164,11 +164,11 @@ export const ReportsApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             if (startDate !== undefined) {
-                localVarQueryParameter['start_date'] = startDate;
+                localVarQueryParameter['startDate'] = startDate;
             }
 
             if (endDate !== undefined) {
-                localVarQueryParameter['end_date'] = endDate;
+                localVarQueryParameter['endDate'] = endDate;
             }
 
 
@@ -248,11 +248,11 @@ export const ReportsApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             if (startDate !== undefined) {
-                localVarQueryParameter['start_date'] = startDate;
+                localVarQueryParameter['startDate'] = startDate;
             }
 
             if (endDate !== undefined) {
-                localVarQueryParameter['end_date'] = endDate;
+                localVarQueryParameter['endDate'] = endDate;
             }
 
 
@@ -292,11 +292,11 @@ export const ReportsApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             if (startDate !== undefined) {
-                localVarQueryParameter['start_date'] = startDate;
+                localVarQueryParameter['startDate'] = startDate;
             }
 
             if (endDate !== undefined) {
-                localVarQueryParameter['end_date'] = endDate;
+                localVarQueryParameter['endDate'] = endDate;
             }
 
 
@@ -336,11 +336,11 @@ export const ReportsApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             if (startDate !== undefined) {
-                localVarQueryParameter['start_date'] = startDate;
+                localVarQueryParameter['startDate'] = startDate;
             }
 
             if (endDate !== undefined) {
-                localVarQueryParameter['end_date'] = endDate;
+                localVarQueryParameter['endDate'] = endDate;
             }
 
 
@@ -380,11 +380,11 @@ export const ReportsApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             if (startDate !== undefined) {
-                localVarQueryParameter['start_date'] = startDate;
+                localVarQueryParameter['startDate'] = startDate;
             }
 
             if (endDate !== undefined) {
-                localVarQueryParameter['end_date'] = endDate;
+                localVarQueryParameter['endDate'] = endDate;
             }
 
 
@@ -425,11 +425,11 @@ export const ReportsApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             if (startDate !== undefined) {
-                localVarQueryParameter['start_date'] = startDate;
+                localVarQueryParameter['startDate'] = startDate;
             }
 
             if (endDate !== undefined) {
-                localVarQueryParameter['end_date'] = endDate;
+                localVarQueryParameter['endDate'] = endDate;
             }
 
             if (_export !== undefined) {
@@ -473,11 +473,11 @@ export const ReportsApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             if (startDate !== undefined) {
-                localVarQueryParameter['start_date'] = startDate;
+                localVarQueryParameter['startDate'] = startDate;
             }
 
             if (endDate !== undefined) {
-                localVarQueryParameter['end_date'] = endDate;
+                localVarQueryParameter['endDate'] = endDate;
             }
 
 
@@ -518,11 +518,11 @@ export const ReportsApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             if (startDate !== undefined) {
-                localVarQueryParameter['start_date'] = startDate;
+                localVarQueryParameter['startDate'] = startDate;
             }
 
             if (endDate !== undefined) {
-                localVarQueryParameter['end_date'] = endDate;
+                localVarQueryParameter['endDate'] = endDate;
             }
 
             if (_export !== undefined) {

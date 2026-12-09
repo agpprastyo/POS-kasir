@@ -65,7 +65,11 @@ export const StockHistoryTable = ({ productId }: StockHistoryTableProps) => {
 		if (type === "correction") variant = "outline";
 		if (type === "damage") variant = "destructive";
 
-		return <Badge variant={variant}>{map[type || ""] || type}</Badge>;
+		return (
+			<Badge variant={variant}>
+				{map[type || ""] || t("products.stock_history.type_other", "Lainnya")}
+			</Badge>
+		);
 	};
 
 	return (

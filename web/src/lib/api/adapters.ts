@@ -494,6 +494,19 @@ export function toUserList(
 	return { users: items.map(toUser), pagination };
 }
 
+/**
+ * `stock_history` has no type column; checkout is the only writer today and it
+ * writes `Order <number>`. Anything else is a manual adjustment: gain = restock,
+ * otherwise correction. Never empty.
+ * ponytail: return/damage need a writer that tags them (migration) before they can be derived.
+ */
+export const stockChangeType = (reason: unknown, amount: unknown) =>
+	typeof reason === "string" && /^Order\s/.test(reason)
+		? "sale"
+		: typeof amount === "number" && amount > 0
+			? "restock"
+			: "correction";
+
 export function toStockHistory(
 	data: unknown,
 	params?: { page?: number; limit?: number },
@@ -504,6 +517,7 @@ export function toStockHistory(
 			id: h.id,
 			product_id: h.productId,
 			change_amount: h.changeAmount,
+			change_type: stockChangeType(h.reason, h.changeAmount),
 			previous_stock: h.previousStock,
 			current_stock: h.newStock,
 			note: h.reason,

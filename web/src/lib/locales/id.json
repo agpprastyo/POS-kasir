@@ -601,6 +601,7 @@
 			"type_correction": "Koreksi",
 			"type_return": "Return",
 			"type_damage": "Rusak",
+			"type_other": "Lainnya",
 			"date": "Tanggal",
 			"type": "Tipe",
 			"amount": "Jumlah",

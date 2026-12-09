@@ -505,43 +505,46 @@ export const toActivityLog = (l: Row) => ({
 	created_at: utc(l.createdAt),
 });
 
-export function toActivityLogList(
-	data: unknown,
-	params?: {
-		page?: number;
-		limit?: number;
-		search?: string;
-		start_date?: string;
-		end_date?: string;
-		user_id?: string;
-		entity_type?: string;
-		action_type?: string;
-	},
-) {
-	const filtered = asArray(data).filter((l) => {
-		const date = String(l.createdAt ?? "").slice(0, 10);
-		return (
-			matches(
-				params?.search,
-				l.userName,
-				l.actionType,
-				l.entityType,
-				l.entityId,
-				l.details,
-			) &&
-			(!params?.user_id || l.userId === params.user_id) &&
-			(!params?.entity_type || l.entityType === params.entity_type) &&
-			(!params?.action_type || l.actionType === params.action_type) &&
-			(!params?.start_date || date >= params.start_date) &&
-			(!params?.end_date || date <= params.end_date)
-		);
-	});
-	const { items, pagination } = paginate(filtered, params);
+/** Page search params -> `GET /activity-logs` query (server paging and filters). */
+export const toActivityLogParams = (p: {
+	page: number;
+	limit: number;
+	start_date?: string;
+	end_date?: string;
+	user_id?: string;
+	entity_type?: string;
+	action_type?: string;
+}) => ({
+	page: p.page,
+	limit: p.limit,
+	actionType: p.action_type || undefined,
+	entityType: p.entity_type || undefined,
+	userId: p.user_id || undefined,
+	from: p.start_date || undefined,
+	to: p.end_date || undefined,
+});
+
+/** `body` is the whole response envelope: rows in `data`, paging meta next to it. */
+export function toActivityLogList(body: unknown, params?: { search?: string }) {
+	const b = (body ?? {}) as Row;
+	const total = Number(b.total) || 0;
+	const limit = Number(b.limit) > 0 ? Number(b.limit) : 1;
+	// ponytail: `search` only narrows the loaded page; the server has no text search. Add it there when needed.
+	const rows = asArray(b.data).filter((l) =>
+		matches(
+			params?.search,
+			l.userName,
+			l.actionType,
+			l.entityType,
+			l.entityId,
+			l.details,
+		),
+	);
 	return {
-		logs: items.map(toActivityLog),
-		page: pagination.current_page,
-		limit: pagination.per_page,
-		total_items: pagination.total_data,
-		total_pages: pagination.total_page,
+		logs: rows.map(toActivityLog),
+		page: Number(b.page) || 1,
+		limit,
+		total_items: total,
+		total_pages: Math.max(1, Math.ceil(total / limit)),
 	};
 }

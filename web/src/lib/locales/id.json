@@ -814,6 +814,25 @@
 			"action": "Aksi",
 			"entity": "Entitas",
 			"details": "Detail"
+		},
+		"actions": {
+			"CREATE": "Buat",
+			"UPDATE": "Ubah",
+			"DELETE": "Hapus",
+			"CANCEL": "Batal",
+			"PROCESS_PAYMENT": "Proses pembayaran",
+			"LOGIN_SUCCESS": "Login berhasil",
+			"LOGIN_FAILED": "Login gagal"
+		},
+		"entities": {
+			"PRODUCT": "Produk",
+			"CATEGORY": "Kategori",
+			"PROMOTION": "Promosi",
+			"ORDER": "Pesanan",
+			"USER": "Pengguna",
+			"CUSTOMER": "Pelanggan",
+			"SETTINGS": "Pengaturan",
+			"SHIFT": "Shift"
 		}
 	},
 	"category": {

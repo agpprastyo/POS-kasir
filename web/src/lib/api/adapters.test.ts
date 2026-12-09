@@ -4,6 +4,7 @@ import {
 	emptyOn404,
 	paginate,
 	toActivityLogList,
+	toActivityLogParams,
 	toCancellationReport,
 	toCashierPerformance,
 	toCreateOrderPayload,
@@ -361,8 +362,8 @@ describe("activity log adapter", () => {
 		},
 	];
 
-	it("maps rows, parses details, filters and paginates", () => {
-		const r = toActivityLogList(rows);
+	it("maps rows, parses details and reads paging meta from the envelope", () => {
+		const r = toActivityLogList({ data: rows, total: 120, page: 2, limit: 50 });
 		expect(r.logs[0]).toMatchObject({
 			user_name: "admin",
 			action_type: "PROCESS_PAYMENT",
@@ -371,17 +372,66 @@ describe("activity log adapter", () => {
 			created_at: "2026-12-07T10:00:00Z",
 		});
 		expect(r.logs[1].details).toBe("not json");
-		expect(r.total_items).toBe(2);
+		expect(r).toMatchObject({
+			page: 2,
+			limit: 50,
+			total_items: 120,
+			total_pages: 3,
+		});
 		expect(
-			toActivityLogList(rows, { action_type: "CREATE" }).logs.map((l) => l.id),
+			toActivityLogList(
+				{ data: rows, total: 2, page: 1, limit: 20 },
+				{
+					search: "product",
+				},
+			).logs.map((l) => l.id),
 		).toEqual(["l1"]);
+	});
+
+	it("handles an empty or malformed envelope", () => {
+		expect(toActivityLogList(null)).toMatchObject({
+			logs: [],
+			total_items: 0,
+			total_pages: 1,
+		});
 		expect(
-			toActivityLogList(rows, { start_date: "2026-12-07" }).logs.map(
-				(l) => l.id,
-			),
-		).toEqual(["l2"]);
-		expect(toActivityLogList(rows, { limit: 1, page: 2 }).total_pages).toBe(2);
-		expect(toActivityLogList(null).logs).toEqual([]);
+			toActivityLogList({ data: [], total: 0, limit: 20 }).total_pages,
+		).toBe(1);
+		expect(
+			toActivityLogList({ data: [], total: 21, page: 1, limit: 20 })
+				.total_pages,
+		).toBe(2);
+	});
+
+	it("maps search params to server query params", () => {
+		expect(
+			toActivityLogParams({
+				page: 2,
+				limit: 20,
+				action_type: "LOGIN_FAILED",
+				entity_type: "SHIFT",
+				user_id: "u1",
+				start_date: "2026-12-01",
+				end_date: "2026-12-07",
+			}),
+		).toEqual({
+			page: 2,
+			limit: 20,
+			actionType: "LOGIN_FAILED",
+			entityType: "SHIFT",
+			userId: "u1",
+			from: "2026-12-01",
+			to: "2026-12-07",
+		});
+		expect(toActivityLogParams({ page: 1, limit: 10, user_id: "" })).toEqual({
+			page: 1,
+			limit: 10,
+			actionType: undefined,
+			entityType: undefined,
+			userId: undefined,
+			from: undefined,
+			to: undefined,
+		});
 	});
 });
 

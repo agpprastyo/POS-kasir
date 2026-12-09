@@ -9,10 +9,10 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import {
-	ActivityLogsGetActionTypeEnum,
-	ActivityLogsGetEntityTypeEnum,
-} from "@/lib/api/generated";
-import type { ActivityLogsSearch } from "@/lib/api/query/activity-logs";
+	ACTIVITY_ACTIONS,
+	ACTIVITY_ENTITIES,
+	type ActivityLogsSearch,
+} from "@/lib/api/query/activity-logs";
 
 interface ActivityLogsFiltersProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -61,9 +61,12 @@ export function ActivityLogsFilters({
 						<SelectItem value="all">
 							{t("activity_logs.filters.all_actions", "All Actions")}
 						</SelectItem>
-						{Object.values(ActivityLogsGetActionTypeEnum).map((action) => (
+						{ACTIVITY_ACTIONS.map((action) => (
 							<SelectItem key={action} value={action}>
-								{action.replace(/_/g, " ")}
+								{t(
+									`activity_logs.actions.${action}`,
+									action.replace(/_/g, " "),
+								)}
 							</SelectItem>
 						))}
 					</SelectContent>
@@ -89,9 +92,9 @@ export function ActivityLogsFilters({
 						<SelectItem value="all">
 							{t("activity_logs.filters.all_entities", "All Entities")}
 						</SelectItem>
-						{Object.values(ActivityLogsGetEntityTypeEnum).map((entity) => (
+						{ACTIVITY_ENTITIES.map((entity) => (
 							<SelectItem key={entity} value={entity}>
-								{entity}
+								{t(`activity_logs.entities.${entity}`, entity)}
 							</SelectItem>
 						))}
 					</SelectContent>

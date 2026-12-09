@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { axisProps, gridProps, SERIES, tooltipStyle } from "@/lib/chart-theme";
+import { formatNumber } from "@/lib/utils";
 
 interface SalesReportProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -70,9 +71,7 @@ export function SalesReport({
 							<YAxis
 								{...axisProps}
 								axisLine={false}
-								tickFormatter={(value) =>
-									`Rp${(value / 1000).toLocaleString()}k`
-								}
+								tickFormatter={(value) => `Rp${formatNumber(value / 1000)}k`}
 							/>
 							<Tooltip
 								{...tooltipStyle}

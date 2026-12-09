@@ -23,6 +23,7 @@ import {
 	categoriesListQueryOptions,
 	useCreateCategoryMutation,
 } from "@/lib/api/query/categories";
+import { formatDate } from "@/lib/utils";
 import { CategoryActions } from "./CategoryActions";
 import { CategoryFormDialog } from "./CategoryFormDialog";
 
@@ -110,7 +111,7 @@ export function CategoriesCard() {
 											{/* Menampilkan tanggal pembuatan sebagai ganti deskripsi */}
 											<TableCell className="text-right text-muted-foreground text-sm">
 												{category.created_at
-													? new Date(category.created_at).toLocaleDateString()
+													? formatDate(category.created_at)
 													: "-"}
 											</TableCell>
 											<TableCell className="text-right">

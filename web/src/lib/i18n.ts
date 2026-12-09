@@ -25,4 +25,11 @@ i18n
 		},
 	});
 
+const syncLang = (lng?: string) => {
+	if (typeof document !== "undefined")
+		document.documentElement.lang = lng?.startsWith("en") ? "en" : "id";
+};
+syncLang(i18n.language);
+i18n.on("languageChanged", syncLang);
+
 export default i18n;

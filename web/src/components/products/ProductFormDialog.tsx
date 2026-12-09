@@ -21,6 +21,7 @@ import {
 	useUpdateProductMutation,
 	useUploadProductImageMutation,
 } from "@/lib/api/query/products";
+import { formatNumber } from "@/lib/utils";
 
 interface VariantItem {
 	id?: string;
@@ -421,7 +422,7 @@ export function ProductFormDialog({
 													inputMode="numeric"
 													value={
 														field.state.value
-															? field.state.value.toLocaleString("id-ID")
+															? formatNumber(field.state.value)
 															: ""
 													}
 													onBlur={field.handleBlur}
@@ -463,7 +464,7 @@ export function ProductFormDialog({
 													inputMode="numeric"
 													value={
 														field.state.value
-															? field.state.value.toLocaleString("id-ID")
+															? formatNumber(field.state.value)
 															: ""
 													}
 													onBlur={field.handleBlur}
@@ -501,7 +502,7 @@ export function ProductFormDialog({
 												inputMode="numeric"
 												value={
 													field.state.value
-														? field.state.value.toLocaleString("id-ID")
+														? formatNumber(field.state.value)
 														: ""
 												}
 												onBlur={field.handleBlur}
@@ -567,7 +568,7 @@ export function ProductFormDialog({
 													disabled={!variant.isNew}
 													value={
 														variant.additional_price
-															? variant.additional_price.toLocaleString("id-ID")
+															? formatNumber(variant.additional_price)
 															: ""
 													}
 													onChange={(e) => {

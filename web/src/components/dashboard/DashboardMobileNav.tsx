@@ -53,7 +53,7 @@ export function DashboardMobileNav({
 			>
 				{/* Header */}
 				<SheetHeader className="p-4 pr-14 pb-3 border-b border-hairline">
-					<SheetTitle className="sr-only">Navigation</SheetTitle>
+					<SheetTitle className="sr-only">{t("common.navigation")}</SheetTitle>
 					<Link
 						to="/$locale"
 						// biome-ignore lint/suspicious/noExplicitAny: legacy any

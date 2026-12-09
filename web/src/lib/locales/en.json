@@ -58,7 +58,16 @@
 			"title": "Page Not Found",
 			"description": "Sorry, the page you are looking for does not exist or has been moved.",
 			"go_home": "Go Back Home"
-		}
+		},
+		"email_placeholder": "m.scott@dundermifflin.com",
+		"password_placeholder": "••••••••",
+		"pick_date_range": "Pick a date range",
+		"apply": "Apply",
+		"searching": "Searching...",
+		"connected": "Connected",
+		"disconnected": "Disconnected",
+		"navigation": "Navigation",
+		"toggle_sidebar": "Toggle Sidebar"
 	},
 	"auth": {
 		"welcome_back": "Welcome back",
@@ -164,7 +173,11 @@
 			"cancel_notes_required": "Cancel notes are required",
 			"order_finished": "Order finished",
 			"use_action_button": "Please use action buttons"
-		}
+		},
+		"loading": "Loading shift status...",
+		"open_register": "Open Register",
+		"open_shift_title": "Open Shift",
+		"register_open": "Register Open"
 	},
 	"dashboard": {
 		"title": "Dashboard Summary",
@@ -273,6 +286,14 @@
 			"expected": "Expected",
 			"actual": "Actual",
 			"diff": "Difference"
+		},
+		"date_range": "Date Range",
+		"date_ranges": {
+			"today": "Today",
+			"yesterday": "Yesterday",
+			"last_7_days": "Last 7 Days",
+			"last_30_days": "Last 30 Days",
+			"quick_select": "Quick Select"
 		}
 	},
 	"account": {
@@ -429,7 +450,11 @@
 			"lan": "LAN / Network",
 			"lan_placeholder": "e.g. 192.168.1.200 or http://192.168.1.200:80/print",
 			"paper_58": "58mm",
-			"paper_80": "80mm"
+			"paper_80": "80mm",
+			"not_paired": "No printer paired",
+			"unknown_device": "Unknown Device",
+			"auto_print_desc": "Print receipt automatically after payment",
+			"print_failed_check": "Printing failed. Please check printer connection."
 		}
 	},
 	"users": {
@@ -788,7 +813,8 @@
 		"table": {
 			"details": "Details",
 			"id_prefix": "ID:",
-			"toggle": "Toggle"
+			"toggle": "Toggle",
+			"empty": "No activity logs found."
 		},
 		"columns": {
 			"date": "Date",

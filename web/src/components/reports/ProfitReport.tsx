@@ -25,6 +25,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { axisProps, gridProps, SERIES, tooltipStyle } from "@/lib/chart-theme";
+import { formatNumber } from "@/lib/utils";
 
 interface ProfitReportProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -70,9 +71,7 @@ export function ProfitReport({
 								<YAxis
 									{...axisProps}
 									axisLine={false}
-									tickFormatter={(value) =>
-										`Rp${(value / 1000).toLocaleString()}k`
-									}
+									tickFormatter={(value) => `Rp${formatNumber(value / 1000)}k`}
 								/>
 								<Tooltip
 									{...tooltipStyle}

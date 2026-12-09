@@ -28,6 +28,7 @@ import {
 	SERIES,
 	tooltipStyle,
 } from "@/lib/chart-theme";
+import { formatNumber } from "@/lib/utils";
 
 interface SalesData {
 	date?: string;
@@ -79,7 +80,7 @@ export default function DashboardCharts({
 						{...axisProps}
 						axisLine={false}
 						width={72}
-						tickFormatter={(value) => `Rp${(value / 1000).toLocaleString()}k`}
+						tickFormatter={(value) => `Rp${formatNumber(value / 1000)}k`}
 					/>
 					<RechartsTooltip
 						{...tooltipStyle}

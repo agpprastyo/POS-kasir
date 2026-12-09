@@ -22,7 +22,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { POSKasirInternalOrdersRepositoryOrderStatus } from "@/lib/api/generated";
-import { formatRupiah } from "@/lib/utils";
+import { formatRupiah, formatTime } from "@/lib/utils";
 
 // Terminal states in the Worker (`ORDER_TRANSITIONS` in api/src/routes/orders.ts):
 // nothing can be paid or cancelled from these.
@@ -126,10 +126,7 @@ export function TransactionTable({
 											{order.type?.replace("_", " ")}
 										</span>
 										<span className="text-sm text-muted-foreground">
-											{new Date(order.created_at || "").toLocaleTimeString([], {
-												hour: "2-digit",
-												minute: "2-digit",
-											})}
+											{order.created_at ? formatTime(order.created_at) : ""}
 										</span>
 									</div>
 								</div>

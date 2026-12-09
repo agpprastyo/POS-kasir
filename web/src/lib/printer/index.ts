@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import { printerApi, settingsApi } from "@/lib/api/client";
 
 type PrintMethod = "BE" | "FE";
@@ -142,7 +143,7 @@ class PrinterService {
 			}
 		} catch (error) {
 			console.error("Frontend printing failed:", error);
-			alert("Printing failed. Please check printer connection."); // Simple user feedback
+			alert(i18n.t("settings.printer.print_failed_check")); // Simple user feedback
 			throw error;
 		}
 	}

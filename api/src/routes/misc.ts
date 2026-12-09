@@ -1,3 +1,7 @@
+import {
+	type ActivityLogsResponse,
+	activityLogsQuery,
+} from "@pos-kasir/shared";
 import { and, desc, eq, getTableColumns, gte, lte, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
@@ -26,31 +30,6 @@ miscRoutes.get("/api/v1/cancellation-reasons", requireAuth, async (c) => {
 		.where(eq(schema.cancellationReasons.isActive, true));
 	return ok(c, rows);
 });
-
-// `createdAt` is stored as 'YYYY-MM-DD HH:MM:SS' (UTC). A bare date means the whole UTC day.
-const dbTime = (edge: "from" | "to") =>
-	z
-		.union([z.iso.date(), z.iso.datetime({ offset: true })])
-		.transform((v) =>
-			v.length === 10
-				? `${v} ${edge === "from" ? "00:00:00" : "23:59:59"}`
-				: new Date(v).toISOString().slice(0, 19).replace("T", " "),
-		);
-const label = z.string().regex(/^[A-Z_]{1,32}$/);
-const activityLogsQuery = z
-	.object({
-		page: z.coerce.number().int().min(1).optional(),
-		limit: z.coerce.number().int().min(1).max(100).optional(),
-		actionType: label.optional(),
-		entityType: label.optional(),
-		userId: z.string().min(1).max(64).optional(),
-		from: dbTime("from").optional(),
-		to: dbTime("to").optional(),
-	})
-	.refine((q) => !q.from || !q.to || q.from <= q.to, {
-		message: "from must not be after to",
-		path: ["from"],
-	});
 
 miscRoutes.get(
 	"/api/v1/activity-logs",
@@ -88,14 +67,15 @@ miscRoutes.get(
 			db.select({ total: sql<number>`count(*)` }).from(logs).where(where),
 		]);
 		// Same envelope as `ok`, plus paging meta next to `data` (web keeps reading `data` as an array).
-		return c.json({
+		const body: ActivityLogsResponse = {
 			success: true,
 			message: "Success",
 			data: rows,
 			total: Number(count?.total ?? 0),
 			page,
 			limit,
-		});
+		};
+		return c.json(body);
 	},
 );
 

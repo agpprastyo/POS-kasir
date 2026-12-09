@@ -2,7 +2,6 @@
 .npmignore
 README.md
 api.ts
-api/activity-logs-api.ts
 api/auth-api.ts
 api/cancellation-reasons-api.ts
 api/categories-api.ts
@@ -18,8 +17,6 @@ api/users-api.ts
 base.ts
 common.ts
 configuration.ts
-docs/ActivityLogsApi.md
-docs/ActivityLogsGet200Response.md
 docs/AuthAddPost200Response.md
 docs/AuthApi.md
 docs/AuthLoginPost200Response.md
@@ -32,8 +29,6 @@ docs/CategoriesPost201Response.md
 docs/CustomersApi.md
 docs/CustomersGet200Response.md
 docs/CustomersPost201Response.md
-docs/InternalActivitylogActivityLogListResponse.md
-docs/InternalActivitylogActivityLogResponse.md
 docs/InternalCancellationReasonsCancellationReasonResponse.md
 docs/InternalCategoriesCategoryResponse.md
 docs/InternalCategoriesCategoryWithCountResponse.md
@@ -107,8 +102,6 @@ docs/OrdersApi.md
 docs/OrdersGet200Response.md
 docs/OrdersIdPayMidtransPost200Response.md
 docs/OrdersPost201Response.md
-docs/POSKasirInternalActivitylogRepositoryLogActionType.md
-docs/POSKasirInternalActivitylogRepositoryLogEntityType.md
 docs/POSKasirInternalCommonErrorResponse.md
 docs/POSKasirInternalCommonPaginationPagination.md
 docs/POSKasirInternalCommonSuccessResponse.md
@@ -149,7 +142,6 @@ docs/UsersApi.md
 docs/UsersGet200Response.md
 git_push.sh
 index.ts
-models/activity-logs-get200-response.ts
 models/auth-add-post200-response.ts
 models/auth-login-post200-response.ts
 models/auth-refresh-post200-response.ts
@@ -159,8 +151,6 @@ models/categories-post201-response.ts
 models/customers-get200-response.ts
 models/customers-post201-response.ts
 models/index.ts
-models/internal-activitylog-activity-log-list-response.ts
-models/internal-activitylog-activity-log-response.ts
 models/internal-cancellation-reasons-cancellation-reason-response.ts
 models/internal-categories-category-response.ts
 models/internal-categories-category-with-count-response.ts
@@ -234,8 +224,6 @@ models/orders-get200-response.ts
 models/orders-id-pay-midtrans-post200-response.ts
 models/orders-post201-response.ts
 models/payment-methods-get200-response.ts
-models/poskasir-internal-activitylog-repository-log-action-type.ts
-models/poskasir-internal-activitylog-repository-log-entity-type.ts
 models/poskasir-internal-common-error-response.ts
 models/poskasir-internal-common-pagination-pagination.ts
 models/poskasir-internal-common-success-response.ts

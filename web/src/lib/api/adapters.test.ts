@@ -4,8 +4,6 @@ import {
 	emptyOn404,
 	paginate,
 	stockChangeType,
-	toActivityLogList,
-	toActivityLogParams,
 	toCancellationReport,
 	toCashierPerformance,
 	toCreateOrderPayload,
@@ -300,103 +298,6 @@ describe("checkout payloads follow the Worker zod schemas", () => {
 		expect(o).toMatchObject({ net_total: 0, is_paid: false });
 		expect(o.change_due).toBeUndefined();
 		expect(o.items).toEqual([]);
-	});
-});
-
-describe("activity log adapter", () => {
-	const rows = [
-		{
-			id: "l2",
-			userId: "u1",
-			userName: "admin",
-			actionType: "PROCESS_PAYMENT",
-			entityType: "ORDER",
-			entityId: "o1",
-			details: '{"netTotal":18000}',
-			createdAt: "2026-12-07 10:00:00",
-		},
-		{
-			id: "l1",
-			userId: null,
-			userName: null,
-			actionType: "CREATE",
-			entityType: "PRODUCT",
-			entityId: "p1",
-			details: "not json",
-			createdAt: "2026-12-06 09:00:00",
-		},
-	];
-
-	it("maps rows, parses details and reads paging meta from the envelope", () => {
-		const r = toActivityLogList({ data: rows, total: 120, page: 2, limit: 50 });
-		expect(r.logs[0]).toMatchObject({
-			user_name: "admin",
-			action_type: "PROCESS_PAYMENT",
-			entity_id: "o1",
-			details: { netTotal: 18000 },
-			created_at: "2026-12-07T10:00:00Z",
-		});
-		expect(r.logs[1].details).toBe("not json");
-		expect(r).toMatchObject({
-			page: 2,
-			limit: 50,
-			total_items: 120,
-			total_pages: 3,
-		});
-		expect(
-			toActivityLogList(
-				{ data: rows, total: 2, page: 1, limit: 20 },
-				{
-					search: "product",
-				},
-			).logs.map((l) => l.id),
-		).toEqual(["l1"]);
-	});
-
-	it("handles an empty or malformed envelope", () => {
-		expect(toActivityLogList(null)).toMatchObject({
-			logs: [],
-			total_items: 0,
-			total_pages: 1,
-		});
-		expect(
-			toActivityLogList({ data: [], total: 0, limit: 20 }).total_pages,
-		).toBe(1);
-		expect(
-			toActivityLogList({ data: [], total: 21, page: 1, limit: 20 })
-				.total_pages,
-		).toBe(2);
-	});
-
-	it("maps search params to server query params", () => {
-		expect(
-			toActivityLogParams({
-				page: 2,
-				limit: 20,
-				action_type: "LOGIN_FAILED",
-				entity_type: "SHIFT",
-				user_id: "u1",
-				start_date: "2026-12-01",
-				end_date: "2026-12-07",
-			}),
-		).toEqual({
-			page: 2,
-			limit: 20,
-			actionType: "LOGIN_FAILED",
-			entityType: "SHIFT",
-			userId: "u1",
-			from: "2026-12-01",
-			to: "2026-12-07",
-		});
-		expect(toActivityLogParams({ page: 1, limit: 10, user_id: "" })).toEqual({
-			page: 1,
-			limit: 10,
-			actionType: undefined,
-			entityType: undefined,
-			userId: undefined,
-			from: undefined,
-			to: undefined,
-		});
 	});
 });
 

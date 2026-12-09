@@ -1,0 +1,23 @@
+name: PR Title
+
+# Only new/edited PRs run this check, so old PRs with Indonesian titles are exempt.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  check-title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Conventional Commits title (English)
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          re='^(feat|fix|chore|docs|refactor|perf|test|ci|build|style|revert)(\([a-z0-9,._-]+\))?!?: .+'
+          if [[ ! "$TITLE" =~ $re ]]; then
+            echo "::error::PR title must follow Conventional Commits in English, e.g. 'fix(web): handle empty cart'. Got: $TITLE"
+            exit 1
+          fi

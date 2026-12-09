@@ -16,3 +16,4 @@ Closes #<!-- issue number -->
 - [ ] Test (`npm test` / unit & integration tests pass)
 - [ ] Self-review completed according to `.github/REVIEW_TEMPLATE.md` standards
 - [ ] PR parsial (`Refs #n`): komentar progres di issue sudah ditulis (apa selesai, apa sisa) dan checklist issue dicentang
+- [ ] PR yang memindah/mengembalikan isi (layout, section): tabel "ada di versi lama vs di PR ini" sudah ada di body

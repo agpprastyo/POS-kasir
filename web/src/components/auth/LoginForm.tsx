@@ -183,7 +183,7 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 
 			<CardFooter className="px-8 pb-8">
 				<div className="w-full text-center text-sm text-muted-foreground bg-muted/50 rounded-xl p-4">
-					<p className="font-medium mb-1">{t("auth.demo_account")}:</p>
+					<p className="font-medium mb-1">{t("auth.demo_account")}</p>
 					<p>
 						{t("auth.email")}:{" "}
 						<code className="text-sm bg-background px-1.5 py-0.5 rounded-md">

@@ -13,6 +13,19 @@ async function signIn(
 }
 
 test.describe("Better Auth login", () => {
+	for (const [locale, label] of [
+		["id", "Gunakan akun demo:"],
+		["en", "Use demo account:"],
+	] as const) {
+		test(`shows a single colon in the demo account label (${locale})`, async ({
+			page,
+		}) => {
+			await mockApi(page);
+			await page.goto(`/${locale}/login`);
+			await expect(page.getByText(label, { exact: true })).toBeVisible();
+		});
+	}
+
 	test("redirects unauthenticated users to the login page", async ({
 		page,
 	}) => {

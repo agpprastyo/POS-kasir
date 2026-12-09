@@ -103,4 +103,24 @@ describe("PATCH /products/:id stock_history", () => {
 		expect(res.status).toBe(404);
 		expect(await rows("nope")).toEqual([]);
 	});
+
+	it("manual row created_at matches default format and sorts with default rows", async () => {
+		await seedProduct("p-d", 5);
+		expect((await patch("p-d", { stock: 9 })).status).toBe(200);
+		await db()
+			.prepare(
+				"INSERT INTO stock_history (id, product_id, user_id, change_amount, previous_stock, new_stock, reason, created_at) VALUES ('sh-later', 'p-d', 'mgr-stk', -1, 9, 8, 'Order X', datetime('now', '+1 minute'))",
+			)
+			.run();
+		const res = await SELF.fetch(`${API}/products/p-d/stock-history`, {
+			headers: { Cookie: cookie },
+		});
+		const { data } = (await res.json()) as {
+			data: { id: string; createdAt: string }[];
+		};
+		expect(data.map((r) => r.id)[0]).toBe("sh-later");
+		expect(data.map((r) => r.createdAt)[1]).toMatch(
+			/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/,
+		);
+	});
 });

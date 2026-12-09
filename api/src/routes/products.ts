@@ -119,7 +119,7 @@ productRoutes.patch("/:id", requireRole("manager"), async (c) => {
 		const history = db
 			.insert(schema.stockHistory)
 			.select(
-				sql`SELECT ${crypto.randomUUID()}, id, ${c.get("user").id}, ${newStock} - stock, stock, ${newStock}, 'Manual adjustment', ${new Date().toISOString()} FROM products WHERE id = ${id} AND stock != ${newStock}`,
+				sql`SELECT ${crypto.randomUUID()}, id, ${c.get("user").id}, ${newStock} - stock, stock, ${newStock}, 'Manual adjustment', datetime('now') FROM products WHERE id = ${id} AND stock != ${newStock}`,
 			);
 		[, [updated]] = await db.batch([history, update]);
 	}

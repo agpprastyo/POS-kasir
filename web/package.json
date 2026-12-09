@@ -65,7 +65,7 @@
 		"input-otp": "^1.4.2",
 		"lucide-react": "^0.553.0",
 		"next-themes": "^0.4.6",
-		"nitro": "latest",
+		"nitro": "3.0.261103-rc",
 		"radix-ui": "^1.4.3",
 		"react": "^19.2.0",
 		"react-day-picker": "^9.14.0",

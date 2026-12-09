@@ -24,6 +24,12 @@ const FORMS: {
 		open: /Tambah Kategori/,
 		field: "#name",
 	},
+	{
+		name: "promotion",
+		path: "/id/promotions",
+		open: /Tambah Promosi/,
+		field: "#name",
+	},
 ];
 
 for (const form of FORMS) {

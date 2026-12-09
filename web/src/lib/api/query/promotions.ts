@@ -9,10 +9,11 @@ import type { AxiosError } from "axios";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
-import { ordersApi, promotionsApi } from "../../api/client";
+import { axiosInstance, ordersApi, promotionsApi } from "../../api/client";
 import {
 	type OrderDetail,
 	type PromotionPayload,
+	type PromotionUpdatePayload,
 	toOrderDetail,
 	toPromotionList,
 	unwrap,
@@ -20,41 +21,20 @@ import {
 import type {
 	POSKasirInternalCommonErrorResponse,
 	POSKasirInternalPromotionsRepositoryDiscountType,
-	POSKasirInternalPromotionsRepositoryPromotionRuleType,
-	POSKasirInternalPromotionsRepositoryPromotionScope,
-	POSKasirInternalPromotionsRepositoryPromotionTargetType,
 } from "../generated";
-
-export interface PromotionRuleResponse {
-	id: string;
-	rule_type: POSKasirInternalPromotionsRepositoryPromotionRuleType;
-	rule_value: string;
-	description?: string;
-}
-
-export interface PromotionTargetResponse {
-	id: string;
-	target_type: POSKasirInternalPromotionsRepositoryPromotionTargetType;
-	target_id: string;
-}
 
 export interface Promotion {
 	id: string;
 	name: string;
 	description?: string;
-	scope: POSKasirInternalPromotionsRepositoryPromotionScope;
 	discount_type: POSKasirInternalPromotionsRepositoryDiscountType;
 	discount_value: number;
 	max_discount_amount?: number;
 	min_order_amount: number;
-	start_date?: string;
-	end_date?: string;
 	is_active: boolean;
 	created_at: string;
 	updated_at: string;
 	deleted_at?: string;
-	rules: PromotionRuleResponse[];
-	targets: PromotionTargetResponse[];
 }
 
 export interface PagedPromotionResponse {
@@ -70,7 +50,6 @@ export interface PagedPromotionResponse {
 export type PromotionsListParams = {
 	limit?: number;
 	page?: number;
-	trash?: boolean;
 };
 
 export const promotionsListQueryOptions = (params?: PromotionsListParams) =>
@@ -96,7 +75,7 @@ export const usePromotionsListQuery = (params?: PromotionsListParams) => {
 	return { ...query, isAllowed };
 };
 
-// The Worker has list, create and delete only: no detail or update hooks.
+// The Worker has no GET by id and no restore: edit goes through `PUT /promotions/:id`.
 
 /** `POST /orders/:id/apply-promotion`; `null` removes the promotion. onError toasts the API message once. */
 export const useApplyPromotionMutation = () => {
@@ -125,35 +104,6 @@ export const useApplyPromotionMutation = () => {
 	});
 };
 
-export const useRestorePromotionMutation = () => {
-	const qc = useQueryClient();
-	const { canAccessApi } = useRBAC();
-	const isAllowed = canAccessApi("POST", "/promotions/{id}/restore");
-
-	const mutation = useMutation<
-		// biome-ignore lint/suspicious/noExplicitAny: legacy any
-		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		string
-	>({
-		mutationKey: ["promotions", "restore"],
-		mutationFn: async (id) => {
-			const res = await promotionsApi.promotionsIdRestorePost(id);
-			return unwrap(res);
-		},
-		onSuccess: () => {
-			qc.invalidateQueries({ queryKey: ["promotions", "list"] });
-			toast.success(i18n.t("promotions.messages.restore_success"));
-		},
-		onError: (error) => {
-			const msg = error.response?.data?.message || "Gagal memulihkan promosi";
-			toast.error(msg);
-		},
-	});
-
-	return { ...mutation, isAllowed };
-};
-
 export const useCreatePromotionMutation = () => {
 	const qc = useQueryClient();
 	const { canAccessApi } = useRBAC();
@@ -166,16 +116,53 @@ export const useCreatePromotionMutation = () => {
 	>({
 		mutationKey: ["promotions", "create"],
 		mutationFn: async (body) => {
-			const res = await promotionsApi.promotionsPost(body as never);
-			return unwrap(res);
+			// the generated client types the Go snake_case body, not the Worker `promoSchema`
+			const res = await axiosInstance.post("/promotions", body);
+			return res.data?.data;
 		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: ["promotions", "list"] });
 			toast.success(i18n.t("promotions.messages.create_success"));
 		},
 		onError: (error) => {
-			const msg = error.response?.data?.message || "Gagal membuat promosi";
-			toast.error(msg);
+			toast.error(
+				error.response?.data?.message ||
+					i18n.t("promotions.messages.create_error"),
+			);
+		},
+	});
+
+	return { ...mutation, isAllowed };
+};
+
+/** `PUT /promotions/:id`, partial body. onError toasts the API message once. */
+export const useUpdatePromotionMutation = () => {
+	const qc = useQueryClient();
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("PUT", "/promotions/{id}");
+
+	const mutation = useMutation<
+		Promotion,
+		AxiosError<POSKasirInternalCommonErrorResponse>,
+		{ id: string; body: PromotionUpdatePayload }
+	>({
+		mutationKey: ["promotions", "update"],
+		mutationFn: async ({ id, body }) => {
+			const res = await axiosInstance.put(
+				`/promotions/${encodeURIComponent(id)}`,
+				body,
+			);
+			return res.data?.data;
+		},
+		onSuccess: () => {
+			qc.invalidateQueries({ queryKey: ["promotions", "list"] });
+			toast.success(i18n.t("promotions.messages.update_success"));
+		},
+		onError: (error) => {
+			toast.error(
+				error.response?.data?.message ||
+					i18n.t("promotions.messages.update_error"),
+			);
 		},
 	});
 
@@ -203,7 +190,9 @@ export const useDeletePromotionMutation = () => {
 			toast.success(i18n.t("promotions.messages.delete_success"));
 		},
 		onError: (error) => {
-			const msg = error.response?.data?.message || "Gagal menghapus promosi";
+			const msg =
+				error.response?.data?.message ||
+				i18n.t("promotions.messages.delete_error");
 			toast.error(msg);
 		},
 	});

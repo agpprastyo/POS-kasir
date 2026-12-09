@@ -620,17 +620,12 @@
 		"add_button": "Add Promotion",
 		"table": {
 			"name": "Promotion Name",
-			"scope": "Scope",
 			"discount": "Discount",
-			"period": "Period",
 			"status": "Status",
 			"actions": "Actions",
 			"empty": "No promotions yet.",
-			"max": "Max:"
-		},
-		"tabs": {
-			"active": "Active",
-			"trash": "Trash"
+			"max": "Max:",
+			"toggle_active": "Activate promotion {{name}}"
 		},
 		"status": {
 			"active": "Active",
@@ -639,12 +634,8 @@
 		"actions": {
 			"open_menu": "Open menu"
 		},
-		"delete_toast_success": "Promotion deleted",
-		"delete_toast_error": "Failed to delete promotion",
 		"delete_title": "Delete Promotion",
-		"delete_confirm": "Are you sure you want to delete this promotion? It will be moved to the trash.",
-		"restore_title": "Restore Promotion",
-		"restore_confirm": "Are you sure you want to restore this promotion?",
+		"delete_confirm": "Are you sure you want to delete this promotion?",
 		"form": {
 			"title_create": "Create New Promotion",
 			"title_edit": "Edit Promotion",
@@ -652,49 +643,33 @@
 			"name": "Promotion Name",
 			"name_placeholder": "e.g. Year End Sale",
 			"description": "Description",
-			"scope": "Scope",
 			"discount_type": "Discount Type",
 			"discount_value": "Discount Value",
 			"max_discount": "Max Discount Amount",
-			"start_date": "Start Date",
-			"end_date": "End Date",
 			"is_active": "Activate Promotion",
-			"rules": "Promotion Rules",
-			"add_rule": "Add Rule",
-			"rule_type": "Rule Type",
-			"rule_value": "Rule Value",
-			"rule_desc": "Rule Description",
-			"targets": "Promotion Targets",
-			"add_target": "Add Target",
-			"target_type": "Target Type",
-			"target_id": "Target ID",
 			"save": "Save Promotion",
 			"saving": "Saving...",
-			"success_create": "Promotion created successfully!",
-			"success_update": "Promotion updated successfully!",
-			"pick_date": "Pick a date",
-			"select_scope": "Select scope",
-			"select_product": "Select Product",
-			"select_category": "Select Category",
-			"rule_min_order_amount": "Min Order Amount",
-			"rule_required_product": "Required Product",
-			"rule_required_category": "Required Category"
+			"min_order": "Minimum Order",
+			"max_discount_hint": "Enter 0 for no cap.",
+			"errors": {
+				"name_required": "Name is required",
+				"discount_positive": "Discount value must be a whole number above 0",
+				"percentage_max": "Percentage discount must be at most 100",
+				"max_discount_invalid": "Max discount must be a whole number, 0 or more",
+				"min_order_invalid": "Minimum order must be a whole number, 0 or more"
+			}
 		},
 		"types": {
 			"percentage": "Percentage",
-			"fixed_amount": "Fixed Amount",
-			"product": "Product",
-			"category": "Category"
-		},
-		"scope": {
-			"ORDER": "Order",
-			"ITEM": "Item"
+			"fixed_amount": "Fixed Amount"
 		},
 		"messages": {
-			"restore_success": "Promotion restored successfully",
 			"create_success": "Promotion created successfully",
 			"update_success": "Promotion updated successfully",
-			"delete_success": "Promotion deleted successfully"
+			"delete_success": "Promotion deleted successfully",
+			"create_error": "Failed to create promotion",
+			"update_error": "Failed to update promotion",
+			"delete_error": "Failed to delete promotion"
 		}
 	},
 	"order": {

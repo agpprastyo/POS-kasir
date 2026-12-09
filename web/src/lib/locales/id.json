@@ -615,17 +615,12 @@
 		"add_button": "Tambah Promosi",
 		"table": {
 			"name": "Nama Promosi",
-			"scope": "Cakupan",
 			"discount": "Diskon",
-			"period": "Periode",
 			"status": "Status",
 			"actions": "Aksi",
 			"empty": "Belum ada promosi.",
-			"max": "Maks:"
-		},
-		"tabs": {
-			"active": "Aktif",
-			"trash": "Sampah"
+			"max": "Maks:",
+			"toggle_active": "Aktifkan promosi {{name}}"
 		},
 		"status": {
 			"active": "Aktif",
@@ -641,55 +636,35 @@
 			"name": "Nama Promosi",
 			"name_placeholder": "misal. Diskon Akhir Tahun",
 			"description": "Deskripsi",
-			"scope": "Cakupan Promosi",
 			"discount_type": "Tipe Diskon",
 			"discount_value": "Nilai Diskon",
 			"max_discount": "Maksimal Potongan",
-			"start_date": "Tanggal Mulai",
-			"end_date": "Tanggal Berakhir",
 			"is_active": "Aktifkan Promosi",
-			"rules": "Aturan Promosi",
-			"add_rule": "Tambah Aturan",
-			"rule_type": "Tipe Aturan",
-			"rule_value": "Nilai Aturan",
-			"rule_desc": "Deskripsi Aturan",
-			"targets": "Target Promosi",
-			"add_target": "Tambah Target",
-			"target_type": "Tipe Target",
-			"target_id": "ID Target",
 			"save": "Simpan Promosi",
 			"saving": "Menyimpan...",
-			"success_create": "Promosi berhasil dibuat!",
-			"success_update": "Promosi berhasil diperbarui!",
-			"pick_date": "Pilih tanggal",
-			"select_scope": "Pilih cakupan",
-			"select_product": "Pilih Produk",
-			"select_category": "Pilih Kategori",
-			"rule_min_order_amount": "Min Nominal Pesanan",
-			"rule_required_product": "Produk Wajib",
-			"rule_required_category": "Kategori Wajib"
+			"min_order": "Minimal Pesanan",
+			"max_discount_hint": "Isi 0 untuk tanpa batas.",
+			"errors": {
+				"name_required": "Nama wajib diisi",
+				"discount_positive": "Nilai diskon harus bilangan bulat lebih dari 0",
+				"percentage_max": "Diskon persentase maksimal 100",
+				"max_discount_invalid": "Maksimal potongan harus bilangan bulat 0 atau lebih",
+				"min_order_invalid": "Minimal pesanan harus bilangan bulat 0 atau lebih"
+			}
 		},
 		"types": {
 			"percentage": "Persentase",
-			"fixed_amount": "Nominal Tetap",
-			"product": "Produk",
-			"category": "Kategori"
+			"fixed_amount": "Nominal Tetap"
 		},
-		"scope": {
-			"ORDER": "Pesanan",
-			"ITEM": "Item"
-		},
-		"delete_toast_success": "Promosi dihapus",
-		"delete_toast_error": "Gagal menghapus promosi",
 		"delete_title": "Hapus Promosi",
-		"delete_confirm": "Apakah Anda yakin ingin menghapus promosi ini? Promosi akan dipindahkan ke tempat sampah.",
-		"restore_title": "Pulihkan Promosi",
-		"restore_confirm": "Apakah Anda yakin ingin memulihkan promosi ini?",
+		"delete_confirm": "Apakah Anda yakin ingin menghapus promosi ini?",
 		"messages": {
-			"restore_success": "Promosi berhasil dipulihkan",
 			"create_success": "Promosi berhasil dibuat",
 			"update_success": "Promosi berhasil diperbarui",
-			"delete_success": "Promosi berhasil dihapus"
+			"delete_success": "Promosi berhasil dihapus",
+			"create_error": "Gagal membuat promosi",
+			"update_error": "Gagal memperbarui promosi",
+			"delete_error": "Gagal menghapus promosi"
 		}
 	},
 	"order": {

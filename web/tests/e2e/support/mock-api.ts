@@ -34,8 +34,8 @@ export const PRODUCTS = [
 ];
 
 export const CATEGORIES = [
-	{ id: 1, name: "Makanan" },
-	{ id: 2, name: "Minuman" },
+	{ id: 1, name: "Makanan", description: null as string | null },
+	{ id: 2, name: "Minuman", description: "Kopi, teh, dan jus" },
 ];
 
 // Rows seeded by `api/scripts/seed.sql` (`GET /payment-methods` returns the table rows).
@@ -192,6 +192,7 @@ export type MockApi = {
 	payManualBodies: unknown[];
 	applyPromotionBodies: unknown[];
 	productBodies: { method: string; body: unknown }[];
+	categoryBodies: { method: string; body: unknown }[];
 	productDeletes: string[];
 	productRestores: string[];
 	/** soft-deleted products shown in the Sampah tab */
@@ -272,6 +273,7 @@ export async function mockApi(
 		payManualBodies: [],
 		applyPromotionBodies: [],
 		productBodies: [],
+		categoryBodies: [],
 		productDeletes: [],
 		productRestores: [],
 		trash: [{ id: "p-9", name: "Es Lilin", price: 3000, stock: 4 }],
@@ -470,6 +472,16 @@ export async function mockApi(
 		}
 		if (path === "/settings/printer") {
 			return json(route, { data: { auto_print: false } });
+		}
+		if (path === "/categories" && method === "POST") {
+			state.categoryBodies.push({ method, body: req.postDataJSON() });
+			return json(route, { data: { id: 3, ...req.postDataJSON() } }, 201);
+		}
+		if (/^\/categories\/\d+$/.test(path) && method === "PUT") {
+			state.categoryBodies.push({ method, body: req.postDataJSON() });
+			return json(route, {
+				data: { id: Number(path.slice(12)), ...req.postDataJSON() },
+			});
 		}
 		if (path === "/categories") return json(route, { data: CATEGORIES });
 		if (path === "/products" && method === "GET") {

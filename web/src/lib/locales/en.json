@@ -356,7 +356,8 @@
 				"name": "Name",
 				"created_at": "Created At",
 				"actions": "Actions",
-				"empty": "No categories found. Create one to get started."
+				"empty": "No categories found. Create one to get started.",
+				"description": "Description"
 			},
 			"actions": {
 				"edit": "Edit Details",
@@ -376,7 +377,11 @@
 				"name_label": "Name",
 				"name_placeholder": "e.g., Beverages, Snacks",
 				"save": "Save Changes",
-				"saving": "Saving..."
+				"saving": "Saving...",
+				"description_label": "Description",
+				"description_placeholder": "Short description of this category",
+				"description_hint": "Optional, up to 200 characters.",
+				"description_too_long": "Description must be at most 200 characters."
 			}
 		},
 		"payment_methods": {

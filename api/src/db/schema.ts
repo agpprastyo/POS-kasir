@@ -78,6 +78,7 @@ export const verification = sqliteTable("verification", {
 export const categories = sqliteTable("categories", {
 	id: integer("id").primaryKey({ autoIncrement: true }),
 	name: text("name").notNull().unique(),
+	description: text("description"),
 	createdAt: timestamp(),
 	updatedAt: updatedTimestamp(),
 });

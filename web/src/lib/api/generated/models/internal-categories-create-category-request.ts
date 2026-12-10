@@ -15,6 +15,7 @@
 
 
 export interface InternalCategoriesCreateCategoryRequest {
+    'description'?: string | null;
     'name': string;
 }
 

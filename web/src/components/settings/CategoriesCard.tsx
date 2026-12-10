@@ -80,7 +80,9 @@ export function CategoriesCard() {
 							<TableHeader>
 								<TableRow>
 									<TableHead>{t("settings.category.table.name")}</TableHead>
-									{/* Kolom Description Dihapus */}
+									<TableHead>
+										{t("settings.category.table.description")}
+									</TableHead>
 									<TableHead className="w-[150px] text-right">
 										{t("settings.category.table.created_at")}
 									</TableHead>
@@ -93,7 +95,7 @@ export function CategoriesCard() {
 								{categoriesList.length === 0 ? (
 									<TableRow>
 										<TableCell
-											colSpan={3}
+											colSpan={4}
 											className="h-24 text-center text-muted-foreground"
 										>
 											{t("settings.category.table.empty")}
@@ -108,7 +110,12 @@ export function CategoriesCard() {
 													{category.name}
 												</div>
 											</TableCell>
-											{/* Menampilkan tanggal pembuatan sebagai ganti deskripsi */}
+											<TableCell
+												className="max-w-[240px] truncate text-muted-foreground text-sm"
+												title={category.description ?? undefined}
+											>
+												{category.description || "-"}
+											</TableCell>
 											<TableCell className="text-right text-muted-foreground text-sm">
 												{category.created_at
 													? formatDate(category.created_at)

@@ -13,6 +13,7 @@ import { FormSheet } from "../common/FormSheet";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { Textarea } from "../ui/textarea";
 
 export function CategoryFormDialog({
 	open,
@@ -30,15 +31,21 @@ export function CategoryFormDialog({
 	const form = useForm({
 		defaultValues: {
 			name: "",
+			description: "",
 		},
 		validators: {
 			onChange: z.object({
 				name: z.string().min(1),
+				description: z
+					.string()
+					.trim()
+					.max(200, t("settings.category.form.description_too_long")),
 			}),
 		},
 		onSubmit: async ({ value }) => {
 			const payload: InternalCategoriesCreateCategoryRequest = {
 				name: value.name,
+				description: value.description.trim() || null,
 			};
 
 			try {
@@ -62,6 +69,7 @@ export function CategoryFormDialog({
 		if (open) {
 			if (categoryToEdit) {
 				form.setFieldValue("name", categoryToEdit.name || "");
+				form.setFieldValue("description", categoryToEdit.description ?? "");
 			} else {
 				form.reset();
 			}
@@ -134,6 +142,45 @@ export function CategoryFormDialog({
 								onChange={(e) => field.handleChange(e.target.value)}
 								placeholder={t("settings.category.form.name_placeholder")}
 							/>
+							{field.state.meta.errors.length > 0 && (
+								<em
+									role="alert"
+									className="text-sm font-medium text-destructive"
+								>
+									{field.state.meta.errors
+										.map((err) =>
+											typeof err === "object"
+												? // biome-ignore lint/suspicious/noExplicitAny: legacy any
+													((err as any).message ?? JSON.stringify(err))
+												: String(err),
+										)
+										.join(", ")}
+								</em>
+							)}
+						</div>
+					)}
+				/>
+				<form.Field
+					name="description"
+					children={(field) => (
+						<div className="mt-4 grid gap-2">
+							<Label htmlFor={field.name}>
+								{t("settings.category.form.description_label")}
+							</Label>
+							<Textarea
+								id={field.name}
+								name={field.name}
+								value={field.state.value}
+								onBlur={field.handleBlur}
+								onChange={(e) => field.handleChange(e.target.value)}
+								placeholder={t(
+									"settings.category.form.description_placeholder",
+								)}
+								rows={3}
+							/>
+							<p className="text-sm text-muted-foreground">
+								{t("settings.category.form.description_hint")}
+							</p>
 							{field.state.meta.errors.length > 0 && (
 								<em
 									role="alert"

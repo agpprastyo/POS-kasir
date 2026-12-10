@@ -356,7 +356,8 @@
 				"name": "Nama",
 				"created_at": "Dibuat Pada",
 				"actions": "Aksi",
-				"empty": "Tidak ada kategori ditemukan. Buat satu untuk memulai."
+				"empty": "Tidak ada kategori ditemukan. Buat satu untuk memulai.",
+				"description": "Deskripsi"
 			},
 			"actions": {
 				"edit": "Edit Detail",
@@ -376,7 +377,11 @@
 				"name_label": "Nama",
 				"name_placeholder": "misal, Minuman, Makanan Ringan",
 				"save": "Simpan Perubahan",
-				"saving": "Menyimpan..."
+				"saving": "Menyimpan...",
+				"description_label": "Deskripsi",
+				"description_placeholder": "Deskripsi singkat kategori ini",
+				"description_hint": "Opsional, maksimal 200 karakter.",
+				"description_too_long": "Deskripsi maksimal 200 karakter."
 			}
 		},
 		"payment_methods": {

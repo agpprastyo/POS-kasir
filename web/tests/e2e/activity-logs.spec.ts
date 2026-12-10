@@ -85,7 +85,11 @@ test.describe("Activity logs paging and filters", () => {
 		await expect(page.getByText("Halaman 3 dari 6")).toBeVisible();
 		await pickFilter(page, "Semua Aksi", "Login gagal");
 		await expect(page).toHaveURL(/page=1(&|$)/);
-		await expect(page.getByText(`Halaman 1 dari 1`)).toBeVisible();
+		await expect(bodyRows(page).first()).toBeVisible();
+		await expect(page.getByText("Halaman 1 dari 1")).toHaveCount(0);
+		await expect(page.getByRole("button", { name: /Selanjutnya/ })).toHaveCount(
+			0,
+		);
 	});
 
 	test("date range is sent as from/to and filters rows", async ({ page }) => {

@@ -106,32 +106,34 @@ export function ActivityLogsTable({
 				</Table>
 			</div>
 
-			<div className="flex items-center justify-end space-x-2 py-4">
-				<Button
-					variant="outline"
-					size="sm"
-					onClick={() => onPageChange(page - 1)}
-					disabled={page <= 1}
-				>
-					<ChevronLeft className="h-4 w-4" />
-					{t("common.previous")}
-				</Button>
-				<div className="text-sm font-medium">
-					{t("common.page_info", {
-						current: page,
-						total: totalPages || 1,
-					})}
+			{(totalPages || 1) > 1 && (
+				<div className="flex items-center justify-end space-x-2 py-4">
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => onPageChange(page - 1)}
+						disabled={page <= 1}
+					>
+						<ChevronLeft className="h-4 w-4" />
+						{t("common.previous")}
+					</Button>
+					<div className="text-sm font-medium">
+						{t("common.page_info", {
+							current: page,
+							total: totalPages || 1,
+						})}
+					</div>
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => onPageChange(page + 1)}
+						disabled={page >= (totalPages || 1)}
+					>
+						{t("common.next")}
+						<ChevronRight className="h-4 w-4" />
+					</Button>
 				</div>
-				<Button
-					variant="outline"
-					size="sm"
-					onClick={() => onPageChange(page + 1)}
-					disabled={page >= (totalPages || 1)}
-				>
-					{t("common.next")}
-					<ChevronRight className="h-4 w-4" />
-				</Button>
-			</div>
+			)}
 		</div>
 	);
 }

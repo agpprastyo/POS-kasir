@@ -15,7 +15,7 @@ export function ProductCard({ product, onRestore }: ProductCardProps) {
 	return (
 		<div
 			className={cn(
-				"group relative rounded-lg bg-card border border-border/40 text-card-foreground transition-all duration-300 hover:border-border/80 hover:shadow-sm overflow-hidden",
+				"group relative rounded-sharp bg-card border border-border/40 text-card-foreground transition-all duration-300 hover:border-border/80 overflow-hidden",
 				onRestore && "opacity-75 border-dashed bg-muted/30",
 			)}
 		>
@@ -38,7 +38,7 @@ export function ProductCard({ product, onRestore }: ProductCardProps) {
 							size="icon"
 							variant="secondary"
 							aria-label={t("products.actions.restore")}
-							className="rounded-full bg-background/90 backdrop-blur-sm hover:bg-accent hover:text-accent-foreground shadow-sm"
+							className="rounded-sharp bg-background/90 backdrop-blur-sm hover:bg-accent hover:text-accent-foreground"
 							onClick={(e) => {
 								e.stopPropagation();
 								onRestore(product);
@@ -54,7 +54,7 @@ export function ProductCard({ product, onRestore }: ProductCardProps) {
 						<Badge
 							variant={product.stock === 0 ? "destructive" : "secondary"}
 							className={cn(
-								"px-1.5 py-0 text-xs font-medium border-0 shadow-none backdrop-blur-sm h-5",
+								"px-1.5 py-0 text-xs font-medium border-0 backdrop-blur-sm h-5",
 								product.stock !== 0 && "bg-background/90 text-foreground/70",
 							)}
 						>
@@ -67,35 +67,30 @@ export function ProductCard({ product, onRestore }: ProductCardProps) {
 			</div>
 
 			<div className="p-3">
-				<div className="flex justify-between items-start gap-3">
-					<div className="flex flex-col gap-0.5 min-w-0 flex-1">
-						<h3
-							className="text-sm font-medium text-foreground truncate"
-							title={product.name}
-						>
-							{product.name}
-						</h3>
-						<p
-							className="text-xs text-muted-foreground font-normal truncate"
+				<div className="flex flex-col gap-0.5 min-w-0">
+					<h3
+						className="text-sm font-medium text-foreground line-clamp-2 break-words"
+						title={product.name}
+					>
+						{product.name}
+					</h3>
+					<p
+						className="text-xs text-muted-foreground font-normal truncate"
+						// biome-ignore lint/suspicious/noExplicitAny: legacy any
+						title={(product as any).categories
 							// biome-ignore lint/suspicious/noExplicitAny: legacy any
-							title={(product as any).categories
-								// biome-ignore lint/suspicious/noExplicitAny: legacy any
-								?.map((c: any) => c.name)
-								.join(", ")}
-						>
-							{/* biome-ignore lint/suspicious/noExplicitAny: legacy any */}
-							{(product as any).categories
-								// biome-ignore lint/suspicious/noExplicitAny: legacy any
-								?.map((c: any) => c.name)
-								.join(", ") || t("products.card.uncategorized")}
-						</p>
-					</div>
-
-					<div className="shrink-0">
-						<p className="text-sm font-medium text-foreground/90 font-mono">
-							{formatRupiah(product.price || 0)}
-						</p>
-					</div>
+							?.map((c: any) => c.name)
+							.join(", ")}
+					>
+						{/* biome-ignore lint/suspicious/noExplicitAny: legacy any */}
+						{(product as any).categories
+							// biome-ignore lint/suspicious/noExplicitAny: legacy any
+							?.map((c: any) => c.name)
+							.join(", ") || t("products.card.uncategorized")}
+					</p>
+					<p className="mt-1 text-sm font-medium text-foreground font-mono">
+						{formatRupiah(product.price || 0)}
+					</p>
 				</div>
 			</div>
 		</div>

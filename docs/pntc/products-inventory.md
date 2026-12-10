@@ -55,3 +55,23 @@ Shared `useDiscardGuard` (`web/src/components/common/DiscardGuard.tsx`), used by
 | DISC-P07 | Positive | Edit form pre-filled is clean | Open an existing product/category/customer/user for edit, change nothing, click outside | Drawer closes with no alert (pre-fill is not a change) |
 | DISC-N01 | Negative | Keep editing never discards | From DISC-P01 click `Lanjut mengedit`, then press `Simpan` after a valid edit | Form submits normally with the typed values; no data loss |
 | DISC-N02 | Negative | Alert is not a second way to lose data by accident | Dirty form, press `Escape` twice | First `Escape` opens the alert, second closes only the alert (`Lanjut mengedit`); drawer stays open |
+
+## Cancellation Reasons CRUD (#224)
+
+API: `api/test/cancellation-reasons.test.ts`. Web: `web/tests/e2e/cancellation-reasons.spec.ts`.
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| CANR-P01 | Positive | Admin creates a reason | `POST /cancellation-reasons` `{ reason: "  Salah pesan  " }` | `201`; name stored trimmed; `is_active` true; `CREATE` / `CANCELLATION_REASON` activity row |
+| CANR-P02 | Positive | Cancel dialog lists active only | `GET /cancellation-reasons` as `cashier` after one reason is deactivated | Only active rows; same `{ success, data: [...] }` shape as before |
+| CANR-P03 | Positive | Admin lists inactive too | `GET /cancellation-reasons?all=1` as `admin` | Active and inactive rows |
+| CANR-P04 | Positive | Update and toggle | `PUT /:id` with a new name / `isActive: false`, then `true` | `200`; `UPDATE` activity row; omitted `isActive` keeps the old value; a reason keeping its own name is not a duplicate |
+| CANR-P05 | Positive | Delete unused reason | `DELETE /:id` on a reason no order uses | Row removed; body `{ id, mode: "hard" }`; `DELETE` activity row with `mode` |
+| CANR-P06 | Positive | Delete used reason | `DELETE /:id` on a reason set on an order (`orders.cancellation_reason_id`) | Row stays with `is_active = false`; order keeps its reason; body `mode: "soft"`; toast says it was deactivated |
+| CANR-P07 | Positive | Settings UI CRUD | As `admin` in `Pengaturan` > `Alasan Pembatalan`: add, edit, toggle the switch, delete via confirm dialog | Requests `POST` / `PUT` / `PUT` / `DELETE`; table refreshes after each; inactive rows stay listed with the switch off |
+| CANR-N01 | Negative | RBAC | `manager` / `cashier` call `POST`, `PUT`, `DELETE` or `GET ?all=1`; no session | `403` (`401` without session); manager UI shows only active rows, no add / edit / switch / delete controls |
+| CANR-N02 | Negative | Invalid name | `reason` empty, blank, missing, not a string, 101 chars | `400 Validation error`; 100 chars is accepted; the form input is capped at 100 and blank disables Simpan |
+| CANR-N03 | Negative | Duplicate name | `POST` or `PUT` a name equal to another one ignoring case and surrounding spaces | `409 Cancellation reason already exists`; nothing written; the drawer stays open with the error toast |
+| CANR-N04 | Negative | Unknown id | `PUT` / `DELETE /99999` | `404` |
+| CANR-N05 | Negative | Delete never breaks history | `DELETE` a reason used by an order | Order row and `/reports/cancellations` keep their reason; never a foreign-key error |
+| CANR-N06 | Negative | Cancel delete | Click the row's `Hapus`, then `Batal` in the confirm dialog | No `DELETE` request |

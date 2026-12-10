@@ -1,0 +1,144 @@
+import { and, count, eq, ne, sql } from "drizzle-orm";
+import { Hono } from "hono";
+import * as z from "zod";
+import { createDb, schema } from "../db";
+import { logActivity } from "../lib/activity";
+import { created, fail, ok } from "../lib/response";
+import { requireAuth, requireRole } from "../middleware/auth";
+import type { AppEnv } from "../types";
+
+export const cancellationReasonRoutes = new Hono<AppEnv>();
+
+cancellationReasonRoutes.use("*", requireAuth);
+
+const reasonSchema = z.object({
+	reason: z.string().trim().min(1).max(100),
+	// ponytail: omitted stays undefined (PUT keeps old value); "" or null clears to NULL.
+	description: z
+		.string()
+		.trim()
+		.max(200)
+		.nullish()
+		.transform((v) => (v === undefined ? undefined : v || null)),
+	isActive: z.boolean().optional(),
+});
+
+const reasons = schema.cancellationReasons;
+
+// Cancel dialog reads this: active only. Admin may pass `?all=1` to also see inactive ones.
+cancellationReasonRoutes.get("/", async (c) => {
+	const all = c.req.query("all") === "1";
+	if (all && c.get("user").role !== "admin")
+		return fail(c, "Forbidden: requires admin role", 403);
+	const db = createDb(c.env.DB);
+	const rows = await db
+		.select()
+		.from(reasons)
+		.where(all ? undefined : eq(reasons.isActive, true));
+	return ok(c, rows);
+});
+
+const duplicate = async (
+	db: ReturnType<typeof createDb>,
+	name: string,
+	exceptId?: number,
+) => {
+	const [row] = await db
+		.select({ id: reasons.id })
+		.from(reasons)
+		.where(
+			and(
+				sql`lower(${reasons.reason}) = lower(${name})`,
+				exceptId === undefined ? undefined : ne(reasons.id, exceptId),
+			),
+		)
+		.limit(1);
+	return !!row;
+};
+
+cancellationReasonRoutes.post("/", requireRole("admin"), async (c) => {
+	const parsed = reasonSchema.safeParse(await c.req.json().catch(() => null));
+	if (!parsed.success)
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+	if (await duplicate(createDb(c.env.DB), parsed.data.reason))
+		return fail(c, "Cancellation reason already exists", 409);
+
+	const [inserted] = await createDb(c.env.DB)
+		.insert(reasons)
+		.values({
+			reason: parsed.data.reason,
+			description: parsed.data.description ?? null,
+			isActive: parsed.data.isActive ?? true,
+		})
+		.returning();
+	if (inserted) {
+		logActivity(c, {
+			action: "CREATE",
+			entity: "CANCELLATION_REASON",
+			entityId: inserted.id,
+			details: { reason: inserted.reason },
+		});
+	}
+	return created(c, inserted);
+});
+
+cancellationReasonRoutes.put("/:id", requireRole("admin"), async (c) => {
+	const id = Number(c.req.param("id"));
+	const parsed = reasonSchema.safeParse(await c.req.json().catch(() => null));
+	if (!parsed.success)
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+	if (await duplicate(createDb(c.env.DB), parsed.data.reason, id))
+		return fail(c, "Cancellation reason already exists", 409);
+
+	const [updated] = await createDb(c.env.DB)
+		.update(reasons)
+		.set({
+			reason: parsed.data.reason,
+			description: parsed.data.description,
+			isActive: parsed.data.isActive,
+			updatedAt: new Date().toISOString(),
+		})
+		.where(eq(reasons.id, id))
+		.returning();
+	if (!updated) return fail(c, "Cancellation reason not found", 404);
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "CANCELLATION_REASON",
+		entityId: id,
+		details: { reason: updated.reason, isActive: updated.isActive },
+	});
+	return ok(c, updated);
+});
+
+// Used by an order: deactivate so order history keeps its reason. Unused: remove the row.
+cancellationReasonRoutes.delete("/:id", requireRole("admin"), async (c) => {
+	const id = Number(c.req.param("id"));
+	const db = createDb(c.env.DB);
+	const [existing] = await db
+		.select()
+		.from(reasons)
+		.where(eq(reasons.id, id))
+		.limit(1);
+	if (!existing) return fail(c, "Cancellation reason not found", 404);
+
+	const [used] = await db
+		.select({ total: count() })
+		.from(schema.orders)
+		.where(eq(schema.orders.cancellationReasonId, id));
+	const mode = (used?.total ?? 0) > 0 ? "soft" : "hard";
+	if (mode === "soft") {
+		await db
+			.update(reasons)
+			.set({ isActive: false, updatedAt: new Date().toISOString() })
+			.where(eq(reasons.id, id));
+	} else {
+		await db.delete(reasons).where(eq(reasons.id, id));
+	}
+	logActivity(c, {
+		action: "DELETE",
+		entity: "CANCELLATION_REASON",
+		entityId: id,
+		details: { reason: existing.reason, mode },
+	});
+	return ok(c, { id, mode }, "Cancellation reason deleted");
+});

@@ -22,15 +22,6 @@ miscRoutes.get("/api/v1/payment-methods", requireAuth, async (c) => {
 	return ok(c, rows);
 });
 
-miscRoutes.get("/api/v1/cancellation-reasons", requireAuth, async (c) => {
-	const db = createDb(c.env.DB);
-	const rows = await db
-		.select()
-		.from(schema.cancellationReasons)
-		.where(eq(schema.cancellationReasons.isActive, true));
-	return ok(c, rows);
-});
-
 miscRoutes.get(
 	"/api/v1/activity-logs",
 	requireAuth,

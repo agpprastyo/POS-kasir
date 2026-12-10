@@ -103,10 +103,10 @@ test("collapsed sidebar stays 80px, no handle; expand restores width", async ({
 	await handle.focus();
 	await page.keyboard.press("End");
 	await expect.poll(() => widthOf(page)).toBe(400);
-	await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+	await page.getByRole("button", { name: "Buka/tutup sidebar" }).click();
 	await expect.poll(() => widthOf(page)).toBe(80);
 	await expect(handle).toHaveCount(0);
-	await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+	await page.getByRole("button", { name: "Buka/tutup sidebar" }).click();
 	await expect.poll(() => widthOf(page)).toBe(400);
 });
 

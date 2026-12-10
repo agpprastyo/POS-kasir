@@ -20,6 +20,9 @@ on:
       - "shared/**"
       - "package.json"
       - "bun.lock"
+      - "web/wrangler.jsonc"
+      - "landing/wrangler.jsonc"
+      - "scripts/check-old-prod-hosts.sh"
       - ".github/workflows/ci-api.yml"
   pull_request:
     branches:
@@ -33,6 +36,9 @@ on:
       - "shared/**"
       - "package.json"
       - "bun.lock"
+      - "web/wrangler.jsonc"
+      - "landing/wrangler.jsonc"
+      - "scripts/check-old-prod-hosts.sh"
       - ".github/workflows/ci-api.yml"
 
 jobs:
@@ -42,6 +48,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: No old prod hosts in wrangler config
+        run: sh scripts/check-old-prod-hosts.sh
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

@@ -26,6 +26,8 @@ const config = defineConfig({
 	build: {
 		rollupOptions: {
 			output: {
+				// merge tiny lazy chunks (many 0.3-1 KB gzip files): saves ~3 KB gzip total, initial JS unchanged
+				experimentalMinChunkSize: 10_000,
 				manualChunks: (id) => {
 					if (!id.includes("node_modules")) return;
 					const pkg = id.split("node_modules/").pop()?.split("/");

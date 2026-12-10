@@ -2,6 +2,13 @@
 // inside `{ success, message, data }`) to the legacy snake_case, paginated shapes
 // the dashboard components still read. The Worker has no server-side
 // pagination/search/filter, so those happen here on the client.
+import type {
+	Order,
+	OrderCreate,
+	OrderItem,
+	OrderType,
+	PayManual,
+} from "@pos-kasir/shared";
 import { isAxiosError } from "axios";
 
 export type Pagination = {
@@ -29,6 +36,13 @@ export function utc(v: string | null | undefined) {
 }
 
 export const asArray = (v: unknown): Row[] => (Array.isArray(v) ? v : []);
+
+/** Worker order row as the adapters tolerate it: list rows carry no `items`, fields may be missing. */
+type OrderRow = Partial<Omit<Order, "id">> & {
+	id?: string;
+	items?: Partial<OrderItem>[];
+};
+const asOrders = (v: unknown) => asArray(v) as OrderRow[];
 
 export function paginate<T>(
 	items: T[],
@@ -254,9 +268,10 @@ export function toOrderList(
 		userId?: string;
 	},
 ) {
-	const filtered = asArray(data).filter(
+	const filtered = asOrders(data).filter(
 		(o) =>
-			(!params?.statuses?.length || params.statuses.includes(o.status)) &&
+			(!params?.statuses?.length ||
+				(!!o.status && params.statuses.includes(o.status))) &&
 			(!params?.userId || o.userId === params.userId),
 	);
 	const { items, pagination } = paginate(filtered, params);
@@ -270,7 +285,7 @@ export function toOrderList(
 			is_paid: o.status === "paid",
 			net_total: o.netTotal,
 			created_at: utc(o.createdAt),
-			items: asArray(o.items).map((i) => ({
+			items: (o.items ?? []).map((i) => ({
 				product_name: i.productName,
 				quantity: i.quantity,
 				price: i.priceAtSale,
@@ -281,7 +296,7 @@ export function toOrderList(
 }
 
 /** Worker order row (create / detail / pay) -> shape the checkout components read. */
-export const toOrderDetail = (o: Row) => ({
+export const toOrderDetail = (o: OrderRow) => ({
 	id: o.id,
 	queue_number: o.orderNumber,
 	user_id: o.userId ?? undefined,
@@ -297,7 +312,7 @@ export const toOrderDetail = (o: Row) => ({
 	cash_received: o.cashReceived ?? undefined,
 	change_due: o.changeDue ?? undefined,
 	created_at: utc(o.createdAt),
-	items: asArray(o.items).map((i) => ({
+	items: asArray(o.items).map((i: Partial<OrderItem>) => ({
 		id: i.id,
 		product_id: i.productId,
 		product_name: i.productName,
@@ -309,19 +324,17 @@ export const toOrderDetail = (o: Row) => ({
 });
 
 export type OrderDetail = ReturnType<typeof toOrderDetail>;
-export type CreateOrderPayload = ReturnType<typeof toCreateOrderPayload>;
-export type PayManualPayload = ReturnType<typeof toPayManualPayload>;
 
-/** Worker `createOrderSchema` body. The UI order type `takeaway` is `take_away` there. */
+/** Shared `orderCreate` body. The UI order type `takeaway` is `take_away` there. */
 export function toCreateOrderPayload(
 	cart: {
 		product: { id?: string };
 		variant?: { id?: string };
 		quantity: number;
 	}[],
-	type: string,
+	type: OrderType | "takeaway",
 	customerId?: string | null,
-) {
+): OrderCreate {
 	return {
 		type: type === "takeaway" ? "take_away" : type,
 		customerId: customerId || undefined,
@@ -333,11 +346,11 @@ export function toCreateOrderPayload(
 	};
 }
 
-/** Worker `payManualSchema` body. */
+/** Shared `payManual` body. */
 export const toPayManualPayload = (
 	paymentMethodId: number,
 	cashReceived: number,
-) => ({ paymentMethodId, cashReceived });
+): PayManual => ({ paymentMethodId, cashReceived });
 
 export type ProductPayload = ReturnType<typeof toProductPayload>;
 

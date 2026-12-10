@@ -1,3 +1,15 @@
+import {
+	type MidtransSnap,
+	midtransNotification,
+	type Order,
+	type OrderCancel,
+	type OrderItem,
+	type OrderStatus,
+	orderApplyPromotion,
+	orderCreate,
+	orderUpdateStatus,
+	payManual,
+} from "@pos-kasir/shared";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
@@ -39,24 +51,13 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 		return fail(c, "Midtrans is not configured", 501);
 	}
 
-	const body = (await c.req.json().catch(() => null)) as {
-		order_id?: string;
-		status_code?: string;
-		gross_amount?: string;
-		signature_key?: string;
-		transaction_status?: string;
-		fraud_status?: string;
-	} | null;
-
-	if (
-		!body?.order_id ||
-		!body.status_code ||
-		!body.gross_amount ||
-		!body.signature_key ||
-		!body.transaction_status
-	) {
+	const parsed = midtransNotification.safeParse(
+		await c.req.json().catch(() => null),
+	);
+	if (!parsed.success) {
 		return fail(c, "Invalid Midtrans notification payload", 400);
 	}
+	const body = parsed.data;
 
 	const expectedSig = await sha512Hex(
 		`${body.order_id}${body.status_code}${body.gross_amount}${serverKey}`,
@@ -129,24 +130,10 @@ function broadcastOrder(
 	ctx.waitUntil(stub.broadcastOrderEvent(event));
 }
 
-const createOrderSchema = z.object({
-	type: z.enum(["dine_in", "take_away", "delivery"]).default("dine_in"),
-	customerId: z.string().optional(),
-	items: z
-		.array(
-			z.object({
-				productId: z.string(),
-				quantity: z.number().int().positive(),
-				optionIds: z.array(z.string()).optional(),
-			}),
-		)
-		.min(1),
-});
-
 orderRoutes.post("/", requireIdempotency, async (c) => {
 	const user = c.get("user");
 	const body = await c.req.json().catch(() => null);
-	const parsed = createOrderSchema.safeParse(body);
+	const parsed = orderCreate.safeParse(body);
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
@@ -354,7 +341,7 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 
 orderRoutes.get("/", async (c) => {
 	const db = createDb(c.env.DB);
-	const rows = await db
+	const rows: Order[] = await db
 		.select()
 		.from(schema.orders)
 		.orderBy(desc(schema.orders.createdAt))
@@ -372,18 +359,18 @@ orderRoutes.get("/:id", async (c) => {
 		.limit(1);
 	if (!order) return fail(c, "Order not found", 404);
 
-	const items = await db
+	const items: OrderItem[] = await db
 		.select()
 		.from(schema.orderItems)
 		.where(eq(schema.orderItems.orderId, id));
 	return ok(c, { ...order, items });
 });
 
-const applyPromotionSchema = z.object({
-	promotionId: z.string().min(1).nullable(),
-});
-
-const PAYABLE_STATUSES = ["open", "in_progress", "ready"] as const;
+const PAYABLE_STATUSES = [
+	"open",
+	"in_progress",
+	"ready",
+] as const satisfies readonly OrderStatus[];
 
 /**
  * Order-level discount in whole rupiah, integers only. Percentage rounds DOWN
@@ -432,7 +419,7 @@ function splitDiscount(subtotals: number[], discount: number): number[] {
 orderRoutes.post("/:id/apply-promotion", async (c) => {
 	const id = c.req.param("id");
 	const rawBody = await c.req.json().catch(() => null);
-	const parsed = applyPromotionSchema.safeParse(rawBody);
+	const parsed = orderApplyPromotion.safeParse(rawBody);
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 	const { promotionId } = parsed.data;
@@ -553,15 +540,10 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 	);
 });
 
-const payManualSchema = z.object({
-	paymentMethodId: z.number().int().positive().optional(),
-	cashReceived: z.number().int().nonnegative().optional(),
-});
-
 orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 	const id = c.req.param("id");
 	const rawBody = await c.req.json().catch(() => ({}));
-	const parsed = payManualSchema.safeParse(rawBody);
+	const parsed = payManual.safeParse(rawBody);
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
@@ -678,10 +660,7 @@ orderRoutes.post("/:id/pay/midtrans", async (c) => {
 		return fail(c, "Failed to create Midtrans transaction", 502);
 	}
 
-	const snapData = (await res.json()) as {
-		token: string;
-		redirect_url: string;
-	};
+	const snapData = (await res.json()) as MidtransSnap;
 	logActivity(c, {
 		action: "PROCESS_PAYMENT",
 		entity: "ORDER",
@@ -695,7 +674,7 @@ orderRoutes.post("/:id/pay/midtrans", async (c) => {
 	return ok(c, snapData, "Midtrans Snap token created");
 });
 
-const ORDER_TRANSITIONS: Record<string, string[]> = {
+const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 	open: ["in_progress", "ready", "cancelled"],
 	in_progress: ["ready", "cancelled"],
 	ready: ["cancelled"],
@@ -704,21 +683,10 @@ const ORDER_TRANSITIONS: Record<string, string[]> = {
 	refunded: [],
 };
 
-const updateStatusSchema = z.object({
-	status: z.enum([
-		"open",
-		"in_progress",
-		"ready",
-		"paid",
-		"cancelled",
-		"refunded",
-	]),
-});
-
 orderRoutes.post("/:id/update-status", async (c) => {
 	const id = c.req.param("id");
 	const rawBody = await c.req.json().catch(() => null);
-	const parsed = updateStatusSchema.safeParse(rawBody);
+	const parsed = orderUpdateStatus.safeParse(rawBody);
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
@@ -779,8 +747,7 @@ orderRoutes.post("/:id/update-status", async (c) => {
 
 orderRoutes.post("/:id/cancel", async (c) => {
 	const id = c.req.param("id");
-	const body: { cancellationReasonId?: number; cancellationNotes?: string } =
-		await c.req.json().catch(() => ({}));
+	const body: OrderCancel = await c.req.json().catch(() => ({}));
 
 	const db = createDb(c.env.DB);
 	const [existing] = await db

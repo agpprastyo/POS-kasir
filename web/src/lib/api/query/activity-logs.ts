@@ -10,7 +10,7 @@ import {
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { useRBAC } from "@/lib/auth/rbac";
-import { matches, utc } from "../adapters";
+import { utc } from "../adapters";
 import { axiosInstance } from "../client";
 
 export const ACTIVITY_ACTIONS = activityAction.options;
@@ -75,6 +75,7 @@ const toParams = (p: ActivityLogsSearch): ActivityLogsQuery => ({
 	actionType: p.action_type || undefined,
 	entityType: p.entity_type || undefined,
 	userId: p.user_id || undefined,
+	search: p.search || undefined,
 	from: p.start_date || undefined,
 	to: p.end_date || undefined,
 });
@@ -88,23 +89,11 @@ export const activityLogsListQueryOptions = (search: ActivityLogsSearch) =>
 				{ params: toParams(search) },
 			);
 			const { data, total, limit } = res.data;
-			// ponytail: `search` only narrows the loaded page; the server has no text search. Add it there when needed.
-			const logs = data
-				.filter((l: ActivityLog) =>
-					matches(
-						search.search,
-						l.userName,
-						l.actionType,
-						l.entityType,
-						l.entityId,
-						l.details,
-					),
-				)
-				.map((l: ActivityLog) => ({
-					...l,
-					details: parseDetails(l.details),
-					createdAt: utc(l.createdAt),
-				}));
+			const logs = data.map((l: ActivityLog) => ({
+				...l,
+				details: parseDetails(l.details),
+				createdAt: utc(l.createdAt),
+			}));
 			return { logs, totalPages: Math.max(1, Math.ceil(total / limit)) };
 		},
 	});

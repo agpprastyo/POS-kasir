@@ -36,13 +36,13 @@ export function ShiftControl() {
 				className="group h-11 w-full justify-between border-destructive hover:bg-destructive hover:text-destructive-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
 				onClick={() => setCloseShiftModalOpen(true)}
 			>
-				<div className="flex items-center gap-2">
-					<Wallet className="h-4 w-4" />
+				<div className="flex min-w-0 items-center gap-2">
+					<Wallet className="h-4 w-4 shrink-0" />
 					<span className="truncate">
 						{t("shift.register_open", "Register Open")}
 					</span>
 				</div>
-				<span className="font-mono text-sm">
+				<span className="shrink-0 font-mono text-sm">
 					{shift?.start_time ? formatTime(shift.start_time) : ""}
 				</span>
 			</Button>

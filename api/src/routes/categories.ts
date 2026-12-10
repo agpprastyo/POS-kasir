@@ -23,17 +23,29 @@ categoryRoutes.get("/count", async (c) => {
 	return ok(c, { count: result?.total ?? 0 });
 });
 
-const categorySchema = z.object({ name: z.string().min(1) });
+const categorySchema = z.object({
+	name: z.string().min(1),
+	// ponytail: omitted stays undefined (PUT keeps old value); "" or null clears to NULL.
+	description: z
+		.string()
+		.trim()
+		.max(200)
+		.nullish()
+		.transform((v) => (v === undefined ? undefined : v || null)),
+});
 
 categoryRoutes.post("/", requireRole("manager"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = categorySchema.safeParse(body);
-	if (!parsed.success) return fail(c, "Invalid category name", 400);
+	if (!parsed.success) return fail(c, "Invalid category", 400);
 
 	const db = createDb(c.env.DB);
 	const [inserted] = await db
 		.insert(schema.categories)
-		.values({ name: parsed.data.name })
+		.values({
+			name: parsed.data.name,
+			description: parsed.data.description ?? null,
+		})
 		.returning();
 	if (inserted) {
 		logActivity(c, {
@@ -62,12 +74,16 @@ categoryRoutes.put("/:id", requireRole("manager"), async (c) => {
 	const id = Number(c.req.param("id"));
 	const body = await c.req.json().catch(() => null);
 	const parsed = categorySchema.safeParse(body);
-	if (!parsed.success) return fail(c, "Invalid category name", 400);
+	if (!parsed.success) return fail(c, "Invalid category", 400);
 
 	const db = createDb(c.env.DB);
 	const [updated] = await db
 		.update(schema.categories)
-		.set({ name: parsed.data.name, updatedAt: new Date().toISOString() })
+		.set({
+			name: parsed.data.name,
+			description: parsed.data.description,
+			updatedAt: new Date().toISOString(),
+		})
 		.where(eq(schema.categories.id, id))
 		.returning();
 

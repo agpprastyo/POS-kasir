@@ -86,6 +86,7 @@ export async function emptyOn404<T>(request: Promise<T>, empty: T): Promise<T> {
 export const toCategory = (c: Row) => ({
 	id: c.id,
 	name: c.name,
+	description: (c.description as string | null) ?? null,
 	created_at: utc(c.createdAt),
 	updated_at: utc(c.updatedAt),
 });

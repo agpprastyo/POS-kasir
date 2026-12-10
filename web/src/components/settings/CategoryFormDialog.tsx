@@ -30,15 +30,18 @@ export function CategoryFormDialog({
 	const form = useForm({
 		defaultValues: {
 			name: "",
+			description: "",
 		},
 		validators: {
 			onChange: z.object({
 				name: z.string().min(1),
+				description: z.string(),
 			}),
 		},
 		onSubmit: async ({ value }) => {
 			const payload: InternalCategoriesCreateCategoryRequest = {
 				name: value.name,
+				description: value.description.trim() || null,
 			};
 
 			try {
@@ -62,6 +65,7 @@ export function CategoryFormDialog({
 		if (open) {
 			if (categoryToEdit) {
 				form.setFieldValue("name", categoryToEdit.name || "");
+				form.setFieldValue("description", categoryToEdit.description ?? "");
 			} else {
 				form.reset();
 			}
@@ -149,6 +153,24 @@ export function CategoryFormDialog({
 										.join(", ")}
 								</em>
 							)}
+						</div>
+					)}
+				/>
+				<form.Field
+					name="description"
+					children={(field) => (
+						<div className="mt-4 grid gap-2">
+							<Label htmlFor={field.name}>
+								{t("settings.category.table.description")}
+							</Label>
+							<Input
+								maxLength={200}
+								id={field.name}
+								name={field.name}
+								value={field.state.value}
+								onBlur={field.handleBlur}
+								onChange={(e) => field.handleChange(e.target.value)}
+							/>
 						</div>
 					)}
 				/>

@@ -356,7 +356,8 @@
 				"name": "Nama",
 				"created_at": "Dibuat Pada",
 				"actions": "Aksi",
-				"empty": "Tidak ada kategori ditemukan. Buat satu untuk memulai."
+				"empty": "Tidak ada kategori ditemukan. Buat satu untuk memulai.",
+				"description": "Deskripsi"
 			},
 			"actions": {
 				"edit": "Edit Detail",

@@ -356,7 +356,8 @@
 				"name": "Name",
 				"created_at": "Created At",
 				"actions": "Actions",
-				"empty": "No categories found. Create one to get started."
+				"empty": "No categories found. Create one to get started.",
+				"description": "Description"
 			},
 			"actions": {
 				"edit": "Edit Details",

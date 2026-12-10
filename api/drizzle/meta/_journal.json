@@ -36,6 +36,13 @@
       "when": 1796626707667,
       "tag": "0004_idempotency_claim_token",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796879378392,
+      "tag": "0005_category_description",
+      "breakpoints": true
     }
   ]
 }

@@ -100,7 +100,8 @@
 		"settings": "Pengaturan",
 		"account": "Akun",
 		"activity_logs": "Log Aktivitas",
-		"customers": "Pelanggan"
+		"customers": "Pelanggan",
+		"resize": "Ubah lebar sidebar"
 	},
 	"transactions": {
 		"title": "Transaksi",

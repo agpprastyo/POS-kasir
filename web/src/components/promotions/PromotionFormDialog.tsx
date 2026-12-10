@@ -1,5 +1,5 @@
 import { type DiscountType, discountType } from "@pos-kasir/shared";
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import type { TFunction } from "i18next";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -140,11 +140,13 @@ export function PromotionFormDialog({
 	}, [open, promotion?.id]);
 
 	const isLoading = mutation.isPending;
+	const dirty = useStore(form.store, (s) => s.isDirty);
 
 	return (
 		<FormSheet
 			open={open}
 			onOpenChange={onOpenChange}
+			dirty={dirty}
 			title={t(
 				isEdit ? "promotions.form.title_edit" : "promotions.form.title_create",
 			)}

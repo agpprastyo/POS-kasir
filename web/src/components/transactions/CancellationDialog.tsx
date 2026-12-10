@@ -1,4 +1,5 @@
 import { Loader2 } from "lucide-react";
+import { useDiscardGuard } from "@/components/common/DiscardGuard";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -47,9 +48,13 @@ export function CancellationDialog({
 	isPending,
 	t,
 }: CancellationDialogProps) {
+	const { guard, dialog } = useDiscardGuard(
+		!!cancelReasonId || !!cancelNotes,
+		() => onOpenChange(false),
+	);
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent>
+			<DialogContent {...guard}>
 				<DialogHeader>
 					<DialogTitle>
 						{t("transactions.cancellation_dialog.title")}
@@ -110,6 +115,7 @@ export function CancellationDialog({
 						{t("transactions.cancellation_dialog.confirm")}
 					</Button>
 				</DialogFooter>
+				{dialog}
 			</DialogContent>
 		</Dialog>
 	);

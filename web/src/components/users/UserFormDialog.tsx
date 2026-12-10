@@ -1,11 +1,12 @@
 // --- FORM DIALOG (CREATE / EDIT) ---
 
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import * as z from "zod";
+import { PREFILL } from "@/components/common/DiscardGuard";
 import { FormSheet } from "@/components/common/FormSheet";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -93,12 +94,13 @@ export function UserFormDialog({
 	useEffect(() => {
 		if (open) {
 			if (userToEdit) {
-				form.setFieldValue("username", userToEdit.username || "");
-				form.setFieldValue("email", userToEdit.email || "");
-				form.setFieldValue("password", "");
+				form.reset();
+				form.setFieldValue("username", userToEdit.username || "", PREFILL);
+				form.setFieldValue("email", userToEdit.email || "", PREFILL);
 				form.setFieldValue(
 					"role",
 					(userToEdit.role as UsersGetRoleEnum) || UsersGetRoleEnum.Cashier,
+					PREFILL,
 				);
 			} else {
 				form.reset();
@@ -106,10 +108,13 @@ export function UserFormDialog({
 		}
 	}, [open, userToEdit]);
 
+	const dirty = useStore(form.store, (s) => s.isDirty);
+
 	return (
 		<FormSheet
 			open={open}
 			onOpenChange={onOpenChange}
+			dirty={dirty}
 			title={
 				userToEdit ? t("users.form.title_edit") : t("users.form.title_create")
 			}

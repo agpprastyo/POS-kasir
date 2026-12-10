@@ -39,3 +39,19 @@ Covers product/category catalog, CRUD permissions, and atomic oversell preventio
 | STK-N03 | Negative | Stock history row with unknown reason | Row with empty or unrecognised `reason` and a zero/negative change | `Tipe` badge shows `Koreksi` (derived fallback); an unmapped type value would render the neutral `Lainnya`. Never an empty badge |
 | STK-P03 | Positive | Stock history pager shown only with more than one page (#229) | Open `/id/product/:id` for a product with 11 history rows (page size 10) | `Halaman 1 dari 2`, `Selanjutnya` visible; click it shows `Halaman 2 dari 2` |
 | STK-N04 | Negative | Stock history with a single page (#229) | Open `/id/product/:id` for a product with 3 history rows | No `Halaman X dari Y`, `Sebelumnya` or `Selanjutnya` on screen (same rule for every list using `NewPagination` and the activity log) |
+
+## Discard Changes Guard on Form Drawers/Dialogs (#220)
+
+Shared `useDiscardGuard` (`web/src/components/common/DiscardGuard.tsx`), used by `FormSheet` (product, category, promotion, customer, user), the open/close shift dialogs, and the refund and cancellation dialogs. E2E: `web/tests/e2e/discard-changes.spec.ts` (DISC-P01 to P07 and N02 on `FormSheet` forms).
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| DISC-P01 | Positive | Dirty form + outside click asks first | Open a form drawer, type in the first field, click the dimmed area outside the drawer | Alert `Buang perubahan?` with `Lanjut mengedit` and `Buang`; drawer stays open behind it |
+| DISC-P02 | Positive | Keep editing | From DISC-P01 click `Lanjut mengedit` | Alert closes, drawer stays open, typed value is kept |
+| DISC-P03 | Positive | Discard | From DISC-P01 click `Buang` | Alert and drawer both close; nothing is saved (no `POST`/`PUT`/`PATCH`) |
+| DISC-P04 | Positive | Clean form closes at once | Open a form drawer, change nothing, click outside | Drawer closes with no alert |
+| DISC-P05 | Positive | Cancel closes without asking | Type in a field, click `Batal` | Drawer closes with no alert (the user already chose to leave) |
+| DISC-P06 | Positive | Dirty + Esc asks first | Type in a field, press `Escape` | Same alert as DISC-P01; drawer stays open |
+| DISC-P07 | Positive | Edit form pre-filled is clean | Open an existing product/category/customer/user for edit, change nothing, click outside | Drawer closes with no alert (pre-fill is not a change) |
+| DISC-N01 | Negative | Keep editing never discards | From DISC-P01 click `Lanjut mengedit`, then press `Simpan` after a valid edit | Form submits normally with the typed values; no data loss |
+| DISC-N02 | Negative | Alert is not a second way to lose data by accident | Dirty form, press `Escape` twice | First `Escape` opens the alert, second closes only the alert (`Lanjut mengedit`); drawer stays open |

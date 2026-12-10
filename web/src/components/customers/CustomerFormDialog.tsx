@@ -1,9 +1,10 @@
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import * as z from "zod";
+import { PREFILL } from "@/components/common/DiscardGuard";
 import { FormSheet } from "@/components/common/FormSheet";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -83,20 +84,22 @@ export function CustomerFormDialog({
 	useEffect(() => {
 		if (open) {
 			if (customerToEdit) {
-				form.setFieldValue("name", customerToEdit.name || "");
-				form.setFieldValue("email", customerToEdit.email || "");
-				form.setFieldValue("phone", customerToEdit.phone || "");
-				form.setFieldValue("address", customerToEdit.address || "");
+				form.reset();
+				for (const k of ["name", "email", "phone", "address"] as const)
+					form.setFieldValue(k, customerToEdit[k] || "", PREFILL);
 			} else {
 				form.reset();
 			}
 		}
 	}, [open, customerToEdit]);
 
+	const dirty = useStore(form.store, (s) => s.isDirty);
+
 	return (
 		<FormSheet
 			open={open}
 			onOpenChange={onOpenChange}
+			dirty={dirty}
 			title={
 				customerToEdit
 					? t("customers.form.title_edit", "Edit Customer")

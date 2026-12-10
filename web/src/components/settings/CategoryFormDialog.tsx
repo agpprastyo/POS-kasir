@@ -1,8 +1,9 @@
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import * as z from "zod";
+import { PREFILL } from "@/components/common/DiscardGuard";
 import type { InternalCategoriesCreateCategoryRequest } from "@/lib/api/generated";
 import {
 	type Category,
@@ -64,18 +65,26 @@ export function CategoryFormDialog({
 	useEffect(() => {
 		if (open) {
 			if (categoryToEdit) {
-				form.setFieldValue("name", categoryToEdit.name || "");
-				form.setFieldValue("description", categoryToEdit.description ?? "");
+				form.reset();
+				form.setFieldValue("name", categoryToEdit.name || "", PREFILL);
+				form.setFieldValue(
+					"description",
+					categoryToEdit.description ?? "",
+					PREFILL,
+				);
 			} else {
 				form.reset();
 			}
 		}
 	}, [open, categoryToEdit]);
 
+	const dirty = useStore(form.store, (s) => s.isDirty);
+
 	return (
 		<FormSheet
 			open={open}
 			onOpenChange={onOpenChange}
+			dirty={dirty}
 			title={
 				categoryToEdit
 					? t("settings.category.form.title_edit")

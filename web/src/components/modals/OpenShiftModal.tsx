@@ -1,7 +1,8 @@
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import type React from "react";
 import { useTranslation } from "react-i18next";
 import * as z from "zod";
+import { useDiscardGuard } from "@/components/common/DiscardGuard";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -48,9 +49,19 @@ export const OpenShiftModal: React.FC = () => {
 		},
 	});
 
+	const dirty = useStore(form.store, (s) => s.isDirty);
+	const close = () => {
+		setOpenShiftModalOpen(false);
+		form.reset();
+	};
+	const { guard, dialog } = useDiscardGuard(dirty, close);
+
 	return (
-		<Dialog open={openShiftModalOpen} onOpenChange={setOpenShiftModalOpen}>
-			<DialogContent className="sm:max-w-[425px]">
+		<Dialog
+			open={openShiftModalOpen}
+			onOpenChange={(o) => (o ? setOpenShiftModalOpen(true) : close())}
+		>
+			<DialogContent className="sm:max-w-[425px]" {...guard}>
 				<DialogHeader>
 					<DialogTitle>{t("shift.open_modal.title")}</DialogTitle>
 					<DialogDescription>{t("shift.open_modal.desc")}</DialogDescription>
@@ -126,11 +137,7 @@ export const OpenShiftModal: React.FC = () => {
 						)}
 					/>
 					<DialogFooter>
-						<Button
-							type="button"
-							variant="outline"
-							onClick={() => setOpenShiftModalOpen(false)}
-						>
+						<Button type="button" variant="outline" onClick={close}>
 							{t("common.cancel")}
 						</Button>
 						<form.Subscribe
@@ -148,6 +155,7 @@ export const OpenShiftModal: React.FC = () => {
 						/>
 					</DialogFooter>
 				</form>
+				{dialog}
 			</DialogContent>
 		</Dialog>
 	);

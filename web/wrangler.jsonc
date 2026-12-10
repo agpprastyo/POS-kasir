@@ -50,10 +50,6 @@
 			},
 			"routes": [
 				{
-					"pattern": "app-kasir.agprastyo.com",
-					"custom_domain": true
-				},
-				{
 					"pattern": "app-lokakas.agprastyo.com",
 					"custom_domain": true
 				}

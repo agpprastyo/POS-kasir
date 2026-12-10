@@ -12,10 +12,7 @@ const webOrigins = {
 		"https://staging-app-kasir.agprastyo.com",
 		"https://staging-app-lokakas.agprastyo.com",
 	],
-	production: [
-		"https://app-kasir.agprastyo.com",
-		"https://app-lokakas.agprastyo.com",
-	],
+	production: ["https://app-lokakas.agprastyo.com"],
 };
 
 function call(

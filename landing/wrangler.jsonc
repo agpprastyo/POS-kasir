@@ -8,10 +8,6 @@
 	},
 	"routes": [
 		{
-			"pattern": "kasir.agprastyo.com",
-			"custom_domain": true
-		},
-		{
 			"pattern": "lokakas.agprastyo.com",
 			"custom_domain": true
 		}
@@ -41,10 +37,6 @@
 				"not_found_handling": "single-page-application"
 			},
 			"routes": [
-				{
-					"pattern": "kasir.agprastyo.com",
-					"custom_domain": true
-				},
 				{
 					"pattern": "lokakas.agprastyo.com",
 					"custom_domain": true

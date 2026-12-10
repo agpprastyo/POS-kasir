@@ -116,17 +116,13 @@
 			"name": "pos-kasir-api",
 			"routes": [
 				{
-					"pattern": "api-kasir.agprastyo.com",
-					"custom_domain": true
-				},
-				{
 					"pattern": "api-lokakas.agprastyo.com",
 					"custom_domain": true
 				}
 			],
 			"vars": {
 				"APP_NAME": "LokaKas",
-				"CORS_ORIGIN": "https://app-kasir.agprastyo.com,https://app-lokakas.agprastyo.com",
+				"CORS_ORIGIN": "https://app-lokakas.agprastyo.com",
 				"ENABLE_DEMO_RESET": "false"
 			},
 			"d1_databases": [

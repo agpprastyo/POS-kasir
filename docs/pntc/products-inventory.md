@@ -26,7 +26,7 @@ Covers product/category catalog, CRUD permissions, and atomic oversell preventio
 | PROD-N06 | Negative | `manager` on detail | `manager` opens `/id/product/:id` | `Edit Produk` visible, `Hapus Produk` hidden (`DELETE /products/{id}` is admin-only in `rbacRules.ts`) |
 | PROD-N07 | Negative | `cashier` opens detail URL | `cashier` visits `/id/product/:id` directly | Redirected to `/id/forbidden` (route guard, same as `/id/product`) |
 | PROD-N08 | Negative | Unknown product id | Open `/id/product/nope` | `GET /products/nope` returns `404`; page shows "Produk tidak ditemukan" with a back link, no crash |
-| PROD-N09 | Negative | Category description longer than 200 chars (#223) | Type 201 characters in `Deskripsi`, or `POST`/`PUT /categories` with a 201-char or non-string `description` | UI shows `Deskripsi maksimal 200 karakter.`, `Simpan Perubahan` disabled, no request sent; API returns `400 Bad Request` and the stored value is unchanged; exactly 200 chars is accepted |
+| PROD-N09 | Negative | Category description longer than 200 chars (#223) | Type 201 characters in `Deskripsi`, or `POST`/`PUT /categories` with a 201-char or non-string `description` | UI input stops at 200 characters (`maxLength`), so the sent body never exceeds 200 (E2E `description input is capped at 200 chars`); API returns `400 Bad Request` and the stored value is unchanged; exactly 200 chars is accepted |
 
 ## Stock / Inventory (Atomic Oversell Prevention)
 

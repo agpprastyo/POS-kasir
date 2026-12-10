@@ -72,22 +72,22 @@ test.describe("Category description (#223)", () => {
 		]);
 	});
 
-	test("description over 200 chars blocks save and sends no request", async ({
-		page,
-	}) => {
+	test("description input is capped at 200 chars", async ({ page }) => {
 		const api = await mockApi(page, { signedInAs: "admin" });
 		await page.goto("/id/settings");
 		await page.getByRole("tab", { name: "Kategori" }).click();
 		await page.getByRole("button", { name: /Tambah Kategori/ }).click();
 		const dialog = page.getByRole("dialog");
 		await dialog.locator("#name").fill("Panjang");
-		await dialog.locator("#description").fill("x".repeat(201));
-		await expect(dialog.getByRole("alert")).toHaveText(
-			"Deskripsi maksimal 200 karakter.",
-		);
-		await expect(
-			dialog.getByRole("button", { name: "Simpan Perubahan" }),
-		).toBeDisabled();
-		expect(api.categoryBodies).toEqual([]);
+		await dialog.locator("#description").pressSequentially("x".repeat(201));
+		await expect(dialog.locator("#description")).toHaveValue("x".repeat(200));
+		await dialog.getByRole("button", { name: "Simpan Perubahan" }).click();
+		await expect(dialog).toBeHidden();
+		expect(api.categoryBodies).toEqual([
+			{
+				method: "POST",
+				body: { name: "Panjang", description: "x".repeat(200) },
+			},
+		]);
 	});
 });

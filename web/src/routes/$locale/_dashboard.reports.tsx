@@ -34,11 +34,12 @@ export const Route = createFileRoute("/$locale/_dashboard/reports")({
 function ReportsPage() {
 	const { t } = useTranslation();
 
-	const [dateRange, setDateRange] = useState({
-		start: new Date(new Date().setDate(new Date().getDate() - 30))
-			.toISOString()
-			.split("T")[0],
-		end: new Date().toISOString().split("T")[0],
+	// Default: today in the app timezone (Asia/Jakarta, as the Worker groups days), not UTC.
+	const [dateRange, setDateRange] = useState(() => {
+		const today = new Date().toLocaleDateString("en-CA", {
+			timeZone: "Asia/Jakarta",
+		});
+		return { start: today, end: today };
 	});
 
 	const {

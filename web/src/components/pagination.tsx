@@ -15,7 +15,7 @@ export function NewPagination({
 }: NewPaginationProps) {
 	const { t } = useTranslation();
 
-	if (!pagination) {
+	if (!pagination || (pagination.total_page || 1) <= 1) {
 		return null;
 	}
 

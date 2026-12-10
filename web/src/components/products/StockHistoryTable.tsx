@@ -130,32 +130,34 @@ export const StockHistoryTable = ({ productId }: StockHistoryTableProps) => {
 				</Table>
 			</div>
 
-			<div className="flex items-center justify-end space-x-2 py-4">
-				<Button
-					variant="outline"
-					size="sm"
-					onClick={() => setPage((old) => Math.max(old - 1, 1))}
-					disabled={page === 1}
-				>
-					<ChevronLeft className="h-4 w-4 mr-2" />
-					{t("pagination.previous")}
-				</Button>
-				<div className="text-sm">
-					{t("pagination.page_info", {
-						current: pagination?.current_page || 1,
-						total: pagination?.total_page || 1,
-					})}
+			{(pagination?.total_page || 1) > 1 && (
+				<div className="flex items-center justify-end space-x-2 py-4">
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => setPage((old) => Math.max(old - 1, 1))}
+						disabled={page === 1}
+					>
+						<ChevronLeft className="h-4 w-4 mr-2" />
+						{t("pagination.previous")}
+					</Button>
+					<div className="text-sm">
+						{t("pagination.page_info", {
+							current: pagination?.current_page || 1,
+							total: pagination?.total_page || 1,
+						})}
+					</div>
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => setPage((old) => old + 1)}
+						disabled={page >= (pagination?.total_page || 1)}
+					>
+						{t("pagination.next")}
+						<ChevronRight className="h-4 w-4 ml-2" />
+					</Button>
 				</div>
-				<Button
-					variant="outline"
-					size="sm"
-					onClick={() => setPage((old) => old + 1)}
-					disabled={page >= (pagination?.total_page || 1)}
-				>
-					{t("pagination.next")}
-					<ChevronRight className="h-4 w-4 ml-2" />
-				</Button>
-			</div>
+			)}
 		</div>
 	);
 };

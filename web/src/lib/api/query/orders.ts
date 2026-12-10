@@ -1,3 +1,4 @@
+import type { OrderCancel, OrderCreate, PayManual } from "@pos-kasir/shared";
 import {
 	keepPreviousData,
 	queryOptions,
@@ -11,9 +12,7 @@ import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { ordersApi, printerApi } from "../../api/client";
 import {
-	type CreateOrderPayload,
 	type OrderDetail,
-	type PayManualPayload,
 	toOrderDetail,
 	toOrderList,
 	unwrap,
@@ -109,10 +108,11 @@ export const useCancelOrderMutation = () => {
 		mutationKey: ["orders", "cancel"],
 		mutationFn: async ({ id, body }) => {
 			// Worker reads camelCase `cancellationReasonId` / `cancellationNotes`.
-			const res = await ordersApi.ordersIdCancelPost(id, {
+			const cancel: OrderCancel = {
 				cancellationReasonId: body.cancellation_reason_id,
 				cancellationNotes: body.cancellation_notes,
-			} as never);
+			};
+			const res = await ordersApi.ordersIdCancelPost(id, cancel as never);
 			return unwrap(res);
 		},
 		onSuccess: (_, variables) => {
@@ -137,7 +137,7 @@ export const useConfirmManualPaymentMutation = () => {
 	const mutation = useMutation<
 		OrderDetail,
 		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ id: string; body: PayManualPayload; idempotencyKey?: string }
+		{ id: string; body: PayManual; idempotencyKey?: string }
 	>({
 		mutationKey: ["orders", "complete-manual-payment"],
 		mutationFn: async ({ id, body, idempotencyKey }) => {
@@ -228,7 +228,7 @@ export const useCreateOrderMutation = () => {
 	const mutation = useMutation<
 		OrderDetail,
 		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ body: CreateOrderPayload; idempotencyKey: string }
+		{ body: OrderCreate; idempotencyKey: string }
 	>({
 		mutationKey: ["orders", "create"],
 		mutationFn: async ({ body, idempotencyKey }) => {

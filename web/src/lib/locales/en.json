@@ -28,6 +28,10 @@
 		"language_placeholder": "Language",
 		"language_id": "Bahasa (ID)",
 		"language_en": "English (EN)",
+		"discard_title": "Discard changes?",
+		"discard_description": "Your unsaved changes will be lost.",
+		"keep_editing": "Keep editing",
+		"discard": "Discard",
 		"forbidden": {
 			"title": "Access Denied",
 			"description": "Your role does not have permission to open this page. Contact an admin if you need access.",

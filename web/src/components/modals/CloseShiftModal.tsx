@@ -1,8 +1,9 @@
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import type React from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as z from "zod";
+import { useDiscardGuard } from "@/components/common/DiscardGuard";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -56,6 +57,13 @@ export const CloseShiftModal: React.FC = () => {
 		setCloseShiftModalOpen(false);
 		setSummary(null);
 	};
+
+	const dirty = useStore(form.store, (s) => s.isDirty);
+	const cancel = () => {
+		setCloseShiftModalOpen(false);
+		form.reset();
+	};
+	const { guard, dialog } = useDiscardGuard(dirty, cancel);
 
 	if (summary) {
 		// Show summary view
@@ -113,8 +121,11 @@ export const CloseShiftModal: React.FC = () => {
 	}
 
 	return (
-		<Dialog open={closeShiftModalOpen} onOpenChange={setCloseShiftModalOpen}>
-			<DialogContent className="sm:max-w-[425px]">
+		<Dialog
+			open={closeShiftModalOpen}
+			onOpenChange={(o) => (o ? setCloseShiftModalOpen(true) : cancel())}
+		>
+			<DialogContent className="sm:max-w-[425px]" {...guard}>
 				<DialogHeader>
 					<DialogTitle>{t("shift.close_modal.title")}</DialogTitle>
 					<DialogDescription>{t("shift.close_modal.desc")}</DialogDescription>
@@ -190,11 +201,7 @@ export const CloseShiftModal: React.FC = () => {
 						)}
 					/>
 					<DialogFooter>
-						<Button
-							type="button"
-							variant="outline"
-							onClick={() => setCloseShiftModalOpen(false)}
-						>
+						<Button type="button" variant="outline" onClick={cancel}>
 							{t("common.cancel")}
 						</Button>
 						<form.Subscribe
@@ -212,6 +219,7 @@ export const CloseShiftModal: React.FC = () => {
 						/>
 					</DialogFooter>
 				</form>
+				{dialog}
 			</DialogContent>
 		</Dialog>
 	);

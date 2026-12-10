@@ -30,6 +30,10 @@
 		"language_placeholder": "Bahasa",
 		"language_id": "Bahasa (ID)",
 		"language_en": "English (EN)",
+		"discard_title": "Buang perubahan?",
+		"discard_description": "Perubahan yang belum disimpan akan hilang.",
+		"keep_editing": "Lanjut mengedit",
+		"discard": "Buang",
 		"forbidden": {
 			"title": "Akses Ditolak",
 			"description": "Peran Anda tidak memiliki izin untuk membuka halaman ini. Hubungi admin bila perlu akses.",

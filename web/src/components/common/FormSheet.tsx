@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { useDiscardGuard } from "@/components/common/DiscardGuard";
 import { Button } from "@/components/ui/button";
 import {
 	Sheet,
@@ -18,7 +19,8 @@ const FIRST_FIELD =
 /**
  * Right-side drawer shared by every add/edit form: fixed header, scrolling body,
  * sticky footer (Cancel + `footer`, usually the submit button). Controls inside
- * the body are raised to the 44px tap target.
+ * the body are raised to the 44px tap target. While `dirty`, an outside click or
+ * Esc asks "Discard changes?" first; Cancel and the X close at once.
  */
 export function FormSheet({
 	open,
@@ -26,6 +28,7 @@ export function FormSheet({
 	title,
 	description,
 	footer,
+	dirty = false,
 	children,
 }: {
 	open: boolean;
@@ -33,16 +36,19 @@ export function FormSheet({
 	title: React.ReactNode;
 	description: React.ReactNode;
 	footer?: React.ReactNode;
+	dirty?: boolean;
 	children: React.ReactNode;
 }) {
 	const { t } = useTranslation();
 	// These sheets are opened by state, not by a SheetTrigger, so Radix has no trigger
 	// to give focus back to on close. Remember the opener ourselves.
 	const opener = React.useRef<HTMLElement | null>(null);
+	const { guard, dialog } = useDiscardGuard(dirty, () => onOpenChange(false));
 	return (
 		<Sheet open={open} onOpenChange={onOpenChange}>
 			<SheetContent
 				side="right"
+				{...guard}
 				className="gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
 				onCloseAutoFocus={(e) => {
 					if (opener.current?.isConnected) {
@@ -79,6 +85,7 @@ export function FormSheet({
 						{footer}
 					</SheetFooter>
 				)}
+				{dialog}
 			</SheetContent>
 		</Sheet>
 	);

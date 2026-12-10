@@ -1,6 +1,5 @@
 import axios from "axios";
 import {
-	AuthApi,
 	CancellationReasonsApi,
 	CategoriesApi,
 	Configuration,
@@ -56,7 +55,6 @@ const config = new Configuration({
 	},
 });
 
-export const authApi = new AuthApi(config, undefined, axiosInstance);
 export const usersApi = new UsersApi(config, undefined, axiosInstance);
 export const cancellationReasonsApi = new CancellationReasonsApi(
 	config,

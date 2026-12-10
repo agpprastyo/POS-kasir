@@ -350,7 +350,19 @@
 			"status": {
 				"active": "Active",
 				"inactive": "Inactive"
-			}
+			},
+			"form": {
+				"title_add": "New Cancellation Reason",
+				"title_edit": "Edit Cancellation Reason",
+				"description": "Shown in the order cancellation dialog while active."
+			},
+			"delete_title": "Delete cancellation reason?",
+			"delete_warning": "If orders already use it, it is deactivated instead and order history stays intact.",
+			"created": "Cancellation reason added",
+			"updated": "Cancellation reason updated",
+			"deleted_hard": "Cancellation reason deleted",
+			"deleted_soft": "Cancellation reason is used by orders, so it was deactivated",
+			"save_failed": "Failed to save cancellation reason"
 		},
 		"category": {
 			"title": "Product Categories",
@@ -841,6 +853,7 @@
 		"entities": {
 			"PRODUCT": "Product",
 			"CATEGORY": "Category",
+			"CANCELLATION_REASON": "Cancellation reason",
 			"PROMOTION": "Promotion",
 			"ORDER": "Order",
 			"USER": "User",

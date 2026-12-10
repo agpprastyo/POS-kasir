@@ -14,6 +14,7 @@ export type ActivityAction = z.infer<typeof activityAction>;
 export const activityEntity = z.enum([
 	"PRODUCT",
 	"CATEGORY",
+	"CANCELLATION_REASON",
 	"PROMOTION",
 	"ORDER",
 	"USER",

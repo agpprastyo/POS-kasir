@@ -350,7 +350,19 @@
 			"status": {
 				"active": "Aktif",
 				"inactive": "Tidak Aktif"
-			}
+			},
+			"form": {
+				"title_add": "Alasan Pembatalan Baru",
+				"title_edit": "Ubah Alasan Pembatalan",
+				"description": "Tampil di dialog pembatalan pesanan selama aktif."
+			},
+			"delete_title": "Hapus alasan pembatalan?",
+			"delete_warning": "Jika sudah dipakai pesanan, alasan dinonaktifkan dan riwayat pesanan tetap utuh.",
+			"created": "Alasan pembatalan ditambahkan",
+			"updated": "Alasan pembatalan diperbarui",
+			"deleted_hard": "Alasan pembatalan dihapus",
+			"deleted_soft": "Alasan pembatalan dipakai pesanan, jadi dinonaktifkan",
+			"save_failed": "Gagal menyimpan alasan pembatalan"
 		},
 		"category": {
 			"title": "Kategori Produk",
@@ -836,6 +848,7 @@
 		"entities": {
 			"PRODUCT": "Produk",
 			"CATEGORY": "Kategori",
+			"CANCELLATION_REASON": "Alasan pembatalan",
 			"PROMOTION": "Promosi",
 			"ORDER": "Pesanan",
 			"USER": "Pengguna",

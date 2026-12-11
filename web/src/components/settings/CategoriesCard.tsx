@@ -80,10 +80,10 @@ export function CategoriesCard() {
 							<TableHeader>
 								<TableRow>
 									<TableHead>{t("settings.category.table.name")}</TableHead>
-									<TableHead>
+									<TableHead className="hidden @lg:table-cell">
 										{t("settings.category.table.description")}
 									</TableHead>
-									<TableHead className="w-[150px] text-right">
+									<TableHead className="hidden w-[150px] text-right @sm:table-cell">
 										{t("settings.category.table.created_at")}
 									</TableHead>
 									<TableHead className="w-[1%] whitespace-nowrap text-right">
@@ -111,12 +111,12 @@ export function CategoriesCard() {
 												</div>
 											</TableCell>
 											<TableCell
-												className="max-w-[240px] truncate text-muted-foreground text-sm"
+												className="hidden max-w-[240px] truncate text-muted-foreground text-sm @lg:table-cell"
 												title={category.description ?? undefined}
 											>
 												{category.description || "-"}
 											</TableCell>
-											<TableCell className="text-right text-muted-foreground text-sm">
+											<TableCell className="hidden text-right text-muted-foreground text-sm @sm:table-cell">
 												{category.created_at
 													? formatDate(category.created_at)
 													: "-"}

@@ -118,6 +118,13 @@ test.describe("Category row actions (#222)", () => {
 				const box = await menu.boundingBox();
 				expect(box?.width).toBeGreaterThanOrEqual(44);
 				expect(box?.height).toBeGreaterThanOrEqual(44);
+				const vw = page.viewportSize()?.width ?? 0;
+				expect(box?.x).toBeGreaterThanOrEqual(0);
+				expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(vw);
+				const scroll = await page
+					.locator('[data-slot="table-container"]')
+					.evaluate((c) => c.scrollWidth - c.clientWidth);
+				expect(scroll).toBeLessThanOrEqual(0);
 				await menu.click();
 				await expect(
 					page.getByRole("menuitem", { name: "Edit Detail" }),

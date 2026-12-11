@@ -14,13 +14,29 @@ export default defineConfig({
 	projects: [
 		{
 			name: "chromium",
+			testIgnore: "**/turnstile.spec.ts",
 			use: { ...devices["Desktop Chrome"] },
 		},
+		{
+			// build with a Turnstile site key (the widget script is mocked)
+			name: "turnstile",
+			testMatch: "**/turnstile.spec.ts",
+			use: { ...devices["Desktop Chrome"], baseURL: "http://localhost:4174" },
+		},
 	],
-	webServer: {
-		command: "bun run preview --port 4173",
-		url: "http://localhost:4173",
-		reuseExistingServer: !process.env.CI,
-		timeout: 30_000,
-	},
+	webServer: [
+		{
+			command: "bun run preview --port 4173",
+			url: "http://localhost:4173",
+			reuseExistingServer: !process.env.CI,
+			timeout: 30_000,
+		},
+		{
+			command:
+				"VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA bunx vite build --outDir dist-turnstile && bunx vite preview --outDir dist-turnstile --port 4174",
+			url: "http://localhost:4174",
+			reuseExistingServer: !process.env.CI,
+			timeout: 120_000,
+		},
+	],
 });

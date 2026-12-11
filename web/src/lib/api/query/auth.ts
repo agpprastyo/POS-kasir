@@ -73,14 +73,17 @@ export const useLoginMutation = () => {
 	return useMutation<
 		InternalUserLoginResponse,
 		AxiosError<POSKasirInternalCommonErrorResponse>,
-		InternalUserLoginRequest
+		InternalUserLoginRequest & { turnstileToken?: string }
 	>({
 		mutationKey: ["auth", "login"],
 		mutationFn: async (body) => {
-			const res = await authAxiosInstance.post("/sign-in/email", {
-				email: body.email,
-				password: body.password,
-			});
+			const res = await authAxiosInstance.post(
+				"/sign-in/email",
+				{ email: body.email, password: body.password },
+				body.turnstileToken
+					? { headers: { "cf-turnstile-response": body.turnstileToken } }
+					: undefined,
+			);
 			return res.data;
 		},
 		onSuccess: async () => {

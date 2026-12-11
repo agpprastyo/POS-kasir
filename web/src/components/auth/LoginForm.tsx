@@ -1,6 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useState } from "react";
 import * as z from "zod";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -21,8 +22,14 @@ interface LoginFormProps {
 	onSubmitSuccess: () => void;
 }
 
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as
+	| string
+	| undefined;
+
 export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 	const [serverError, setServerError] = useState<string | null>(null);
+	const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+	const [resetKey, setResetKey] = useState(0);
 
 	const form = useForm({
 		defaultValues: {
@@ -38,19 +45,32 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 		onSubmit: async ({ value }) => {
 			setServerError(null);
 			try {
-				await auth.login({
-					email: value.email,
-					password: value.password,
-				});
+				await auth.login(
+					{ email: value.email, password: value.password },
+					TURNSTILE_SITE_KEY ? (turnstileToken ?? undefined) : undefined,
+				);
 				onSubmitSuccess();
 				// biome-ignore lint/suspicious/noExplicitAny: legacy any
 			} catch (error: any) {
 				console.error("Login Failed:", error);
-				const msg =
-					error?.response?.data?.message ??
-					error?.message ??
-					t("auth.login_failed");
+				const status = error?.response?.status;
+				const retryAfter = Number(error?.response?.headers?.["retry-after"]);
+				let msg: string;
+				if (status === 403) {
+					msg = t("auth.turnstile_failed");
+				} else if (status === 429) {
+					msg =
+						retryAfter > 0
+							? t("auth.too_many_attempts_retry", { seconds: retryAfter })
+							: t("auth.too_many_attempts");
+				} else {
+					msg =
+						error?.response?.data?.message ??
+						error?.message ??
+						t("auth.login_failed");
+				}
 				setServerError(msg);
+				if (TURNSTILE_SITE_KEY) setResetKey((k) => k + 1);
 			}
 		},
 	});
@@ -157,6 +177,14 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 						)}
 					/>
 
+					{TURNSTILE_SITE_KEY && (
+						<TurnstileWidget
+							siteKey={TURNSTILE_SITE_KEY}
+							onToken={setTurnstileToken}
+							resetKey={resetKey}
+						/>
+					)}
+
 					{serverError && (
 						<div className="text-destructive text-sm bg-destructive/10 p-3 rounded-xl text-center">
 							{serverError}
@@ -169,7 +197,12 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 								<Button
 									type="submit"
 									className="w-full h-12 rounded-xl text-sm font-semibold shadow-lg shadow-primary/25"
-									disabled={!canSubmit || isSubmitting || auth.isLoading}
+									disabled={
+										!canSubmit ||
+										isSubmitting ||
+										auth.isLoading ||
+										(!!TURNSTILE_SITE_KEY && !turnstileToken)
+									}
 								>
 									{isSubmitting || auth.isLoading
 										? t("auth.signing_in")

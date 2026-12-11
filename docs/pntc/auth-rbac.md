@@ -26,3 +26,8 @@ Covers Better Auth sign-in/sign-out, session persistence, and role-based access 
 | AUTH-N12 | Negative | Login without Turnstile token | `TURNSTILE_SECRET` set; no `cf-turnstile-response` header | `403` (`Turnstile verification failed`); siteverify is not called |
 | AUTH-N13 | Negative | Login with invalid Turnstile token | `TURNSTILE_SECRET` set; siteverify answers `success: false` | `403` (`Turnstile verification failed`) |
 | AUTH-N14 | Negative | siteverify unreachable | `TURNSTILE_SECRET` set; siteverify throws or answers non-2xx | `403` (fail closed); token is not logged |
+| AUTH-P09 | Positive | Web login with Turnstile site key | Web built with `VITE_TURNSTILE_SITE_KEY`; open `/id/login`, widget gives a token, submit | Script loaded only on the login page; request carries header `cf-turnstile-response` with the token; redirects to `/id` |
+| AUTH-P10 | Positive | Web login without site key | Web built without `VITE_TURNSTILE_SITE_KEY` (self-host, dev, e2e); sign in | No widget, no request to `challenges.cloudflare.com`, no `cf-turnstile-response` header; sign-in works |
+| AUTH-N15 | Negative | Submit before the widget finished | Site key set; widget has not produced a token | `Masuk` button stays disabled |
+| AUTH-N16 | Negative | Login answered `403` (Turnstile failed) | Site key set; API answers `403` | Message `Verifikasi gagal...` / `Verification failed...`; widget is reset and a fresh token is sent on retry |
+| AUTH-N17 | Negative | Login answered `429` (rate limit) | Site key set; API answers `429` with `Retry-After: 42` | Message `Coba lagi dalam 42 detik` / `Try again in 42 seconds`; stays on `/login` |

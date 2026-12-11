@@ -586,6 +586,10 @@ export async function mockApi(
 				data: { id: Number(path.slice(12)), ...req.postDataJSON() },
 			});
 		}
+		if (/^\/categories\/\d+$/.test(path) && method === "DELETE") {
+			state.categoryBodies.push({ method, body: null });
+			return json(route, { data: null });
+		}
 		if (path === "/categories") return json(route, { data: CATEGORIES });
 		if (path === "/products" && method === "GET") {
 			return json(route, { data: state.products.map(workerProduct) });

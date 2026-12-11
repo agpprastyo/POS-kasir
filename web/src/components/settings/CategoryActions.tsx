@@ -1,4 +1,4 @@
-import { Loader2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -9,20 +9,13 @@ import {
 	AlertDialogDescription,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuLabel,
-	DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { RowActions } from "@/components/ui/row-actions";
 import {
 	type Category,
 	useDeleteCategoryMutation,
 	useUpdateCategoryMutation,
 } from "@/lib/api/query/categories";
 import { AlertDialogFooter, AlertDialogHeader } from "../ui/alert-dialog";
-import { Button } from "../ui/button";
 
 export function CategoryActions({
 	category,
@@ -52,37 +45,32 @@ export function CategoryActions({
 
 	return (
 		<>
-			<DropdownMenu>
-				<DropdownMenuTrigger asChild>
-					<Button variant="ghost" className="size-11 p-0">
-						<span className="sr-only">{t("common.open_menu")}</span>
-						<MoreHorizontal className="h-4 w-4" />
-					</Button>
-				</DropdownMenuTrigger>
-				<DropdownMenuContent align="end">
-					<DropdownMenuLabel>
-						{t("settings.category.table.actions")}
-					</DropdownMenuLabel>
-					{canEdit && (
-						<DropdownMenuItem onClick={onEdit}>
-							<Pencil className="mr-2 h-4 w-4" />{" "}
-							{t("settings.category.actions.edit")}
-						</DropdownMenuItem>
-					)}
-					{canDelete && (
-						<DropdownMenuItem
-							onSelect={(e) => {
-								e.preventDefault();
-								setShowDeleteDialog(true);
-							}}
-							className="text-destructive focus:text-destructive cursor-pointer"
-						>
-							<Trash2 className="mr-2 h-4 w-4" />{" "}
-							{t("settings.category.actions.delete")}
-						</DropdownMenuItem>
-					)}
-				</DropdownMenuContent>
-			</DropdownMenu>
+			<RowActions
+				menuLabel={t("settings.category.table.actions")}
+				actions={[
+					...(canEdit
+						? [
+								{
+									key: "edit",
+									label: t("settings.category.actions.edit"),
+									icon: Pencil,
+									onSelect: onEdit,
+								},
+							]
+						: []),
+					...(canDelete
+						? [
+								{
+									key: "delete",
+									label: t("settings.category.actions.delete"),
+									icon: Trash2,
+									onSelect: () => setShowDeleteDialog(true),
+									destructive: true,
+								},
+							]
+						: []),
+				]}
+			/>
 
 			<AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
 				<AlertDialogContent>

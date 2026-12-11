@@ -1,0 +1,14 @@
+changelog:
+  categories:
+    - title: Features
+      labels: ["type:feat"]
+    - title: Fixes
+      labels: ["type:fix"]
+    - title: Performance
+      labels: ["type:perf"]
+    - title: Docs and CI
+      labels: ["type:docs", "type:ci"]
+    - title: Chores
+      labels: ["type:chore", "type:refactor", "type:test"]
+    - title: Other
+      labels: ["*"]

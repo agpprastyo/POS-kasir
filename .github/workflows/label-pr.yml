@@ -1,0 +1,43 @@
+name: Label PR
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set type label from Conventional Commits title
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            // Same prefix regex as pr-title.yml
+            const re = /^(feat|fix|chore|docs|refactor|perf|test|ci|build|style|revert)(\([a-z0-9,._-]+\))?!?: .+/;
+            const m = pr.title.match(re);
+            if (!m) {
+              core.warning(`Title has no Conventional Commits prefix: ${pr.title}`);
+              return;
+            }
+            const want = `type:${m[1]}`;
+            const { owner, repo } = context.repo;
+            const issue_number = pr.number;
+            const current = pr.labels.map((l) => l.name);
+
+            if (!current.includes(want)) {
+              try {
+                await github.rest.issues.createLabel({ owner, repo, name: want, color: 'ededed' });
+              } catch (e) {
+                if (e.status !== 422) throw e; // already exists
+              }
+              await github.rest.issues.addLabels({ owner, repo, issue_number, labels: [want] });
+            }
+            for (const name of current) {
+              if (name.startsWith('type:') && name !== want) {
+                await github.rest.issues.removeLabel({ owner, repo, issue_number, name });
+              }
+            }

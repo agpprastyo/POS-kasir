@@ -41,6 +41,8 @@ Covers product/category catalog, CRUD permissions, and atomic oversell preventio
 | STK-N03 | Negative | Stock history row with unknown reason | Row with empty or unrecognised `reason` and a zero/negative change | `Tipe` badge shows `Koreksi` (derived fallback); an unmapped type value would render the neutral `Lainnya`. Never an empty badge |
 | STK-P03 | Positive | Stock history pager shown only with more than one page (#229) | Open `/id/product/:id` for a product with 11 history rows (page size 10) | `Halaman 1 dari 2`, `Selanjutnya` visible; click it shows `Halaman 2 dari 2` |
 | STK-N04 | Negative | Stock history with a single page (#229) | Open `/id/product/:id` for a product with 3 history rows | No `Halaman X dari Y`, `Sebelumnya` or `Selanjutnya` on screen (same rule for every list using `NewPagination` and the activity log) |
+| STK-P04 | Positive | Stock history refreshes after editing stock (#264) | On `/id/product/:id` click `Edit Produk`, change `Stok` from `10` to `15`, save | Drawer closes and the table shows a new top row `Stok Masuk` `+5` `10` `15` `Manual adjustment` without reloading; the update mutation invalidates `["products","stock-history",id]` (E2E `editing stock adds the new history row without reload`) |
+| STK-N05 | Negative | Edit without a stock change adds no history row (#264) | On `/id/product/:id` change only the name, save | `PATCH` is sent; no `Manual adjustment` row appears in the table (E2E `editing without a stock change adds no history row`) |
 
 ## Discard Changes Guard on Form Drawers/Dialogs (#220)
 

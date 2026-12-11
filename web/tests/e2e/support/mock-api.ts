@@ -301,6 +301,9 @@ export async function mockApi(
 	} = {},
 ): Promise<MockApi> {
 	let session: Role | null = opts.signedInAs ?? null;
+	const history: Record<string, unknown[]> = Object.fromEntries(
+		Object.entries(opts.stockHistory ?? {}).map(([k, v]) => [k, [...v]]),
+	);
 	const state: MockApi = {
 		reasonCalls: [],
 		reasons: [
@@ -706,7 +709,7 @@ export async function mockApi(
 		}
 		const historyOf = path.match(/^\/products\/([^/]+)\/stock-history$/)?.[1];
 		if (historyOf && method === "GET") {
-			return json(route, { data: opts.stockHistory?.[historyOf] ?? [] });
+			return json(route, { data: history[historyOf] ?? [] });
 		}
 		if (productId && method === "PATCH") {
 			const body = req.postDataJSON();
@@ -715,7 +718,22 @@ export async function mockApi(
 			if (!parsed.success) return validationError(route, parsed.error);
 			const found = state.products.find((p) => p.id === productId);
 			if (!found) return json(route, { message: "Product not found" }, 404);
+			const previous = found.stock;
 			Object.assign(found, parsed.data);
+			if (parsed.data.stock !== undefined && parsed.data.stock !== previous) {
+				// Worker writes one `Manual adjustment` row per changed stock edit (newest first).
+				const rows = history[productId] ?? [];
+				history[productId] = rows;
+				rows.unshift({
+					id: `h-${Date.now()}-${rows.length}`,
+					productId,
+					changeAmount: parsed.data.stock - previous,
+					previousStock: previous,
+					newStock: parsed.data.stock,
+					reason: "Manual adjustment",
+					createdAt: "2026-12-11 12:00:00",
+				});
+			}
 			return json(route, { success: true, data: workerProduct(found) });
 		}
 

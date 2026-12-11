@@ -200,6 +200,46 @@ test.describe("Products", () => {
 		await expect(page.getByText("Restock mingguan")).toBeVisible();
 	});
 
+	// PNTC: STK-P04
+	test("detail: editing stock adds the new history row without reload (#264)", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/product/p-1");
+		await expect(page.getByText("Manual adjustment")).toHaveCount(0);
+
+		await page.getByRole("button", { name: "Edit Produk" }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("Minuman").click();
+		await dialog.locator("#stock").fill("15");
+		await dialog.getByRole("button", { name: "Simpan Produk" }).click();
+
+		await expect(dialog).toBeHidden();
+		const row = page.getByRole("row").filter({ hasText: "Manual adjustment" });
+		await expect(row).toContainText("+5");
+		await expect(row).toContainText("Stok Masuk");
+	});
+
+	// PNTC: STK-N05
+	test("detail: editing without a stock change adds no history row (#264)", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/product/p-1");
+		await page.getByRole("button", { name: "Edit Produk" }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("Minuman").click();
+		await dialog.locator("#name").fill("Kopi Susu Baru");
+		await dialog.getByRole("button", { name: "Simpan Produk" }).click();
+
+		await expect(dialog).toBeHidden();
+		await expect(
+			page.getByRole("heading", { name: "Kopi Susu Baru" }),
+		).toBeVisible();
+		expect(api.productBodies).toHaveLength(1);
+		await expect(page.getByText("Manual adjustment")).toHaveCount(0);
+	});
+
 	test("detail: stock history Type badge is never empty (#175)", async ({
 		page,
 	}) => {

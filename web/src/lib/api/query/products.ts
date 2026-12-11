@@ -134,9 +134,10 @@ export const useUpdateProductMutation = () => {
 			const res = await productsApi.productsIdPatch(id, body as never);
 			return unwrap(res);
 		},
-		onSuccess: (data) => {
+		onSuccess: (_, { id }) => {
 			qc.invalidateQueries({ queryKey: ["products", "list"] });
-			qc.invalidateQueries({ queryKey: ["products", "detail", data.id] });
+			qc.invalidateQueries({ queryKey: ["products", "detail", id] });
+			qc.invalidateQueries({ queryKey: ["products", "stock-history", id] });
 			toast.success(t("products.messages.update_success"));
 		},
 		onError: (error) => {

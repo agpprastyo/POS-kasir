@@ -12,6 +12,7 @@ const open = async (
 };
 
 test.describe("Cancellation reasons CRUD (#224)", () => {
+	// PNTC: CANR-P03, CANR-P07
 	test("admin sees active and inactive reasons with a toggle", async ({
 		page,
 	}) => {
@@ -25,6 +26,7 @@ test.describe("Cancellation reasons CRUD (#224)", () => {
 		).not.toBeChecked();
 	});
 
+	// PNTC: CANR-P01, CANR-P07
 	test("add sends trimmed name and shows the row", async ({ page }) => {
 		const api = await open(page);
 		await page.getByRole("button", { name: /Tambah Alasan/ }).click();
@@ -45,6 +47,7 @@ test.describe("Cancellation reasons CRUD (#224)", () => {
 		]);
 	});
 
+	// PNTC: CANR-N03
 	test("duplicate name (any case) is refused with 409 and nothing is added", async ({
 		page,
 	}) => {
@@ -60,6 +63,7 @@ test.describe("Cancellation reasons CRUD (#224)", () => {
 		expect(api.reasons.map((r) => r.reason)).not.toContain("SALAH PESAN");
 	});
 
+	// PNTC: CANR-N02
 	test("empty name cannot be submitted; input is capped at 100 chars", async ({
 		page,
 	}) => {
@@ -76,6 +80,7 @@ test.describe("Cancellation reasons CRUD (#224)", () => {
 		expect(api.reasonCalls).toEqual([]);
 	});
 
+	// PNTC: CANR-P07
 	test("edit pre-fills, keeps active state and saves", async ({ page }) => {
 		const api = await open(page);
 		await page.getByRole("button", { name: "Ubah Pelanggan batal" }).click();
@@ -103,6 +108,7 @@ test.describe("Cancellation reasons CRUD (#224)", () => {
 		]);
 	});
 
+	// PNTC: CANR-P07
 	test("toggle deactivates then activates through PUT", async ({ page }) => {
 		const api = await open(page);
 		const sw = page.getByRole("switch", { name: "Status Salah pesan" });
@@ -122,6 +128,7 @@ test.describe("Cancellation reasons CRUD (#224)", () => {
 		]);
 	});
 
+	// PNTC: CANR-P05, CANR-P07, CANR-N06
 	test("delete asks first; unused reason is removed", async ({ page }) => {
 		const api = await open(page);
 		await page.getByRole("button", { name: "Hapus Salah pesan" }).click();
@@ -135,6 +142,7 @@ test.describe("Cancellation reasons CRUD (#224)", () => {
 		expect(api.reasonCalls).toEqual([{ method: "DELETE", id: 1 }]);
 	});
 
+	// PNTC: CANR-P06
 	test("delete of a reason used by orders deactivates it instead", async ({
 		page,
 	}) => {
@@ -153,6 +161,7 @@ test.describe("Cancellation reasons CRUD (#224)", () => {
 		expect(api.reasons.find((r) => r.id === 2)?.isActive).toBe(false);
 	});
 
+	// PNTC: CANR-N01
 	test("manager sees only active reasons and no edit controls", async ({
 		page,
 	}) => {

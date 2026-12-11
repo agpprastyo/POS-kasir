@@ -1,5 +1,7 @@
+import { shiftEnd, shiftStart } from "@pos-kasir/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
+import * as z from "zod";
 import { createDb, schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
@@ -27,7 +29,10 @@ shiftRoutes.get("/current", async (c) => {
 
 shiftRoutes.post("/start", async (c) => {
 	const user = c.get("user");
-	const body: { startingCash?: number } = await c.req.json().catch(() => ({}));
+	const parsed = shiftStart.safeParse(await c.req.json().catch(() => null));
+	if (!parsed.success)
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+	const body = parsed.data;
 	const db = createDb(c.env.DB);
 
 	const [existing] = await db
@@ -44,7 +49,7 @@ shiftRoutes.post("/start", async (c) => {
 		.values({
 			id: crypto.randomUUID(),
 			userId: user.id,
-			startingCash: body.startingCash ?? 0,
+			startingCash: body.startingCash,
 			status: "open",
 		})
 		.returning();
@@ -61,9 +66,10 @@ shiftRoutes.post("/start", async (c) => {
 
 shiftRoutes.post("/end", async (c) => {
 	const user = c.get("user");
-	const body: { endingCash?: number; notes?: string } = await c.req
-		.json()
-		.catch(() => ({}));
+	const parsed = shiftEnd.safeParse(await c.req.json().catch(() => null));
+	if (!parsed.success)
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+	const body = parsed.data;
 	const db = createDb(c.env.DB);
 
 	const [shift] = await db

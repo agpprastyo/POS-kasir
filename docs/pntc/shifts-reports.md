@@ -8,6 +8,7 @@ Covers shift lifecycle, scheduled cron jobs, and sales/revenue reporting.
 | --- | --- | --- | --- | --- |
 | SHF-P01 | Positive | Open and close shift | Cashier opens shift with starting cash, processes orders, closes shift | `POST /shifts/end` stores `expected_cash` = starting cash + net total of paid orders on that shift paid by cash (payment method id `1`, seeded `Tunai`) + cash-in - cash-out from `cash_transactions`; non-cash, unpaid, no-method and other-shift orders are not counted; `/reports/shift-summary` shows `cashDifference` = ending - expected (#162) |
 | SHF-P02 | Positive | Scheduled cron job execution | Trigger/wait for scheduled cron (e.g. expired pending order cleanup) | Stale pending orders are expired/cleaned up without errors |
+| SHF-P03 | Positive | Shift start/end cash is stored | Cashier opens shift with `startingCash` 100000 (web: `POST /shifts/start {startingCash, password}`), one cash sale 7000, closes with `endingCash` 107000 (`POST /shifts/end {endingCash, password}`) | Shift keeps `startingCash` 100000 and `endingCash` 107000; `expectedCash` 107000, `cashDifference` 0; the close summary shows both values. Body schemas `shiftStart` / `shiftEnd` in `shared/src/shifts.ts`; `password` is sent but not verified by the API (#261) |
 | SHF-N01 | Negative | Open second active shift | Cashier attempts to open a new shift while one is already open | Rejected with `409 Conflict` / `400 Bad Request` |
 
 ## Reports
@@ -16,6 +17,7 @@ Covers shift lifecycle, scheduled cron jobs, and sales/revenue reporting.
 | --- | --- | --- | --- | --- |
 | RPT-P01 | Positive | View sales & revenue report | `admin` or `manager` requests report for valid date range | Returns `200 OK` with accurate totals matching paid orders |
 | RPT-P02 | Positive | Dashboard reads Worker summary | `admin` opens `/id` after one paid order; `GET /reports/dashboard-summary` returns `{totalOrders, totalRevenue, lowStockCount}` | Total Pendapatan / Total Pesanan / Total Produk show real values; sales chart is grouped per day from `/reports/sales` |
+| SHF-N02 | Negative | Snake_case or malformed shift body | `POST /shifts/start {start_cash}` or `POST /shifts/end {actual_cash_end}`; non-integer or negative cash | Rejected with `400 Bad Request`, nothing stored; the e2e mock mirrors this so a web regression fails `shifts.spec.ts` (#261) |
 | RPT-P03 | Positive | Web sends camelCase date params | `admin` opens `/id` then `/id/reports` | Every `/reports/*` request carries `startDate`/`endDate` (not `start_date`/`end_date`); data shown, no error toast; Playwright `reports.spec.ts` (#202) |
 | RPT-P04 | Positive | Reports default to today | `admin` opens `/id/reports` (browser in Asia/Jakarta, 03:00 local = previous day in UTC) | Every ranged `/reports/*` request carries `startDate` = `endDate` = today in Asia/Jakarta; the date picker still offers the 30-day quick preset (`startDate` = today - 29 days); Playwright `reports.spec.ts` (#227). The dashboard home default (30 days) is unchanged |
 | RPT-N01 | Negative | `cashier` accesses reports | `cashier` navigates to `/id/reports` or calls report API | UI menu hidden; API returns `403 Forbidden` |

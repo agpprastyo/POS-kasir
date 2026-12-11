@@ -22,11 +22,9 @@ import { formatDate, formatRupiah } from "@/lib/utils";
 export const Route = createFileRoute("/$locale/_dashboard/")({
 	beforeLoad: guardRoute("/$locale"),
 	component: DashboardIndex,
-	// biome-ignore lint/suspicious/noExplicitAny: legacy any
-	loader: ({ context: { queryClient } }: any) =>
+	loader: ({ context: { queryClient } }) =>
 		queryClient.ensureQueryData(meQueryOptions()),
-	// biome-ignore lint/suspicious/noExplicitAny: legacy any
-} as any);
+});
 
 function DashboardIndex() {
 	const { t } = useTranslation();

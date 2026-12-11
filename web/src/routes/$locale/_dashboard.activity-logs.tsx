@@ -14,16 +14,13 @@ import { guardRoute } from "@/lib/auth/route-guard";
 
 export const Route = createFileRoute("/$locale/_dashboard/activity-logs")({
 	validateSearch: activityLogsSearchSchema,
-	// biome-ignore lint/suspicious/noExplicitAny: legacy any
-	loaderDeps: ({ search }: any) => search,
-	// biome-ignore lint/suspicious/noExplicitAny: legacy any
-	loader: ({ context: { queryClient }, deps }: any) => {
+	loaderDeps: ({ search }) => search,
+	loader: ({ context: { queryClient }, deps }) => {
 		queryClient.ensureQueryData(activityLogsListQueryOptions(deps));
 	},
 	beforeLoad: guardRoute("/$locale/activity-logs"),
 	component: ActivityLogsPage,
-	// biome-ignore lint/suspicious/noExplicitAny: legacy any
-} as any);
+});
 
 function ActivityLogsPage() {
 	const { t } = useTranslation();

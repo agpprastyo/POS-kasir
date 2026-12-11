@@ -50,6 +50,9 @@ describe.each(Object.entries(webOrigins))("%s origins", (name, origins) => {
 		expect(pre.headers.get("access-control-allow-origin")).toBe(origin);
 		const res = await call(cors, "/api/auth/sign-in/email", origin, "POST");
 		expect(res.status).not.toBe(403);
+		expect(res.headers.get("access-control-expose-headers")).toContain(
+			"Retry-After",
+		);
 	});
 
 	it("rejects random origin (CORS + Better Auth)", async () => {

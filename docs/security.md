@@ -124,7 +124,12 @@ Removing the secret (`wrangler secret delete TURNSTILE_SECRET --env <env>`) turn
 
 `web/src/components/TurnstileWidget.tsx` loads `https://challenges.cloudflare.com/turnstile/v0/api.js` by script tag, only on the login page and only when the build has `VITE_TURNSTILE_SITE_KEY` (public sitekey, build-time Vite variable, see `web/.env.example`; set it in the web build step of the deploy workflow). Key unset: no widget, no script, no header (self-host, dev, e2e). Key set: submit stays disabled until the widget gives a token, the token goes out in header `cf-turnstile-response`, and the widget is reset after every failed attempt (tokens are single use). `403` shows "verification failed" (only when the site key is set), `429` shows "too many attempts" plus the `Retry-After` seconds (`auth.turnstile_failed`, `auth.too_many_attempts*` in the locale files). Tests: `web/tests/e2e/turnstile.spec.ts` (widget script mocked), PNTC `AUTH-P09`..`AUTH-P11`, `AUTH-N15`..`AUTH-N20`.
 
-Rollout: set `TURNSTILE_SECRET` on the API only after a web build with `VITE_TURNSTILE_SITE_KEY` is live, otherwise every login gets `403`. Staging: sitekey `1x00000000000000000000AA` with secret `1x0000000000000000000000000000000AA`.
+Rollout order (per environment, staging first):
+
+1. Set the GitHub environment variable `TURNSTILE_SITE_KEY` (repo Settings, Environments, `staging` / `production`, Variables), then redeploy web. Changing a variable does not trigger a deploy: run workflow `Deploy to Cloudflare` by hand (Actions, Run workflow, input `environment` = `staging` or `production`; staging from `master`; production also deploys on a pushed `v*` tag). Confirm the login page shows the widget before step 2. `.github/workflows/deploy-cloudflare.yml` passes it to the web build as `VITE_TURNSTILE_SITE_KEY`; the `deploy-web` job runs in the target environment, so each environment reads its own value. Unset = empty = no widget.
+2. Then `wrangler secret put TURNSTILE_SECRET --env <env>` on the API worker.
+
+Never set the secret before the web build carries the site key, otherwise every login gets `403`. Staging may use the dummy keys: sitekey `1x00000000000000000000AA` with secret `1x0000000000000000000000000000000AA`.
 
 ### Cloudflare dummy keys (staging, e2e)
 

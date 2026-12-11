@@ -158,9 +158,13 @@ test.describe("Promotions", () => {
 			signedInAs: "manager",
 			promotions: [PROMO],
 		});
+		// hold the PUT until released: a timer can expire before the assertions run
+		let release = () => {};
+		const gate = new Promise<void>((r) => {
+			release = r;
+		});
 		await page.route("**/api/v1/promotions/pr-1", async (route) => {
-			if (route.request().method() === "PUT")
-				await new Promise((r) => setTimeout(r, 400));
+			if (route.request().method() === "PUT") await gate;
 			await route.fallback();
 		});
 		await page.goto("/id/promotions");
@@ -170,6 +174,8 @@ test.describe("Promotions", () => {
 		await expect(toggle).toBeChecked();
 		await toggle.dblclick({ force: true });
 		await expect(toggle).toBeDisabled();
+		await expect(toggle).toBeChecked();
+		release();
 		await expect(toggle).not.toBeChecked();
 		await expect(toggle).toBeEnabled();
 		expect(api.promotionPuts).toEqual([

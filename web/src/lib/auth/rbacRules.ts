@@ -42,7 +42,6 @@ export const RBAC_RULES: Record<string, string[]> = {
 	"POST /products/{product_id}/options/{option_id}/image": ["admin", "manager"],
 	"GET /products/trash": ["admin"],
 	"POST /products/trash/{id}/restore": ["admin"],
-	"POST /products/trash/restore-bulk": ["admin"],
 	"GET /promotions": ["admin", "manager", "cashier"],
 	"POST /promotions": ["admin", "manager"],
 	"PUT /promotions/{id}": ["admin", "manager"],

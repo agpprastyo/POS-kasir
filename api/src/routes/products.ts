@@ -1,3 +1,12 @@
+import {
+	type Product,
+	type ProductDetail,
+	type ProductImage,
+	productCreate,
+	productOptionCreate,
+	productUpdate,
+	type StockHistory,
+} from "@pos-kasir/shared";
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
@@ -12,23 +21,9 @@ export const productRoutes = new Hono<AppEnv>();
 
 productRoutes.use("*", requireAuth);
 
-// Zod 4 `.partial()` tetap menerapkan `.default()`, jadi PATCH harus dari skema tanpa default.
-const productFields = z.object({
-	name: z.string().min(1),
-	categoryId: z.number().int().optional(),
-	price: z.number().int().nonnegative(),
-	costPrice: z.number().nonnegative(),
-	stock: z.number().int().nonnegative(),
-});
-const createProductSchema = productFields.extend({
-	costPrice: productFields.shape.costPrice.default(0),
-	stock: productFields.shape.stock.default(0),
-});
-const patchProductSchema = productFields.partial();
-
 productRoutes.get("/", async (c) => {
 	const db = createDb(c.env.DB);
-	const rows = await db
+	const rows: Product[] = await db
 		.select()
 		.from(schema.products)
 		.where(isNull(schema.products.deletedAt));
@@ -37,7 +32,7 @@ productRoutes.get("/", async (c) => {
 
 productRoutes.get("/trash", requireRole("admin"), async (c) => {
 	const db = createDb(c.env.DB);
-	const rows = await db
+	const rows: Product[] = await db
 		.select()
 		.from(schema.products)
 		.where(isNotNull(schema.products.deletedAt));
@@ -46,13 +41,13 @@ productRoutes.get("/trash", requireRole("admin"), async (c) => {
 
 productRoutes.post("/", requireRole("manager"), async (c) => {
 	const body = await c.req.json().catch(() => null);
-	const parsed = createProductSchema.safeParse(body);
+	const parsed = productCreate.safeParse(body);
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
 	const id = crypto.randomUUID();
-	const [inserted] = await db
+	const [inserted]: Product[] = await db
 		.insert(schema.products)
 		.values({
 			id,
@@ -94,13 +89,14 @@ productRoutes.get("/:id", async (c) => {
 			),
 		);
 
-	return ok(c, { ...product, options });
+	const detail: ProductDetail = { ...product, options };
+	return ok(c, detail);
 });
 
 productRoutes.patch("/:id", requireRole("manager"), async (c) => {
 	const id = c.req.param("id");
 	const body = await c.req.json().catch(() => null);
-	const parsed = patchProductSchema.safeParse(body);
+	const parsed = productUpdate.safeParse(body);
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
@@ -111,7 +107,7 @@ productRoutes.patch("/:id", requireRole("manager"), async (c) => {
 		.where(eq(schema.products.id, id))
 		.returning();
 	const newStock = parsed.data.stock;
-	let updated: typeof schema.products.$inferSelect | undefined;
+	let updated: Product | undefined;
 	if (newStock === undefined) {
 		[updated] = await update;
 	} else {
@@ -150,7 +146,7 @@ productRoutes.delete("/:id", requireRole("admin"), async (c) => {
 productRoutes.post("/trash/:id/restore", requireRole("admin"), async (c) => {
 	const id = c.req.param("id");
 	const db = createDb(c.env.DB);
-	const [restored] = await db
+	const [restored]: Product[] = await db
 		.update(schema.products)
 		.set({ deletedAt: null, updatedAt: new Date().toISOString() })
 		.where(eq(schema.products.id, id))
@@ -196,13 +192,14 @@ productRoutes.post("/:id/image", requireRole("manager"), async (c) => {
 		});
 	}
 
-	return ok(c, { imageUrl }, "Product image uploaded");
+	const data: ProductImage = { imageUrl };
+	return ok(c, data, "Product image uploaded");
 });
 
 productRoutes.get("/:id/stock-history", requireRole("manager"), async (c) => {
 	const id = c.req.param("id");
 	const db = createDb(c.env.DB);
-	const rows = await db
+	const rows: StockHistory[] = await db
 		.select()
 		.from(schema.stockHistory)
 		.where(eq(schema.stockHistory.productId, id))
@@ -215,10 +212,12 @@ productRoutes.post(
 	requireRole("manager"),
 	async (c) => {
 		const productId = c.req.param("product_id");
-		const body: { name?: string; additionalPrice?: number } = await c.req
-			.json()
-			.catch(() => ({}));
-		if (!body.name) return fail(c, "Option name is required", 400);
+		const parsed = productOptionCreate.safeParse(
+			await c.req.json().catch(() => null),
+		);
+		if (!parsed.success)
+			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+		const body = parsed.data;
 
 		const db = createDb(c.env.DB);
 		const [inserted] = await db

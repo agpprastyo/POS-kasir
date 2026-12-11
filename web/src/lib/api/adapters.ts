@@ -3,11 +3,16 @@
 // the dashboard components still read. The Worker has no server-side
 // pagination/search/filter, so those happen here on the client.
 import type {
+	Category,
 	Order,
 	OrderCreate,
 	OrderItem,
 	OrderType,
 	PayManual,
+	Product,
+	ProductCreate,
+	ProductOption,
+	StockHistory,
 } from "@pos-kasir/shared";
 import { isAxiosError } from "axios";
 
@@ -43,6 +48,11 @@ type OrderRow = Partial<Omit<Order, "id">> & {
 	items?: Partial<OrderItem>[];
 };
 const asOrders = (v: unknown) => asArray(v) as OrderRow[];
+
+/** Worker rows as the adapters tolerate them: fields may be missing. */
+type CategoryRow = Partial<Category>;
+type ProductRow = Partial<Product>;
+type StockHistoryRow = Partial<StockHistory>;
 
 export function paginate<T>(
 	items: T[],
@@ -83,15 +93,21 @@ export async function emptyOn404<T>(request: Promise<T>, empty: T): Promise<T> {
 	}
 }
 
-export const toCategory = (c: Row) => ({
+export type CategoryView = ReturnType<typeof toCategory>;
+
+export const toCategory = (c: CategoryRow) => ({
 	id: c.id,
 	name: c.name,
-	description: (c.description as string | null) ?? null,
+	description: c.description ?? null,
 	created_at: utc(c.createdAt),
 	updated_at: utc(c.updatedAt),
 });
 
-export function toProduct(p: Row, categories: Row[] = [], options?: Row[]) {
+export function toProduct(
+	p: ProductRow,
+	categories: CategoryRow[] = [],
+	options?: Partial<ProductOption>[],
+) {
 	const cat = categories.find((c) => c.id === p.categoryId);
 	return {
 		id: p.id,
@@ -115,9 +131,11 @@ export function toProduct(p: Row, categories: Row[] = [], options?: Row[]) {
 	};
 }
 
+export type ProductView = ReturnType<typeof toProduct>;
+
 export function toProductList(
 	data: unknown,
-	categories: Row[],
+	categories: CategoryRow[],
 	params?: {
 		page?: number;
 		limit?: number;
@@ -125,7 +143,7 @@ export function toProductList(
 		category?: number;
 	},
 ) {
-	const filtered = asArray(data).filter(
+	const filtered = (asArray(data) as ProductRow[]).filter(
 		(p) =>
 			matches(params?.search, p.name) &&
 			(!params?.category || p.categoryId === params.category),
@@ -353,16 +371,14 @@ export const toPayManualPayload = (
 	cashReceived: number,
 ): PayManual => ({ paymentMethodId, cashReceived });
 
-export type ProductPayload = ReturnType<typeof toProductPayload>;
-
-/** Worker `createProductSchema` body (also used, partial, by PATCH). */
+/** Shared `productCreate` body (also used, partial, by PATCH). */
 export const toProductPayload = (v: {
 	name: string;
 	categoryIds: number[];
 	price: number;
 	costPrice: number;
 	stock: number;
-}) => ({
+}): ProductCreate => ({
 	name: v.name,
 	categoryId: v.categoryIds[0],
 	price: Number(v.price),
@@ -438,11 +454,18 @@ export const stockChangeType = (reason: unknown, amount: unknown) =>
 			? "restock"
 			: "correction";
 
+export type StockHistoryView = ReturnType<
+	typeof toStockHistory
+>["history"][number];
+
 export function toStockHistory(
 	data: unknown,
 	params?: { page?: number; limit?: number },
 ) {
-	const { items, pagination } = paginate(asArray(data), params);
+	const { items, pagination } = paginate(
+		asArray(data) as StockHistoryRow[],
+		params,
+	);
 	return {
 		history: items.map((h) => ({
 			id: h.id,

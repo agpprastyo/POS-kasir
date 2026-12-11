@@ -9,16 +9,13 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-	type InternalProductsProductOptionResponse,
-	POSKasirInternalOrdersRepositoryOrderType,
-} from "@/lib/api/generated";
-import type { Product } from "@/lib/api/query/products";
+import { POSKasirInternalOrdersRepositoryOrderType } from "@/lib/api/generated";
+import type { Product, ProductOptionView } from "@/lib/api/query/products";
 import { formatRupiah } from "@/lib/utils";
 
 export interface CartItem {
 	product: Product;
-	variant?: InternalProductsProductOptionResponse;
+	variant?: ProductOptionView;
 	quantity: number;
 }
 

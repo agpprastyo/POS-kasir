@@ -1,3 +1,4 @@
+import type { CategoryCreate, ErrorEnvelope } from "@pos-kasir/shared";
 import {
 	keepPreviousData,
 	queryOptions,
@@ -10,15 +11,10 @@ import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { categoriesApi } from "../../api/client";
-import { asArray, toCategory, unwrap } from "../adapters";
-import type {
-	InternalCategoriesCategoryResponse,
-	InternalCategoriesCreateCategoryRequest,
-	POSKasirInternalCommonErrorResponse,
-} from "../generated";
+import { asArray, type CategoryView, toCategory, unwrap } from "../adapters";
 
-// Gunakan tipe dari generated, atau definisikan ulang tanpa description
-export type Category = InternalCategoriesCategoryResponse;
+/** Kategori seperti yang dibaca komponen (hasil `toCategory` dari baris `Category` shared). */
+export type Category = CategoryView;
 
 export type CategoriesListParams = {
 	limit?: number;
@@ -27,7 +23,7 @@ export type CategoriesListParams = {
 
 // --- QUERY: Get All Categories ---
 export const categoriesListQueryOptions = (params?: CategoriesListParams) =>
-	queryOptions<Category[], AxiosError<POSKasirInternalCommonErrorResponse>>({
+	queryOptions<Category[], AxiosError<ErrorEnvelope>>({
 		queryKey: ["categories", "list", params],
 		queryFn: async () => {
 			const res = await categoriesApi.categoriesGet();
@@ -53,7 +49,7 @@ export const useCategoriesListQuery = (params?: CategoriesListParams) => {
 
 // --- QUERY: Get Category By ID ---
 export const categoryDetailQueryOptions = (id: number) =>
-	queryOptions<Category, AxiosError<POSKasirInternalCommonErrorResponse>>({
+	queryOptions<Category, AxiosError<ErrorEnvelope>>({
 		queryKey: ["categories", "detail", id],
 		queryFn: async () => {
 			const res = await categoriesApi.categoriesIdGet(id);
@@ -80,8 +76,8 @@ export const useCreateCategoryMutation = () => {
 
 	const mutation = useMutation<
 		Category,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		InternalCategoriesCreateCategoryRequest
+		AxiosError<ErrorEnvelope>,
+		CategoryCreate
 	>({
 		mutationKey: ["categories", "create"],
 		mutationFn: async (body) => {
@@ -110,8 +106,8 @@ export const useUpdateCategoryMutation = () => {
 
 	const mutation = useMutation<
 		Category,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ id: number; body: InternalCategoriesCreateCategoryRequest }
+		AxiosError<ErrorEnvelope>,
+		{ id: number; body: CategoryCreate }
 	>({
 		mutationKey: ["categories", "update"],
 		mutationFn: async ({ id, body }) => {
@@ -141,7 +137,7 @@ export const useDeleteCategoryMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		AxiosError<ErrorEnvelope>,
 		number
 	>({
 		mutationKey: ["categories", "delete"],

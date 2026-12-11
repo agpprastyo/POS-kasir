@@ -12,8 +12,10 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import type { InternalProductsStockHistoryResponse } from "@/lib/api/generated";
-import { useStockHistoryQuery } from "@/lib/api/query/products";
+import {
+	type StockHistoryItem,
+	useStockHistoryQuery,
+} from "@/lib/api/query/products";
 import { cn, formatDateTime } from "@/lib/utils";
 
 interface StockHistoryTableProps {
@@ -95,7 +97,7 @@ export const StockHistoryTable = ({ productId }: StockHistoryTableProps) => {
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						{history.map((item: InternalProductsStockHistoryResponse) => (
+						{history.map((item: StockHistoryItem) => (
 							<TableRow key={item.id}>
 								<TableCell>
 									{item.created_at ? formatDateTime(item.created_at) : "-"}

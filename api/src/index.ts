@@ -45,6 +45,7 @@ app.use("*", async (c, next) => {
 			"Idempotency-Key",
 			"cf-turnstile-response",
 		],
+		exposeHeaders: ["Retry-After"],
 		credentials: true,
 	});
 	return middleware(c, next);

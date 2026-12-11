@@ -154,6 +154,7 @@ jobs:
         env:
           VITE_API_BASE: /api/v1
           VITE_AUTH_BASE: /api/auth
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: bun run build
 
       - name: Deploy Web to Cloudflare Workers

@@ -19,3 +19,10 @@ Covers Better Auth sign-in/sign-out, session persistence, and role-based access 
 | AUTH-N08 | Negative | `cashier` lands on dashboard / transactions | `cashier` opens `/id` and `/id/transactions` | No request to manager-only endpoints (`/reports/*`, `/users`); report widgets and the user filter are hidden; no `403` toast |
 | AUTH-N09 | Negative | Burst of `403` responses | Several API calls return `403` at once | A single "tidak memiliki izin" toast (fixed toast id), not one per request |
 | AUTH-N10 | Negative | Unknown role or unlisted API key | Role not in `admin`/`manager`/`cashier`, or API call missing from `rbacRules.ts` | Route guard redirects to `/id/forbidden`; `hasApiAccess` returns `false` (default deny) |
+| AUTH-P06 | Positive | Login with valid Turnstile token | `TURNSTILE_SECRET` set; `POST /api/auth/sign-in/email` with header `cf-turnstile-response` accepted by siteverify | Request reaches Better Auth (not blocked) |
+| AUTH-P07 | Positive | Login without Turnstile configured | `TURNSTILE_SECRET` unset (self-host, local dev); no `cf-turnstile-response` header | Request passes through; siteverify is not called |
+| AUTH-P08 | Positive | Login limiter unavailable | `LOGIN_LIMITER` binding missing or `limit()` throws | Request is allowed (fail open) and the error is logged without the IP |
+| AUTH-N11 | Negative | Login brute force from one IP | 11th `POST /api/auth/sign-in/email` within 60 s from the same `CF-Connecting-IP`; other routes unaffected | `429` error envelope (`Too many login attempts, please try again later`) |
+| AUTH-N12 | Negative | Login without Turnstile token | `TURNSTILE_SECRET` set; no `cf-turnstile-response` header | `403` (`Turnstile verification failed`); siteverify is not called |
+| AUTH-N13 | Negative | Login with invalid Turnstile token | `TURNSTILE_SECRET` set; siteverify answers `success: false` | `403` (`Turnstile verification failed`) |
+| AUTH-N14 | Negative | siteverify unreachable | `TURNSTILE_SECRET` set; siteverify throws or answers non-2xx | `403` (fail closed); token is not logged |

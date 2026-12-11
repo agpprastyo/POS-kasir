@@ -13,6 +13,7 @@ export interface WorkerEnv extends Env {
 	BETTER_AUTH_URL?: string;
 	MIDTRANS_SERVER_KEY?: string;
 	MIDTRANS_IS_PRODUCTION?: string;
+	TURNSTILE_SECRET?: string;
 }
 
 export interface AppEnv {

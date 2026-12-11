@@ -21,6 +21,10 @@ on:
       - "package.json"
       - "bun.lock"
       - "design/**"
+      - "api/test/**"
+      - "docs/pntc/**"
+      - "pntc/**"
+      - "scripts/pntc-check.sh"
       - "perf/**"
       - "scripts/bundle-budget.mjs"
       - "scripts/lhci-summary.mjs"
@@ -38,6 +42,10 @@ on:
       - "package.json"
       - "bun.lock"
       - "design/**"
+      - "api/test/**"
+      - "docs/pntc/**"
+      - "pntc/**"
+      - "scripts/pntc-check.sh"
       - "perf/**"
       - "scripts/bundle-budget.mjs"
       - "scripts/lhci-summary.mjs"
@@ -50,6 +58,11 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      # Ratchet (#248): every PNTC scenario ID needs a test reference; pntc/unreferenced-baseline.txt
+      # may only shrink. Rules: docs/pntc/README.md.
+      - name: PNTC scenario IDs referenced by tests
+        run: sh scripts/pntc-check.sh --self-test && sh scripts/pntc-check.sh
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2

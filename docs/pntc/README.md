@@ -13,6 +13,15 @@ This directory contains feature-scoped Positive & Negative Test Cases (PNTC) for
 - [Responsive](./responsive.md) — No horizontal overflow at 375/768/1024/1440 px (light + dark), tablet cart, 44px tap targets
 - [Realtime, Print & Security](./realtime-print-security.md) — `OrderSyncDO` WebSocket, `print-data` ESC/POS receipts, rate limiting, and CORS/security
 
+## Test references (ratchet, #248)
+
+Every scenario ID (`[A-Z]{2,6}-[PN][0-9]{2}`, a table row in these docs) must appear in an automated test: put it in the test name (`it("PROD-P12 category description saved", ...)`) or a comment (`// PNTC: PROD-P12`) in `api/test`, `web/tests`, `web/src` or `shared` (`*.test.*` / `*.spec.*`).
+
+- Scenarios that cannot be automated (real payment gateway, physical device, visual judgement) get `[manual]` in the Scenario cell and are excluded.  Currently: `ORD-P03` (Midtrans dynamic QRIS needs a live gateway). The self-test (`--self-test`) proves the script fails on a fake missing ID.
+- `pntc/unreferenced-baseline.txt` lists IDs that still have no test (backfill gradually: a PR touching an area references its IDs and deletes them from the file). It may only shrink: never add an ID. `sh scripts/pntc-check.sh --list` prints the current set.
+- CI (`ci-web.yml`) runs `sh scripts/pntc-check.sh --self-test` and `sh scripts/pntc-check.sh`. It fails on an unreferenced ID that is not in the baseline (new scenario without a test) and on a baseline ID that is now referenced, manual or removed (delete it, so the count only goes down).
+- Example module: `CANR-*` in `api/test/cancellation-reasons.test.ts` and `web/tests/e2e/cancellation-reasons.spec.ts`.
+
 ## Live Staging Verification
 
 ### Headless Connectivity (`curl -sSI --max-time 10`)

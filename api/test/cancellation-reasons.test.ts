@@ -94,6 +94,7 @@ describe("cancellation reasons CRUD", () => {
 		cookies.cashier = await seedAndSignIn("cr-cash", "cashier");
 	});
 
+	// PNTC: CANR-N01
 	it.each([
 		["manager", "POST", "", { reason: "X" }],
 		["cashier", "POST", "", { reason: "X" }],
@@ -106,10 +107,12 @@ describe("cancellation reasons CRUD", () => {
 		expect(res.status).toBe(403);
 	});
 
+	// PNTC: CANR-N01
 	it("401 without a session", async () => {
 		expect((await SELF.fetch(API)).status).toBe(401);
 	});
 
+	// PNTC: CANR-P01
 	it("admin creates (trimmed) and logs; cashier GET sees it", async () => {
 		const res = await call("admin", "POST", "", {
 			reason: "  Salah pesan  ",
@@ -142,6 +145,7 @@ describe("cancellation reasons CRUD", () => {
 		expect((await call("admin", "POST", "", body)).status).toBe(400);
 	});
 
+	// PNTC: CANR-N02
 	it("POST 400 on a body that is not JSON", async () => {
 		const res = await SELF.fetch(API, {
 			method: "POST",
@@ -154,12 +158,14 @@ describe("cancellation reasons CRUD", () => {
 		expect(res.status).toBe(400);
 	});
 
+	// PNTC: CANR-N02
 	it("accepts exactly 100 chars", async () => {
 		expect(
 			(await call("admin", "POST", "", { reason: "y".repeat(100) })).status,
 		).toBe(201);
 	});
 
+	// PNTC: CANR-N03
 	it("POST 409 on duplicate, case-insensitive and trimmed", async () => {
 		await create("Dobel");
 		expect((await call("admin", "POST", "", { reason: "dobel " })).status).toBe(
@@ -170,6 +176,7 @@ describe("cancellation reasons CRUD", () => {
 		);
 	});
 
+	// PNTC: CANR-P04, CANR-N02, CANR-N03, CANR-N04
 	it("PUT updates, logs, keeps own name, 409 on another's name, 404 unknown", async () => {
 		const a = await create("Awal");
 		const b = await create("Lain");
@@ -198,6 +205,7 @@ describe("cancellation reasons CRUD", () => {
 		).toBe(400);
 	});
 
+	// PNTC: CANR-P02, CANR-P03, CANR-P04
 	it("PUT without isActive keeps it; isActive false hides from active-only GET", async () => {
 		const r = await create("Toggle");
 		await call("admin", "PUT", `/${r.id}`, {
@@ -223,6 +231,7 @@ describe("cancellation reasons CRUD", () => {
 		expect((await list("cashier")).some((x) => x.id === r.id)).toBe(true);
 	});
 
+	// PNTC: CANR-P05
 	it("DELETE hard-deletes an unused reason and logs mode", async () => {
 		const r = await create("Sekali pakai");
 		const res = await call("admin", "DELETE", `/${r.id}`);
@@ -242,6 +251,7 @@ describe("cancellation reasons CRUD", () => {
 		});
 	});
 
+	// PNTC: CANR-P06
 	it("DELETE soft-deletes a reason used by an order; order keeps it", async () => {
 		const r = await create("Dipakai");
 		await db()
@@ -273,6 +283,7 @@ describe("cancellation reasons CRUD", () => {
 		});
 	});
 
+	// PNTC: CANR-N04
 	it("DELETE 404 on unknown id", async () => {
 		expect((await call("admin", "DELETE", "/99999")).status).toBe(404);
 	});

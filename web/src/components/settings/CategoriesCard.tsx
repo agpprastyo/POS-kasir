@@ -75,7 +75,7 @@ export function CategoriesCard() {
 					</div>
 				</CardHeader>
 				<CardContent>
-					<div className="rounded-md border">
+					<div className="@container rounded-md border">
 						<Table>
 							<TableHeader>
 								<TableRow>
@@ -86,7 +86,7 @@ export function CategoriesCard() {
 									<TableHead className="w-[150px] text-right">
 										{t("settings.category.table.created_at")}
 									</TableHead>
-									<TableHead className="w-[80px] text-right">
+									<TableHead className="w-[1%] whitespace-nowrap text-right">
 										{t("settings.category.table.actions")}
 									</TableHead>
 								</TableRow>
@@ -121,7 +121,7 @@ export function CategoriesCard() {
 													? formatDate(category.created_at)
 													: "-"}
 											</TableCell>
-											<TableCell className="text-right">
+											<TableCell className="whitespace-nowrap text-right">
 												<CategoryActions
 													category={category}
 													onEdit={() => openEditModal(category)}

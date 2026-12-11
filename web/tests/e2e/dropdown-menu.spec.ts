@@ -6,11 +6,14 @@ for (const theme of ["light", "dark"]) {
 		page,
 	}) => {
 		await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
-		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.setViewportSize({ width: 375, height: 800 });
 		await mockApi(page, { signedInAs: "admin" });
 		await page.goto("/id/settings");
 		await page.getByRole("tab", { name: "Kategori" }).click();
-		await page.getByRole("button", { name: "Buka menu" }).first().click();
+		await page
+			.getByRole("row", { name: /Minuman/ })
+			.getByRole("button", { name: "Buka menu" })
+			.click();
 
 		const menu = page.getByRole("menu");
 		await expect(menu).toBeVisible();

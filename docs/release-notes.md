@@ -16,4 +16,4 @@ GitHub Releases is the changelog (no `CHANGELOG.md`).
 | `chore`, `refactor`, `test` | `type:chore`, `type:refactor`, `type:test` | Chores |
 | `build`, `style`, `revert`, unlabeled | `type:build`, `type:style`, `type:revert` | Other |
 
-Preview: `gh api repos/agpprastyo/POS-kasir/releases/generate-notes -f tag_name=vX.Y.Z -f target_commitish=main`.
+Preview: `gh api repos/agpprastyo/POS-kasir/releases/generate-notes -f tag_name=vX.Y.Z -f target_commitish=master`.

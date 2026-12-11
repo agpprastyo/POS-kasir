@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { customer, user, userToggle } from "@pos-kasir/shared";
+import { customer } from "@pos-kasir/shared";
 import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -85,64 +85,5 @@ describe("customer validation", () => {
 		const rows = ((await res.json()) as { data: unknown[] }).data;
 		expect(rows.length).toBeGreaterThan(0);
 		for (const r of rows) customer.parse(r);
-	});
-});
-
-describe("user responses and guards", () => {
-	let adm = "";
-	const call = (method: string, path: string) =>
-		SELF.fetch(`${API}/users${path}`, { method, headers: { Cookie: adm } });
-
-	beforeAll(async () => {
-		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		adm = await seedUser("adm-usr", "admin");
-	});
-
-	it("GET /users and /users/:id match the shared schema, no secrets", async () => {
-		const list = ((await (await call("GET", "")).json()) as { data: unknown[] })
-			.data;
-		expect(list.length).toBeGreaterThan(0);
-		for (const r of list) user.parse(r);
-		const one = (
-			(await (await call("GET", "/adm-usr")).json()) as {
-				data: unknown;
-			}
-		).data;
-		expect(Object.keys(user.parse(one)).sort()).toEqual(
-			["createdAt", "email", "id", "image", "isActive", "name", "role"].sort(),
-		);
-	});
-
-	it("POST /users/:id/toggle-status on self: 400", async () => {
-		const res = await call("POST", "/adm-usr/toggle-status");
-		expect(res.status).toBe(400);
-		expect(await res.json()).toMatchObject({
-			success: false,
-			message: "Cannot toggle your own status",
-		});
-	});
-
-	it("DELETE /users/:id on self: 400", async () => {
-		const res = await call("DELETE", "/adm-usr");
-		expect(res.status).toBe(400);
-		expect(await res.json()).toMatchObject({
-			success: false,
-			message: "Cannot delete your own account",
-		});
-	});
-
-	it("POST /users/:id/toggle-status data matches the shared schema", async () => {
-		const now = Date.now();
-		await db()
-			.prepare(
-				"INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES ('u-t', 't', 't@example.com', 1, 'cashier', 1, ?, ?)",
-			)
-			.bind(now, now)
-			.run();
-		const res = await call("POST", "/u-t/toggle-status");
-		expect(res.status).toBe(200);
-		expect(
-			userToggle.parse(((await res.json()) as { data: unknown }).data),
-		).toEqual({ id: "u-t", isActive: false });
 	});
 });

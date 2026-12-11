@@ -70,7 +70,7 @@ export function CustomerFormDialog({
 				// biome-ignore lint/suspicious/noExplicitAny: legacy any
 			} catch (error: any) {
 				console.error(error);
-				const msg = error.response?.data?.error || "Unknown error";
+				const msg = error.response?.data?.message || "Unknown error";
 				toast.error(t("customers.messages.save_failed", { message: msg }));
 			}
 		},

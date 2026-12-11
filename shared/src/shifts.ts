@@ -1,10 +1,9 @@
 import { z } from "zod";
 
-/** Body `POST /shifts/start`. `password` dikirim web tetapi belum dipakai API. */
+/** Body `POST /shifts/start`. Tanpa `password`: sesi login yang dipakai; field tak dikenal ditolak 400 (`.strict()`). */
 export const shiftStart = z
 	.object({
 		startingCash: z.number().int().nonnegative().default(0),
-		password: z.string().optional(),
 	})
 	.strict();
 
@@ -13,7 +12,6 @@ export const shiftEnd = z
 	.object({
 		endingCash: z.number().int().nonnegative().optional(),
 		notes: z.string().optional(),
-		password: z.string().optional(),
 	})
 	.strict();
 

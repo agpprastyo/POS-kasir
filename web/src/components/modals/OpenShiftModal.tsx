@@ -19,7 +19,6 @@ import { useStartShift } from "@/hooks/useShift";
 
 const startShiftSchema = z.object({
 	startCash: z.number().min(0, "Start cash must be non-negative"),
-	password: z.string().min(1, "Password is required"),
 });
 
 export const OpenShiftModal: React.FC = () => {
@@ -30,7 +29,6 @@ export const OpenShiftModal: React.FC = () => {
 	const form = useForm({
 		defaultValues: {
 			startCash: 0,
-			password: "",
 		},
 		validators: {
 			onChange: startShiftSchema,
@@ -38,7 +36,7 @@ export const OpenShiftModal: React.FC = () => {
 
 		onSubmit: async ({ value }) => {
 			startShift(
-				{ startingCash: value.startCash, password: value.password },
+				{ startingCash: value.startCash },
 				{
 					onSuccess: () => {
 						setOpenShiftModalOpen(false);
@@ -89,37 +87,6 @@ export const OpenShiftModal: React.FC = () => {
 									onBlur={field.handleBlur}
 									onChange={(e) => field.handleChange(Number(e.target.value))}
 									placeholder="0"
-								/>
-								{field.state.meta.errors.length > 0 && (
-									<p className="text-sm text-destructive">
-										{field.state.meta.errors
-											.map((err) =>
-												typeof err === "object"
-													? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-														((err as any).message ?? JSON.stringify(err))
-													: String(err),
-											)
-											.join(", ")}
-									</p>
-								)}
-							</div>
-						)}
-					/>
-					<form.Field
-						name="password"
-						children={(field) => (
-							<div className="grid w-full gap-1.5">
-								<Label htmlFor={field.name}>
-									{t("shift.open_modal.password")}
-								</Label>
-								<Input
-									id={field.name}
-									type="password"
-									name={field.name}
-									value={field.state.value}
-									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.value)}
-									placeholder=""
 								/>
 								{field.state.meta.errors.length > 0 && (
 									<p className="text-sm text-destructive">

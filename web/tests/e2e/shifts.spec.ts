@@ -15,13 +15,12 @@ test.describe("Shift cash contract (#261)", () => {
 		await page.getByRole("button", { name: "Buka Mesin Kasir" }).click();
 		let dialog = page.getByRole("dialog");
 		await dialog.getByLabel("Uang Modal Awal").fill("100000");
-		await dialog.getByLabel("Kata Sandi").fill("kasirrahasia");
 		await dialog.getByRole("button", { name: "Buka Mesin Kasir" }).click();
 		await expect(dialog).toBeHidden();
 		expect(api.shiftCalls).toEqual([
 			{
 				path: "/shifts/start",
-				body: { startingCash: 100000, password: "kasirrahasia" },
+				body: { startingCash: 100000 },
 			},
 		]);
 
@@ -30,11 +29,10 @@ test.describe("Shift cash contract (#261)", () => {
 			.click();
 		dialog = page.getByRole("dialog");
 		await dialog.getByLabel("Uang Aktual").fill("107000");
-		await dialog.getByLabel("Kata Sandi").fill("kasirrahasia");
 		await dialog.getByRole("button", { name: "Tutup Mesin Kasir" }).click();
 		expect(api.shiftCalls[1]).toEqual({
 			path: "/shifts/end",
-			body: { endingCash: 107000, password: "kasirrahasia" },
+			body: { endingCash: 107000 },
 		});
 		await expect(dialog.getByText("Shift Berakhir")).toBeVisible();
 		const row = (label: string) =>

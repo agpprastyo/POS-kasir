@@ -149,14 +149,12 @@ describe("POST /shifts/end sets expected_cash", () => {
 	it("SHF-P03 start 100000 + cash sale 7000, end 107000: expectedCash 107000, cashDifference 0", async () => {
 		const start = await call("/shifts/start", mgr, {
 			startingCash: 100000,
-			password: "unused",
 		});
 		expect(start.status).toBe(201);
 		const sid = ((await start.json()) as { data: { id: string } }).data.id;
 		await order("p3", sid, "paid", 1, 7000);
 		const end = await call("/shifts/end", mgr, {
 			endingCash: 107000,
-			password: "unused",
 		});
 		expect(end.status).toBe(200);
 		expect(
@@ -186,19 +184,22 @@ describe("POST /shifts/end sets expected_cash", () => {
 					.first<{ n: number }>()
 			)?.n;
 		expect(
-			(await call("/shifts/start", mgr, { start_cash: 100000, password: "x" }))
-				.status,
+			(await call("/shifts/start", mgr, { start_cash: 100000 })).status,
 		).toBe(400);
 		expect(
 			(await call("/shifts/start", mgr, { startingCash: "100000" })).status,
+		).toBe(400);
+		// #285: `password` no longer part of the body
+		expect(
+			(await call("/shifts/start", mgr, { startingCash: 1, password: "x" }))
+				.status,
 		).toBe(400);
 		expect(await open()).toBe(0);
 
 		const start = await call("/shifts/start", mgr, { startingCash: 1000 });
 		expect(start.status).toBe(201);
 		expect(
-			(await call("/shifts/end", mgr, { actual_cash_end: 5000, password: "x" }))
-				.status,
+			(await call("/shifts/end", mgr, { actual_cash_end: 5000 })).status,
 		).toBe(400);
 		expect((await call("/shifts/end", mgr, { endingCash: -1 })).status).toBe(
 			400,

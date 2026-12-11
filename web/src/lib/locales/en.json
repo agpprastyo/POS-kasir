@@ -932,15 +932,13 @@
 			"actual_cash": "Actual Cash",
 			"difference": "Difference",
 			"close": "Close",
-			"password": "Password",
 			"closing": "Closing...",
 			"submit": "Close Register"
 		},
 		"open_modal": {
 			"title": "Open Register",
-			"desc": "Enter the starting cash amount and your password to begin.",
+			"desc": "Enter the starting cash amount to begin.",
 			"start_cash": "Start Cash",
-			"password": "Password",
 			"opening": "Opening...",
 			"submit": "Open Register"
 		}

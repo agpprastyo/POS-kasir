@@ -1,20 +1,17 @@
+import type { CustomerCreate, CustomerUpdate } from "@pos-kasir/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import * as z from "zod";
 import { PREFILL } from "@/components/common/DiscardGuard";
 import { FormSheet } from "@/components/common/FormSheet";
+import { customerFormSchema } from "@/components/customers/formSchema";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import type {
-	InternalCustomersCreateCustomerRequest,
-	InternalCustomersCustomerResponse,
-	InternalCustomersUpdateCustomerRequest,
-} from "@/lib/api/generated";
 import {
+	type Customer,
 	useCreateCustomerMutation,
 	useUpdateCustomerMutation,
 } from "@/lib/api/query/customers.ts";
@@ -26,7 +23,7 @@ export function CustomerFormDialog({
 }: {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	customerToEdit: InternalCustomersCustomerResponse | null;
+	customerToEdit: Customer | null;
 }) {
 	const { t } = useTranslation();
 	const createMutation = useCreateCustomerMutation();
@@ -40,17 +37,15 @@ export function CustomerFormDialog({
 			address: "",
 		},
 		validators: {
-			onChange: z.object({
-				name: z.string().min(1, "Name is required"),
-				email: z.string().email("Invalid email format").or(z.literal("")),
-				phone: z.string(),
-				address: z.string(),
+			onChange: customerFormSchema({
+				name: t("customers.form.error_name_required"),
+				email: t("customers.form.error_email_invalid"),
 			}),
 		},
 		onSubmit: async ({ value }) => {
 			try {
 				if (customerToEdit) {
-					const payload: InternalCustomersUpdateCustomerRequest = {
+					const payload: CustomerUpdate = {
 						name: value.name,
 						email: value.email || undefined,
 						phone: value.phone || undefined,
@@ -62,7 +57,7 @@ export function CustomerFormDialog({
 						body: payload,
 					});
 				} else {
-					const payload: InternalCustomersCreateCustomerRequest = {
+					const payload: CustomerCreate = {
 						name: value.name,
 						email: value.email || undefined,
 						phone: value.phone || undefined,

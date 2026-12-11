@@ -1,3 +1,8 @@
+import {
+	type Customer,
+	customerCreate,
+	customerUpdate,
+} from "@pos-kasir/shared";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
@@ -13,25 +18,18 @@ customerRoutes.use("*", requireAuth);
 
 customerRoutes.get("/", async (c) => {
 	const db = createDb(c.env.DB);
-	const rows = await db.select().from(schema.customers);
+	const rows: Customer[] = await db.select().from(schema.customers);
 	return ok(c, rows);
-});
-
-const customerSchema = z.object({
-	name: z.string().min(1),
-	phone: z.string().optional(),
-	email: z.email().optional(),
-	address: z.string().optional(),
 });
 
 customerRoutes.post("/", requireRole("manager"), async (c) => {
 	const body = await c.req.json().catch(() => null);
-	const parsed = customerSchema.safeParse(body);
+	const parsed = customerCreate.safeParse(body);
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
-	const [inserted] = await db
+	const [inserted]: Customer[] = await db
 		.insert(schema.customers)
 		.values({ id: crypto.randomUUID(), ...parsed.data })
 		.returning();
@@ -48,7 +46,7 @@ customerRoutes.post("/", requireRole("manager"), async (c) => {
 
 customerRoutes.get("/:id", async (c) => {
 	const db = createDb(c.env.DB);
-	const [customer] = await db
+	const [customer]: Customer[] = await db
 		.select()
 		.from(schema.customers)
 		.where(eq(schema.customers.id, c.req.param("id")))
@@ -59,12 +57,12 @@ customerRoutes.get("/:id", async (c) => {
 
 customerRoutes.put("/:id", requireRole("manager"), async (c) => {
 	const body = await c.req.json().catch(() => null);
-	const parsed = customerSchema.partial().safeParse(body);
+	const parsed = customerUpdate.safeParse(body);
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
-	const [updated] = await db
+	const [updated]: Customer[] = await db
 		.update(schema.customers)
 		.set({ ...parsed.data, updatedAt: new Date().toISOString() })
 		.where(eq(schema.customers.id, c.req.param("id")))

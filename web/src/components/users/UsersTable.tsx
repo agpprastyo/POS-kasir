@@ -8,13 +8,13 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import type { InternalUserProfileResponse } from "@/lib/api/generated";
+import type { User } from "@/lib/api/query/user";
 
 interface UsersTableProps {
-	users: InternalUserProfileResponse[];
+	users: User[];
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	t: any;
-	renderActions: (user: InternalUserProfileResponse) => React.ReactNode;
+	renderActions: (user: User) => React.ReactNode;
 }
 
 export function UsersTable({ users, t, renderActions }: UsersTableProps) {

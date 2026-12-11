@@ -1,3 +1,4 @@
+import { type UserRole, userRole } from "@pos-kasir/shared";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -10,11 +11,7 @@ import { UsersFilters } from "@/components/users/UsersFilters";
 import { UsersHeader } from "@/components/users/UsersHeader";
 import { UsersTable } from "@/components/users/UsersTable";
 import {
-	type InternalUserProfileResponse,
-	UsersGetRoleEnum,
-	UsersGetStatusEnum,
-} from "@/lib/api/generated";
-import {
+	type User,
 	useCreateUserMutation,
 	useDeleteUserMutation,
 	usersListQueryOptions,
@@ -27,8 +24,8 @@ const usersSearchSchema = z.object({
 	page: z.number().catch(1),
 	limit: z.number().catch(10),
 	search: z.string().optional(),
-	role: z.enum(UsersGetRoleEnum).optional(),
-	status: z.enum(UsersGetStatusEnum).optional(),
+	role: userRole.optional(),
+	status: z.enum(["active", "deleted", "all"]).optional(),
 });
 
 // --- ROUTE DEFINITION ---
@@ -76,8 +73,7 @@ function UsersPage() {
 	const { isAllowed: canToggle } = useToggleUserStatusMutation();
 
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
-	const [selectedUser, setSelectedUser] =
-		useState<InternalUserProfileResponse | null>(null);
+	const [selectedUser, setSelectedUser] = useState<User | null>(null);
 
 	// Handlers
 	const handleSearch = (term: string) => {
@@ -91,7 +87,7 @@ function UsersPage() {
 		navigate({
 			search: (prev) => ({
 				...prev,
-				role: role === "all" ? undefined : (role as UsersGetRoleEnum),
+				role: role === "all" ? undefined : (role as UserRole),
 				page: 1,
 			}),
 		});
@@ -106,7 +102,7 @@ function UsersPage() {
 		setIsDialogOpen(true);
 	};
 
-	const openEditModal = (user: InternalUserProfileResponse) => {
+	const openEditModal = (user: User) => {
 		setSelectedUser(user);
 		setIsDialogOpen(true);
 	};

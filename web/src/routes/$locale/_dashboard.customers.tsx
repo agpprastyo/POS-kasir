@@ -9,7 +9,7 @@ import { CustomersFilters } from "@/components/customers/CustomersFilters";
 import { CustomersHeader } from "@/components/customers/CustomersHeader";
 import { CustomersTable } from "@/components/customers/CustomersTable";
 import { NewPagination } from "@/components/pagination.tsx";
-import type { InternalCustomersCustomerResponse } from "@/lib/api/generated";
+import type { Customer } from "@/lib/api/query/customers";
 import {
 	type CustomersListParams,
 	customersListQueryOptions,
@@ -66,8 +66,9 @@ function CustomersPage() {
 	const { isAllowed: canDelete } = useDeleteCustomerMutation();
 
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
-	const [selectedCustomer, setSelectedCustomer] =
-		useState<InternalCustomersCustomerResponse | null>(null);
+	const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
+		null,
+	);
 
 	const handleSearch = (term: string) => {
 		navigate({
@@ -85,7 +86,7 @@ function CustomersPage() {
 		setIsDialogOpen(true);
 	};
 
-	const openEditModal = (customer: InternalCustomersCustomerResponse) => {
+	const openEditModal = (customer: Customer) => {
 		setSelectedCustomer(customer);
 		setIsDialogOpen(true);
 	};

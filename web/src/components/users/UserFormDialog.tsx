@@ -1,11 +1,11 @@
 // --- FORM DIALOG (CREATE / EDIT) ---
 
+import { type UserRole, userRole } from "@pos-kasir/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import * as z from "zod";
 import { PREFILL } from "@/components/common/DiscardGuard";
 import { FormSheet } from "@/components/common/FormSheet";
 import { Button } from "@/components/ui/button.tsx";
@@ -18,13 +18,13 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select.tsx";
-import {
-	type InternalUserCreateUserRequest,
-	type InternalUserProfileResponse,
-	type InternalUserUpdateUserRequest,
-	UsersGetRoleEnum,
+import { userFormSchema } from "@/components/users/formSchema";
+import type {
+	InternalUserCreateUserRequest,
+	InternalUserUpdateUserRequest,
 } from "@/lib/api/generated";
 import {
+	type User,
 	useCreateUserMutation,
 	useUpdateUserMutation,
 } from "@/lib/api/query/user.ts";
@@ -36,7 +36,7 @@ export function UserFormDialog({
 }: {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	userToEdit: InternalUserProfileResponse | null;
+	userToEdit: User | null;
 }) {
 	const { t } = useTranslation();
 	const createMutation = useCreateUserMutation();
@@ -47,15 +47,17 @@ export function UserFormDialog({
 			username: "",
 			email: "",
 			password: "",
-			role: UsersGetRoleEnum.Cashier as UsersGetRoleEnum,
+			role: "cashier" as UserRole,
 		},
 		validators: {
-			onChange: z.object({
-				username: z.string().min(1),
-				email: z.string().email(),
-				password: userToEdit ? z.string() : z.string().min(6),
-				role: z.nativeEnum(UsersGetRoleEnum),
-			}),
+			onChange: userFormSchema(
+				{
+					username: t("users.form.error_username_required"),
+					email: t("users.form.error_email_invalid"),
+					password: t("users.form.error_password_min"),
+				},
+				!!userToEdit,
+			),
 		},
 		onSubmit: async ({ value }) => {
 			try {
@@ -99,7 +101,7 @@ export function UserFormDialog({
 				form.setFieldValue("email", userToEdit.email || "", PREFILL);
 				form.setFieldValue(
 					"role",
-					(userToEdit.role as UsersGetRoleEnum) || UsersGetRoleEnum.Cashier,
+					userToEdit.role ?? userRole.enum.cashier,
 					PREFILL,
 				);
 			} else {
@@ -233,21 +235,19 @@ export function UserFormDialog({
 								<div className="flex flex-col gap-1">
 									<Select
 										value={field.state.value}
-										onValueChange={(val: UsersGetRoleEnum) =>
-											field.handleChange(val)
-										}
+										onValueChange={(val: UserRole) => field.handleChange(val)}
 									>
 										<SelectTrigger>
 											<SelectValue placeholder={t("users.form.select_role")} />
 										</SelectTrigger>
 										<SelectContent>
-											<SelectItem value={UsersGetRoleEnum.Admin}>
+											<SelectItem value={userRole.enum.admin}>
 												{t("users.roles.admin")}
 											</SelectItem>
-											<SelectItem value={UsersGetRoleEnum.Manager}>
+											<SelectItem value={userRole.enum.manager}>
 												{t("users.roles.manager")}
 											</SelectItem>
-											<SelectItem value={UsersGetRoleEnum.Cashier}>
+											<SelectItem value={userRole.enum.cashier}>
 												{t("users.roles.cashier")}
 											</SelectItem>
 										</SelectContent>

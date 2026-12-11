@@ -534,7 +534,10 @@
 			"create_user": "Buat Pengguna",
 			"success_create": "Pengguna berhasil dibuat",
 			"success_update": "Pengguna berhasil diperbarui",
-			"error_save": "Gagal menyimpan pengguna"
+			"error_save": "Gagal menyimpan pengguna",
+			"error_username_required": "Username wajib diisi",
+			"error_email_invalid": "Format email tidak valid",
+			"error_password_min": "Kata sandi minimal 6 karakter"
 		},
 		"messages": {
 			"create_success": "Pengguna berhasil dibuat",
@@ -892,7 +895,9 @@
 			"phone": "Telepon",
 			"address": "Alamat",
 			"save_changes": "Simpan Perubahan",
-			"create_customer": "Tambah Pelanggan"
+			"create_customer": "Tambah Pelanggan",
+			"error_name_required": "Nama wajib diisi",
+			"error_email_invalid": "Format email tidak valid"
 		},
 		"messages": {
 			"create_success": "Pelanggan berhasil ditambahkan",

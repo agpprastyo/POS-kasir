@@ -4,6 +4,7 @@
 // pagination/search/filter, so those happen here on the client.
 import type {
 	Category,
+	Customer,
 	Order,
 	OrderCreate,
 	OrderItem,
@@ -13,6 +14,7 @@ import type {
 	ProductCreate,
 	ProductOption,
 	StockHistory,
+	User,
 } from "@pos-kasir/shared";
 import { isAxiosError } from "axios";
 
@@ -53,6 +55,8 @@ const asOrders = (v: unknown) => asArray(v) as OrderRow[];
 type CategoryRow = Partial<Category>;
 type ProductRow = Partial<Product>;
 type StockHistoryRow = Partial<StockHistory>;
+type CustomerRow = Partial<Customer>;
+type UserRow = Partial<User>;
 
 export function paginate<T>(
 	items: T[],
@@ -386,7 +390,9 @@ export const toProductPayload = (v: {
 	stock: Number(v.stock),
 });
 
-export const toCustomer = (c: Row) => ({
+export type CustomerView = ReturnType<typeof toCustomer>;
+
+export const toCustomer = (c: CustomerRow) => ({
 	id: c.id,
 	name: c.name,
 	phone: c.phone ?? undefined,
@@ -400,14 +406,16 @@ export function toCustomerList(
 	data: unknown,
 	params?: { page?: number; limit?: number; search?: string },
 ) {
-	const filtered = asArray(data).filter((c) =>
+	const filtered = (asArray(data) as CustomerRow[]).filter((c) =>
 		matches(params?.search, c.name, c.phone, c.email),
 	);
 	const { items, pagination } = paginate(filtered, params);
 	return { customers: items.map(toCustomer), pagination };
 }
 
-export const toUser = (u: Row) => ({
+export type UserView = ReturnType<typeof toUser>;
+
+export const toUser = (u: UserRow) => ({
 	id: u.id,
 	username: u.name,
 	email: u.email,
@@ -427,7 +435,7 @@ export function toUserList(
 		status?: string;
 	},
 ) {
-	const filtered = asArray(data).filter(
+	const filtered = (asArray(data) as UserRow[]).filter(
 		(u) =>
 			matches(params?.search, u.name, u.email) &&
 			(!params?.role || u.role === params.role) &&

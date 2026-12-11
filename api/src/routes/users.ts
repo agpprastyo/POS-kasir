@@ -1,3 +1,4 @@
+import type { User, UserToggle } from "@pos-kasir/shared";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { createDb, schema } from "../db";
@@ -10,40 +11,37 @@ export const userRoutes = new Hono<AppEnv>();
 
 userRoutes.use("*", requireAuth);
 
+const publicUser = {
+	id: schema.user.id,
+	name: schema.user.name,
+	email: schema.user.email,
+	role: schema.user.role,
+	image: schema.user.image,
+	isActive: schema.user.isActive,
+	createdAt: schema.user.createdAt,
+};
+
+const toUser = (r: { createdAt: Date } & Omit<User, "createdAt">): User => ({
+	...r,
+	createdAt: r.createdAt.toISOString(),
+});
+
 userRoutes.get("/", requireRole("manager"), async (c) => {
 	const db = createDb(c.env.DB);
-	const rows = await db
-		.select({
-			id: schema.user.id,
-			name: schema.user.name,
-			email: schema.user.email,
-			role: schema.user.role,
-			image: schema.user.image,
-			isActive: schema.user.isActive,
-			createdAt: schema.user.createdAt,
-		})
-		.from(schema.user);
-	return ok(c, rows);
+	const rows = await db.select(publicUser).from(schema.user);
+	return ok(c, rows.map(toUser));
 });
 
 userRoutes.get("/:id", requireRole("manager"), async (c) => {
 	const db = createDb(c.env.DB);
 	const [found] = await db
-		.select({
-			id: schema.user.id,
-			name: schema.user.name,
-			email: schema.user.email,
-			role: schema.user.role,
-			image: schema.user.image,
-			isActive: schema.user.isActive,
-			createdAt: schema.user.createdAt,
-		})
+		.select(publicUser)
 		.from(schema.user)
 		.where(eq(schema.user.id, c.req.param("id")))
 		.limit(1);
 
 	if (!found) return fail(c, "User not found", 404);
-	return ok(c, found);
+	return ok(c, toUser(found));
 });
 
 userRoutes.post("/:id/toggle-status", requireRole("admin"), async (c) => {
@@ -76,7 +74,8 @@ userRoutes.post("/:id/toggle-status", requireRole("admin"), async (c) => {
 		entityId: id,
 		details: { isActive: nextStatus },
 	});
-	return ok(c, { id, isActive: nextStatus }, "User status toggled");
+	const toggled: UserToggle = { id, isActive: nextStatus };
+	return ok(c, toggled, "User status toggled");
 });
 
 userRoutes.delete("/:id", requireRole("admin"), async (c) => {

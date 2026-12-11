@@ -21,7 +21,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
-import type { InternalCustomersCustomerResponse } from "@/lib/api/generated";
+import type { Customer } from "@/lib/api/query/customers";
 import { useDeleteCustomerMutation } from "@/lib/api/query/customers.ts";
 
 export function CustomerActions({
@@ -30,7 +30,7 @@ export function CustomerActions({
 	canEdit = true,
 	canDelete = true,
 }: {
-	customer: InternalCustomersCustomerResponse;
+	customer: Customer;
 	onEdit: () => void;
 	canEdit?: boolean;
 	canDelete?: boolean;

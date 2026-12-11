@@ -145,4 +145,67 @@ describe("POST /shifts/end sets expected_cash", () => {
 		// 50000 + 25000 - 4000 + 1000
 		expect(await expected(sid)).toBe(72000);
 	});
+
+	it("SHF-P03 start 100000 + cash sale 7000, end 107000: expectedCash 107000, cashDifference 0", async () => {
+		const start = await call("/shifts/start", mgr, {
+			startingCash: 100000,
+			password: "unused",
+		});
+		expect(start.status).toBe(201);
+		const sid = ((await start.json()) as { data: { id: string } }).data.id;
+		await order("p3", sid, "paid", 1, 7000);
+		const end = await call("/shifts/end", mgr, {
+			endingCash: 107000,
+			password: "unused",
+		});
+		expect(end.status).toBe(200);
+		expect(
+			((await end.json()) as { data: { startingCash: number } }).data,
+		).toMatchObject({ startingCash: 100000, endingCash: 107000 });
+		const rep = (await (
+			await SELF.fetch(
+				`${API}/reports/shift-summary?startDate=2000-01-01&endDate=2100-01-01`,
+				{ headers: { Cookie: mgr } },
+			)
+		).json()) as {
+			data: Array<{ shiftId: string }>;
+		};
+		expect(rep.data.find((r) => r.shiftId === sid)).toMatchObject({
+			startingCash: 100000,
+			endingCash: 107000,
+			expectedCash: 107000,
+			cashDifference: 0,
+		});
+	});
+
+	it("SHF-N02 snake_case or malformed body is rejected 400 and stores nothing", async () => {
+		const open = async () =>
+			(
+				await db()
+					.prepare("SELECT count(*) AS n FROM shifts WHERE status = 'open'")
+					.first<{ n: number }>()
+			)?.n;
+		expect(
+			(await call("/shifts/start", mgr, { start_cash: 100000, password: "x" }))
+				.status,
+		).toBe(400);
+		expect(
+			(await call("/shifts/start", mgr, { startingCash: "100000" })).status,
+		).toBe(400);
+		expect(await open()).toBe(0);
+
+		const start = await call("/shifts/start", mgr, { startingCash: 1000 });
+		expect(start.status).toBe(201);
+		expect(
+			(await call("/shifts/end", mgr, { actual_cash_end: 5000, password: "x" }))
+				.status,
+		).toBe(400);
+		expect((await call("/shifts/end", mgr, { endingCash: -1 })).status).toBe(
+			400,
+		);
+		expect(await open()).toBe(1);
+		expect((await call("/shifts/end", mgr, { endingCash: 1000 })).status).toBe(
+			200,
+		);
+	});
 });

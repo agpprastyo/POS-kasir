@@ -1,11 +1,11 @@
+import type { Shift } from "@pos-kasir/shared";
 import type React from "react";
 import { createContext, useContext, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useGetCurrentShift } from "@/hooks/useShift";
-import type { InternalShiftShiftResponse } from "@/lib/api/generated";
 
 interface ShiftContextType {
-	shift: InternalShiftShiftResponse | null | undefined;
+	shift: Shift | null | undefined;
 	isLoading: boolean;
 	isShiftOpen: boolean;
 	openShiftModalOpen: boolean;

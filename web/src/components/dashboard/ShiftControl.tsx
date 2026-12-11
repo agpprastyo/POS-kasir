@@ -2,6 +2,7 @@ import { Loader2, Wallet } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useShiftContext } from "@/context/ShiftContext";
+import { utc } from "@/lib/api/adapters";
 import { formatTime } from "@/lib/utils";
 
 export function ShiftControl() {
@@ -43,7 +44,7 @@ export function ShiftControl() {
 					</span>
 				</div>
 				<span className="shrink-0 font-mono text-sm">
-					{shift?.start_time ? formatTime(shift.start_time) : ""}
+					{shift?.startTime ? formatTime(utc(shift.startTime)) : ""}
 				</span>
 			</Button>
 		);

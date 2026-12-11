@@ -19,3 +19,4 @@ export type ErrorEnvelope = z.infer<typeof errorEnvelope>;
 export * from "./activityLogs";
 export * from "./orders";
 export * from "./promotions";
+export * from "./shifts";

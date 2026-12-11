@@ -102,6 +102,21 @@ const productSchema = z
 	})
 	.strict();
 
+// Mirrors `shiftStart` / `shiftEnd` in `shared/src/shifts.ts`; `.strict()` rejects snake_case like the Worker.
+const shiftStartSchema = z
+	.object({
+		startingCash: z.number().int().nonnegative().default(0),
+		password: z.string().optional(),
+	})
+	.strict();
+const shiftEndSchema = z
+	.object({
+		endingCash: z.number().int().nonnegative().optional(),
+		notes: z.string().optional(),
+		password: z.string().optional(),
+	})
+	.strict();
+
 // Mirrors `promotionCreate` / `promotionUpdate` in `shared/src/promotions.ts`.
 const PERCENT_CAP = "Percentage discount must be at most 100";
 const promoCreateFields = z.object({
@@ -223,6 +238,8 @@ export type MockApi = {
 	promotionPuts: { id: string; body: unknown }[];
 	promotions: { id: string }[];
 	midtransCalls: string[];
+	/** `POST /shifts/start|end` bodies as received (even the rejected ones) */
+	shiftCalls: { path: string; body: unknown }[];
 };
 
 const validationError = (route: Route, error: z.ZodError) =>
@@ -277,6 +294,8 @@ export async function mockApi(
 		stockHistory?: Record<string, unknown[]>;
 		/** stock the API sees, when it differs from the list the page loaded (race with another till) */
 		apiStock?: Record<string, number>;
+		/** no open shift on load (default: one is open) */
+		shiftClosed?: boolean;
 		/** milliseconds to hold `POST /orders` and `pay/manual`, to make double clicks race */
 		delayMs?: number;
 	} = {},
@@ -314,7 +333,24 @@ export async function mockApi(
 		promotionPuts: [],
 		promotions: [...((opts.promotions ?? []) as { id: string }[])],
 		midtransCalls: [],
+		shiftCalls: [],
 	};
+	const newShift = (startingCash: number) => ({
+		id: "s-1",
+		userId: "u-cashier",
+		startTime: "2026-12-11 01:00:00",
+		endTime: null,
+		startingCash,
+		endingCash: null,
+		expectedCash: null,
+		status: "open",
+		notes: null,
+		createdAt: "2026-12-11 01:00:00",
+		updatedAt: "2026-12-11 01:00:00",
+	});
+	let shift: ReturnType<typeof newShift> | null = opts.shiftClosed
+		? null
+		: newShift(0);
 	let orderSeq = 0;
 	// Mirrors `requireIdempotency`: a 2xx response is replayed for the same method, path and key.
 	const idem = new Map<string, { status: number; body: unknown }>();
@@ -374,10 +410,30 @@ export async function mockApi(
 			);
 		}
 
-		if (path === "/shifts/current") {
-			return json(route, {
-				data: { id: "s-1", start_time: new Date().toISOString() },
-			});
+		if (path === "/shifts/current") return json(route, { data: shift });
+		if (method === "POST" && path === "/shifts/start") {
+			const body = req.postDataJSON();
+			state.shiftCalls.push({ path, body });
+			const parsed = shiftStartSchema.safeParse(body);
+			if (!parsed.success) return validationError(route, parsed.error);
+			if (shift) return json(route, { message: "already open" }, 400);
+			shift = newShift(parsed.data.startingCash);
+			return json(route, { data: shift }, 201);
+		}
+		if (method === "POST" && path === "/shifts/end") {
+			const body = req.postDataJSON();
+			state.shiftCalls.push({ path, body });
+			const parsed = shiftEndSchema.safeParse(body);
+			if (!parsed.success) return validationError(route, parsed.error);
+			if (!shift) return json(route, { message: "No open shift" }, 404);
+			const closed = {
+				...shift,
+				status: "closed",
+				endingCash: parsed.data.endingCash ?? shift.startingCash,
+				expectedCash: shift.startingCash,
+			};
+			shift = null;
+			return json(route, { data: closed });
 		}
 		if (path === "/payment-methods")
 			return json(route, { data: PAYMENT_METHODS });

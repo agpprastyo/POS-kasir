@@ -1,3 +1,4 @@
+import type { Shift, ShiftEnd, ShiftStart } from "@pos-kasir/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -5,9 +6,6 @@ import { axiosInstance } from "@/lib/api/client";
 import type {
 	InternalShiftCashTransactionRequest,
 	InternalShiftCashTransactionResponse,
-	InternalShiftEndShiftRequest,
-	InternalShiftShiftResponse,
-	InternalShiftStartShiftRequest,
 } from "@/lib/api/generated";
 
 export const useGetCurrentShift = (options?: { enabled?: boolean }) => {
@@ -16,7 +14,7 @@ export const useGetCurrentShift = (options?: { enabled?: boolean }) => {
 		queryFn: async () => {
 			try {
 				const { data } = await axiosInstance.get<{
-					data: InternalShiftShiftResponse;
+					data: Shift;
 				}>("/shifts/current");
 				return data.data;
 				// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -36,9 +34,9 @@ export const useStartShift = () => {
 	const { t } = useTranslation();
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async (req: InternalShiftStartShiftRequest) => {
+		mutationFn: async (req: ShiftStart) => {
 			const { data } = await axiosInstance.post<{
-				data: InternalShiftShiftResponse;
+				data: Shift;
 			}>("/shifts/start", req);
 			return data.data;
 		},
@@ -53,9 +51,9 @@ export const useEndShift = () => {
 	const { t } = useTranslation();
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async (req: InternalShiftEndShiftRequest) => {
+		mutationFn: async (req: ShiftEnd) => {
 			const { data } = await axiosInstance.post<{
-				data: InternalShiftShiftResponse;
+				data: Shift;
 			}>("/shifts/end", req);
 			return data.data;
 		},

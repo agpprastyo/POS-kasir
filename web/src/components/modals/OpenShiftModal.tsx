@@ -38,7 +38,7 @@ export const OpenShiftModal: React.FC = () => {
 
 		onSubmit: async ({ value }) => {
 			startShift(
-				{ start_cash: value.startCash, password: value.password },
+				{ startingCash: value.startCash, password: value.password },
 				{
 					onSuccess: () => {
 						setOpenShiftModalOpen(false);

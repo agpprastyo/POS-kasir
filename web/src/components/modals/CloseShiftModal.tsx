@@ -1,3 +1,4 @@
+import type { Shift } from "@pos-kasir/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import type React from "react";
 import { useState } from "react";
@@ -17,7 +18,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useShiftContext } from "@/context/ShiftContext";
 import { useEndShift } from "@/hooks/useShift";
-import type { InternalShiftShiftResponse } from "@/lib/api/generated";
 
 const endShiftSchema = z.object({
 	actualCashEnd: z.number().min(0, "Actual cash must be non-negative"),
@@ -28,9 +28,7 @@ export const CloseShiftModal: React.FC = () => {
 	const { t } = useTranslation();
 	const { closeShiftModalOpen, setCloseShiftModalOpen } = useShiftContext();
 	const { mutate: endShift, isPending } = useEndShift();
-	const [summary, setSummary] = useState<InternalShiftShiftResponse | null>(
-		null,
-	);
+	const [summary, setSummary] = useState<Shift | null>(null);
 
 	const form = useForm({
 		defaultValues: {
@@ -42,7 +40,7 @@ export const CloseShiftModal: React.FC = () => {
 		},
 		onSubmit: async ({ value }) => {
 			endShift(
-				{ actual_cash_end: value.actualCashEnd, password: value.password },
+				{ endingCash: value.actualCashEnd, password: value.password },
 				{
 					onSuccess: (data) => {
 						setSummary(data);
@@ -67,7 +65,7 @@ export const CloseShiftModal: React.FC = () => {
 
 	if (summary) {
 		// Show summary view
-		const diff = summary.difference || 0;
+		const diff = (summary.endingCash ?? 0) - (summary.expectedCash ?? 0);
 		const isShort = diff < 0;
 		const isOver = diff > 0;
 
@@ -85,19 +83,19 @@ export const CloseShiftModal: React.FC = () => {
 							<span className="text-muted-foreground">
 								{t("shift.close_modal.start_cash")}
 							</span>
-							<span className="font-medium">{summary.start_cash}</span>
+							<span className="font-medium">{summary.startingCash}</span>
 						</div>
 						<div className="flex justify-between">
 							<span className="text-muted-foreground">
 								{t("shift.close_modal.expected_cash")}
 							</span>
-							<span className="font-medium">{summary.expected_cash_end}</span>
+							<span className="font-medium">{summary.expectedCash}</span>
 						</div>
 						<div className="flex justify-between">
 							<span className="text-muted-foreground">
 								{t("shift.close_modal.actual_cash")}
 							</span>
-							<span className="font-medium">{summary.actual_cash_end}</span>
+							<span className="font-medium">{summary.endingCash}</span>
 						</div>
 						<div className="border-t pt-2 flex justify-between">
 							<span className="font-bold">

@@ -1,6 +1,7 @@
 import { type ClassValue, clsx } from "clsx";
-import { format } from "date-fns";
-import { enUS, id as idID } from "date-fns/locale";
+import { format } from "date-fns/format";
+import { enUS } from "date-fns/locale/en-US";
+import { id as idID } from "date-fns/locale/id";
 import i18n from "i18next";
 import type { Area } from "react-easy-crop";
 import { twMerge } from "tailwind-merge";

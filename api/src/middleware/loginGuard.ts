@@ -5,15 +5,20 @@ import type { AppEnv } from "../types";
 const SITEVERIFY_URL =
 	"https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
+const SITEVERIFY_TIMEOUT_MS = 3000;
+
 async function verifyTurnstile(
 	secret: string,
 	token: string,
-	ip: string,
+	ip: string | undefined,
 ): Promise<boolean> {
 	try {
+		const form = new URLSearchParams({ secret, response: token });
+		if (ip) form.set("remoteip", ip);
 		const res = await fetch(SITEVERIFY_URL, {
 			method: "POST",
-			body: new URLSearchParams({ secret, response: token, remoteip: ip }),
+			body: form,
+			signal: AbortSignal.timeout(SITEVERIFY_TIMEOUT_MS),
 		});
 		if (!res.ok) return false;
 		const body = await res.json<{ success?: boolean }>();
@@ -28,7 +33,8 @@ async function verifyTurnstile(
 // Limit (10 / 60s) is set in wrangler.jsonc `ratelimits` (LOGIN_LIMITER): approximate, per Cloudflare location, one bucket per IP.
 // Turnstile is skipped while TURNSTILE_SECRET is unset (self-host, local dev).
 export const loginGuard = createMiddleware<AppEnv>(async (c, next) => {
-	const ip = c.req.header("CF-Connecting-IP") ?? "local";
+	const clientIp = c.req.header("CF-Connecting-IP");
+	const ip = clientIp ?? "local";
 	let success = true;
 	try {
 		({ success } = await c.env.LOGIN_LIMITER.limit({ key: ip }));
@@ -37,12 +43,13 @@ export const loginGuard = createMiddleware<AppEnv>(async (c, next) => {
 		console.error("loginGuard: limiter unavailable, allowing request", err);
 	}
 	if (!success) {
+		c.header("Retry-After", "60");
 		return fail(c, "Too many login attempts, please try again later", 429);
 	}
 	const secret = c.env.TURNSTILE_SECRET;
 	if (secret) {
 		const token = c.req.header("cf-turnstile-response");
-		if (!token || !(await verifyTurnstile(secret, token, ip))) {
+		if (!token || !(await verifyTurnstile(secret, token, clientIp))) {
 			return fail(c, "Turnstile verification failed", 403);
 		}
 	}

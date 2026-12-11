@@ -103,8 +103,8 @@ The zone rule above is the only one the Free plan allows, so login is protected 
 
 | Layer | Behaviour |
 | --- | --- |
-| Rate limit | Workers rate limiting binding `LOGIN_LIMITER` (`api/wrangler.jsonc`, all envs): 10 per 60 s, key = `CF-Connecting-IP`. 11th attempt: `429` error envelope. Approximate and per Cloudflare location. Limiter missing or broken: request allowed, error logged (fail open, same as `RATE_LIMITER`). |
-| Turnstile | Token read from header `cf-turnstile-response`, verified with `https://challenges.cloudflare.com/turnstile/v0/siteverify` and `TURNSTILE_SECRET`. Secret unset: check skipped (self-host, local dev). Secret set and token missing, invalid or siteverify unreachable: `403` (fail closed). |
+| Rate limit | Workers rate limiting binding `LOGIN_LIMITER` (`api/wrangler.jsonc`, all envs): 10 per 60 s, key = `CF-Connecting-IP`. 11th attempt: `429` error envelope with `Retry-After: 60`. Approximate and per Cloudflare location. Limiter missing or broken: request allowed, error logged (fail open, same as `RATE_LIMITER`). |
+| Turnstile | Token read from header `cf-turnstile-response`, verified with `https://challenges.cloudflare.com/turnstile/v0/siteverify` and `TURNSTILE_SECRET`. siteverify call times out after 3 s. Secret unset: check skipped (self-host, local dev). Secret set and token missing, invalid, siteverify unreachable, timed out or answering a non-JSON body: `403` (fail closed). |
 
 Order: limiter first (also counts bot attempts), then Turnstile, then Better Auth. Tests: `api/test/loginGuard.test.ts`, PNTC `AUTH-P06`..`AUTH-P08`, `AUTH-N11`..`AUTH-N14`.
 
@@ -136,4 +136,4 @@ Official Turnstile test keys (always the same result, no real challenge):
 | `2x0000000000000000000000000000000AA` | always fails |
 | `3x0000000000000000000000000000000AA` | yields "token already spent" error |
 
-Dummy secret accepts any token (the dummy sitekey widget issues `XXXX.DUMMY.TOKEN.XXXX`). Never use dummy keys in production.
+The `1x...AA` secret accepts any token (the dummy sitekey widget issues `XXXX.DUMMY.TOKEN.XXXX`), `2x...AA` always fails verification, `3x...AA` always answers "token already spent". Never use dummy keys in production.

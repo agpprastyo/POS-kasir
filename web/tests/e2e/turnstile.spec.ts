@@ -6,11 +6,11 @@ import { expect, test } from "./support/test";
 
 const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js*";
 const FAKE_SCRIPT = `
-window.__ts = { renders: 0, resets: 0, removes: 0, sitekey: null };
+window.__ts = { renders: 0, resets: 0, removes: 0, sitekey: null, language: null, opts: null };
 var n = 0, cb = null;
 window.turnstile = {
 	render: function (el, o) {
-		window.__ts.renders++; window.__ts.sitekey = o.sitekey; cb = o.callback;
+		window.__ts.renders++; window.__ts.sitekey = o.sitekey; window.__ts.language = o.language; window.__ts.opts = o; cb = o.callback;
 		el.setAttribute("data-fake-widget", "1");
 		setTimeout(function () { cb("tok-" + ++n); }, 0);
 		return "w1";
@@ -30,8 +30,7 @@ async function setup(page: Page) {
 		});
 	});
 	await mockApi(page);
-	const signIns: { token: string | undefined }[] = [];
-	return { scriptHits, signIns };
+	return { scriptHits };
 }
 
 async function submit(page: Page, password = USERS.admin.password) {
@@ -62,6 +61,103 @@ test.describe("Turnstile on login", () => {
 		await submit(page);
 		await expect(page).toHaveURL(/\/id$/);
 		expect(tokens).toEqual(["tok-1"]);
+		expect(await page.evaluate(() => window.__ts.language)).toBe("id");
+		// leaving the login page removes the widget
+		await expect.poll(() => page.evaluate(() => window.__ts.removes)).toBe(1);
+	});
+
+	test("AUTH-P11 passes the page language to the widget and labels the group", async ({
+		page,
+	}) => {
+		await setup(page);
+		await page.goto("/en/login");
+		await expect(
+			page.getByRole("group", { name: "Verification" }),
+		).toBeVisible();
+		await expect(page.getByTestId("turnstile")).toHaveAttribute(
+			"data-fake-widget",
+			"1",
+		);
+		expect(await page.evaluate(() => window.__ts.language)).toBe("en");
+	});
+
+	test("AUTH-N18 does not request the Turnstile script outside the login page", async ({
+		page,
+	}) => {
+		const { scriptHits } = await setup(page);
+		await page.goto("/id/order");
+		await expect(page).toHaveURL(/\/id\/login$/); // guard redirect, then login loads it
+		await page.unroute(SCRIPT);
+		scriptHits.length = 0;
+		await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id");
+		await expect(
+			page.getByRole("link", { name: "Laporan" }).first(),
+		).toBeVisible();
+		expect(scriptHits).toEqual([]);
+	});
+
+	test("AUTH-N19 expired token re-disables submit with a waiting hint", async ({
+		page,
+	}) => {
+		await setup(page);
+		await page.goto("/id/login");
+		await expect(page.getByTestId("turnstile")).toHaveAttribute(
+			"data-fake-widget",
+			"1",
+		);
+		await page.locator("#email").fill(USERS.admin.email);
+		await page.locator("#password").fill(USERS.admin.password);
+		const button = page.getByRole("button", { name: "Masuk" });
+		await expect(button).toBeEnabled();
+		await page.evaluate(() => window.__ts.opts["expired-callback"]());
+		await expect(button).toBeDisabled();
+		await expect(page.getByText("Menunggu verifikasi")).toBeVisible();
+	});
+
+	test("AUTH-N20 script load failure shows a message and retry works", async ({
+		page,
+	}) => {
+		await mockApi(page);
+		await page.route(SCRIPT, (route) => route.abort());
+		await page.goto("/id/login");
+		await expect(
+			page.getByRole("alert").getByText("Verifikasi tidak dapat dimuat"),
+		).toBeVisible();
+		await page.locator("#email").fill(USERS.admin.email);
+		await page.locator("#password").fill(USERS.admin.password);
+		await expect(page.getByRole("button", { name: "Masuk" })).toBeDisabled();
+		await page.unroute(SCRIPT);
+		await page.route(SCRIPT, (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/javascript",
+				body: FAKE_SCRIPT,
+			}),
+		);
+		await page.getByRole("button", { name: "Coba lagi" }).click();
+		await expect(page.getByRole("button", { name: "Masuk" })).toBeEnabled();
+		await expect(page.getByText("Verifikasi tidak dapat dimuat")).toHaveCount(
+			0,
+		);
+	});
+
+	test("AUTH-N20 widget error-callback shows the message and retry re-renders", async ({
+		page,
+	}) => {
+		await setup(page);
+		await page.goto("/id/login");
+		await expect(page.getByTestId("turnstile")).toHaveAttribute(
+			"data-fake-widget",
+			"1",
+		);
+		await page.evaluate(() => window.__ts.opts["error-callback"]());
+		await expect(page.getByText("Verifikasi tidak dapat dimuat")).toBeVisible();
+		await page.getByRole("button", { name: "Coba lagi" }).click();
+		await expect.poll(() => page.evaluate(() => window.__ts.renders)).toBe(2);
+		await expect(page.getByText("Verifikasi tidak dapat dimuat")).toHaveCount(
+			0,
+		);
 	});
 
 	test("AUTH-N15 keeps submit disabled until the widget gives a token", async ({
@@ -174,6 +270,13 @@ test.describe("Turnstile on login", () => {
 
 declare global {
 	interface Window {
-		__ts: { renders: number; resets: number; removes: number; sitekey: string };
+		__ts: {
+			renders: number;
+			resets: number;
+			removes: number;
+			sitekey: string;
+			language: string;
+			opts: Record<string, () => void>;
+		};
 	}
 }

@@ -52,11 +52,14 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 				onSubmitSuccess();
 				// biome-ignore lint/suspicious/noExplicitAny: legacy any
 			} catch (error: any) {
-				console.error("Login Failed:", error);
+				// never log the error object: AxiosError carries the request headers and body (token, password)
+				console.error("Login Failed:", error?.response?.status, error?.message);
 				const status = error?.response?.status;
-				const retryAfter = Number(error?.response?.headers?.["retry-after"]);
+				const retryAfter = Math.ceil(
+					Number(error?.response?.headers?.["retry-after"]),
+				);
 				let msg: string;
-				if (status === 403) {
+				if (status === 403 && TURNSTILE_SITE_KEY) {
 					msg = t("auth.turnstile_failed");
 				} else if (status === 429) {
 					msg =
@@ -186,7 +189,10 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 					)}
 
 					{serverError && (
-						<div className="text-destructive text-sm bg-destructive/10 p-3 rounded-xl text-center">
+						<div
+							role="alert"
+							className="text-destructive text-sm bg-destructive/10 p-3 rounded-xl text-center"
+						>
 							{serverError}
 						</div>
 					)}

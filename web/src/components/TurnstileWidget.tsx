@@ -1,4 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
 
 const SCRIPT_SRC =
 	"https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -8,6 +10,7 @@ type Turnstile = {
 		el: HTMLElement,
 		opts: {
 			sitekey: string;
+			language: string;
 			callback: (token: string) => void;
 			"expired-callback": () => void;
 			"error-callback": () => void;
@@ -56,39 +59,79 @@ export function TurnstileWidget({
 	onToken,
 	resetKey,
 }: TurnstileWidgetProps) {
+	const { t, i18n } = useTranslation();
 	const box = useRef<HTMLDivElement>(null);
 	const widgetId = useRef<string | null>(null);
 	const onTokenRef = useRef(onToken);
 	onTokenRef.current = onToken;
+	const [status, setStatus] = useState<"waiting" | "ok" | "error">("waiting");
+	const [attempt, setAttempt] = useState(0);
+	const language = i18n.language?.startsWith("en") ? "en" : "id";
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: attempt re-renders the widget (retry)
 	useEffect(() => {
 		let gone = false;
+		const fail = () => {
+			setStatus("error");
+			onTokenRef.current(null);
+		};
+		setStatus("waiting");
 		loadTurnstile()
 			.then((ts) => {
 				if (gone || !box.current) return;
 				widgetId.current = ts.render(box.current, {
 					sitekey: siteKey,
-					callback: (token) => onTokenRef.current(token),
-					"expired-callback": () => onTokenRef.current(null),
-					"error-callback": () => onTokenRef.current(null),
+					language,
+					callback: (token) => {
+						setStatus("ok");
+						onTokenRef.current(token);
+					},
+					"expired-callback": () => {
+						setStatus("waiting");
+						onTokenRef.current(null);
+					},
+					"error-callback": fail,
 				});
 			})
-			.catch(() => onTokenRef.current(null));
+			.catch(() => {
+				if (!gone) fail();
+			});
 		return () => {
 			gone = true;
 			if (widgetId.current) window.turnstile?.remove(widgetId.current);
 			widgetId.current = null;
 		};
-	}, [siteKey]);
+	}, [siteKey, language, attempt]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: resetKey is the trigger
 	useEffect(() => {
 		if (!widgetId.current) return;
+		setStatus("waiting");
 		onTokenRef.current(null);
 		window.turnstile?.reset(widgetId.current);
 	}, [resetKey]);
 
 	return (
-		<div ref={box} data-testid="turnstile" className="flex justify-center" />
+		<div role="group" aria-label={t("auth.turnstile_label")}>
+			<div ref={box} data-testid="turnstile" className="flex justify-center" />
+			{status === "waiting" && (
+				<p role="status" className="text-center text-sm text-muted-foreground">
+					{t("auth.turnstile_waiting")}
+				</p>
+			)}
+			{status === "error" && (
+				<div role="alert" className="space-y-2 text-center text-sm">
+					<p className="text-destructive">{t("auth.turnstile_load_failed")}</p>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						onClick={() => setAttempt((a) => a + 1)}
+					>
+						{t("auth.turnstile_retry")}
+					</Button>
+				</div>
+			)}
+		</div>
 	);
 }

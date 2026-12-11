@@ -31,3 +31,7 @@ Covers Better Auth sign-in/sign-out, session persistence, and role-based access 
 | AUTH-N15 | Negative | Submit before the widget finished | Site key set; widget has not produced a token | `Masuk` button stays disabled |
 | AUTH-N16 | Negative | Login answered `403` (Turnstile failed) | Site key set; API answers `403` | Message `Verifikasi gagal...` / `Verification failed...`; widget is reset and a fresh token is sent on retry |
 | AUTH-N17 | Negative | Login answered `429` (rate limit) | Site key set; API answers `429` with `Retry-After: 42` | Message `Coba lagi dalam 42 detik` / `Try again in 42 seconds`; stays on `/login` |
+| AUTH-P11 | Positive | Widget language and a11y | Site key set; open `/en/login` | Widget container is a labelled group (`Verification`); widget rendered with `language: en` |
+| AUTH-N18 | Negative | Non-login page | Site key set; open `/id` signed in | No request to the Turnstile script |
+| AUTH-N19 | Negative | Token expired before submit | Site key set; widget fires `expired-callback` | `Masuk` is disabled again; hint `Menunggu verifikasi...` |
+| AUTH-N20 | Negative | Script blocked or widget error | Site key set; script request fails or widget fires `error-callback` | Alert `Verifikasi tidak dapat dimuat...` with a retry button; submit stays disabled until a token exists |

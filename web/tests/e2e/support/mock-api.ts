@@ -390,6 +390,7 @@ export async function mockApi(
 			const n = (v?: string) => (v === undefined ? undefined : Number(v));
 			const [pg, lim] = [n(q.page), n(q.limit)];
 			const bad =
+				(q.search?.trim().length ?? 0) > 100 ||
 				(pg !== undefined && !(Number.isInteger(pg) && pg >= 1)) ||
 				(lim !== undefined &&
 					!(Number.isInteger(lim) && lim >= 1 && lim <= 100));
@@ -408,6 +409,14 @@ export async function mockApi(
 					(!q.actionType || l.actionType === q.actionType) &&
 					(!q.entityType || l.entityType === q.entityType) &&
 					(!q.userId || l.userId === q.userId) &&
+					(!q.search ||
+						[
+							l.userName,
+							l.actionType,
+							l.entityType,
+							l.entityId,
+							l.details,
+						].some((v) => v?.toLowerCase().includes(q.search.toLowerCase()))) &&
 					(!q.from || l.createdAt.slice(0, 10) >= q.from) &&
 					(!q.to || l.createdAt.slice(0, 10) <= q.to),
 			);

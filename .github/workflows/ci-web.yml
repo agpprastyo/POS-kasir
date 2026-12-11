@@ -101,7 +101,7 @@ jobs:
         run: node scripts/bundle-budget.mjs --self-test && node scripts/bundle-budget.mjs web
 
       - name: Lighthouse CI (Web, median of 3, mobile slow 4G)
-        run: bunx @lhci/cli@0.16.1 autorun --config=perf/lighthouserc.web.json
+        run: bunx @lhci/cli@0.16.1 autorun --config=perf/lighthouserc.web.json --assert.aggregationMethod=median
 
       - name: Lighthouse summary
         if: always()

@@ -1,10 +1,26 @@
 #!/usr/bin/env node
 // Usage: node scripts/bundle-budget.mjs <web|landing>   (run after `bun run build`)
 // Reads <app>/dist, measures gzip (KB = 1000 bytes, same as Vite), compares to perf/budget.json.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+// Exit 1 above a limit; at >= 97% of a limit (still passing) emit a ::warning:: and a step summary row.
+// Self-check: node scripts/bundle-budget.mjs --self-test
+import assert from "node:assert/strict";
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+
+const WARN_AT = 0.97;
+const status = (value, limit) =>
+	value > limit ? "fail" : value >= limit * WARN_AT ? "warn" : "ok";
+
+if (process.argv[2] === "--self-test") {
+	assert.equal(status(96.9, 100), "ok");
+	assert.equal(status(97, 100), "warn");
+	assert.equal(status(100, 100), "warn");
+	assert.equal(status(100.01, 100), "fail");
+	console.log("bundle-budget self-test ok");
+	process.exit(0);
+}
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const app = process.argv[2];
@@ -45,14 +61,28 @@ const measured = {
 };
 
 let failed = false;
+const warned = [];
 console.log(`bundle budget: ${app} (gzip KB)`);
 for (const [key, value] of Object.entries(measured)) {
 	const limit = budget.limit[key];
 	const target = budget.target[key];
-	const ok = value <= limit;
-	failed ||= !ok;
+	const st = status(value, limit);
+	failed ||= st === "fail";
 	console.log(
-		`${ok ? "ok  " : "FAIL"} ${key.padEnd(12)} ${value.toFixed(2).padStart(8)} / limit ${limit} (target ${target}${limit > target ? `, over by ${(limit - target).toFixed(1)}` : ""})`,
+		`${{ ok: "ok  ", warn: "WARN", fail: "FAIL" }[st]} ${key.padEnd(12)} ${value.toFixed(2).padStart(8)} / limit ${limit} (target ${target}${limit > target ? `, over by ${(limit - target).toFixed(1)}` : ""})`,
+	);
+	if (st === "warn") {
+		const msg = `${app} ${key} ${value.toFixed(2)}/${limit} KB gzip (${((value / limit) * 100).toFixed(1)}% of limit)`;
+		console.log(
+			`::warning title=Bundle budget ${app}::${msg}. Open a trimming issue; limits never loosen.`,
+		);
+		warned.push(msg);
+	}
+}
+if (warned.length && process.env.GITHUB_STEP_SUMMARY) {
+	appendFileSync(
+		process.env.GITHUB_STEP_SUMMARY,
+		`### Bundle budget warning (>= ${WARN_AT * 100}% of limit)\n\n${warned.map((m) => `- ${m}`).join("\n")}\n\nOpen a trimming issue; limits never loosen.\n`,
 	);
 }
 process.exit(failed ? 1 : 0);

@@ -1,3 +1,4 @@
+import { productFields } from "@pos-kasir/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import { ImageIcon, Loader2, Plus, Trash } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -86,14 +87,14 @@ export function ProductFormDialog({
 			stock: 0,
 		},
 		validators: {
-			onChange: z.object({
-				name: z.string().min(1, t("products.form.error_name_required")),
+			onChange: productFields.omit({ categoryId: true }).extend({
+				name: productFields.shape.name.min(
+					1,
+					t("products.form.error_name_required"),
+				),
 				categoryIds: z
 					.array(z.number())
 					.min(1, t("products.form.error_category")),
-				price: z.number().min(0),
-				costPrice: z.number().min(0),
-				stock: z.number().min(0),
 			}),
 		},
 		onSubmit: async ({ value }) => {

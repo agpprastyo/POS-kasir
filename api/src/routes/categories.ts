@@ -1,6 +1,10 @@
+import {
+	type Category,
+	type CategoryCount,
+	categoryCreate,
+} from "@pos-kasir/shared";
 import { count, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import * as z from "zod";
 import { createDb, schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
@@ -13,34 +17,24 @@ categoryRoutes.use("*", requireAuth);
 
 categoryRoutes.get("/", async (c) => {
 	const db = createDb(c.env.DB);
-	const rows = await db.select().from(schema.categories);
+	const rows: Category[] = await db.select().from(schema.categories);
 	return ok(c, rows);
 });
 
 categoryRoutes.get("/count", async (c) => {
 	const db = createDb(c.env.DB);
 	const [result] = await db.select({ total: count() }).from(schema.categories);
-	return ok(c, { count: result?.total ?? 0 });
-});
-
-const categorySchema = z.object({
-	name: z.string().min(1),
-	// ponytail: omitted stays undefined (PUT keeps old value); "" or null clears to NULL.
-	description: z
-		.string()
-		.trim()
-		.max(200)
-		.nullish()
-		.transform((v) => (v === undefined ? undefined : v || null)),
+	const data: CategoryCount = { count: result?.total ?? 0 };
+	return ok(c, data);
 });
 
 categoryRoutes.post("/", requireRole("manager"), async (c) => {
 	const body = await c.req.json().catch(() => null);
-	const parsed = categorySchema.safeParse(body);
+	const parsed = categoryCreate.safeParse(body);
 	if (!parsed.success) return fail(c, "Invalid category", 400);
 
 	const db = createDb(c.env.DB);
-	const [inserted] = await db
+	const [inserted]: Category[] = await db
 		.insert(schema.categories)
 		.values({
 			name: parsed.data.name,
@@ -61,7 +55,7 @@ categoryRoutes.post("/", requireRole("manager"), async (c) => {
 categoryRoutes.get("/:id", requireRole("manager"), async (c) => {
 	const id = Number(c.req.param("id"));
 	const db = createDb(c.env.DB);
-	const [cat] = await db
+	const [cat]: Category[] = await db
 		.select()
 		.from(schema.categories)
 		.where(eq(schema.categories.id, id))
@@ -73,11 +67,11 @@ categoryRoutes.get("/:id", requireRole("manager"), async (c) => {
 categoryRoutes.put("/:id", requireRole("manager"), async (c) => {
 	const id = Number(c.req.param("id"));
 	const body = await c.req.json().catch(() => null);
-	const parsed = categorySchema.safeParse(body);
+	const parsed = categoryCreate.safeParse(body);
 	if (!parsed.success) return fail(c, "Invalid category", 400);
 
 	const db = createDb(c.env.DB);
-	const [updated] = await db
+	const [updated]: Category[] = await db
 		.update(schema.categories)
 		.set({
 			name: parsed.data.name,

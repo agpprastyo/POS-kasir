@@ -7,18 +7,14 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import type { InternalProductsProductOptionResponse } from "@/lib/api/generated";
-import type { Product } from "@/lib/api/query/products";
+import type { Product, ProductOptionView } from "@/lib/api/query/products";
 import { formatRupiah } from "@/lib/utils";
 
 interface VariantSelectionDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	product: Product | null;
-	onSelect: (
-		product: Product,
-		variant?: InternalProductsProductOptionResponse,
-	) => void;
+	onSelect: (product: Product, variant?: ProductOptionView) => void;
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	t: any;
 }

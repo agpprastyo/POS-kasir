@@ -18,14 +18,12 @@ import {
 	SheetTrigger,
 } from "@/components/ui/sheet";
 import { toCreateOrderPayload } from "@/lib/api/adapters";
-import {
-	type InternalProductsProductOptionResponse,
-	POSKasirInternalOrdersRepositoryOrderType,
-} from "@/lib/api/generated";
+import { POSKasirInternalOrdersRepositoryOrderType } from "@/lib/api/generated";
 import { useCustomersListQuery } from "@/lib/api/query/customers";
 import { useCreateOrderMutation } from "@/lib/api/query/orders";
 import {
 	type Product,
+	type ProductOptionView,
 	productDetailQueryOptions,
 	useProductsListQuery,
 } from "@/lib/api/query/products";
@@ -132,10 +130,7 @@ function OrderPage() {
 		}
 	};
 
-	const addCartItem = (
-		product: Product,
-		variant?: InternalProductsProductOptionResponse,
-	) => {
+	const addCartItem = (product: Product, variant?: ProductOptionView) => {
 		setCart((prev) => {
 			const existing = prev.find(
 				(item) =>

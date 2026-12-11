@@ -1,3 +1,9 @@
+import type {
+	ErrorEnvelope,
+	ProductCreate,
+	ProductOptionCreate,
+	ProductUpdate,
+} from "@pos-kasir/shared";
 import {
 	keepPreviousData,
 	queryOptions,
@@ -12,22 +18,23 @@ import { useRBAC } from "@/lib/auth/rbac";
 import { categoriesApi, productsApi } from "../../api/client";
 import {
 	asArray,
-	type ProductPayload,
+	type Pagination,
+	type ProductView,
 	toProduct,
 	toProductList,
 	toStockHistory,
 	unwrap,
 } from "../adapters";
-import type {
-	InternalProductsListProductsResponse,
-	InternalProductsPagedStockHistoryResponse,
-	InternalProductsProductResponse,
-	InternalProductsRestoreBulkRequest,
-	POSKasirInternalCommonErrorResponse,
-} from "../generated";
 
-export type Product = InternalProductsProductResponse;
-export type ProductListResponse = InternalProductsListProductsResponse;
+/** Produk seperti yang dibaca komponen (hasil `toProduct` dari baris `Product` shared). */
+export type Product = Partial<ProductView>;
+export type ProductOptionView = NonNullable<Product["options"]>[number];
+export type ProductListResponse = {
+	products: Product[];
+	pagination: Partial<Pagination>;
+};
+export type StockHistoryResponse = ReturnType<typeof toStockHistory>;
+export type StockHistoryItem = StockHistoryResponse["history"][number];
 
 export type ProductsListParams = {
 	limit?: number;
@@ -37,10 +44,7 @@ export type ProductsListParams = {
 };
 
 export const productsListQueryOptions = (params?: ProductsListParams) =>
-	queryOptions<
-		ProductListResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<ProductListResponse, AxiosError<ErrorEnvelope>>({
 		queryKey: ["products", "list", params],
 		queryFn: async () => {
 			// Worker ignores page/limit/search/category: filter client-side.
@@ -64,7 +68,7 @@ export const useProductsListQuery = (params?: ProductsListParams) => {
 };
 
 export const productDetailQueryOptions = (id: string) =>
-	queryOptions<Product, AxiosError<POSKasirInternalCommonErrorResponse>>({
+	queryOptions<Product, AxiosError<ErrorEnvelope>>({
 		queryKey: ["products", "detail", id],
 		queryFn: async () => {
 			const [res, cats] = await Promise.all([
@@ -96,8 +100,8 @@ export const useCreateProductMutation = () => {
 
 	const mutation = useMutation<
 		Product,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		ProductPayload
+		AxiosError<ErrorEnvelope>,
+		ProductCreate
 	>({
 		mutationKey: ["products", "create"],
 		mutationFn: async (body) => {
@@ -126,8 +130,8 @@ export const useUpdateProductMutation = () => {
 
 	const mutation = useMutation<
 		Product,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ id: string; body: Partial<ProductPayload> }
+		AxiosError<ErrorEnvelope>,
+		{ id: string; body: ProductUpdate }
 	>({
 		mutationKey: ["products", "update"],
 		mutationFn: async ({ id, body }) => {
@@ -159,7 +163,7 @@ export const useDeleteProductMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		AxiosError<ErrorEnvelope>,
 		string
 	>({
 		mutationKey: ["products", "delete"],
@@ -189,7 +193,7 @@ export const useUploadProductImageMutation = () => {
 
 	const mutation = useMutation<
 		Product,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		AxiosError<ErrorEnvelope>,
 		{ id: string; file: File }
 	>({
 		mutationKey: ["products", "upload-image"],
@@ -222,10 +226,10 @@ export const useCreateProductOptionMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		AxiosError<ErrorEnvelope>,
 		{
 			productId: string;
-			body: { name: string; additionalPrice: number };
+			body: ProductOptionCreate;
 		}
 	>({
 		mutationKey: ["products", "create-option"],
@@ -258,10 +262,7 @@ export const trashProductsListQueryOptions = (
 	params?: ProductsListParams,
 	enabled: boolean = true,
 ) =>
-	queryOptions<
-		ProductListResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<ProductListResponse, AxiosError<ErrorEnvelope>>({
 		queryKey: ["products", "trash", params],
 		queryFn: async () => {
 			const [res, cats] = await Promise.all([
@@ -291,7 +292,7 @@ export const useRestoreProductMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		AxiosError<ErrorEnvelope>,
 		string
 	>({
 		mutationKey: ["products", "restore"],
@@ -314,37 +315,6 @@ export const useRestoreProductMutation = () => {
 	return { ...mutation, isAllowed };
 };
 
-export const useRestoreBulkProductMutation = () => {
-	const qc = useQueryClient();
-	const { t } = useTranslation();
-	const { canAccessApi } = useRBAC();
-	const isAllowed = canAccessApi("POST", "/products/trash/restore-bulk");
-
-	const mutation = useMutation<
-		// biome-ignore lint/suspicious/noExplicitAny: legacy any
-		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		InternalProductsRestoreBulkRequest
-	>({
-		mutationKey: ["products", "restore-bulk"],
-		mutationFn: async (body) => {
-			const res = await productsApi.productsTrashRestoreBulkPost(body);
-			return unwrap(res);
-		},
-		onSuccess: () => {
-			qc.invalidateQueries({ queryKey: ["products", "list"] });
-			qc.invalidateQueries({ queryKey: ["products", "trash"] });
-			toast.success(t("products.messages.restore_success"));
-		},
-		onError: (error) => {
-			const msg =
-				error.response?.data?.message || t("products.messages.restore_error");
-			toast.error(msg);
-		},
-	});
-
-	return { ...mutation, isAllowed };
-};
 export type StockHistoryParams = {
 	page?: number;
 	limit?: number;
@@ -354,10 +324,7 @@ export const stockHistoryQueryOptions = (
 	productId: string,
 	params?: StockHistoryParams,
 ) =>
-	queryOptions<
-		InternalProductsPagedStockHistoryResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<StockHistoryResponse, AxiosError<ErrorEnvelope>>({
 		queryKey: ["products", "stock-history", productId, params],
 		queryFn: async () => {
 			const res = await productsApi.productsIdStockHistoryGet(productId);

@@ -1,10 +1,10 @@
+import { type CategoryCreate, categoryCreate } from "@pos-kasir/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import * as z from "zod";
 import { PREFILL } from "@/components/common/DiscardGuard";
-import type { InternalCategoriesCreateCategoryRequest } from "@/lib/api/generated";
 import {
 	type Category,
 	useCreateCategoryMutation,
@@ -34,13 +34,10 @@ export function CategoryFormDialog({
 			description: "",
 		},
 		validators: {
-			onChange: z.object({
-				name: z.string().min(1),
-				description: z.string(),
-			}),
+			onChange: categoryCreate.extend({ description: z.string() }),
 		},
 		onSubmit: async ({ value }) => {
-			const payload: InternalCategoriesCreateCategoryRequest = {
+			const payload: CategoryCreate = {
 				name: value.name,
 				description: value.description.trim() || null,
 			};

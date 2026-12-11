@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useShiftContext } from "@/context/ShiftContext";
 import { useEndShift } from "@/hooks/useShift";
+import { formatRupiah } from "@/lib/utils";
 
 const endShiftSchema = z.object({
 	actualCashEnd: z.number().min(0, "Actual cash must be non-negative"),
@@ -83,19 +84,25 @@ export const CloseShiftModal: React.FC = () => {
 							<span className="text-muted-foreground">
 								{t("shift.close_modal.start_cash")}
 							</span>
-							<span className="font-medium">{summary.startingCash}</span>
+							<span className="font-medium">
+								{formatRupiah(summary.startingCash ?? 0)}
+							</span>
 						</div>
 						<div className="flex justify-between">
 							<span className="text-muted-foreground">
 								{t("shift.close_modal.expected_cash")}
 							</span>
-							<span className="font-medium">{summary.expectedCash}</span>
+							<span className="font-medium">
+								{formatRupiah(summary.expectedCash ?? 0)}
+							</span>
 						</div>
 						<div className="flex justify-between">
 							<span className="text-muted-foreground">
 								{t("shift.close_modal.actual_cash")}
 							</span>
-							<span className="font-medium">{summary.endingCash}</span>
+							<span className="font-medium">
+								{formatRupiah(summary.endingCash ?? 0)}
+							</span>
 						</div>
 						<div className="border-t pt-2 flex justify-between">
 							<span className="font-bold">
@@ -104,7 +111,7 @@ export const CloseShiftModal: React.FC = () => {
 							<span
 								className={`font-bold ${isShort ? "text-destructive" : isOver ? "text-primary" : ""}`}
 							>
-								{diff}
+								{formatRupiah(diff)}
 							</span>
 						</div>
 					</div>

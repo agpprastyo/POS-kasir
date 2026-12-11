@@ -5,6 +5,7 @@ import { OrderSyncDO } from "./durable-objects/OrderSyncDO";
 import { logActivity, logLoginFailed } from "./lib/activity";
 import { createAuth } from "./lib/betterAuth";
 import { fail } from "./lib/response";
+import { loginGuard } from "./middleware/loginGuard";
 import { rateLimit } from "./middleware/rateLimit";
 import { cancellationReasonRoutes } from "./routes/cancellationReasons";
 import { categoryRoutes } from "./routes/categories";
@@ -38,7 +39,12 @@ app.use("*", async (c, next) => {
 	const middleware = cors({
 		origin: (origin) => (allowedOrigins.includes(origin) ? origin : ""),
 		allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-		allowHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
+		allowHeaders: [
+			"Content-Type",
+			"Authorization",
+			"Idempotency-Key",
+			"cf-turnstile-response",
+		],
 		credentials: true,
 	});
 	return middleware(c, next);
@@ -52,6 +58,9 @@ app.onError((err, c) => {
 	);
 	return fail(c, "Internal server error", 500);
 });
+
+// Rate limit + Turnstile for login only; falls through to the Better Auth handler below.
+app.post("/api/auth/sign-in/email", loginGuard);
 
 // Better Auth handler (/api/auth/*)
 app.on(["POST", "GET"], "/api/auth/*", async (c) => {

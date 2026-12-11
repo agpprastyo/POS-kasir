@@ -96,3 +96,44 @@ CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ZONE_ID=... scripts/cf-redirects.sh --apply
 Guard: `scripts/check-old-prod-hosts.sh` (CI - API) fails if any wrangler config names an old prod host.
 
 Rollback: re-attach the old host to its Worker (add the `custom_domain` route back in the prod wrangler env and deploy, or Workers > Settings > Domains in the dashboard), then delete that host's rule from the redirect ruleset (dashboard Rules > Redirect Rules, or edit `REDIRECTS` in the script and `--apply`). Cloudflare replaces the placeholder `AAAA 100::` record when attaching a custom domain; if it refuses, delete the record first.
+
+## Login protection (issue #281)
+
+The zone rule above is the only one the Free plan allows, so login is protected inside the Worker. Middleware: `api/src/middleware/loginGuard.ts`, mounted only on `POST /api/auth/sign-in/email`.
+
+| Layer | Behaviour |
+| --- | --- |
+| Rate limit | Workers rate limiting binding `LOGIN_LIMITER` (`api/wrangler.jsonc`, all envs): 10 per 60 s, key = `CF-Connecting-IP`. 11th attempt: `429` error envelope. Approximate and per Cloudflare location. Limiter missing or broken: request allowed, error logged (fail open, same as `RATE_LIMITER`). |
+| Turnstile | Token read from header `cf-turnstile-response`, verified with `https://challenges.cloudflare.com/turnstile/v0/siteverify` and `TURNSTILE_SECRET`. Secret unset: check skipped (self-host, local dev). Secret set and token missing, invalid or siteverify unreachable: `403` (fail closed). |
+
+Order: limiter first (also counts bot attempts), then Turnstile, then Better Auth. Tests: `api/test/loginGuard.test.ts`, PNTC `AUTH-P06`..`AUTH-P08`, `AUTH-N11`..`AUTH-N14`.
+
+### Set the secret
+
+Worker secret, never in `wrangler.jsonc` or git:
+
+```sh
+cd api
+wrangler secret put TURNSTILE_SECRET --env staging      # prompts for the value
+wrangler secret put TURNSTILE_SECRET --env production
+```
+
+Removing the secret (`wrangler secret delete TURNSTILE_SECRET --env <env>`) turns verification off again. Turn it on only together with the web widget that sends `cf-turnstile-response`, otherwise every login gets `403`.
+
+### Cloudflare dummy keys (staging, e2e)
+
+Official Turnstile test keys (always the same result, no real challenge):
+
+| Sitekey (web) | Result |
+| --- | --- |
+| `1x00000000000000000000AA` | always passes |
+| `2x00000000000000000000AB` | always blocks |
+| `3x00000000000000000000FF` | forces an interactive challenge |
+
+| Secret (`TURNSTILE_SECRET`) | Result |
+| --- | --- |
+| `1x0000000000000000000000000000000AA` | always passes |
+| `2x0000000000000000000000000000000AA` | always fails |
+| `3x0000000000000000000000000000000AA` | yields "token already spent" error |
+
+Dummy secret accepts any token (the dummy sitekey widget issues `XXXX.DUMMY.TOKEN.XXXX`). Never use dummy keys in production.

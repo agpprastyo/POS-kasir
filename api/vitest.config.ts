@@ -17,6 +17,8 @@ export default defineWorkersConfig(async () => {
 						// Bundled wrangler 4.35 in vitest-pool-workers predates `ratelimits` (4.36), so declare it here.
 						ratelimits: {
 							RATE_LIMITER: { simple: { limit: 120, period: 60 } },
+							// High limit: many suites sign in from the same key; limiter behaviour is tested with fakes.
+							LOGIN_LIMITER: { simple: { limit: 1000, period: 60 } },
 						},
 						bindings: {
 							BETTER_AUTH_SECRET:

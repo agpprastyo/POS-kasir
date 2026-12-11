@@ -26,6 +26,25 @@ test.describe("Better Auth login", () => {
 		});
 	}
 
+	test("AUTH-P10 without a site key: no widget, no Turnstile script, no header", async ({
+		page,
+	}) => {
+		const external: string[] = [];
+		page.on("request", (r) => {
+			if (r.url().includes("challenges.cloudflare.com")) external.push(r.url());
+		});
+		await mockApi(page);
+		let header: string | undefined = "unset";
+		await page.route("**/api/auth/sign-in/email", (route) => {
+			header = route.request().headers()["cf-turnstile-response"];
+			return route.fallback();
+		});
+		await signIn(page, USERS.admin.email, USERS.admin.password);
+		await expect(page).toHaveURL(/\/id$/);
+		expect(header).toBeUndefined();
+		expect(external).toEqual([]);
+	});
+
 	test("redirects unauthenticated users to the login page", async ({
 		page,
 	}) => {

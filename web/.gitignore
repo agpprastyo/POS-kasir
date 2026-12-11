@@ -23,3 +23,5 @@ lighthouse-results/
 # Playwright
 test-results/
 playwright-report/
+
+dist-turnstile

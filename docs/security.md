@@ -120,6 +120,12 @@ wrangler secret put TURNSTILE_SECRET --env production
 
 Removing the secret (`wrangler secret delete TURNSTILE_SECRET --env <env>`) turns verification off again. Turn it on only together with the web widget that sends `cf-turnstile-response`, otherwise every login gets `403`.
 
+### Web widget (issue #282)
+
+`web/src/components/TurnstileWidget.tsx` loads `https://challenges.cloudflare.com/turnstile/v0/api.js` by script tag, only on the login page and only when the build has `VITE_TURNSTILE_SITE_KEY` (public sitekey, build-time Vite variable, see `web/.env.example`; set it in the web build step of the deploy workflow). Key unset: no widget, no script, no header (self-host, dev, e2e). Key set: submit stays disabled until the widget gives a token, the token goes out in header `cf-turnstile-response`, and the widget is reset after every failed attempt (tokens are single use). `403` shows "verification failed" (only when the site key is set), `429` shows "too many attempts" plus the `Retry-After` seconds (`auth.turnstile_failed`, `auth.too_many_attempts*` in the locale files). Tests: `web/tests/e2e/turnstile.spec.ts` (widget script mocked), PNTC `AUTH-P09`..`AUTH-P11`, `AUTH-N15`..`AUTH-N20`.
+
+Rollout: set `TURNSTILE_SECRET` on the API only after a web build with `VITE_TURNSTILE_SITE_KEY` is live, otherwise every login gets `403`. Staging: sitekey `1x00000000000000000000AA` with secret `1x0000000000000000000000000000000AA`.
+
 ### Cloudflare dummy keys (staging, e2e)
 
 Official Turnstile test keys (always the same result, no real challenge):

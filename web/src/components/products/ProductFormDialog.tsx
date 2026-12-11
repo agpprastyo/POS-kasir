@@ -1,13 +1,12 @@
-import { productFields } from "@pos-kasir/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import { ImageIcon, Loader2, Plus, Trash } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import * as z from "zod";
 import { PREFILL } from "@/components/common/DiscardGuard";
 import { FormSheet } from "@/components/common/FormSheet.tsx";
 import { ImageCropperDialog } from "@/components/common/ImageCropperDialog.tsx";
+import { productFormSchema } from "@/components/products/formSchema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -87,14 +86,9 @@ export function ProductFormDialog({
 			stock: 0,
 		},
 		validators: {
-			onChange: productFields.omit({ categoryId: true }).extend({
-				name: productFields.shape.name.min(
-					1,
-					t("products.form.error_name_required"),
-				),
-				categoryIds: z
-					.array(z.number())
-					.min(1, t("products.form.error_category")),
+			onChange: productFormSchema({
+				name: t("products.form.error_name_required"),
+				category: t("products.form.error_category"),
 			}),
 		},
 		onSubmit: async ({ value }) => {

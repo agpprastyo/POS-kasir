@@ -215,7 +215,8 @@ productRoutes.post(
 		const parsed = productOptionCreate.safeParse(
 			await c.req.json().catch(() => null),
 		);
-		if (!parsed.success) return fail(c, "Option name is required", 400);
+		if (!parsed.success)
+			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 		const body = parsed.data;
 
 		const db = createDb(c.env.DB);

@@ -88,8 +88,10 @@ jobs:
       - name: Bundle budget (Landing)
         run: node scripts/bundle-budget.mjs landing
 
+      # Per-metric median: config's "median-run" picks one run by perf score; ties
+      # (two runs at score 1) are arbitrary and flaked LCP 1505 vs 1500 (#196). Thresholds unchanged.
       - name: Lighthouse CI (Landing, median of 3, mobile slow 4G)
-        run: bunx @lhci/cli@0.16.1 autorun --config=perf/lighthouserc.landing.json
+        run: bunx @lhci/cli@0.16.1 autorun --config=perf/lighthouserc.landing.json --assert.aggregationMethod=median
 
       - name: Lighthouse summary
         if: always()

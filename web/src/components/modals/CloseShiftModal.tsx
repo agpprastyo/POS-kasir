@@ -22,7 +22,6 @@ import { formatRupiah } from "@/lib/utils";
 
 const endShiftSchema = z.object({
 	actualCashEnd: z.number().min(0, "Actual cash must be non-negative"),
-	password: z.string().min(1, "Password is required"),
 });
 
 export const CloseShiftModal: React.FC = () => {
@@ -34,14 +33,13 @@ export const CloseShiftModal: React.FC = () => {
 	const form = useForm({
 		defaultValues: {
 			actualCashEnd: 0,
-			password: "",
 		},
 		validators: {
 			onChange: endShiftSchema,
 		},
 		onSubmit: async ({ value }) => {
 			endShift(
-				{ endingCash: value.actualCashEnd, password: value.password },
+				{ endingCash: value.actualCashEnd },
 				{
 					onSuccess: (data) => {
 						setSummary(data);
@@ -158,37 +156,6 @@ export const CloseShiftModal: React.FC = () => {
 									onBlur={field.handleBlur}
 									onChange={(e) => field.handleChange(Number(e.target.value))}
 									placeholder="0"
-								/>
-								{field.state.meta.errors.length > 0 && (
-									<p className="text-sm text-destructive">
-										{field.state.meta.errors
-											.map((err) =>
-												typeof err === "object"
-													? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-														((err as any).message ?? JSON.stringify(err))
-													: String(err),
-											)
-											.join(", ")}
-									</p>
-								)}
-							</div>
-						)}
-					/>
-					<form.Field
-						name="password"
-						children={(field) => (
-							<div className="grid w-full gap-1.5">
-								<Label htmlFor={field.name}>
-									{t("shift.close_modal.password")}
-								</Label>
-								<Input
-									id={field.name}
-									type="password"
-									name={field.name}
-									value={field.state.value}
-									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.value)}
-									placeholder=""
 								/>
 								{field.state.meta.errors.length > 0 && (
 									<p className="text-sm text-destructive">

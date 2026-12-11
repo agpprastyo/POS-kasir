@@ -927,15 +927,13 @@
 			"actual_cash": "Uang Aktual",
 			"difference": "Selisih",
 			"close": "Tutup",
-			"password": "Kata Sandi",
 			"closing": "Menutup...",
 			"submit": "Tutup Mesin Kasir"
 		},
 		"open_modal": {
 			"title": "Buka Mesin Kasir",
-			"desc": "Masukkan jumlah uang modal awal dan kata sandi Anda untuk memulai.",
+			"desc": "Masukkan jumlah uang modal awal untuk memulai.",
 			"start_cash": "Uang Modal Awal",
-			"password": "Kata Sandi",
 			"opening": "Membuka...",
 			"submit": "Buka Mesin Kasir"
 		}

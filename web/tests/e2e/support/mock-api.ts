@@ -106,14 +106,12 @@ const productSchema = z
 const shiftStartSchema = z
 	.object({
 		startingCash: z.number().int().nonnegative().default(0),
-		password: z.string().optional(),
 	})
 	.strict();
 const shiftEndSchema = z
 	.object({
 		endingCash: z.number().int().nonnegative().optional(),
 		notes: z.string().optional(),
-		password: z.string().optional(),
 	})
 	.strict();
 

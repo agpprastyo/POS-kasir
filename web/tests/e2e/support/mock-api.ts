@@ -157,6 +157,7 @@ const GUARDS: [RegExp, RegExp, Role][] = [
 	[/^(POST|DELETE)$/, /^\/users(\/.*)?$/, "admin"],
 	[/^POST$/, /^\/customers$/, "manager"],
 	[/^PUT$/, /^\/customers\/[^/]+$/, "manager"],
+	[/^(POST|PUT|DELETE)$/, /^\/cancellation-reasons(\/[^/]+)?$/, "admin"],
 	[/^POST$/, /^\/categories$/, "manager"],
 	[/^(GET|PUT|DELETE)$/, /^\/categories\/[^/]+$/, "manager"],
 	[/^POST$/, /^\/products$/, "manager"],
@@ -178,7 +179,26 @@ const optionSchema = z
 	})
 	.strict();
 
+// Mirrors `reasonSchema` in `api/src/routes/cancellationReasons.ts`.
+const reasonSchema = z.object({
+	reason: z.string().trim().min(1).max(100),
+	description: z.string().trim().max(200).nullish(),
+	isActive: z.boolean().optional(),
+});
+
+type MockReason = {
+	id: number;
+	reason: string;
+	description: string | null;
+	isActive: boolean;
+};
+
 export type MockApi = {
+	/** every cancellation-reason POST/PUT/DELETE that reached the handler */
+	reasonCalls: { method: string; id?: number; body?: unknown }[];
+	reasons: MockReason[];
+	/** ids of reasons an order already uses: DELETE deactivates them instead of removing */
+	usedReasonIds: Set<number>;
 	/** `METHOD /path` of every `/api/v1` request that reached the mock. */
 	requests: string[];
 	/** Requests answered 403 because the signed-in role is below the guard. */
@@ -263,6 +283,18 @@ export async function mockApi(
 ): Promise<MockApi> {
 	let session: Role | null = opts.signedInAs ?? null;
 	const state: MockApi = {
+		reasonCalls: [],
+		reasons: [
+			{ id: 1, reason: "Salah pesan", description: null, isActive: true },
+			{
+				id: 2,
+				reason: "Pelanggan batal",
+				description: "Pelanggan berubah pikiran",
+				isActive: true,
+			},
+			{ id: 3, reason: "Stok habis", description: null, isActive: false },
+		],
+		usedReasonIds: new Set([2]),
 		requests: [],
 		forbidden: [],
 		orders: new Map(),
@@ -358,6 +390,7 @@ export async function mockApi(
 			const n = (v?: string) => (v === undefined ? undefined : Number(v));
 			const [pg, lim] = [n(q.page), n(q.limit)];
 			const bad =
+				(q.search?.trim().length ?? 0) > 100 ||
 				(pg !== undefined && !(Number.isInteger(pg) && pg >= 1)) ||
 				(lim !== undefined &&
 					!(Number.isInteger(lim) && lim >= 1 && lim <= 100));
@@ -376,6 +409,14 @@ export async function mockApi(
 					(!q.actionType || l.actionType === q.actionType) &&
 					(!q.entityType || l.entityType === q.entityType) &&
 					(!q.userId || l.userId === q.userId) &&
+					(!q.search ||
+						[
+							l.userName,
+							l.actionType,
+							l.entityType,
+							l.entityId,
+							l.details,
+						].some((v) => v?.toLowerCase().includes(q.search.toLowerCase()))) &&
 					(!q.from || l.createdAt.slice(0, 10) >= q.from) &&
 					(!q.to || l.createdAt.slice(0, 10) <= q.to),
 			);
@@ -404,7 +445,69 @@ export async function mockApi(
 			return json(route, { data: opts.reports[path] });
 		}
 		if (REPORT_LISTS.has(path)) return json(route, { data: [] });
-		if (path === "/cancellation-reasons") return json(route, { data: [] });
+		if (path.startsWith("/cancellation-reasons")) {
+			const dup = (name: string, except?: number) =>
+				state.reasons.some(
+					(r) =>
+						r.id !== except && r.reason.toLowerCase() === name.toLowerCase(),
+				);
+			const rid = Number(path.split("/")[2]) || undefined;
+			if (method === "GET") {
+				const all = new URL(req.url()).searchParams.get("all") === "1";
+				if (all && session !== "admin") {
+					state.forbidden.push(`${method} ${path}?all=1`);
+					return json(
+						route,
+						{ message: "Forbidden: requires admin role" },
+						403,
+					);
+				}
+				return json(route, {
+					data: state.reasons.filter((r) => all || r.isActive),
+				});
+			}
+			if (method === "DELETE") {
+				state.reasonCalls.push({ method, id: rid });
+				const found = state.reasons.find((r) => r.id === rid);
+				if (!found) return json(route, { message: "not found" }, 404);
+				const mode = state.usedReasonIds.has(found.id) ? "soft" : "hard";
+				if (mode === "soft") found.isActive = false;
+				else state.reasons = state.reasons.filter((r) => r !== found);
+				return json(route, { data: { id: found.id, mode } });
+			}
+			const body = req.postDataJSON();
+			state.reasonCalls.push({ method, id: rid, body });
+			const parsed = reasonSchema.safeParse(body);
+			if (!parsed.success) return validationError(route, parsed.error);
+			if (dup(parsed.data.reason, rid)) {
+				return json(
+					route,
+					{ success: false, message: "Cancellation reason already exists" },
+					409,
+				);
+			}
+			if (method === "POST") {
+				const row = {
+					id: Math.max(...state.reasons.map((r) => r.id)) + 1,
+					reason: parsed.data.reason,
+					description: parsed.data.description || null,
+					isActive: parsed.data.isActive ?? true,
+				};
+				state.reasons.push(row);
+				return json(route, { data: row }, 201);
+			}
+			const found = state.reasons.find((r) => r.id === rid);
+			if (!found) return json(route, { message: "not found" }, 404);
+			Object.assign(found, {
+				reason: parsed.data.reason,
+				description:
+					parsed.data.description === undefined
+						? found.description
+						: parsed.data.description || null,
+				isActive: parsed.data.isActive ?? found.isActive,
+			});
+			return json(route, { data: found });
+		}
 		if (path === "/promotions" && method === "GET") {
 			return json(route, { data: state.promotions });
 		}

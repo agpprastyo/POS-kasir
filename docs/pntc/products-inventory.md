@@ -39,3 +39,39 @@ Covers product/category catalog, CRUD permissions, and atomic oversell preventio
 | STK-N03 | Negative | Stock history row with unknown reason | Row with empty or unrecognised `reason` and a zero/negative change | `Tipe` badge shows `Koreksi` (derived fallback); an unmapped type value would render the neutral `Lainnya`. Never an empty badge |
 | STK-P03 | Positive | Stock history pager shown only with more than one page (#229) | Open `/id/product/:id` for a product with 11 history rows (page size 10) | `Halaman 1 dari 2`, `Selanjutnya` visible; click it shows `Halaman 2 dari 2` |
 | STK-N04 | Negative | Stock history with a single page (#229) | Open `/id/product/:id` for a product with 3 history rows | No `Halaman X dari Y`, `Sebelumnya` or `Selanjutnya` on screen (same rule for every list using `NewPagination` and the activity log) |
+
+## Discard Changes Guard on Form Drawers/Dialogs (#220)
+
+Shared `useDiscardGuard` (`web/src/components/common/DiscardGuard.tsx`), used by `FormSheet` (product, category, promotion, customer, user), the open/close shift dialogs, and the refund and cancellation dialogs. E2E: `web/tests/e2e/discard-changes.spec.ts` (DISC-P01 to P07 and N02 on `FormSheet` forms).
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| DISC-P01 | Positive | Dirty form + outside click asks first | Open a form drawer, type in the first field, click the dimmed area outside the drawer | Alert `Buang perubahan?` with `Lanjut mengedit` and `Buang`; drawer stays open behind it |
+| DISC-P02 | Positive | Keep editing | From DISC-P01 click `Lanjut mengedit` | Alert closes, drawer stays open, typed value is kept |
+| DISC-P03 | Positive | Discard | From DISC-P01 click `Buang` | Alert and drawer both close; nothing is saved (no `POST`/`PUT`/`PATCH`) |
+| DISC-P04 | Positive | Clean form closes at once | Open a form drawer, change nothing, click outside | Drawer closes with no alert |
+| DISC-P05 | Positive | Cancel closes without asking | Type in a field, click `Batal` | Drawer closes with no alert (the user already chose to leave) |
+| DISC-P06 | Positive | Dirty + Esc asks first | Type in a field, press `Escape` | Same alert as DISC-P01; drawer stays open |
+| DISC-P07 | Positive | Edit form pre-filled is clean | Open an existing product/category/customer/user for edit, change nothing, click outside | Drawer closes with no alert (pre-fill is not a change) |
+| DISC-N01 | Negative | Keep editing never discards | From DISC-P01 click `Lanjut mengedit`, then press `Simpan` after a valid edit | Form submits normally with the typed values; no data loss |
+| DISC-N02 | Negative | Alert is not a second way to lose data by accident | Dirty form, press `Escape` twice | First `Escape` opens the alert, second closes only the alert (`Lanjut mengedit`); drawer stays open |
+
+## Cancellation Reasons CRUD (#224)
+
+API: `api/test/cancellation-reasons.test.ts`. Web: `web/tests/e2e/cancellation-reasons.spec.ts`.
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| CANR-P01 | Positive | Admin creates a reason | `POST /cancellation-reasons` `{ reason: "  Salah pesan  " }` | `201`; name stored trimmed; `is_active` true; `CREATE` / `CANCELLATION_REASON` activity row |
+| CANR-P02 | Positive | Cancel dialog lists active only | `GET /cancellation-reasons` as `cashier` after one reason is deactivated | Only active rows; same `{ success, data: [...] }` shape as before |
+| CANR-P03 | Positive | Admin lists inactive too | `GET /cancellation-reasons?all=1` as `admin` | Active and inactive rows |
+| CANR-P04 | Positive | Update and toggle | `PUT /:id` with a new name / `isActive: false`, then `true` | `200`; `UPDATE` activity row; omitted `isActive` keeps the old value; a reason keeping its own name is not a duplicate |
+| CANR-P05 | Positive | Delete unused reason | `DELETE /:id` on a reason no order uses | Row removed; body `{ id, mode: "hard" }`; `DELETE` activity row with `mode` |
+| CANR-P06 | Positive | Delete used reason | `DELETE /:id` on a reason set on an order (`orders.cancellation_reason_id`) | Row stays with `is_active = false`; order keeps its reason; body `mode: "soft"`; toast says it was deactivated |
+| CANR-P07 | Positive | Settings UI CRUD | As `admin` in `Pengaturan` > `Alasan Pembatalan`: add, edit, toggle the switch, delete via confirm dialog | Requests `POST` / `PUT` / `PUT` / `DELETE`; table refreshes after each; inactive rows stay listed with the switch off |
+| CANR-N01 | Negative | RBAC | `manager` / `cashier` call `POST`, `PUT`, `DELETE` or `GET ?all=1`; no session | `403` (`401` without session); manager UI shows only active rows, no add / edit / switch / delete controls |
+| CANR-N02 | Negative | Invalid name | `reason` empty, blank, missing, not a string, 101 chars | `400 Validation error`; 100 chars is accepted; the form input is capped at 100 and blank disables Simpan |
+| CANR-N03 | Negative | Duplicate name | `POST` or `PUT` a name equal to another one ignoring case and surrounding spaces | `409 Cancellation reason already exists`; nothing written; the drawer stays open with the error toast |
+| CANR-N04 | Negative | Unknown id | `PUT` / `DELETE /99999` | `404` |
+| CANR-N05 | Negative | Delete never breaks history | `DELETE` a reason used by an order | Order row and `/reports/cancellations` keep their reason; never a foreign-key error |
+| CANR-N06 | Negative | Cancel delete | Click the row's `Hapus`, then `Batal` in the confirm dialog | No `DELETE` request |

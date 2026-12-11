@@ -14,6 +14,7 @@ export type ActivityAction = z.infer<typeof activityAction>;
 export const activityEntity = z.enum([
 	"PRODUCT",
 	"CATEGORY",
+	"CANCELLATION_REASON",
 	"PROMOTION",
 	"ORDER",
 	"USER",
@@ -42,6 +43,8 @@ export const activityLogsQuery = z
 		actionType: label.optional(),
 		entityType: label.optional(),
 		userId: z.string().min(1).max(64).optional(),
+		/** Teks bebas (tanpa huruf besar/kecil) ke entityId, actionType, entityType, details, nama pengguna. */
+		search: z.string().trim().max(100).optional(),
 		from: dbTime("from").optional(),
 		to: dbTime("to").optional(),
 	})

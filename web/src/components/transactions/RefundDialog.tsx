@@ -1,4 +1,5 @@
 import { Loader2 } from "lucide-react";
+import { useDiscardGuard } from "@/components/common/DiscardGuard";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -33,9 +34,12 @@ export function RefundDialog({
 	isPending,
 	t,
 }: RefundDialogProps) {
+	const { guard, dialog } = useDiscardGuard(!!refundReason, () =>
+		onOpenChange(false),
+	);
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent>
+			<DialogContent {...guard}>
 				<DialogHeader>
 					<DialogTitle>
 						{t("transactions.refund_dialog.title", "Refund Order")}
@@ -85,6 +89,7 @@ export function RefundDialog({
 						{t("transactions.actions_button.refund", "Refund")}
 					</Button>
 				</DialogFooter>
+				{dialog}
 			</DialogContent>
 		</Dialog>
 	);

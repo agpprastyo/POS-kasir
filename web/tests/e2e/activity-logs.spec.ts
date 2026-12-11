@@ -92,6 +92,28 @@ test.describe("Activity logs paging and filters", () => {
 		);
 	});
 
+	test("search is sent to the server, matches beyond the loaded page and resets to page 1", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "admin", activityLogs: rows });
+		const urls: string[] = [];
+		page.on("request", (r) => urls.push(r.url()));
+		await page.goto("/id/activity-logs?page=3&limit=20");
+		await expect(page.getByText("Halaman 3 dari 6")).toBeVisible();
+		await page.getByPlaceholder(/Cari detail/i).fill("ENT-119");
+		await expect(page).toHaveURL(/page=1(&|$)/);
+		await expect(page).toHaveURL(/search=ENT-119/);
+		await expect(bodyRows(page)).toHaveCount(1);
+		await expect(bodyRows(page).first()).toContainText("ent-119");
+		expect(urls.some((u) => u.includes("search=ENT-119"))).toBe(true);
+	});
+
+	test("search without a match shows the empty state", async ({ page }) => {
+		await mockApi(page, { signedInAs: "admin", activityLogs: rows });
+		await page.goto("/id/activity-logs?page=1&limit=20&search=zzz-none");
+		await expect(page.getByText("Tidak ada hasil.")).toBeVisible();
+	});
+
 	test("date range is sent as from/to and filters rows", async ({ page }) => {
 		await mockApi(page, { signedInAs: "admin", activityLogs: rows });
 		const urls: string[] = [];

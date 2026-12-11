@@ -5,6 +5,9 @@
 export const RBAC_RULES: Record<string, string[]> = {
 	"GET /activity-logs": ["admin"],
 	"GET /cancellation-reasons": ["admin", "manager", "cashier"],
+	"POST /cancellation-reasons": ["admin"],
+	"PUT /cancellation-reasons/{id}": ["admin"],
+	"DELETE /cancellation-reasons/{id}": ["admin"],
 	"GET /payment-methods": ["admin", "manager", "cashier"],
 	"GET /categories": ["admin", "manager", "cashier"],
 	"POST /categories": ["admin", "manager"],

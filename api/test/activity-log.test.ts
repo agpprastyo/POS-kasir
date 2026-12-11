@@ -513,7 +513,61 @@ describe("GET /activity-logs paging and filters", () => {
 		expect(combo.body.total).toBe(10);
 	});
 
+	it("search matches each field case-insensitively and total counts the filtered set", async () => {
+		const stmts = [
+			["srch-1", "pg-u1", "CREATE", "ORDER", "needle-id", null],
+			["srch-2", "pg-admin", "LOGIN_FAILED", "USER", "x2", null],
+			[
+				"srch-3",
+				"pg-admin",
+				"CREATE",
+				"SHIFT",
+				"x3",
+				'{"note":"zebra stripe"}',
+			],
+			["srch-4", "pg-admin", "CREATE", "ORDER", "50%_off\\", null],
+			["srch-5", "pg-admin", "CREATE", "ORDER", "50xoff", null],
+		].map(([id, u, a, e, eid, d], i) =>
+			db()
+				.prepare(
+					"INSERT INTO activity_logs (id, user_id, action_type, entity_type, entity_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+				)
+				.bind(id, u, a, e, eid, d, `2031-01-01 00:00:0${i}`),
+		);
+		await db().batch(stmts);
+		const ids = async (qs: string) =>
+			(await list(`?from=2031-01-01&${qs}&limit=100`)).body.data
+				.map((r) => r.id)
+				.sort();
+		expect(await ids("search=NEEDLE")).toEqual(["srch-1"]);
+		expect(await ids("search=login_failed")).toEqual(["srch-2"]);
+		expect(await ids("search=shift")).toEqual(["srch-3"]);
+		expect(await ids("search=ZEBRA")).toEqual(["srch-3"]);
+		expect(await ids("search=pg-u1")).toEqual(["srch-1"]);
+		// wildcards are literal: `_`, `%` and `\\` match only themselves
+		expect(await ids("search=" + encodeURIComponent("50%_off\\"))).toEqual([
+			"srch-4",
+		]);
+		expect(await ids("search=" + encodeURIComponent("0%_o"))).toEqual([
+			"srch-4",
+		]);
+		expect(await ids("search=50_off")).toEqual([]);
+		expect(await ids("search=50%25off")).toEqual([]);
+		expect(await ids("search=" + encodeURIComponent("%"))).toEqual(["srch-4"]);
+		expect(await ids("search=" + encodeURIComponent("\\"))).toEqual(["srch-4"]);
+		const { body } = await list("?from=2031-01-01&search=zebra&limit=1");
+		expect(body.total).toBe(1);
+		expect((await list("?search=nomatch-xyz")).body.total).toBe(0);
+		const both = await list(
+			"?from=2031-01-01&search=pg-admin&actionType=LOGIN_FAILED",
+		);
+		expect(both.body.total).toBe(1);
+		const blank = await list("?search=%20%20");
+		expect(blank.body.total).toBeGreaterThanOrEqual(125);
+	});
+
 	it.each([
+		`?search=${"a".repeat(101)}`,
 		"?page=0",
 		"?page=x",
 		"?limit=0",

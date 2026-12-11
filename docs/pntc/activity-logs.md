@@ -1,6 +1,6 @@
 # PNTC: Activity Logs (API and web)
 
-Covers activity log coverage, `GET /activity-logs` paging and filters, and failed login rows (#104 stage 1, follow-up of #102). Web filters and server paging are stage 2 (`LOG-W*`). Automated in `api/test/activity-log.test.ts` (API), `web/src/lib/api/adapters.test.ts` and `web/tests/e2e/activity-logs.spec.ts` (web).
+Covers activity log coverage, `GET /activity-logs` paging, filters and text search (#191), and failed login rows (#104 stage 1, follow-up of #102). Web filters and server paging are stage 2 (`LOG-W*`). Automated in `api/test/activity-log.test.ts` (API), `web/src/lib/api/adapters.test.ts` and `web/tests/e2e/activity-logs.spec.ts` (web).
 
 | ID | Type | Scenario | Input / Steps | Expected Result |
 | --- | --- | --- | --- | --- |
@@ -15,10 +15,12 @@ Covers activity log coverage, `GET /activity-logs` paging and filters, and faile
 | LOG-P08 | Positive | Paging beyond 100 rows | 120 seeded rows; `?page=1..3&limit=50`, `?page=2&limit=100`, `?page=9999` | Pages do not overlap and reach the oldest row; page past the end gives `data: []` with the real `total` |
 | LOG-P09 | Positive | Filters | `?actionType=`, `?entityType=`, `?userId=`, `?from=&to=` (date `2030-01-01` = whole UTC day, or ISO datetime), and all combined | Only matching rows; `total` counts the filtered set |
 | LOG-P10 | Positive | Failed login row | Wrong password for a known email; unknown email; same `CF-Connecting-IP` | Both answer the same `401` body; one `LOGIN_FAILED` / `USER` row each, `entityId` `login`, `userId` null; `details` is `{ip, failedLastHour}` and the counter rises per IP (another IP starts at 1) |
+| LOG-P12 | Positive | Text search | `?search=` with a part of `entityId`, `actionType`, `entityType`, `details` or the user name, in any letter case; combined with other filters | Only rows where at least one field contains the text (case-insensitive); `total` counts the filtered set; `%`, `_` and `\` match only themselves (`50_` does not match `50xoff`); blank/whitespace `search` is ignored |
 | LOG-N01 | Negative | Missing id on mutations | `update-status` / `pay/midtrans` / `restore` / `image` / `DELETE` on an unknown id | `404` (image upload keeps its old `200`), no activity row |
 | LOG-N02 | Negative | DELETE twice | `DELETE /products/:id` again for an item already in trash | `404`; still exactly one `DELETE` row |
 | LOG-N03 | Negative | Rejected mutation | Invalid transition (`400`), cashier refund (`403`), shift start while one is open (`400`), shift end without one (`404`), bad logo file (`400`), Midtrans down (`502`) | No activity row |
 | LOG-N04 | Negative | Bad query params | `page=0`, `page=x`, `limit=0`, `limit=101`, `limit=1.5`, `from=yesterday`, `to=2030-13-45`, `from` after `to`, lowercase or spaced `actionType` / `entityType`, empty `userId` | `400 Validation error` with `details.fieldErrors` |
+| LOG-N09 | Negative | Search too long or no match | `search` of 101 characters; `search=nomatch-xyz` | `400 Validation error`; no match gives `200`, `data: []`, `total` 0 |
 | LOG-N05 | Negative | RBAC | `manager` or no session on `GET /activity-logs` | `403` / `401` |
 | LOG-N06 | Negative | Failed login leaks nothing | Inspect the `LOGIN_FAILED` row after a login with a known and an unknown email and a distinctive password | Row has no email, no email hash, no password; unknown and known email rows are indistinguishable |
 | LOG-N07 | Negative | Log insert fails | Rename `activity_logs` and sign in with a wrong password | Still `401`; only an `activity_log_failed` console line, no email or password in it |
@@ -29,5 +31,7 @@ Covers activity log coverage, `GET /activity-logs` paging and filters, and faile
 | LOG-W04 | Positive | Action filter LOGIN_FAILED | Pick action `Login gagal` | URL has `action_type=LOGIN_FAILED`; only those rows |
 | LOG-W05 | Positive | Filter change resets page | On page 3, change any filter | URL goes to `page=1`; pager recomputed from the filtered `total` |
 | LOG-W06 | Positive | Date range | `start_date` / `end_date` in URL | Request sends `from` / `to` (`YYYY-MM-DD`, whole UTC day) |
+| LOG-W09 | Positive | Server search | Type `ENT-119` in the search box on page 3 | Request carries `search=ENT-119`; URL goes to `page=1`; only matching rows, also from pages not loaded before (no client-side filtering) |
+| LOG-W10 | Negative | Search without match | `?search=zzz-none` | "Tidak ada hasil." row |
 | LOG-W07 | Negative | Empty result | No rows (or a filter that matches none) | "Tidak ada hasil." row; pager "Halaman 1 dari 1" |
 | LOG-W08 | Negative | Server `400` | `GET /activity-logs` answers `400 Validation error` | Exactly one error toast; no raw crash page |

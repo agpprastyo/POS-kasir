@@ -2,7 +2,7 @@ import {
 	type ActivityLogsResponse,
 	activityLogsQuery,
 } from "@pos-kasir/shared";
-import { and, desc, eq, getTableColumns, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, lte, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { createDb, schema } from "../db";
@@ -22,15 +22,6 @@ miscRoutes.get("/api/v1/payment-methods", requireAuth, async (c) => {
 	return ok(c, rows);
 });
 
-miscRoutes.get("/api/v1/cancellation-reasons", requireAuth, async (c) => {
-	const db = createDb(c.env.DB);
-	const rows = await db
-		.select()
-		.from(schema.cancellationReasons)
-		.where(eq(schema.cancellationReasons.isActive, true));
-	return ok(c, rows);
-});
-
 miscRoutes.get(
 	"/api/v1/activity-logs",
 	requireAuth,
@@ -39,7 +30,7 @@ miscRoutes.get(
 		const parsed = activityLogsQuery.safeParse(c.req.query());
 		if (!parsed.success)
 			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
-		const { actionType, entityType, userId, from, to } = parsed.data;
+		const { actionType, entityType, userId, search, from, to } = parsed.data;
 		// Legacy callers (web, until stage 2) send neither: keep the old "newest 100" answer.
 		const legacy =
 			parsed.data.page === undefined && parsed.data.limit === undefined;
@@ -47,10 +38,23 @@ miscRoutes.get(
 		const limit = parsed.data.limit ?? (legacy ? 100 : 20);
 
 		const logs = schema.activityLogs;
+		// ponytail: LIKE '%x%' scans the table; fine for a small log, add FTS when it grows.
+		const like = search ? `%${search.replace(/[\\%_]/g, "\\$&")}%` : "";
 		const where = and(
 			actionType ? eq(logs.actionType, actionType) : undefined,
 			entityType ? eq(logs.entityType, entityType) : undefined,
 			userId ? eq(logs.userId, userId) : undefined,
+			search
+				? or(
+						...[
+							logs.entityId,
+							logs.actionType,
+							logs.entityType,
+							logs.details,
+							schema.user.name,
+						].map((col) => sql`${col} like ${like} escape '\\'`),
+					)
+				: undefined,
 			from ? gte(logs.createdAt, from) : undefined,
 			to ? lte(logs.createdAt, to) : undefined,
 		);
@@ -64,7 +68,11 @@ miscRoutes.get(
 				.orderBy(desc(logs.createdAt), desc(logs.id))
 				.limit(limit)
 				.offset((page - 1) * limit),
-			db.select({ total: sql<number>`count(*)` }).from(logs).where(where),
+			db
+				.select({ total: sql<number>`count(*)` })
+				.from(logs)
+				.leftJoin(schema.user, eq(logs.userId, schema.user.id))
+				.where(where),
 		]);
 		// Same envelope as `ok`, plus paging meta next to `data` (web keeps reading `data` as an array).
 		const body: ActivityLogsResponse = {

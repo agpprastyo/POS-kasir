@@ -1,9 +1,10 @@
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { ImageIcon, Loader2, Plus, Trash } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import * as z from "zod";
+import { PREFILL } from "@/components/common/DiscardGuard";
 import { FormSheet } from "@/components/common/FormSheet.tsx";
 import { ImageCropperDialog } from "@/components/common/ImageCropperDialog.tsx";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -158,30 +159,36 @@ export function ProductFormDialog({
 			// Need setTimeout to ensure form is fully mounted before resetting values in Tanstack Form
 			setTimeout(() => {
 				if (productToEdit) {
+					form.reset();
 					form.setFieldValue(
 						"name",
 						detailProduct?.name ?? productToEdit.name ?? "",
+						PREFILL,
 					);
-
-					const initialCategoryIds = (detailProduct?.categories?.map((c) =>
-						Number(c.id),
-					) ??
-						// biome-ignore lint/suspicious/noExplicitAny: legacy any
-						(productToEdit as any).categories?.map((c: any) => Number(c.id)) ??
-						[]) as number[];
-					form.setFieldValue("categoryIds", initialCategoryIds);
-
+					form.setFieldValue(
+						"categoryIds",
+						(detailProduct?.categories?.map((c) => Number(c.id)) ??
+							// biome-ignore lint/suspicious/noExplicitAny: legacy any
+							(productToEdit as any).categories?.map((c: any) =>
+								Number(c.id),
+							) ??
+							[]) as number[],
+						PREFILL,
+					);
 					form.setFieldValue(
 						"price",
 						detailProduct?.price ?? productToEdit.price ?? 0,
+						PREFILL,
 					);
 					form.setFieldValue(
 						"costPrice",
 						detailProduct?.cost_price ?? productToEdit.cost_price ?? 0,
+						PREFILL,
 					);
 					form.setFieldValue(
 						"stock",
 						detailProduct?.stock ?? productToEdit.stock ?? 0,
+						PREFILL,
 					);
 
 					setPreview(
@@ -241,6 +248,11 @@ export function ProductFormDialog({
 		setTimeout(() => fileInputRef.current?.click(), 0);
 	};
 
+	const dirty =
+		useStore(form.store, (s) => s.isDirty) ||
+		!!selectedFile ||
+		variants.some((v) => v.isNew);
+
 	const isSubmitting =
 		createMutation.isPending ||
 		updateMutation.isPending ||
@@ -252,6 +264,7 @@ export function ProductFormDialog({
 			<FormSheet
 				open={open}
 				onOpenChange={onOpenChange}
+				dirty={dirty}
 				title={
 					productToEdit
 						? t("products.form.title_edit")

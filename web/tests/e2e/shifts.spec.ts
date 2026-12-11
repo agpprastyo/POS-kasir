@@ -1,9 +1,9 @@
 import { mockApi } from "./support/mock-api";
 import { expect, test } from "./support/test";
 
-// PNTC: SHF-P03, SHF-N02
+// PNTC: SHF-P03, SHF-P04, SHF-N02
 test.describe("Shift cash contract (#261)", () => {
-	test("SHF-P03 open with modal awal, close with uang aktual: camelCase bodies, values shown", async ({
+	test("SHF-P03 SHF-P04 open with modal awal, close with uang aktual: camelCase bodies, values shown as Rupiah", async ({
 		page,
 	}) => {
 		const api = await mockApi(page, {
@@ -39,8 +39,8 @@ test.describe("Shift cash contract (#261)", () => {
 		await expect(dialog.getByText("Shift Berakhir")).toBeVisible();
 		const row = (label: string) =>
 			dialog.locator("div.flex.justify-between").filter({ hasText: label });
-		await expect(row("Uang Modal Awal")).toContainText("100000");
-		await expect(row("Uang Aktual")).toContainText("107000");
+		await expect(row("Uang Modal Awal")).toContainText("Rp 100.000");
+		await expect(row("Uang Aktual")).toContainText("Rp 107.000");
 	});
 
 	test("SHF-N02 the mock rejects snake_case start/end bodies like the Worker", async ({

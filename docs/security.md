@@ -126,7 +126,7 @@ Removing the secret (`wrangler secret delete TURNSTILE_SECRET --env <env>`) turn
 
 Rollout order (per environment, staging first):
 
-1. Set the GitHub environment variable `TURNSTILE_SITE_KEY` (repo Settings, Environments, `staging` / `production`, Variables) and redeploy web. `.github/workflows/deploy-cloudflare.yml` passes it to the web build as `VITE_TURNSTILE_SITE_KEY`; the `deploy-web` job runs in the target environment, so each environment reads its own value. Unset = empty = no widget.
+1. Set the GitHub environment variable `TURNSTILE_SITE_KEY` (repo Settings, Environments, `staging` / `production`, Variables), then redeploy web. Changing a variable does not trigger a deploy: run workflow `Deploy to Cloudflare` by hand (Actions, Run workflow, input `environment` = `staging` or `production`; staging from `master`; production also deploys on a pushed `v*` tag). Confirm the login page shows the widget before step 2. `.github/workflows/deploy-cloudflare.yml` passes it to the web build as `VITE_TURNSTILE_SITE_KEY`; the `deploy-web` job runs in the target environment, so each environment reads its own value. Unset = empty = no widget.
 2. Then `wrangler secret put TURNSTILE_SECRET --env <env>` on the API worker.
 
 Never set the secret before the web build carries the site key, otherwise every login gets `403`. Staging may use the dummy keys: sitekey `1x00000000000000000000AA` with secret `1x0000000000000000000000000000000AA`.

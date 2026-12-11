@@ -76,7 +76,7 @@ Angka lab runner CI berbeda dari mesin lokal; batas Lighthouse web diukur dari r
 
 ## Cara kerja
 
-- Bundle: `scripts/bundle-budget.mjs <web|landing>` membaca `<app>/dist` setelah build. "JS awal" = script + modulepreload di `index.html`; gzip level 9 via `node:zlib`. Exit 1 bila ada metrik melewati batas.
+- Bundle: `scripts/bundle-budget.mjs <web|landing>` membaca `<app>/dist` setelah build. "JS awal" = script + modulepreload di `index.html`; gzip level 9 via `node:zlib`. Exit 1 bila ada metrik melewati batas. Pada >= 97% batas (masih lolos) skrip mencetak `::warning::` (metrik, nilai/batas, persen) dan menambah ringkasan Job Summary; buka issue pemangkasan, batas tidak dilonggarkan. Cek mandiri: `node scripts/bundle-budget.mjs --self-test` (jalan di CI web).
 - Lighthouse: `bunx @lhci/cli` (bukan devDependency) menjalankan `vite preview` lokal, 3 run, assertion pada median run. Emulasi mobile, throttling simulasi 4G lambat (RTT 150 ms, 1,6 Mbps, CPU 4x). Laporan diunggah sebagai artifact Actions `lighthouse-web` / `lighthouse-landing` dan ringkasan tabel masuk ke Job Summary. Tidak ada upload ke temporary-public-storage.
 
 ## Menjalankan lokal

@@ -6,15 +6,13 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import type { InternalCustomersCustomerResponse } from "@/lib/api/generated";
+import type { Customer } from "@/lib/api/query/customers";
 
 interface CustomersTableProps {
-	customers: InternalCustomersCustomerResponse[];
+	customers: Customer[];
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	t: any;
-	renderActions: (
-		customer: InternalCustomersCustomerResponse,
-	) => React.ReactNode;
+	renderActions: (customer: Customer) => React.ReactNode;
 }
 
 export function CustomersTable({

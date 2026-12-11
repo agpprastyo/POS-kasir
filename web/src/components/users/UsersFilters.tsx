@@ -1,3 +1,4 @@
+import { userRole } from "@pos-kasir/shared";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -7,7 +8,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { UsersGetRoleEnum } from "@/lib/api/generated";
 
 interface UsersFiltersProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -44,13 +44,13 @@ export function UsersFilters({
 					</SelectTrigger>
 					<SelectContent>
 						<SelectItem value="all">{t("users.role_all")}</SelectItem>
-						<SelectItem value={UsersGetRoleEnum.Admin}>
+						<SelectItem value={userRole.enum.admin}>
 							{t("users.roles.admin")}
 						</SelectItem>
-						<SelectItem value={UsersGetRoleEnum.Manager}>
+						<SelectItem value={userRole.enum.manager}>
 							{t("users.roles.manager")}
 						</SelectItem>
-						<SelectItem value={UsersGetRoleEnum.Cashier}>
+						<SelectItem value={userRole.enum.cashier}>
 							{t("users.roles.cashier")}
 						</SelectItem>
 					</SelectContent>

@@ -538,7 +538,10 @@
 			"create_user": "Create User",
 			"success_create": "User created successfully",
 			"success_update": "User updated successfully",
-			"error_save": "Failed to save user"
+			"error_save": "Failed to save user",
+			"error_username_required": "Username is required",
+			"error_email_invalid": "Invalid email format",
+			"error_password_min": "Password must be at least 6 characters"
 		},
 		"messages": {
 			"create_success": "User created successfully",
@@ -897,7 +900,9 @@
 			"phone": "Phone",
 			"address": "Address",
 			"save_changes": "Save Changes",
-			"create_customer": "Create Customer"
+			"create_customer": "Create Customer",
+			"error_name_required": "Name is required",
+			"error_email_invalid": "Invalid email format"
 		},
 		"messages": {
 			"create_success": "Customer created successfully",

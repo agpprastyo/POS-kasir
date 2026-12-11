@@ -21,7 +21,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
-import type { InternalUserProfileResponse } from "@/lib/api/generated";
+import type { User } from "@/lib/api/query/user";
 import {
 	useDeleteUserMutation,
 	useToggleUserStatusMutation,
@@ -34,7 +34,7 @@ export function UserActions({
 	canDelete = true,
 	canToggle = true,
 }: {
-	user: InternalUserProfileResponse;
+	user: User;
 	onEdit: () => void;
 	canEdit?: boolean;
 	canDelete?: boolean;

@@ -1,3 +1,4 @@
+import type { ErrorEnvelope, UserRole } from "@pos-kasir/shared";
 import {
 	keepPreviousData,
 	queryOptions,
@@ -10,36 +11,27 @@ import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { usersApi } from "../../api/client.ts";
-import { toUser, toUserList, unwrap } from "../adapters";
+import { toUser, toUserList, type UserView, unwrap } from "../adapters";
 import type {
 	InternalUserCreateUserRequest,
-	InternalUserProfileResponse,
 	InternalUserUpdateUserRequest,
-	InternalUserUsersResponse,
-	POSKasirInternalCommonErrorResponse,
-	UsersGetRoleEnum,
-	UsersGetSortByEnum,
-	UsersGetSortOrderEnum,
-	UsersGetStatusEnum,
 } from "../generated";
+
+/** Pengguna seperti yang dibaca komponen (hasil `toUser` dari baris `User` shared). */
+export type User = UserView;
+export type UserListResponse = ReturnType<typeof toUserList>;
 
 export type UsersListParams = {
 	page?: number;
 	limit?: number;
 	search?: string;
-	role?: UsersGetRoleEnum;
-	isActive?: boolean;
-	status?: UsersGetStatusEnum;
-	sortBy?: UsersGetSortByEnum;
-	sortOrder?: UsersGetSortOrderEnum;
+	role?: UserRole;
+	status?: "active" | "deleted" | "all";
 };
 
 // --- QUERY: Get All Users (/api/v1/users) ---
 export const usersListQueryOptions = (params?: UsersListParams) =>
-	queryOptions<
-		InternalUserUsersResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<UserListResponse, AxiosError<ErrorEnvelope>>({
 		queryKey: ["users", "list", params],
 		queryFn: async () => {
 			const res = await usersApi.usersGet();
@@ -60,10 +52,7 @@ export const useUsersListQuery = (params?: UsersListParams) => {
 
 // --- QUERY: Get User By ID (/api/v1/users/{id}) ---
 export const userDetailQueryOptions = (id: string) =>
-	queryOptions<
-		InternalUserProfileResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<User, AxiosError<ErrorEnvelope>>({
 		queryKey: ["users", "detail", id],
 		queryFn: async () => {
 			const res = await usersApi.usersIdGet(id);
@@ -93,14 +82,14 @@ export const useCreateUserMutation = () => {
 			mutationKey: ["users", "create"],
 			mutationFn: async (body: InternalUserCreateUserRequest) => {
 				const res = await usersApi.usersPost(body);
-				return unwrap(res) as InternalUserProfileResponse;
+				return toUser(unwrap(res));
 			},
 			onSuccess: async () => {
 				await qc.invalidateQueries({ queryKey: ["users", "list"] });
 				toast.success(i18n.t("users.messages.create_success"));
 			},
-			onError: (error: AxiosError<POSKasirInternalCommonErrorResponse>) => {
-				const msg = error.response?.data?.error || "Unknown error";
+			onError: (error: AxiosError<ErrorEnvelope>) => {
+				const msg = error.response?.data?.message || "Unknown error";
 				toast.error(i18n.t("users.messages.create_failed", { message: msg }));
 			},
 		}),
@@ -124,15 +113,15 @@ export const useUpdateUserMutation = () => {
 				body: InternalUserUpdateUserRequest;
 			}) => {
 				const res = await usersApi.usersIdPut(id, body);
-				return unwrap(res) as InternalUserProfileResponse;
+				return toUser(unwrap(res));
 			},
 			onSuccess: async (data) => {
 				await qc.invalidateQueries({ queryKey: ["users", "list"] });
 				await qc.invalidateQueries({ queryKey: ["users", "detail", data.id] });
 				toast.success(i18n.t("users.messages.update_success"));
 			},
-			onError: (error: AxiosError<POSKasirInternalCommonErrorResponse>) => {
-				const msg = error.response?.data?.error || "Unknown error";
+			onError: (error: AxiosError<ErrorEnvelope>) => {
+				const msg = error.response?.data?.message || "Unknown error";
 				toast.error(i18n.t("users.messages.update_failed", { message: msg }));
 			},
 		}),
@@ -156,8 +145,8 @@ export const useDeleteUserMutation = () => {
 				await qc.invalidateQueries({ queryKey: ["users", "list"] });
 				toast.success(i18n.t("users.messages.delete_success"));
 			},
-			onError: (error: AxiosError<POSKasirInternalCommonErrorResponse>) => {
-				const msg = error.response?.data?.error || "Unknown error";
+			onError: (error: AxiosError<ErrorEnvelope>) => {
+				const msg = error.response?.data?.message || "Unknown error";
 				toast.error(i18n.t("users.messages.delete_failed", { message: msg }));
 			},
 		}),
@@ -182,10 +171,10 @@ export const useToggleUserStatusMutation = () => {
 				await qc.invalidateQueries({ queryKey: ["users", "detail", id] });
 				toast.success(i18n.t("users.messages.update_status_success"));
 			},
-			onError: (error: AxiosError<POSKasirInternalCommonErrorResponse>) => {
+			onError: (error: AxiosError<ErrorEnvelope>) => {
 				console.error("Masuk ke onError Mutation:", error);
 
-				const errorMessage = error.response?.data?.error || "Unknown error";
+				const errorMessage = error.response?.data?.message || "Unknown error";
 				toast.error(
 					i18n.t("users.messages.update_status_failed", {
 						message: errorMessage,

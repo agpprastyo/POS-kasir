@@ -1,3 +1,8 @@
+import type {
+	CustomerCreate,
+	CustomerUpdate,
+	ErrorEnvelope,
+} from "@pos-kasir/shared";
 import {
 	keepPreviousData,
 	queryOptions,
@@ -10,14 +15,16 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import { customersApi } from "../../api/client.ts";
-import { toCustomer, toCustomerList, unwrap } from "../adapters";
-import type {
-	InternalCustomersCreateCustomerRequest,
-	InternalCustomersCustomerResponse,
-	InternalCustomersPagedCustomerResponse,
-	InternalCustomersUpdateCustomerRequest,
-	POSKasirInternalCommonErrorResponse,
-} from "../generated";
+import {
+	type CustomerView,
+	toCustomer,
+	toCustomerList,
+	unwrap,
+} from "../adapters";
+
+/** Pelanggan seperti yang dibaca komponen (hasil `toCustomer` dari baris `Customer` shared). */
+export type Customer = CustomerView;
+export type CustomerListResponse = ReturnType<typeof toCustomerList>;
 
 export type CustomersListParams = {
 	page?: number;
@@ -27,10 +34,7 @@ export type CustomersListParams = {
 
 // --- QUERY: Get All Customers (/api/v1/customers) ---
 export const customersListQueryOptions = (params?: CustomersListParams) =>
-	queryOptions<
-		InternalCustomersPagedCustomerResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<CustomerListResponse, AxiosError<ErrorEnvelope>>({
 		queryKey: ["customers", "list", params],
 		queryFn: async () => {
 			const res = await customersApi.customersGet();
@@ -51,10 +55,7 @@ export const useCustomersListQuery = (params?: CustomersListParams) => {
 
 // --- QUERY: Get Customer By ID (/api/v1/customers/{id}) ---
 export const customerDetailQueryOptions = (id: string) =>
-	queryOptions<
-		InternalCustomersCustomerResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<Customer, AxiosError<ErrorEnvelope>>({
 		queryKey: ["customers", "detail", id],
 		queryFn: async () => {
 			const res = await customersApi.customersIdGet(id);
@@ -83,16 +84,16 @@ export const useCreateCustomerMutation = () => {
 	return {
 		...useMutation({
 			mutationKey: ["customers", "create"],
-			mutationFn: async (body: InternalCustomersCreateCustomerRequest) => {
-				const res = await customersApi.customersPost(body);
-				return unwrap(res) as InternalCustomersCustomerResponse;
+			mutationFn: async (body: CustomerCreate) => {
+				const res = await customersApi.customersPost(body as never);
+				return toCustomer(unwrap(res));
 			},
 			onSuccess: async () => {
 				await qc.invalidateQueries({ queryKey: ["customers", "list"] });
 				toast.success(t("customers.messages.create_success"));
 			},
-			onError: (error: AxiosError<POSKasirInternalCommonErrorResponse>) => {
-				const msg = error.response?.data?.error || "Unknown error";
+			onError: (error: AxiosError<ErrorEnvelope>) => {
+				const msg = error.response?.data?.message || "Unknown error";
 				toast.error(t("customers.messages.create_failed", { message: msg }));
 			},
 		}),
@@ -114,10 +115,10 @@ export const useUpdateCustomerMutation = () => {
 				body,
 			}: {
 				id: string;
-				body: InternalCustomersUpdateCustomerRequest;
+				body: CustomerUpdate;
 			}) => {
-				const res = await customersApi.customersIdPut(id, body);
-				return unwrap(res) as InternalCustomersCustomerResponse;
+				const res = await customersApi.customersIdPut(id, body as never);
+				return toCustomer(unwrap(res));
 			},
 			onSuccess: async (variables) => {
 				await qc.invalidateQueries({ queryKey: ["customers", "list"] });
@@ -126,8 +127,8 @@ export const useUpdateCustomerMutation = () => {
 				});
 				toast.success(t("customers.messages.update_success"));
 			},
-			onError: (error: AxiosError<POSKasirInternalCommonErrorResponse>) => {
-				const msg = error.response?.data?.error || "Unknown error";
+			onError: (error: AxiosError<ErrorEnvelope>) => {
+				const msg = error.response?.data?.message || "Unknown error";
 				toast.error(t("customers.messages.update_failed", { message: msg }));
 			},
 		}),
@@ -152,8 +153,8 @@ export const useDeleteCustomerMutation = () => {
 				await qc.invalidateQueries({ queryKey: ["customers", "list"] });
 				toast.success(t("customers.messages.delete_success"));
 			},
-			onError: (error: AxiosError<POSKasirInternalCommonErrorResponse>) => {
-				const msg = error.response?.data?.error || "Unknown error";
+			onError: (error: AxiosError<ErrorEnvelope>) => {
+				const msg = error.response?.data?.message || "Unknown error";
 				toast.error(t("customers.messages.delete_failed", { message: msg }));
 			},
 		}),

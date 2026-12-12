@@ -14,7 +14,7 @@ import type { AxiosError } from "axios";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
-import { customersApi } from "../../api/client.ts";
+import { axiosInstance, customersApi } from "../../api/client.ts";
 import {
 	type CustomerView,
 	toCustomer,
@@ -85,7 +85,7 @@ export const useCreateCustomerMutation = () => {
 		...useMutation({
 			mutationKey: ["customers", "create"],
 			mutationFn: async (body: CustomerCreate) => {
-				const res = await customersApi.customersPost(body as never);
+				const res = await axiosInstance.post("/customers", body);
 				return toCustomer(unwrap(res));
 			},
 			onSuccess: async () => {
@@ -117,7 +117,10 @@ export const useUpdateCustomerMutation = () => {
 				id: string;
 				body: CustomerUpdate;
 			}) => {
-				const res = await customersApi.customersIdPut(id, body as never);
+				const res = await axiosInstance.put(
+					`/customers/${encodeURIComponent(id)}`,
+					body,
+				);
 				return toCustomer(unwrap(res));
 			},
 			onSuccess: async (variables) => {

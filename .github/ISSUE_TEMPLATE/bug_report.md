@@ -20,6 +20,10 @@ assignees: ''
 ## Actual Behavior
 <!-- Describe what actually happens -->
 
+## PNTC Scenarios
+<!-- Scenario that would have caught this bug (Positive + Negative). The worker adds it to docs/pntc/ with an automated test. -->
+- [ ] Given ..., when ..., then ...
+
 ## Environment
 - OS / Browser:
 - Version / Commit:

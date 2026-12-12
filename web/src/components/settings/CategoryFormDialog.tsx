@@ -1,9 +1,8 @@
-import { type CategoryCreate, categoryCreate } from "@pos-kasir/shared";
+import type { CategoryCreate } from "@pos-kasir/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import * as z from "zod";
 import { PREFILL } from "@/components/common/DiscardGuard";
 import {
 	type Category,
@@ -14,6 +13,7 @@ import { FormSheet } from "../common/FormSheet";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { categoryFormSchema } from "./categoryFormSchema";
 
 export function CategoryFormDialog({
 	open,
@@ -34,7 +34,9 @@ export function CategoryFormDialog({
 			description: "",
 		},
 		validators: {
-			onChange: categoryCreate.extend({ description: z.string() }),
+			onChange: categoryFormSchema({
+				name: t("settings.category.form.error_name_required"),
+			}),
 		},
 		onSubmit: async ({ value }) => {
 			const payload: CategoryCreate = {

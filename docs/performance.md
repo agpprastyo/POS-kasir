@@ -47,8 +47,8 @@ Aturan: baseline lebih baik dari target -> batas = baseline + 10% (dibulatkan); 
 
 | Metrik | Landing | Web | Alasan |
 |---|---|---|---|
-| JS awal | 85,4 KB | 280 KB | Landing: 77,59 x 1,1. Web: di bawah target 300 setelah #179 tahap 1 (276,87 KB); batas = baseline + ~1%. |
-| JS total | 85,4 KB | 500 KB | Landing: baseline x 1,1. Web: sudah di bawah target, tetap target. |
+| JS awal | 85,4 KB | 225 KB | Landing: 77,59 x 1,1. Web: 222,84 KB setelah #179 tahap 2; batas = baseline + ~1%. |
+| JS total | 85,4 KB | 453 KB | Landing: baseline x 1,1. Web: 451,48 KB setelah #179 tahap 2; batas = baseline + ~0,4%. |
 | CSS | 5,3 KB | 26 KB | baseline x 1,1 (dibulatkan ke atas). |
 | Performa | >= 95 | >= 78 | Landing: target. Web: **di bawah target 85** pada runner CI (0,80 s/d 0,85); sementara 78. |
 | LCP | <= 1500 ms | <= 4200 ms | Landing: target (CI 1,39 s). Web: **jauh di atas target 2500**; sementara di atas run CI terburuk (4,03 s). |
@@ -73,6 +73,27 @@ Perubahan di `web/vite.config.ts`:
 JS total naik karena pemisahan chunk (overhead per chunk), masih di bawah batas 500. Sisa: batas Lighthouse web (performa, LCP, TBT) belum diperketat; tunggu hasil CI stabil 3 run.
 
 Angka lab runner CI berbeda dari mesin lokal; batas Lighthouse web diukur dari runner CI.
+
+## Optimasi bundle web (#179 tahap 2)
+
+Refs #179. Titik awal: master b8fdd61 (JS awal 265,59 KB, JS total 452,28 KB; `recharts` sudah async sejak tahap 1, chunk `charts` 102,9 KB tidak ada di JS awal; diperiksa: hanya `DashboardCharts` dan `components/reports/*` yang mengimpor recharts, dan `index.html` hanya memuat `index` + `vendor-framework`).
+
+Hasil analisis graf import chunk `index` (entry): `index` menampung `zod`, `date-fns` (seluruh locale), `radix-ui` (barrel, lewat `ui/button`), `lucide-react` (barrel), generated API client, locale i18n. Perubahan yang berhasil:
+
+- `web/src/components/ui/{button,badge,breadcrumb,button-group,item,sidebar}.tsx`: `Slot` diimpor dari `@radix-ui/react-slot` (sudah dependensi) bukan barrel `radix-ui`. Barrel menarik 30+ primitif Radix (select, menu, slider, scroll-area, tooltip) ke chunk awal lewat `ErrorPage` -> `Button`.
+- `web/src/lib/utils.ts`: `date-fns/format`, `date-fns/locale/en-US`, `date-fns/locale/id` bukan `date-fns` dan `date-fns/locale` (membuang ~100 locale lain dari chunk awal).
+
+Dicoba dan dibuang (tidak ada keuntungan atau regresi): memisahkan `loader` ke chunk route (`autoCodeSplitting` grouping `["component","loader"]`: JS awal -0,7 KB tetapi total +0,4 KB), menghapus manualChunks `main`/`app` (JS awal naik ke 342 KB), melompati barrel pada analisis `reach` (sama).
+
+| Metrik (gzip KB) | Master b8fdd61 | Sesudah | Batas lama | Batas baru |
+|---|---|---|---|---|
+| JS awal | 265,59 | 222,84 | 270 | 225 |
+| JS total | 452,28 | 451,48 | 455 | 453 |
+| CSS | 24,32 | 24,32 | 26 | 26 |
+
+Lighthouse lokal (mobile, 3 run, median, mesin dev; bukan runner CI): performa 93, LCP 906 ms, TBT 330 ms, CLS 0,002. Batas Lighthouse web belum diperketat karena angka runner CI belum diukur stabil.
+
+Sisa #179 (belum selesai): TBT <= 200 ms, LCP <= 2,5 s, performa >= 85 di runner CI, dan batas Lighthouse = target. Kandidat berikutnya: `zod` (240 KB mentah) dan `shared` di chunk awal lewat `lib/api/errors.ts`, generated API client (`src/lib/api/generated`, di luar lingkup PR ini), `tailwind-merge`, `sonner`.
 
 ## Cara kerja
 

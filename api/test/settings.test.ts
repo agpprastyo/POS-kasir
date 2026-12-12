@@ -126,7 +126,7 @@ describe("settings bodies follow the shared schemas", () => {
 		});
 		expect(res.status).toBe(200);
 		expect(logoUpload.parse(await data(res)).logoUrl).toMatch(
-			/^\/assets\/branding\/logo-/,
+			/^\/api\/v1\/assets\/branding\/logo-/,
 		);
 	});
 });

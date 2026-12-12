@@ -80,3 +80,10 @@ API: `api/test/cancellation-reasons.test.ts`. Web: `web/tests/e2e/cancellation-r
 | CANR-N04 | Negative | Unknown id | `PUT` / `DELETE /99999` | `404` |
 | CANR-N05 | Negative | Delete never breaks history | `DELETE` a reason used by an order | Order row and `/reports/cancellations` keep their reason; never a foreign-key error |
 | CANR-N06 | Negative | Cancel delete | Click the row's `Hapus`, then `Batal` in the confirm dialog | No `DELETE` request |
+
+## Uploaded Assets
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| ASSET-P01 | Positive | Uploaded logo loads through the web origin | `POST /settings/branding/logo` as `admin`, then `GET` the returned `logoUrl` (`/api/v1/assets/branding/logo-<uuid>`); legacy `/assets/...` path still served by the API | `200` with image `content-type`, `nosniff`, `default-src 'none'` CSP and long `cache-control` |
+| ASSET-N01 | Negative | Unknown asset key | `GET /api/v1/assets/branding/nope` | `404`, no body leak |

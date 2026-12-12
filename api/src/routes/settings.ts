@@ -19,6 +19,29 @@ export const settingRoutes = new Hono<AppEnv>();
 
 settingRoutes.use("*", requireAuth);
 
+async function readSetting(db: ReturnType<typeof createDb>, key: string) {
+	const [row] = await db
+		.select()
+		.from(schema.settings)
+		.where(eq(schema.settings.key, key))
+		.limit(1);
+	try {
+		return row ? (JSON.parse(row.value) as Record<string, unknown>) : {};
+	} catch {
+		return {};
+	}
+}
+
+/** Keys whose value differs (added, removed or edited). Names only, never values. */
+function changedKeys(
+	before: Record<string, unknown>,
+	after: Record<string, unknown>,
+) {
+	return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+		(k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]),
+	);
+}
+
 settingRoutes.get("/branding", async (c) => {
 	const cached = await getCachedJson<BrandingSettings>(
 		c.env.KV,
@@ -50,6 +73,7 @@ settingRoutes.put("/branding", requireRole("admin"), async (c) => {
 	const body = parsed.data;
 
 	const db = createDb(c.env.DB);
+	const fields = changedKeys(await readSetting(db, "branding"), body);
 	const serialized = JSON.stringify(body);
 	await db
 		.insert(schema.settings)
@@ -62,11 +86,18 @@ settingRoutes.put("/branding", requireRole("admin"), async (c) => {
 	c.executionCtx.waitUntil(
 		setCachedJson(c.env.KV, "settings:branding", body, 300),
 	);
-	logActivity(c, {
-		action: "UPDATE",
-		entity: "SETTINGS",
-		entityId: "branding",
-	});
+	if (fields.length)
+		logActivity(c, {
+			action: "UPDATE",
+			entity: "SETTINGS",
+			entityId: "branding",
+			details: {
+				fields,
+				...(fields.includes("app_logo") && {
+					logo: body.app_logo ? "set" : "removed",
+				}),
+			},
+		});
 	return ok(c, body, "Branding updated");
 });
 
@@ -88,6 +119,7 @@ settingRoutes.post("/branding/logo", requireRole("admin"), async (c) => {
 		action: "UPDATE",
 		entity: "SETTINGS",
 		entityId: "logo",
+		details: { logo: "uploaded" },
 	});
 	const uploaded: LogoUpload = { logoUrl };
 	return ok(c, uploaded, "Logo uploaded");
@@ -124,6 +156,7 @@ settingRoutes.put("/printer", requireRole("admin"), async (c) => {
 	const body = parsed.data;
 
 	const db = createDb(c.env.DB);
+	const fields = changedKeys(await readSetting(db, "printer"), body);
 	const serialized = JSON.stringify(body);
 	await db
 		.insert(schema.settings)
@@ -136,6 +169,12 @@ settingRoutes.put("/printer", requireRole("admin"), async (c) => {
 	c.executionCtx.waitUntil(
 		setCachedJson(c.env.KV, "settings:printer", body, 300),
 	);
-	logActivity(c, { action: "UPDATE", entity: "SETTINGS", entityId: "printer" });
+	if (fields.length)
+		logActivity(c, {
+			action: "UPDATE",
+			entity: "SETTINGS",
+			entityId: "printer",
+			details: { fields },
+		});
 	return ok(c, body, "Printer settings updated");
 });

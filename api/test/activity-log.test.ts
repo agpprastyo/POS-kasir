@@ -325,6 +325,61 @@ describe("activity log coverage", () => {
 		});
 		expect(bad.status).toBe(400);
 		expect(await noRow("logo")).toHaveLength(1);
+		expect(JSON.parse(r[0]?.details ?? "")).toEqual({ logo: "uploaded" });
+	});
+
+	it("LOG-P13 LOG-N10 branding and printer log changed keys only", async () => {
+		const put = (path: string, body: unknown) =>
+			call("PUT", `/settings/${path}`, admin, body);
+		const details = async (id: string) =>
+			(await logRows(id, "UPDATE")).map((r) => JSON.parse(r.details ?? ""));
+		const secret = "https://cdn.example/secret-logo.png";
+
+		expect(
+			(await put("branding", { app_name: "A", app_logo: secret })).status,
+		).toBe(200);
+		expect(await details("branding")).toEqual([
+			{ fields: ["app_name", "app_logo"], logo: "set" },
+		]);
+		// same payload: nothing changed, no new row
+		expect(
+			(await put("branding", { app_name: "A", app_logo: secret })).status,
+		).toBe(200);
+		expect(await noRow("branding", "UPDATE")).toHaveLength(1);
+		// logo removed
+		expect((await put("branding", { app_name: "A" })).status).toBe(200);
+		await vi.waitFor(async () =>
+			expect(await rows("entity_id = 'branding'")).toHaveLength(2),
+		);
+		const all = await rows("entity_id = 'branding' ORDER BY rowid");
+		expect(JSON.parse(all[1]?.details ?? "")).toEqual({
+			fields: ["app_logo"],
+			logo: "removed",
+		});
+		expect(all.map((r) => r.details).join()).not.toContain("secret-logo");
+		// no logo key touched: no `logo` detail
+		expect((await put("branding", { app_name: "B" })).status).toBe(200);
+		await vi.waitFor(async () =>
+			expect(await rows("entity_id = 'branding'")).toHaveLength(3),
+		);
+		const last = await rows(
+			"entity_id = 'branding' ORDER BY rowid DESC LIMIT 1",
+		);
+		expect(JSON.parse(last[0]?.details ?? "")).toEqual({
+			fields: ["app_name"],
+		});
+
+		expect(
+			(await put("printer", { connection: "bt://x", auto_print: true })).status,
+		).toBe(200);
+		expect(await details("printer")).toEqual([
+			{ fields: ["connection", "auto_print"] },
+		]);
+		expect(
+			(await put("printer", { connection: "bt://x", auto_print: true })).status,
+		).toBe(200);
+		expect((await put("printer", { paper_width: "oops" })).status).toBe(400);
+		expect(await noRow("printer", "UPDATE")).toHaveLength(1);
 	});
 
 	it("shift open and close write one row each; failed open/close write none", async () => {

@@ -138,6 +138,8 @@
 	/* square by default; 2px is the maximum (static `rounded-full` is not removable here: CI grep) */
 	--radius-*: initial;
 	--radius-sharp: 2px;
+	/* circles only: avatar, switch, radio, scrollbar thumb. Opt-in token, see docs/design-system.md Rules */
+	--radius-round: 9999px;
 
 	/* no shadows */
 	--shadow-*: initial;

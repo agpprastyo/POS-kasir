@@ -19,5 +19,16 @@ assignees: ''
 - [ ] ...
 - [ ] ...
 
+## PNTC Scenarios
+<!-- Positive and negative scenarios for QA. The worker moves them to docs/pntc/ and adds automated tests. -->
+**Positive**
+- [ ] Given ..., when ..., then ...
+
+**Negative**
+- [ ] Given ..., when ..., then ...
+
+## Files Touched
+<!-- Paths that change; used to decide which issues can run in parallel -->
+
 ## Additional Context
 <!-- Screenshots, references, or additional notes if any -->

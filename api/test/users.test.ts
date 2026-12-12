@@ -54,7 +54,7 @@ describe("user responses and guards", () => {
 	const newUser = {
 		name: "Ana",
 		email: "ana@example.com",
-		password: "secret12",
+		password: "secret123",
 		role: "cashier",
 	};
 	const seedTarget = async (user = newUser) =>
@@ -139,7 +139,7 @@ describe("user responses and guards", () => {
 			role: "cashier",
 			isActive: true,
 		});
-		expect(await loginStatus("ana@example.com", "secret12")).toBe(200);
+		expect(await loginStatus("ana@example.com", "secret123")).toBe(200);
 		expect(await loginStatus("ana@example.com", "wrong-pass")).toBe(401);
 	});
 
@@ -168,7 +168,7 @@ describe("user responses and guards", () => {
 	it("AUTH-N21 POST /users with invalid body: 400", async () => {
 		const id = await seedTarget();
 		for (const bad of [
-			{ ...newUser, password: "12345" },
+			{ ...newUser, password: "1234567" },
 			{ ...newUser, email: "not-an-email" },
 			{ ...newUser, role: "owner" },
 			{ ...newUser, name: " " },
@@ -178,6 +178,15 @@ describe("user responses and guards", () => {
 			expect(await res.json()).toMatchObject({ success: false });
 		}
 		expect((await send("PUT", `/${id}`, { role: "owner" })).status).toBe(400);
+		const list = (
+			(await (await call("GET", "")).json()) as {
+				data: { email: string; role: string }[];
+			}
+		).data;
+		expect(list.filter((u) => u.email === "ana@example.com")).toHaveLength(1);
+		expect(list.find((u) => u.email === "ana@example.com")?.role).toBe(
+			"cashier",
+		);
 	});
 
 	// PNTC: AUTH-N22
@@ -219,6 +228,29 @@ describe("user responses and guards", () => {
 			message: "Cannot change your own role",
 		});
 		expect((await send("PUT", "/adm-usr", { name: "Boss" })).status).toBe(200);
+	});
+
+	// PNTC: AUTH-P14
+	it("AUTH-P14 PUT /users/:id on self with unchanged role and own email: 200", async () => {
+		const res = await send("PUT", "/adm-usr", {
+			name: "Boss",
+			email: "adm-usr@example.com",
+			role: "admin",
+		});
+		expect(res.status).toBe(200);
+		expect(
+			user.parse(((await res.json()) as { data: unknown }).data),
+		).toMatchObject({ id: "adm-usr", name: "Boss", role: "admin" });
+	});
+
+	// PNTC: AUTH-P15
+	it("AUTH-P15 user with a changed email signs in with the new one", async () => {
+		const id = await seedTarget();
+		expect(
+			(await send("PUT", `/${id}`, { email: "New@Example.com" })).status,
+		).toBe(200);
+		expect(await loginStatus("new@example.com", "secret123")).toBe(200);
+		expect(await loginStatus("ana@example.com", "secret123")).toBe(401);
 	});
 
 	// PNTC: AUTH-N26

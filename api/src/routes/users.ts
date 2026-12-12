@@ -33,6 +33,14 @@ const toUser = (r: { createdAt: Date } & Omit<User, "createdAt">): User => ({
 	createdAt: r.createdAt.toISOString(),
 });
 
+// Drizzle wraps D1 errors and puts bound params in `message`; match the driver error in `cause` only.
+const isEmailConflict = (e: unknown) => {
+	const src = e instanceof Error && e.cause ? e.cause : e;
+	return /UNIQUE constraint failed: user\.email/.test(
+		src instanceof Error ? src.message : String(src),
+	);
+};
+
 userRoutes.get("/", requireRole("manager"), async (c) => {
 	const db = createDb(c.env.DB);
 	const rows = await db.select(publicUser).from(schema.user);
@@ -88,8 +96,7 @@ userRoutes.post("/", requireRole("admin"), async (c) => {
 		]);
 	} catch (e) {
 		// concurrent insert of the same email passes the check above; the UNIQUE index decides
-		if (e instanceof Error && /UNIQUE/i.test(`${e.message} ${e.cause}`))
-			return fail(c, "Email already registered", 409);
+		if (isEmailConflict(e)) return fail(c, "Email already registered", 409);
 		throw e;
 	}
 
@@ -99,12 +106,13 @@ userRoutes.post("/", requireRole("admin"), async (c) => {
 		entityId: id,
 		details: { email: fields.email, role: fields.role },
 	});
-	const [row] = await db
-		.select(publicUser)
-		.from(schema.user)
-		.where(eq(schema.user.id, id))
-		.limit(1);
-	return created(c, row ? toUser(row) : null);
+	return created(c, {
+		id,
+		...fields,
+		image: null,
+		isActive: true,
+		createdAt: now.toISOString(),
+	} satisfies User);
 });
 
 userRoutes.put("/:id", requireRole("admin"), async (c) => {
@@ -113,7 +121,10 @@ userRoutes.put("/:id", requireRole("admin"), async (c) => {
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 	const changes = parsed.data;
-	if (c.get("user")?.id === id && changes.role !== undefined) {
+	const actor = c.get("user");
+	// own role may be sent back unchanged (web dialog always sends it); only a change is rejected,
+	// so the acting admin always stays admin and the last admin cannot be demoted
+	if (actor?.id === id && changes.role && changes.role !== actor.role) {
 		return fail(c, "Cannot change your own role", 400);
 	}
 
@@ -149,8 +160,7 @@ userRoutes.put("/:id", requireRole("admin"), async (c) => {
 		});
 		return ok(c, toUser(updated));
 	} catch (e) {
-		if (e instanceof Error && /UNIQUE/i.test(`${e.message} ${e.cause}`))
-			return fail(c, "Email already registered", 409);
+		if (isEmailConflict(e)) return fail(c, "Email already registered", 409);
 		throw e;
 	}
 });

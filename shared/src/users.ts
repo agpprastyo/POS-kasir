@@ -16,11 +16,11 @@ export const user = z.object({
 
 const email = z.string().trim().toLowerCase().pipe(z.email());
 
-/** Body `POST /users` (admin). Kata sandi min 6 sama dengan form web; tidak pernah dikembalikan. */
+/** Body `POST /users` (admin). Kata sandi min 8 sama dengan Better Auth (ganti/reset kata sandi); tidak pernah dikembalikan. */
 export const userCreate = z.object({
 	name: z.string().trim().min(1),
 	email,
-	password: z.string().min(6).max(128),
+	password: z.string().min(8).max(128),
 	role: userRole,
 });
 

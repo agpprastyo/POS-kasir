@@ -538,7 +538,7 @@
 			"error_save": "Gagal menyimpan pengguna",
 			"error_username_required": "Username wajib diisi",
 			"error_email_invalid": "Format email tidak valid",
-			"error_password_min": "Kata sandi minimal 6 karakter"
+			"error_password_min": "Kata sandi minimal 8 karakter"
 		},
 		"messages": {
 			"create_success": "Pengguna berhasil dibuat",

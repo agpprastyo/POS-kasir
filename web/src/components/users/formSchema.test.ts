@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { userFormSchema } from "./formSchema";
 
-const msg = { username: "Nama wajib", email: "Email salah", password: "Min 6" };
+const msg = { username: "Nama wajib", email: "Email salah", password: "Min 8" };
 const ok = {
 	username: "ani",
 	email: "a@b.co",
@@ -18,7 +18,7 @@ describe("userFormSchema", () => {
 			password: "123",
 		});
 		expect(r.error?.issues.map((i) => i.message).sort()).toEqual(
-			["Email salah", "Min 6", "Nama wajib"].sort(),
+			["Email salah", "Min 8", "Nama wajib"].sort(),
 		);
 	});
 

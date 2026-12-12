@@ -47,8 +47,8 @@ Aturan: baseline lebih baik dari target -> batas = baseline + 10% (dibulatkan); 
 
 | Metrik | Landing | Web | Alasan |
 |---|---|---|---|
-| JS awal | 85,4 KB | 225 KB | Landing: 77,59 x 1,1. Web: 222,84 KB setelah #179 tahap 2; batas = baseline + ~1%. |
-| JS total | 85,4 KB | 453 KB | Landing: baseline x 1,1. Web: 451,48 KB setelah #179 tahap 2; batas = baseline + ~0,4%. |
+| JS awal | 85,4 KB | 223,5 KB | Landing: 77,59 x 1,1. Web: 222,58 KB setelah #307 (`sideEffects: false` di `shared`); batas = baseline + ~0,4%. |
+| JS total | 85,4 KB | 452,5 KB | Landing: baseline x 1,1. Web: 451,38 KB setelah #307; batas = baseline + ~0,25% (batas tidak pernah naik). |
 | CSS | 5,3 KB | 26 KB | baseline x 1,1 (dibulatkan ke atas). |
 | Performa | >= 95 | >= 78 | Landing: target. Web: **di bawah target 85** pada runner CI (0,80 s/d 0,85); sementara 78. |
 | LCP | <= 1500 ms | <= 4200 ms | Landing: target (CI 1,39 s). Web: **jauh di atas target 2500**; sementara di atas run CI terburuk (4,03 s). |

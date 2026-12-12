@@ -814,6 +814,10 @@
 		"item_updated": "Order item updated successfully",
 		"printing_invoice": "Printing invoice..."
 	},
+	"offline": {
+		"badge": "Offline",
+		"desc": "This page needs a connection. Reconnect and try again."
+	},
 	"errors": {
 		"unexpected_error": {
 			"title": "Oops...",

@@ -13,6 +13,11 @@ import "./styles.css";
 
 const router = createRouter();
 
+// Offline code (service worker registration, indicator) stays out of the initial JS.
+if ("serviceWorker" in navigator) {
+	addEventListener("load", () => import("./offline/mount"), { once: true });
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
 	<RouterProvider router={router} />,
 );

@@ -1,7 +1,7 @@
 import { QueryCache } from "@tanstack/query-core";
 import { MutationCache, QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { isForbiddenError } from "@/lib/api/errors";
+import { isForbiddenError, isNetworkError } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 
 // Fixed id so concurrent 403s collapse into one toast.
@@ -18,6 +18,10 @@ export const makeQueryClient = () => {
 					toast.error(i18n.t("common.forbidden.toast"), {
 						id: FORBIDDEN_TOAST_ID,
 					});
+					return;
+				}
+				if (isNetworkError(error)) {
+					toast.error(i18n.t("offline.desc"), { id: "offline" });
 					return;
 				}
 				toast.error(

@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import type { GetManualChunk } from "rollup";
-import { defineConfig } from "vite";
+import { minify } from "terser";
+import { defineConfig, type Plugin } from "vite";
 import viteTsConfigPaths from "vite-tsconfig-paths";
 
 const FRAMEWORK = new Set([
@@ -40,6 +43,39 @@ function loginSet(api: Api) {
 	return login;
 }
 
+// Emits /sw.js with the precache list. Heavy lazy chunks (charts, reports) and non-woff2 fonts stay
+// out of the precache; the SW caches them on first use.
+function offlineShell(): Plugin {
+	return {
+		name: "offline-shell",
+		apply: "build",
+		async generateBundle(_, bundle) {
+			const html = bundle["index.html"];
+			const assets = Object.keys(bundle).filter(
+				(f) =>
+					f !== "index.html" &&
+					!/^assets\/(charts|route-reports)-|\.woff$/.test(f),
+			);
+			const version = createHash("sha1")
+				.update(assets.join())
+				.update(html && "source" in html ? String(html.source) : "")
+				.digest("hex")
+				.slice(0, 10);
+			const src = readFileSync(new URL("./sw/sw.js", import.meta.url), "utf8")
+				.replace("__VERSION__", version)
+				.replace(
+					'["__ASSETS__"]',
+					JSON.stringify(assets.map((f) => f.slice(7))),
+				);
+			const { code } = await minify(src, {
+				compress: { passes: 3, toplevel: true },
+				mangle: { toplevel: true },
+			});
+			this.emitFile({ type: "asset", fileName: "sw.js", source: code });
+		},
+	};
+}
+
 const CHARTS =
 	/\/DashboardCharts\.tsx$|\/node_modules\/(recharts|d3-[a-z-]+|victory-vendor|es-toolkit|decimal\.js-light|redux|redux-thunk|react-is|react-redux|@reduxjs\/toolkit|reselect|eventemitter3|immer|internmap)\//;
 const config = defineConfig({
@@ -51,6 +87,7 @@ const config = defineConfig({
 		TanStackRouterVite({ autoCodeSplitting: true }),
 		tailwindcss(),
 		viteReact(),
+		offlineShell(),
 	],
 	build: {
 		minify: "terser",
@@ -74,6 +111,7 @@ const config = defineConfig({
 							? "vendor-framework"
 							: undefined;
 					if (eagerSet(api).has(id)) return "main";
+					if (id.includes("/src/offline/")) return "offline";
 					if (loginSet(api).has(id)) return;
 					if (CHARTS.test(id)) return "charts";
 					if (/_dashboard\.reports|\/components\/reports\//.test(id))

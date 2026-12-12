@@ -7,7 +7,7 @@ Panduan terkait: [Midtrans production](self-host-midtrans.md) (opsional), [Turns
 ## 1. Yang dibutuhkan
 
 - Akun GitHub dan akun Cloudflare (Free Tier cukup).
-- Node.js 22+ dan Bun 1.2.5+ hanya untuk langkah membuat admin (bagian 2, langkah 6).
+- Node.js 22+ dan Bun 1.2.5+ hanya untuk langkah membuat admin (bagian 2, langkah 7).
 
 ## 2. Instalasi pertama
 
@@ -40,6 +40,8 @@ Panduan terkait: [Midtrans production](self-host-midtrans.md) (opsional), [Turns
 
    Workflow berjalan di GitHub environment `production`; environment dibuat otomatis pada run pertama. Secret di level repository berlaku untuk semuanya.
 5. **Jalankan deploy**: *Actions → Deploy to Cloudflare → Run workflow*, `environment` = `production`, kolom `ref` kosongkan. Workflow menjalankan migrasi D1 (`pos-kasir-db-prod`), lalu men-deploy API, web, dan landing. Jika Actions belum aktif di fork, klik tombol aktifkan di tab Actions.
+
+   **Run pertama di akun baru bisa gagal di job `Deploy Web`**: web memakai service binding ke Worker `pos-kasir-api`, dan job web berjalan paralel dengan job API sehingga Worker API belum ada. Tunggu job API selesai hijau, lalu klik **Re-run failed jobs**. Run berikutnya tidak punya masalah ini.
 6. **Secret Worker API** (tersimpan di Cloudflare, bukan GitHub). Buka *Workers & Pages → `pos-kasir-api` → Settings → Variables and Secrets*, tambahkan tipe **Secret**:
 
    | Nama | Wajib | Fungsi |
@@ -60,7 +62,13 @@ Panduan terkait: [Midtrans production](self-host-midtrans.md) (opsional), [Turns
    npm run create-admin -- --email admin@tokoanda.com --password '<kata-sandi>' --name "Admin" --remote --env production
    ```
 
-   Data contoh (kategori, metode bayar) boleh diisi dengan `npx wrangler d1 execute pos-kasir-db-prod --env production --remote --file=./scripts/seed.sql` (opsional).
+   **Wajib: isi data awal** (jalankan sekali, setelah migrasi dari langkah 5, masih di folder `api`). Tabel metode pembayaran hanya terisi lewat file ini; tanpa itu pembayaran order gagal.
+
+   ```sh
+   npx wrangler d1 execute pos-kasir-db-prod --env production --remote --file=./scripts/seed.sql
+   ```
+
+   Seed menambahkan kategori (Makanan, Minuman, Snack), metode bayar (Tunai, QRIS, Transfer Bank, Debit / EDC), alasan pembatalan, 4 produk contoh, dan branding contoh "Warung Kopi Nusantara". Ubah branding dan hapus produk contoh lewat aplikasi setelah login.
 8. Buka alamat web Anda dan login memakai akun admin tadi.
 
 ## 3. Upgrade
@@ -69,14 +77,12 @@ Ikuti urutan ini. Jangan lewati langkah 1 dan 2.
 
 1. **Baca Upgrade notes** rilis tujuan di halaman *Releases* repo asli: ada migrasi atau tidak, secret/variabel baru, perubahan yang memutus kompatibilitas. Pasang secret/variabel baru lebih dulu bila diminta.
 2. **Backup D1**: *Actions → Backup D1 → Run workflow*, `environment` = `production` (detail di bagian 4). Tunggu hijau.
-3. **Ambil kode rilis ke fork** (pilih salah satu):
-   - Dari rilis (disarankan, hanya kode yang sudah dirilis): di halaman rilis repo asli catat **commit** tag tujuan (SHA). Buka `https://github.com/<akun-anda>/POS-kasir/compare/master...agpprastyo:POS-kasir:<SHA>`, klik **Create pull request**, lalu **Merge pull request**.
-   - Atau tombol **Sync fork → Update branch** di halaman fork. Ini membawa `master` terbaru repo asli, yang bisa lebih baru dari rilis terakhir dan belum punya Upgrade notes.
+3. **Ambil kode terbaru ke fork**: di halaman fork klik **Sync fork → Update branch**. Ini membawa `master` terbaru repo asli, yang bisa lebih baru dari rilis terakhir. Cek Upgrade notes rilis terbaru dan pastikan `master` repo asli sudah sampai ke rilis yang Anda tuju.
 4. **Konflik** (hanya jika repo asli mengubah baris yang juga Anda ubah di bagian 2 langkah 3): GitHub menampilkan *Resolve conflicts*. Pertahankan **nilai milik Anda** (`database_id`, KV `id`, `CORS_ORIGIN`, `routes`) dan terima sisanya dari repo asli. Karena Anda hanya mengubah beberapa baris itu, konflik jarang terjadi.
 5. **Deploy**: *Actions → Deploy to Cloudflare → Run workflow*, `environment` = `production`, `ref` kosong. Migrasi D1 berjalan lebih dulu, lalu API, web, landing.
 6. **Cek**: login, buka halaman kasir, buat satu order uji.
 
-Kolom `ref` (opsional) men-deploy tag atau commit tertentu yang ada di fork Anda, mis. untuk kembali ke kode lama. Kosong = `master` fork. Tag repo asli tidak ikut ter-sync ke fork, jadi gunakan SHA commit yang sudah ada di fork.
+Kolom `ref` (opsional) men-deploy tag atau commit tertentu yang ada di fork Anda, mis. untuk kembali ke kode lama. Kosong = `master` fork. Commit itu harus sudah memuat perubahan `wrangler.jsonc` milik Anda (bagian 2 langkah 3); tag atau SHA asli repo asli membawa ID milik pemilik repo dan tidak jalan di akun Anda. Tag repo asli tidak ikut ter-sync ke fork, jadi gunakan SHA commit di fork.
 
 Catatan: push/merge ke `master` fork memicu run otomatis ke `staging` yang gagal (database staging repo asli tidak ada di akun Anda). Ini normal dan tidak memengaruhi production; abaikan run merah itu dan jalankan deploy `production` secara manual.
 
@@ -85,19 +91,27 @@ Catatan: push/merge ke `master` fork memicu run otomatis ke `staging` yang gagal
 Migrasi D1 hanya maju. Mengembalikan kode lama tidak membatalkan migrasi. Jika upgrade gagal:
 
 1. Deploy ulang kode lama dengan `ref` (catatan: kode lama bisa tidak cocok dengan skema baru; baca Upgrade notes rilis tersebut).
-2. Untuk mengembalikan data, pakai **D1 Time Travel** di Cloudflare (*D1 → database → Time Travel*, lihat dokumentasi D1 untuk masa retensi paket Anda) atau backup dari bagian 4.
+2. Untuk mengembalikan data, pakai **D1 Time Travel** (hanya lewat `wrangler`, tidak ada menu dashboard; retensi 7 hari di paket Free, 30 hari di Paid). Ini juga memundurkan status migrasi, sehingga lebih tepat setelah migrasi yang gagal. Di folder `api`:
+
+   ```sh
+   npx wrangler d1 time-travel info pos-kasir-db-prod --env production
+   npx wrangler d1 time-travel restore pos-kasir-db-prod --env production --timestamp=<unix-timestamp-sebelum-upgrade>
+   ```
+
+   **Peringatan: restore menimpa database yang berjalan dan data setelah timestamp itu hilang.** Wrangler mencetak bookmark untuk membatalkan restore; simpan.
+   Alternatif: backup dari bagian 4.
 
 ## 4. Backup D1
 
-Workflow `.github/workflows/backup-d1.yml` hanya berjalan manual (tidak ada jadwal; backup terjadwal otomatis dibahas di issue #132).
+Workflow `.github/workflows/backup-d1.yml` hanya berjalan manual (tidak ada jadwal; backup terjadwal otomatis dibahas di issue #132). Selama export berjalan, D1 menahan request lain sebentar, jalankan di luar jam ramai. `BACKUP_PASSPHRASE` harus panjang dan acak.
 
 1. *Actions → Backup D1 → Run workflow*, pilih `environment`.
-2. Setelah hijau, buka run tersebut, bagian **Artifacts**, unduh `d1-backup-<env>-<run id>`. Artifact disimpan 30 hari.
+2. Setelah hijau, buka run tersebut, bagian **Artifacts**, unduh `d1-backup-<env>-<run id>`. Artifact disimpan 7 hari.
 3. Isi backup berisi data pengguna dan hash kata sandi, karena itu file dienkripsi dengan `BACKUP_PASSPHRASE` (workflow gagal jika secret belum ada). Fork publik punya artifact yang bisa diunduh siapa pun yang login ke GitHub, jangan kirim file tanpa enkripsi.
 4. Buka file hasil unduhan (zip berisi `backup.sql.enc`):
 
    ```sh
-   openssl enc -d -aes-256-cbc -pbkdf2 -in backup.sql.enc -out backup.sql
+   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in backup.sql.enc -out backup.sql
    ```
 
 Restore dari file ini: impor ke database D1 **kosong** (`npx wrangler d1 execute <nama-db-baru> --remote --file=backup.sql`), lalu arahkan `database_id` di `api/wrangler.jsonc` ke database itu dan deploy. Mengimpor ke database yang sudah berisi tabel akan bentrok. Backup hanya mencakup D1: gambar di R2 (`pos-kasir-assets-prod`) tidak ikut.

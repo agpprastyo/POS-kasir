@@ -43,18 +43,19 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          TARGET_ENV: ${{ inputs.environment }}
         run: |
           if [ -z "$BACKUP_PASSPHRASE" ]; then
             echo "Secret BACKUP_PASSPHRASE is required: export contains user data and password hashes." >&2
             exit 1
           fi
-          if [ "${{ inputs.environment }}" = "production" ]; then
+          if [ "$TARGET_ENV" = "production" ]; then
             DB=pos-kasir-db-prod
           else
             DB=pos-kasir-db-staging
           fi
-          npx wrangler d1 export "$DB" --env ${{ inputs.environment }} --remote --output=backup.sql
-          openssl enc -aes-256-cbc -pbkdf2 -salt -in backup.sql -out backup.sql.enc -pass env:BACKUP_PASSPHRASE
+          npx wrangler d1 export "$DB" --env "$TARGET_ENV" --remote --output=backup.sql
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in backup.sql -out backup.sql.enc -pass env:BACKUP_PASSPHRASE
           rm backup.sql
 
       - name: Upload artifact
@@ -62,5 +63,5 @@ jobs:
         with:
           name: d1-backup-${{ inputs.environment }}-${{ github.run_id }}
           path: api/backup.sql.enc
-          retention-days: 30
+          retention-days: 7
           if-no-files-found: error

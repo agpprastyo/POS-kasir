@@ -34,6 +34,9 @@ test.describe("Shift cash contract (#261)", () => {
 			path: "/shifts/end",
 			body: { endingCash: 107000 },
 		});
+		// #288: web never sends `password` on start/end
+		for (const c of api.shiftCalls)
+			expect(c.body).not.toHaveProperty("password");
 		await expect(dialog.getByText("Shift Berakhir")).toBeVisible();
 		const row = (label: string) =>
 			dialog.locator("div.flex.justify-between").filter({ hasText: label });

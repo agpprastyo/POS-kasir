@@ -205,6 +205,11 @@ describe("POST /shifts/end sets expected_cash", () => {
 		expect((await call("/shifts/end", mgr, { endingCash: -1 })).status).toBe(
 			400,
 		);
+		// #288: `password` is not part of the end body either
+		expect(
+			(await call("/shifts/end", mgr, { endingCash: 1000, password: "x" }))
+				.status,
+		).toBe(400);
 		expect(await open()).toBe(1);
 		expect((await call("/shifts/end", mgr, { endingCash: 1000 })).status).toBe(
 			200,

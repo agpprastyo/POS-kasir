@@ -18,6 +18,7 @@ import {
 	desc,
 	eq,
 	gte,
+	inArray,
 	isNotNull,
 	isNull,
 	lt,
@@ -34,7 +35,7 @@ import type { AppEnv } from "../types";
 
 export const reportRoutes = new Hono<AppEnv>();
 
-reportRoutes.use("*", requireAuth, requireRole("manager"));
+reportRoutes.use("*", requireAuth);
 
 // Store timezone is fixed Asia/Jakarta (UTC+7, no DST); created_at is stored as UTC.
 // ponytail: hardcoded offset; add a store timezone setting if other zones are needed.
@@ -56,6 +57,97 @@ const paidInRange = (start: string, end: string) =>
 		gte(schema.orders.createdAt, start),
 		lt(schema.orders.createdAt, end),
 	);
+
+// Registered before the manager guard below: a cashier may read only their own row. The scope comes
+// from the session user, never from the query. Do not move this below `requireRole("manager")`.
+// ponytail: row shows paid sales/discount; cancel/refund % is of finalized orders (paid + cancelled
+// + refunded, by created_at). cashDifference sums closed shifts started in range, null if none;
+// a cashier with shifts but no finalized orders gets no row. Add a user-driven query if needed.
+reportRoutes.get("/cashier-performance", async (c) => {
+	const parsed = reportDateRange.safeParse(c.req.query());
+	if (!parsed.success)
+		return fail(c, "Invalid date range", 400, parsed.error.issues);
+	const { start, end } = jakartaRange(
+		parsed.data.startDate,
+		parsed.data.endDate,
+	);
+	const me = c.get("user");
+	const ownOnly = me.role === "cashier";
+	const db = createDb(c.env.DB);
+	const o = schema.orders;
+	const countOf = (status: string) =>
+		sql<number>`coalesce(sum(case when ${o.status} = ${status} then 1 else 0 end), 0)`;
+	const paidSum = (col: typeof o.netTotal | typeof o.discountAmount) =>
+		sql<number>`coalesce(sum(case when ${o.status} = 'paid' then ${col} else 0 end), 0)`;
+	const sales = paidSum(o.netTotal);
+	const rows = await db
+		.select({
+			userId: o.userId,
+			username: max(schema.user.name),
+			orderCount: countOf("paid"),
+			cancelledCount: countOf("cancelled"),
+			refundedCount: countOf("refunded"),
+			totalSales: sales,
+			totalDiscount: paidSum(o.discountAmount),
+		})
+		.from(o)
+		.leftJoin(schema.user, eq(schema.user.id, o.userId))
+		.where(
+			and(
+				inArray(o.status, ["paid", "cancelled", "refunded"]),
+				gte(o.createdAt, start),
+				lt(o.createdAt, end),
+				ownOnly ? eq(o.userId, me.id) : undefined,
+			),
+		)
+		.groupBy(o.userId)
+		.orderBy(desc(sales), o.userId);
+	const s = schema.shifts;
+	const diffs = await db
+		.select({
+			userId: s.userId,
+			diff: sql<number>`sum(${s.endingCash} - ${s.expectedCash})`,
+		})
+		.from(s)
+		.where(
+			and(
+				eq(s.status, "closed"),
+				isNotNull(s.endingCash),
+				isNotNull(s.expectedCash),
+				gte(s.startTime, start),
+				lt(s.startTime, end),
+				ownOnly ? eq(s.userId, me.id) : undefined,
+			),
+		)
+		.groupBy(s.userId);
+	const diffByUser = new Map(diffs.map((d) => [d.userId, Number(d.diff)]));
+	const pct = (n: number, total: number) =>
+		total ? Math.round((n / total) * 1000) / 10 : 0;
+	const report: CashierPerformance[] = rows.map((r) => {
+		const orderCount = Number(r.orderCount);
+		const cancelledCount = Number(r.cancelledCount);
+		const refundedCount = Number(r.refundedCount);
+		const finalized = orderCount + cancelledCount + refundedCount;
+		const totalSales = Number(r.totalSales);
+		return {
+			userId: r.userId,
+			// NULL cashier: order has no user_id (e.g. paid via webhook-only path)
+			username: r.username ?? "Tidak tercatat",
+			orderCount,
+			totalSales,
+			averageOrderValue: orderCount ? Math.round(totalSales / orderCount) : 0,
+			cancelledCount,
+			cancelledPercent: pct(cancelledCount, finalized),
+			refundedCount,
+			refundedPercent: pct(refundedCount, finalized),
+			totalDiscount: Number(r.totalDiscount),
+			cashDifference: r.userId ? (diffByUser.get(r.userId) ?? null) : null,
+		};
+	});
+	return ok(c, report);
+});
+
+reportRoutes.use("*", requireRole("manager"));
 
 reportRoutes.get("/dashboard-summary", async (c) => {
 	const db = createDb(c.env.DB);
@@ -172,38 +264,6 @@ reportRoutes.get("/payment-methods", async (c) => {
 		paymentMethodId: r.paymentMethodId,
 		// NULL method: order paid via Midtrans webhook or other path that sets no method
 		paymentMethodName: r.paymentMethodName ?? "Tidak tercatat",
-		orderCount: r.orderCount,
-		totalSales: Number(r.totalSales ?? 0),
-	}));
-	return ok(c, report);
-});
-
-reportRoutes.get("/cashier-performance", async (c) => {
-	const parsed = reportDateRange.safeParse(c.req.query());
-	if (!parsed.success)
-		return fail(c, "Invalid date range", 400, parsed.error.issues);
-	const { start, end } = jakartaRange(
-		parsed.data.startDate,
-		parsed.data.endDate,
-	);
-	const db = createDb(c.env.DB);
-	const sales = sum(schema.orders.netTotal);
-	const rows = await db
-		.select({
-			userId: schema.orders.userId,
-			username: max(schema.user.name),
-			orderCount: count(),
-			totalSales: sales,
-		})
-		.from(schema.orders)
-		.leftJoin(schema.user, eq(schema.user.id, schema.orders.userId))
-		.where(paidInRange(start, end))
-		.groupBy(schema.orders.userId)
-		.orderBy(desc(sales), schema.orders.userId);
-	const report: CashierPerformance[] = rows.map((r) => ({
-		userId: r.userId,
-		// NULL cashier: order has no user_id (e.g. paid via webhook-only path)
-		username: r.username ?? "Tidak tercatat",
 		orderCount: r.orderCount,
 		totalSales: Number(r.totalSales ?? 0),
 	}));

@@ -302,6 +302,7 @@ Do:
 
 - One 1px hairline grid (`border-hairline`, `divide-hairline`). Blocks attach to the grid.
 - Square corners. `rounded-none` or at most `rounded-sharp` (2px).
+- Exception (token level): `rounded-round` (`--radius-round`) for elements that must be a circle: avatar, switch track and thumb, radio, drawer grabber, scrollbar thumb. Reason: a square avatar/radio/switch loses its meaning. Use it only in `web/src/components/ui/` primitives; never `rounded-full`.
 - Text only in `ink` / `ink-2` on light surfaces, `on-band*` on the band.
 - Varied vertical rhythm between blocks.
 - Visible focus (`:focus-visible` outline from `--ring`), keyboard operable tabs, `aria-label` on icon-only buttons, `aria-pressed` on toggles.

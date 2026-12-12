@@ -542,7 +542,7 @@
 			"error_save": "Failed to save user",
 			"error_username_required": "Username is required",
 			"error_email_invalid": "Invalid email format",
-			"error_password_min": "Password must be at least 6 characters"
+			"error_password_min": "Password must be at least 8 characters"
 		},
 		"messages": {
 			"create_success": "User created successfully",

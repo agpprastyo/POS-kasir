@@ -1,6 +1,11 @@
 // --- FORM DIALOG (CREATE / EDIT) ---
 
-import { type UserRole, userRole } from "@pos-kasir/shared";
+import {
+	type UserCreate,
+	type UserRole,
+	type UserUpdate,
+	userRole,
+} from "@pos-kasir/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
@@ -19,15 +24,18 @@ import {
 	SelectValue,
 } from "@/components/ui/select.tsx";
 import { userFormSchema } from "@/components/users/formSchema";
-import type {
-	InternalUserCreateUserRequest,
-	InternalUserUpdateUserRequest,
-} from "@/lib/api/generated";
 import {
 	type User,
 	useCreateUserMutation,
 	useUpdateUserMutation,
 } from "@/lib/api/query/user.ts";
+
+const errText = (err: unknown) =>
+	typeof err === "object" && err && "message" in err
+		? String(err.message)
+		: typeof err === "object"
+			? JSON.stringify(err)
+			: String(err);
 
 export function UserFormDialog({
 	open,
@@ -62,8 +70,8 @@ export function UserFormDialog({
 		onSubmit: async ({ value }) => {
 			try {
 				if (userToEdit) {
-					const payload: InternalUserUpdateUserRequest = {
-						username: value.username,
+					const payload: UserUpdate = {
+						name: value.username,
 						email: value.email,
 						role: value.role,
 					};
@@ -74,12 +82,11 @@ export function UserFormDialog({
 					});
 					toast.success(t("users.form.success_update"));
 				} else {
-					const payload: InternalUserCreateUserRequest = {
-						username: value.username,
+					const payload: UserCreate = {
+						name: value.username,
 						email: value.email,
 						password: value.password,
 						role: value.role,
-						is_active: true,
 					};
 					await createMutation.mutateAsync(payload);
 					toast.success(t("users.form.success_create"));
@@ -178,14 +185,7 @@ export function UserFormDialog({
 											role="alert"
 											className="text-sm font-medium text-destructive"
 										>
-											{field.state.meta.errors
-												.map((err) =>
-													typeof err === "object"
-														? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-															((err as any).message ?? JSON.stringify(err))
-														: String(err),
-												)
-												.join(", ")}
+											{field.state.meta.errors.map(errText).join(", ")}
 										</em>
 									)}
 								</div>
@@ -212,14 +212,7 @@ export function UserFormDialog({
 											role="alert"
 											className="text-sm font-medium text-destructive"
 										>
-											{field.state.meta.errors
-												.map((err) =>
-													typeof err === "object"
-														? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-															((err as any).message ?? JSON.stringify(err))
-														: String(err),
-												)
-												.join(", ")}
+											{field.state.meta.errors.map(errText).join(", ")}
 										</em>
 									)}
 								</div>
@@ -257,14 +250,7 @@ export function UserFormDialog({
 											role="alert"
 											className="text-sm font-medium text-destructive"
 										>
-											{field.state.meta.errors
-												.map((err) =>
-													typeof err === "object"
-														? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-															((err as any).message ?? JSON.stringify(err))
-														: String(err),
-												)
-												.join(", ")}
+											{field.state.meta.errors.map(errText).join(", ")}
 										</em>
 									)}
 								</div>
@@ -294,14 +280,7 @@ export function UserFormDialog({
 												role="alert"
 												className="text-sm font-medium text-destructive"
 											>
-												{field.state.meta.errors
-													.map((err) =>
-														typeof err === "object"
-															? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-																((err as any).message ?? JSON.stringify(err))
-															: String(err),
-													)
-													.join(", ")}
+												{field.state.meta.errors.map(errText).join(", ")}
 											</em>
 										)}
 									</div>

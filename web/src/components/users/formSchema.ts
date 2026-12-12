@@ -9,6 +9,6 @@ export const userFormSchema = (
 	z.object({
 		username: z.string().min(1, msg.username),
 		email: z.email(msg.email),
-		password: isEdit ? z.string() : z.string().min(6, msg.password),
+		password: isEdit ? z.string() : z.string().min(8, msg.password),
 		role: userRole,
 	});

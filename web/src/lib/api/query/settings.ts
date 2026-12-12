@@ -1,10 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { printerApi, settingsApi } from "@/lib/api/client";
-import { useRBAC } from "@/lib/auth/rbac";
 import type {
-	InternalSettingsUpdateBrandingRequest,
-	InternalSettingsUpdatePrinterSettingsRequest,
-} from "../generated";
+	BrandingSettings,
+	Envelope,
+	LogoUpload,
+	PrinterSettings,
+} from "@pos-kasir/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { axiosInstance, printerApi } from "@/lib/api/client";
+import { useRBAC } from "@/lib/auth/rbac";
 
 export const brandingSettingsQueryKey = ["branding-settings"];
 export const printerSettingsQueryKey = ["printer-settings"];
@@ -15,9 +17,11 @@ export function useBrandingSettingsQuery() {
 	const query = useQuery({
 		queryKey: brandingSettingsQueryKey,
 		queryFn: async () => {
-			const res = await settingsApi.settingsBrandingGet();
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const res =
+				await axiosInstance.get<Envelope<BrandingSettings>>(
+					"/settings/branding",
+				);
+			return res.data.data;
 		},
 		staleTime: Infinity,
 		gcTime: Infinity,
@@ -32,10 +36,12 @@ export function useUpdateBrandingSettingsMutation() {
 	const isAllowed = canAccessApi("PUT", "/settings/branding");
 
 	const mutation = useMutation({
-		mutationFn: async (data: InternalSettingsUpdateBrandingRequest) => {
-			const res = await settingsApi.settingsBrandingPut(data);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+		mutationFn: async (data: BrandingSettings) => {
+			const res = await axiosInstance.put<Envelope<BrandingSettings>>(
+				"/settings/branding",
+				data,
+			);
+			return res.data.data;
 		},
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: brandingSettingsQueryKey });
@@ -52,10 +58,13 @@ export function useUpdateLogoMutation() {
 
 	const mutation = useMutation({
 		mutationFn: async (file: File) => {
-			// settingsBrandingLogoPost takes a File object directly as per generated code
-			const res = await settingsApi.settingsBrandingLogoPost(file);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const form = new FormData();
+			form.append("logo", file);
+			const res = await axiosInstance.post<Envelope<LogoUpload>>(
+				"/settings/branding/logo",
+				form,
+			);
+			return res.data.data;
 		},
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: brandingSettingsQueryKey });
@@ -71,9 +80,9 @@ export function usePrinterSettingsQuery() {
 	const query = useQuery({
 		queryKey: printerSettingsQueryKey,
 		queryFn: async () => {
-			const res = await settingsApi.settingsPrinterGet();
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const res =
+				await axiosInstance.get<Envelope<PrinterSettings>>("/settings/printer");
+			return res.data.data;
 		},
 		enabled: isAllowed,
 	});
@@ -86,10 +95,12 @@ export function useUpdatePrinterSettingsMutation() {
 	const isAllowed = canAccessApi("PUT", "/settings/printer");
 
 	const mutation = useMutation({
-		mutationFn: async (data: InternalSettingsUpdatePrinterSettingsRequest) => {
-			const res = await settingsApi.settingsPrinterPut(data);
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+		mutationFn: async (data: PrinterSettings) => {
+			const res = await axiosInstance.put<Envelope<PrinterSettings>>(
+				"/settings/printer",
+				data,
+			);
+			return res.data.data;
 		},
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: printerSettingsQueryKey });

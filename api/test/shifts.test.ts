@@ -1,5 +1,6 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { cashTransaction, shift as shiftRow } from "@pos-kasir/shared";
 import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -208,5 +209,77 @@ describe("POST /shifts/end sets expected_cash", () => {
 		expect((await call("/shifts/end", mgr, { endingCash: 1000 })).status).toBe(
 			200,
 		);
+	});
+
+	it("responses match the shared shift and cashTransaction schemas", async () => {
+		const start = await call("/shifts/start", mgr, { startingCash: 1000 });
+		expect(start.status).toBe(201);
+		const started = shiftRow.parse(
+			((await start.json()) as { data: unknown }).data,
+		);
+		expect(started).toMatchObject({ status: "open", startingCash: 1000 });
+		const cur = await SELF.fetch(`${API}/shifts/current`, {
+			headers: { Cookie: mgr },
+		});
+		expect(
+			shiftRow.parse(((await cur.json()) as { data: unknown }).data).id,
+		).toBe(started.id);
+		const tx = await call("/shifts/cash-transaction", mgr, {
+			shiftId: started.id,
+			amount: 500,
+			type: "in",
+			category: "float",
+			description: "kembalian",
+		});
+		expect(tx.status).toBe(201);
+		expect(
+			cashTransaction.parse(((await tx.json()) as { data: unknown }).data),
+		).toMatchObject({
+			shiftId: started.id,
+			amount: 500,
+			description: "kembalian",
+		});
+		const end = await call("/shifts/end", mgr, { endingCash: 1500 });
+		expect(end.status).toBe(200);
+		expect(
+			shiftRow.parse(((await end.json()) as { data: unknown }).data),
+		).toMatchObject({
+			status: "closed",
+			expectedCash: 1500,
+			endingCash: 1500,
+		});
+	});
+
+	it("cash-transaction: invalid body is rejected 400 and stores nothing", async () => {
+		const start = await call("/shifts/start", mgr, { startingCash: 0 });
+		const id = ((await start.json()) as { data: { id: string } }).data.id;
+		const count = async () =>
+			(
+				await db()
+					.prepare(
+						"SELECT count(*) AS n FROM cash_transactions WHERE shift_id = ?",
+					)
+					.bind(id)
+					.first<{ n: number }>()
+			)?.n;
+		const ok = { shiftId: id, amount: 100, type: "out", category: "x" };
+		for (const bad of [
+			null,
+			{},
+			{ ...ok, shiftId: "" },
+			{ ...ok, amount: 0 },
+			{ ...ok, amount: -5 },
+			{ ...ok, amount: 1.5 },
+			{ ...ok, amount: "100" },
+			{ ...ok, type: "move" },
+			{ ...ok, category: "" },
+		])
+			expect((await call("/shifts/cash-transaction", mgr, bad)).status).toBe(
+				400,
+			);
+		expect(await count()).toBe(0);
+		expect((await call("/shifts/cash-transaction", mgr, ok)).status).toBe(201);
+		expect(await count()).toBe(1);
+		await call("/shifts/end", mgr, { endingCash: 0 });
 	});
 });

@@ -30,6 +30,29 @@ export const shift = z.object({
 	updatedAt: z.string(),
 });
 
+/** Body `POST /shifts/cash-transaction`: uang masuk/keluar kas pada shift terbuka milik pengguna. */
+export const cashTransactionCreate = z.object({
+	shiftId: z.string().min(1),
+	amount: z.number().int().positive(),
+	type: z.enum(["in", "out"]),
+	category: z.string().min(1),
+	description: z.string().nullish(),
+});
+
+/** Baris di respons `POST /shifts/cash-transaction` (kolom tabel `cash_transactions`). */
+export const cashTransaction = z.object({
+	id: z.string(),
+	shiftId: z.string(),
+	userId: z.string(),
+	amount: z.number().int(),
+	type: z.enum(["in", "out"]),
+	category: z.string(),
+	description: z.string().nullable(),
+	createdAt: z.string(),
+});
+
 export type ShiftStart = z.input<typeof shiftStart>;
 export type ShiftEnd = z.input<typeof shiftEnd>;
 export type Shift = z.infer<typeof shift>;
+export type CashTransactionCreate = z.input<typeof cashTransactionCreate>;
+export type CashTransaction = z.infer<typeof cashTransaction>;

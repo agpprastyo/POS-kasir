@@ -1,4 +1,18 @@
 import {
+	type CancellationReport,
+	type CashierPerformance,
+	type DashboardSummary,
+	type Order,
+	type PaymentMethodPerformance,
+	type Product,
+	type ProductPerformanceReport,
+	type ProductProfitReport,
+	type ProfitSummary,
+	type PromotionUsage,
+	reportDateRange,
+	type ShiftSummary,
+} from "@pos-kasir/shared";
+import {
 	and,
 	count,
 	desc,
@@ -13,7 +27,6 @@ import {
 	sum,
 } from "drizzle-orm";
 import { Hono } from "hono";
-import * as z from "zod";
 import { createDb, schema } from "../db";
 import { fail, ok } from "../lib/response";
 import { requireAuth, requireRole } from "../middleware/auth";
@@ -22,13 +35,6 @@ import type { AppEnv } from "../types";
 export const reportRoutes = new Hono<AppEnv>();
 
 reportRoutes.use("*", requireAuth, requireRole("manager"));
-
-const dateRangeSchema = z
-	.object({
-		startDate: z.iso.date(),
-		endDate: z.iso.date(),
-	})
-	.refine((v) => v.startDate <= v.endDate, "startDate must be <= endDate");
 
 // Store timezone is fixed Asia/Jakarta (UTC+7, no DST); created_at is stored as UTC.
 // ponytail: hardcoded offset; add a store timezone setting if other zones are needed.
@@ -68,11 +74,12 @@ reportRoutes.get("/dashboard-summary", async (c) => {
 			and(isNull(schema.products.deletedAt), lte(schema.products.stock, 10)),
 		);
 
-	return ok(c, {
+	const summary: DashboardSummary = {
 		totalOrders: sales?.totalOrders ?? 0,
 		totalRevenue: Number(sales?.totalRevenue ?? 0),
 		lowStockCount: lowStock?.total ?? 0,
-	});
+	};
+	return ok(c, summary);
 });
 
 reportRoutes.get("/low-stock", async (c) => {
@@ -82,7 +89,7 @@ reportRoutes.get("/low-stock", async (c) => {
 			? Math.floor(rawThreshold)
 			: 10;
 	const db = createDb(c.env.DB);
-	const rows = await db
+	const rows: Product[] = await db
 		.select()
 		.from(schema.products)
 		.where(
@@ -96,7 +103,7 @@ reportRoutes.get("/low-stock", async (c) => {
 
 reportRoutes.get("/sales", async (c) => {
 	const db = createDb(c.env.DB);
-	const rows = await db
+	const rows: Order[] = await db
 		.select()
 		.from(schema.orders)
 		.where(eq(schema.orders.status, "paid"));
@@ -104,7 +111,7 @@ reportRoutes.get("/sales", async (c) => {
 });
 
 reportRoutes.get("/products", async (c) => {
-	const parsed = dateRangeSchema.safeParse(c.req.query());
+	const parsed = reportDateRange.safeParse(c.req.query());
 	if (!parsed.success)
 		return fail(c, "Invalid date range", 400, parsed.error.issues);
 	const { start, end } = jakartaRange(
@@ -125,18 +132,19 @@ reportRoutes.get("/products", async (c) => {
 		.where(paidInRange(start, end))
 		.groupBy(schema.orderItems.productId)
 		.orderBy(desc(quantity), schema.orderItems.productId);
-	return ok(c, {
+	const report: ProductPerformanceReport = {
 		products: rows.map((r) => ({
 			productId: r.productId,
 			productName: r.productName ?? "",
 			totalQuantity: Number(r.totalQuantity ?? 0),
 			totalRevenue: Number(r.totalRevenue ?? 0),
 		})),
-	});
+	};
+	return ok(c, report);
 });
 
 reportRoutes.get("/payment-methods", async (c) => {
-	const parsed = dateRangeSchema.safeParse(c.req.query());
+	const parsed = reportDateRange.safeParse(c.req.query());
 	if (!parsed.success)
 		return fail(c, "Invalid date range", 400, parsed.error.issues);
 	const { start, end } = jakartaRange(
@@ -160,20 +168,18 @@ reportRoutes.get("/payment-methods", async (c) => {
 		.where(paidInRange(start, end))
 		.groupBy(schema.orders.paymentMethodId)
 		.orderBy(desc(sales), schema.orders.paymentMethodId);
-	return ok(
-		c,
-		rows.map((r) => ({
-			paymentMethodId: r.paymentMethodId,
-			// NULL method: order paid via Midtrans webhook or other path that sets no method
-			paymentMethodName: r.paymentMethodName ?? "Tidak tercatat",
-			orderCount: r.orderCount,
-			totalSales: Number(r.totalSales ?? 0),
-		})),
-	);
+	const report: PaymentMethodPerformance[] = rows.map((r) => ({
+		paymentMethodId: r.paymentMethodId,
+		// NULL method: order paid via Midtrans webhook or other path that sets no method
+		paymentMethodName: r.paymentMethodName ?? "Tidak tercatat",
+		orderCount: r.orderCount,
+		totalSales: Number(r.totalSales ?? 0),
+	}));
+	return ok(c, report);
 });
 
 reportRoutes.get("/cashier-performance", async (c) => {
-	const parsed = dateRangeSchema.safeParse(c.req.query());
+	const parsed = reportDateRange.safeParse(c.req.query());
 	if (!parsed.success)
 		return fail(c, "Invalid date range", 400, parsed.error.issues);
 	const { start, end } = jakartaRange(
@@ -194,21 +200,19 @@ reportRoutes.get("/cashier-performance", async (c) => {
 		.where(paidInRange(start, end))
 		.groupBy(schema.orders.userId)
 		.orderBy(desc(sales), schema.orders.userId);
-	return ok(
-		c,
-		rows.map((r) => ({
-			userId: r.userId,
-			// NULL cashier: order has no user_id (e.g. paid via webhook-only path)
-			username: r.username ?? "Tidak tercatat",
-			orderCount: r.orderCount,
-			totalSales: Number(r.totalSales ?? 0),
-		})),
-	);
+	const report: CashierPerformance[] = rows.map((r) => ({
+		userId: r.userId,
+		// NULL cashier: order has no user_id (e.g. paid via webhook-only path)
+		username: r.username ?? "Tidak tercatat",
+		orderCount: r.orderCount,
+		totalSales: Number(r.totalSales ?? 0),
+	}));
+	return ok(c, report);
 });
 
 // ponytail: orders have no cancelled_at; the range filters on created_at (like paid reports).
 reportRoutes.get("/cancellations", async (c) => {
-	const parsed = dateRangeSchema.safeParse(c.req.query());
+	const parsed = reportDateRange.safeParse(c.req.query());
 	if (!parsed.success)
 		return fail(c, "Invalid date range", 400, parsed.error.issues);
 	const { start, end } = jakartaRange(
@@ -237,14 +241,12 @@ reportRoutes.get("/cancellations", async (c) => {
 		)
 		.groupBy(schema.orders.cancellationReasonId)
 		.orderBy(desc(cancelled), schema.orders.cancellationReasonId);
-	return ok(
-		c,
-		rows.map((r) => ({
-			reasonId: r.reasonId,
-			reason: r.reason ?? "Tidak tercatat",
-			cancelledOrders: r.cancelledOrders,
-		})),
-	);
+	const report: CancellationReport[] = rows.map((r) => ({
+		reasonId: r.reasonId,
+		reason: r.reason ?? "Tidak tercatat",
+		cancelledOrders: r.cancelledOrders,
+	}));
+	return ok(c, report);
 });
 
 // ponytail: cost comes from order_items.cost_price_at_sale (snapshot at sale). Items sold
@@ -254,7 +256,7 @@ const cogs = sql<number>`coalesce(sum(${schema.orderItems.quantity} * ${schema.o
 // ponytail: series is dense (one row per Jakarta day, empty days 0); totals are the series sums.
 // Two queries: joining items into the revenue query would repeat net_total per item.
 reportRoutes.get("/profit-summary", async (c) => {
-	const parsed = dateRangeSchema.safeParse(c.req.query());
+	const parsed = reportDateRange.safeParse(c.req.query());
 	if (!parsed.success)
 		return fail(c, "Invalid date range", 400, parsed.error.issues);
 	const { startDate, endDate } = parsed.data;
@@ -281,13 +283,7 @@ reportRoutes.get("/profit-summary", async (c) => {
 		.groupBy(day);
 	const salesByDay = new Map(sales.map((r) => [r.date, r]));
 	const costByDay = new Map(costs.map((r) => [r.date, r.totalCogs]));
-	const series: Array<{
-		date: string;
-		orderCount: number;
-		totalRevenue: number;
-		totalCogs: number;
-		grossProfit: number;
-	}> = [];
+	const series: ProfitSummary["series"] = [];
 	for (
 		let t = Date.parse(`${startDate}T00:00:00Z`);
 		t <= Date.parse(`${endDate}T00:00:00Z`);
@@ -308,17 +304,18 @@ reportRoutes.get("/profit-summary", async (c) => {
 		series.reduce((a, r) => a + r[k], 0);
 	const totalRevenue = total("totalRevenue");
 	const totalCogs = total("totalCogs");
-	return ok(c, {
+	const summary: ProfitSummary = {
 		orderCount: total("orderCount"),
 		totalRevenue,
 		totalCogs,
 		grossProfit: totalRevenue - totalCogs,
 		series,
-	});
+	};
+	return ok(c, summary);
 });
 
 reportRoutes.get("/profit-products", async (c) => {
-	const parsed = dateRangeSchema.safeParse(c.req.query());
+	const parsed = reportDateRange.safeParse(c.req.query());
 	if (!parsed.success)
 		return fail(c, "Invalid date range", 400, parsed.error.issues);
 	const { start, end } = jakartaRange(
@@ -339,7 +336,7 @@ reportRoutes.get("/profit-products", async (c) => {
 		.innerJoin(schema.orders, eq(schema.orders.id, schema.orderItems.orderId))
 		.where(paidInRange(start, end))
 		.groupBy(schema.orderItems.productId);
-	const products = rows
+	const products: ProductProfitReport["products"] = rows
 		.map((r) => {
 			const totalRevenue = Number(r.totalRevenue ?? 0);
 			const totalCogs = Math.round(Number(r.totalCogs ?? 0));
@@ -362,7 +359,7 @@ reportRoutes.get("/profit-products", async (c) => {
 // ponytail: a promo's usage = paid orders with applied_promotion_id; discount is the order-level
 // discount_amount. Orders without a promo are not listed (they are not promo usage).
 reportRoutes.get("/promotions", async (c) => {
-	const parsed = dateRangeSchema.safeParse(c.req.query());
+	const parsed = reportDateRange.safeParse(c.req.query());
 	if (!parsed.success)
 		return fail(c, "Invalid date range", 400, parsed.error.issues);
 	const { start, end } = jakartaRange(
@@ -390,23 +387,21 @@ reportRoutes.get("/promotions", async (c) => {
 		)
 		.groupBy(schema.orders.appliedPromotionId)
 		.orderBy(desc(count()), schema.orders.appliedPromotionId);
-	return ok(
-		c,
-		rows.map((r) => ({
-			promotionId: r.promotionId,
-			name: r.name ?? "Tidak tercatat",
-			discountType: r.discountType,
-			discountValue: r.discountValue,
-			usageCount: r.usageCount,
-			totalDiscount: Number(r.totalDiscount ?? 0),
-		})),
-	);
+	const report: PromotionUsage[] = rows.map((r) => ({
+		promotionId: r.promotionId,
+		name: r.name ?? "Tidak tercatat",
+		discountType: r.discountType,
+		discountValue: r.discountValue,
+		usageCount: r.usageCount,
+		totalDiscount: Number(r.totalDiscount ?? 0),
+	}));
+	return ok(c, report);
 });
 
 // ponytail: shifts are selected by start_time (Jakarta day). expectedCash is the stored column
 // set when the shift closes (see /shifts/end); open shifts have none, so cashDifference is null.
 reportRoutes.get("/shift-summary", async (c) => {
-	const parsed = dateRangeSchema.safeParse(c.req.query());
+	const parsed = reportDateRange.safeParse(c.req.query());
 	if (!parsed.success)
 		return fail(c, "Invalid date range", 400, parsed.error.issues);
 	const { start, end } = jakartaRange(
@@ -437,23 +432,21 @@ reportRoutes.get("/shift-summary", async (c) => {
 		.where(and(gte(s.startTime, start), lt(s.startTime, end)))
 		.groupBy(s.id)
 		.orderBy(desc(s.startTime), s.id);
-	return ok(
-		c,
-		rows.map((r) => ({
-			shiftId: r.shiftId,
-			cashierName: r.cashierName ?? "Tidak tercatat",
-			status: r.status,
-			startTime: r.startTime,
-			endTime: r.endTime,
-			startingCash: r.startingCash,
-			endingCash: r.endingCash,
-			expectedCash: r.expectedCash,
-			cashDifference:
-				r.endingCash !== null && r.expectedCash !== null
-					? r.endingCash - r.expectedCash
-					: null,
-			orderCount: r.orderCount,
-			totalSales: Number(r.totalSales ?? 0),
-		})),
-	);
+	const report: ShiftSummary[] = rows.map((r) => ({
+		shiftId: r.shiftId,
+		cashierName: r.cashierName ?? "Tidak tercatat",
+		status: r.status,
+		startTime: r.startTime,
+		endTime: r.endTime,
+		startingCash: r.startingCash,
+		endingCash: r.endingCash,
+		expectedCash: r.expectedCash,
+		cashDifference:
+			r.endingCash !== null && r.expectedCash !== null
+				? r.endingCash - r.expectedCash
+				: null,
+		orderCount: r.orderCount,
+		totalSales: Number(r.totalSales ?? 0),
+	}));
+	return ok(c, report);
 });

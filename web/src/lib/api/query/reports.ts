@@ -1,3 +1,4 @@
+import type { ErrorEnvelope } from "@pos-kasir/shared";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import { useRBAC } from "@/lib/auth/rbac";
@@ -18,27 +19,14 @@ import {
 	toShiftSummary,
 	unwrap,
 } from "../adapters";
-import type {
-	InternalReportCancellationReportResponse,
-	InternalReportCashierPerformanceResponse,
-	InternalReportDashboardSummaryResponse,
-	InternalReportLowStockProductResponse,
-	InternalReportPaymentMethodPerformanceResponse,
-	InternalReportProductPerformanceResponse,
-	InternalReportProductProfitResponse,
-	InternalReportProfitSummaryResponse,
-	InternalReportSalesReport,
-	InternalReportShiftSummaryResponse,
-	POSKasirInternalCommonErrorResponse,
-} from "../generated";
 
 export const dashboardSummaryQueryOptions = (
 	startDate: string,
 	endDate: string,
 ) =>
 	queryOptions<
-		InternalReportDashboardSummaryResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>
+		ReturnType<typeof toDashboardSummary>,
+		AxiosError<ErrorEnvelope>
 	>({
 		queryKey: ["reports", "dashboard-summary", startDate, endDate],
 		queryFn: async () => {
@@ -70,10 +58,7 @@ export const useDashboardSummaryQuery = (
 };
 
 export const salesReportQueryOptions = (startDate: string, endDate: string) =>
-	queryOptions<
-		InternalReportSalesReport[],
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<ReturnType<typeof toSalesReport>, AxiosError<ErrorEnvelope>>({
 		queryKey: ["reports", "sales", startDate, endDate],
 		queryFn: async () => {
 			const res = await reportsApi.reportsSalesGet(startDate, endDate);
@@ -98,8 +83,8 @@ export const productPerformanceQueryOptions = (
 	endDate: string,
 ) =>
 	queryOptions<
-		InternalReportProductPerformanceResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>
+		ReturnType<typeof toProductPerformance>,
+		AxiosError<ErrorEnvelope>
 	>({
 		queryKey: ["reports", "products", startDate, endDate],
 		queryFn: async () => {
@@ -131,8 +116,8 @@ export const paymentMethodPerformanceQueryOptions = (
 	endDate: string,
 ) =>
 	queryOptions<
-		InternalReportPaymentMethodPerformanceResponse[],
-		AxiosError<POSKasirInternalCommonErrorResponse>
+		ReturnType<typeof toPaymentMethodPerformance>,
+		AxiosError<ErrorEnvelope>
 	>({
 		queryKey: ["reports", "payment-methods", startDate, endDate],
 		queryFn: async () => {
@@ -167,8 +152,8 @@ export const cashierPerformanceQueryOptions = (
 	endDate: string,
 ) =>
 	queryOptions<
-		InternalReportCashierPerformanceResponse[],
-		AxiosError<POSKasirInternalCommonErrorResponse>
+		ReturnType<typeof toCashierPerformance>,
+		AxiosError<ErrorEnvelope>
 	>({
 		queryKey: ["reports", "cashier-performance", startDate, endDate],
 		queryFn: async () => {
@@ -200,8 +185,8 @@ export const cancellationReportsQueryOptions = (
 	endDate: string,
 ) =>
 	queryOptions<
-		InternalReportCancellationReportResponse[],
-		AxiosError<POSKasirInternalCommonErrorResponse>
+		ReturnType<typeof toCancellationReport>,
+		AxiosError<ErrorEnvelope>
 	>({
 		queryKey: ["reports", "cancellations", startDate, endDate],
 		queryFn: async () => {
@@ -229,10 +214,7 @@ export const useCancellationReportsQuery = (
 };
 
 export const profitSummaryQueryOptions = (startDate: string, endDate: string) =>
-	queryOptions<
-		InternalReportProfitSummaryResponse[],
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<ReturnType<typeof toProfitSummary>, AxiosError<ErrorEnvelope>>({
 		queryKey: ["reports", "profit-summary", startDate, endDate],
 		queryFn: async () => {
 			const res = await emptyOn404(
@@ -259,10 +241,7 @@ export const productProfitReportsQueryOptions = (
 	startDate: string,
 	endDate: string,
 ) =>
-	queryOptions<
-		InternalReportProductProfitResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<ReturnType<typeof toProductProfit>, AxiosError<ErrorEnvelope>>({
 		queryKey: ["reports", "profit-products", startDate, endDate],
 		queryFn: async () => {
 			const res = await emptyOn404(
@@ -289,10 +268,7 @@ export const useProductProfitReportsQuery = (
 };
 
 export const lowStockReportQueryOptions = (threshold?: number) =>
-	queryOptions<
-		InternalReportLowStockProductResponse[],
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<ReturnType<typeof toLowStock>, AxiosError<ErrorEnvelope>>({
 		queryKey: ["reports", "low-stock", threshold],
 		queryFn: async () => {
 			const res = await reportsApi.reportsLowStockGet(threshold);
@@ -317,7 +293,7 @@ export const promotionsReportQueryOptions = (
 ) =>
 	queryOptions<
 		ReturnType<typeof toPromotionsReport>,
-		AxiosError<POSKasirInternalCommonErrorResponse>
+		AxiosError<ErrorEnvelope>
 	>({
 		queryKey: ["reports", "promotions", startDate, endDate],
 		queryFn: async () => {
@@ -348,10 +324,7 @@ export const shiftSummaryReportQueryOptions = (
 	startDate: string,
 	endDate: string,
 ) =>
-	queryOptions<
-		InternalReportShiftSummaryResponse[],
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<ReturnType<typeof toShiftSummary>, AxiosError<ErrorEnvelope>>({
 		queryKey: ["reports", "shift-summary", startDate, endDate],
 		queryFn: async () => {
 			const res = await emptyOn404(

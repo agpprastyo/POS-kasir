@@ -1,3 +1,8 @@
+import type {
+	PrinterPaperWidth,
+	PrinterPrintMethod,
+	PrinterSettings,
+} from "@pos-kasir/shared";
 import {
 	Bluetooth,
 	CheckCircle2,
@@ -28,10 +33,6 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type {
-	InternalSettingsUpdatePrinterSettingsRequestPaperWidthEnum,
-	InternalSettingsUpdatePrinterSettingsRequestPrintMethodEnum,
-} from "@/lib/api/generated";
 import {
 	useDiscoverPrintersQuery,
 	usePrinterSettingsQuery,
@@ -43,9 +44,9 @@ import { printerService } from "@/lib/printer";
 
 interface PrinterSettingsState {
 	connection: string;
-	paperWidth: string;
+	paperWidth: PrinterPaperWidth;
 	autoPrint: boolean;
-	printMethod: "BE" | "FE";
+	printMethod: PrinterPrintMethod;
 	feConnected: boolean;
 	feDeviceName?: string;
 }
@@ -86,8 +87,14 @@ export function PrinterSettingsCard() {
 	return <PrinterSettingsForm settings={settings} t={t} />;
 }
 
-// biome-ignore lint/suspicious/noExplicitAny: legacy any
-function PrinterSettingsForm({ settings, t }: { settings: any; t: any }) {
+function PrinterSettingsForm({
+	settings,
+	t,
+}: {
+	settings: PrinterSettings | undefined;
+	// biome-ignore lint/suspicious/noExplicitAny: legacy any
+	t: any;
+}) {
 	const updateMutation = useUpdatePrinterSettingsMutation();
 	const testPrintMutation = useTestPrintMutation();
 	const [isDiscovering, setIsDiscovering] = useState(false);
@@ -103,7 +110,7 @@ function PrinterSettingsForm({ settings, t }: { settings: any; t: any }) {
 		connection: conn,
 		paperWidth: settings?.paper_width || "58mm",
 		autoPrint: settings?.auto_print || false,
-		printMethod: initialPrintMethod as "BE" | "FE",
+		printMethod: initialPrintMethod,
 		feConnected: printerService.isConnected(),
 		feDeviceName: printerService.getDeviceName(),
 	});
@@ -172,11 +179,9 @@ function PrinterSettingsForm({ settings, t }: { settings: any; t: any }) {
 		updateMutation.mutate(
 			{
 				connection: state.printMethod === "FE" ? "bt://" : state.connection,
-				paper_width:
-					state.paperWidth as InternalSettingsUpdatePrinterSettingsRequestPaperWidthEnum,
+				paper_width: state.paperWidth,
 				auto_print: state.autoPrint,
-				print_method:
-					state.printMethod as InternalSettingsUpdatePrinterSettingsRequestPrintMethodEnum,
+				print_method: state.printMethod,
 			},
 			{
 				onSuccess: () => {
@@ -235,7 +240,7 @@ function PrinterSettingsForm({ settings, t }: { settings: any; t: any }) {
 							dispatch({
 								type: "SET_FIELD",
 								field: "printMethod",
-								value: v as "BE" | "FE",
+								value: v as PrinterPrintMethod,
 							})
 						}
 						className="w-full"

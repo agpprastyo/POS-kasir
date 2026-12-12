@@ -6,18 +6,18 @@ import {
 } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { toast } from "sonner";
-import type {
-	InternalUserLoginRequest,
-	InternalUserLoginResponse,
-	InternalUserProfileResponse,
-	InternalUserUpdatePasswordRequest,
-	POSKasirInternalCommonErrorResponse,
-} from "@/lib/api/generated";
 import i18n from "@/lib/i18n";
 import { authAxiosInstance } from "../../api/client.ts";
+import type {
+	ApiErrorResponse,
+	LoginRequest,
+	LoginResponse,
+	UpdatePasswordRequest,
+	UserProfile,
+} from "../types";
 
 // biome-ignore lint/suspicious/noExplicitAny: legacy any
-function mapBetterAuthUser(user: any): InternalUserProfileResponse {
+function mapBetterAuthUser(user: any): UserProfile {
 	return {
 		id: user.id,
 		name: user.name ?? user.email,
@@ -28,15 +28,12 @@ function mapBetterAuthUser(user: any): InternalUserProfileResponse {
 		is_active: user.isActive ?? user.is_active ?? true,
 		created_at: user.createdAt ?? "",
 		updated_at: user.updatedAt ?? "",
-	} as InternalUserProfileResponse;
+	} as UserProfile;
 }
 
 // --- QUERY: current user (/api/auth/get-session) ---
 export const meQueryOptions = () =>
-	queryOptions<
-		InternalUserProfileResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<UserProfile, AxiosError<ApiErrorResponse>>({
 		queryKey: ["auth", "me"],
 		queryFn: async () => {
 			const res = await authAxiosInstance.get("/get-session");
@@ -71,9 +68,9 @@ export const useLoginMutation = () => {
 	const qc = useQueryClient();
 
 	return useMutation<
-		InternalUserLoginResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		InternalUserLoginRequest & { turnstileToken?: string }
+		LoginResponse,
+		AxiosError<ApiErrorResponse>,
+		LoginRequest & { turnstileToken?: string }
 	>({
 		mutationKey: ["auth", "login"],
 		mutationFn: async (body) => {
@@ -99,7 +96,7 @@ export const useLogoutMutation = () => {
 	return useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		AxiosError<ApiErrorResponse>,
 		void
 	>({
 		mutationKey: ["auth", "logout"],
@@ -111,7 +108,7 @@ export const useLogoutMutation = () => {
 			qc.setQueryData(["auth", "me"], null);
 			await qc.invalidateQueries({ queryKey: ["auth", "me"] });
 		},
-		onError: (error: AxiosError<POSKasirInternalCommonErrorResponse>) => {
+		onError: (error: AxiosError<ApiErrorResponse>) => {
 			const msg = error.response?.data?.error || "Unknown error";
 			toast.error(i18n.t("auth.logout_failed", { message: msg }));
 		},
@@ -122,11 +119,7 @@ export const useLogoutMutation = () => {
 export const useUpdateAvatarMutation = () => {
 	const qc = useQueryClient();
 
-	return useMutation<
-		InternalUserProfileResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		File
-	>({
+	return useMutation<UserProfile, AxiosError<ApiErrorResponse>, File>({
 		mutationKey: ["auth", "update-avatar"],
 		mutationFn: async (file) => {
 			const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -144,7 +137,7 @@ export const useUpdateAvatarMutation = () => {
 			qc.setQueryData(["auth", "me"], newData);
 			return qc.invalidateQueries({ queryKey: ["auth", "me"] });
 		},
-		onError: (error: AxiosError<POSKasirInternalCommonErrorResponse>) => {
+		onError: (error: AxiosError<ApiErrorResponse>) => {
 			const msg = error.response?.data?.error || "Unknown error";
 			toast.error(i18n.t("auth.update_avatar_failed", { message: msg }));
 		},
@@ -156,8 +149,8 @@ export const useUpdatePasswordMutation = () => {
 	return useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		InternalUserUpdatePasswordRequest
+		AxiosError<ApiErrorResponse>,
+		UpdatePasswordRequest
 	>({
 		mutationKey: ["auth", "update-password"],
 		mutationFn: async (payload) => {
@@ -180,7 +173,7 @@ export const useUpdatePasswordMutation = () => {
 		onSuccess: async () => {
 			toast.success(i18n.t("auth.update_password_success"));
 		},
-		onError: (error: AxiosError<POSKasirInternalCommonErrorResponse>) => {
+		onError: (error: AxiosError<ApiErrorResponse>) => {
 			const msg = error.response?.data?.error || "Unknown error";
 			toast.error(i18n.t("auth.update_password_failed", { message: msg }));
 		},

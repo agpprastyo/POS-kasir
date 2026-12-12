@@ -114,11 +114,7 @@ function getAllFiles(dirPath: string, arrayOfFiles: string[] = []) {
 		const fullPath = path.join(dirPath, file);
 		if (fs.statSync(fullPath).isDirectory()) {
 			// Also ignore Shadcn UI components folder
-			if (
-				file !== "locales" &&
-				file !== "generated" &&
-				!fullPath.includes("components/ui")
-			) {
+			if (file !== "locales" && !fullPath.includes("components/ui")) {
 				getAllFiles(fullPath, arrayOfFiles);
 			}
 		} else {

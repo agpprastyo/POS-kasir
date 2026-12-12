@@ -93,7 +93,7 @@ Dicoba dan dibuang (tidak ada keuntungan atau regresi): memisahkan `loader` ke c
 
 Lighthouse lokal (mobile, 3 run, median, mesin dev; bukan runner CI): performa 93, LCP 906 ms, TBT 330 ms, CLS 0,002. Batas Lighthouse web belum diperketat karena angka runner CI belum diukur stabil.
 
-Sisa #179 (belum selesai): TBT <= 200 ms, LCP <= 2,5 s, performa >= 85 di runner CI, dan batas Lighthouse = target. Kandidat berikutnya: `zod` (240 KB mentah) dan `shared` di chunk awal lewat `lib/api/errors.ts`, generated API client (`src/lib/api/generated`, di luar lingkup PR ini), `tailwind-merge`, `sonner`.
+Sisa #179 (belum selesai): TBT <= 200 ms, LCP <= 2,5 s, performa >= 85 di runner CI, dan batas Lighthouse = target. Kandidat berikutnya: `zod` (240 KB mentah) dan `shared` di chunk awal lewat `lib/api/errors.ts`, `tailwind-merge`, `sonner`.
 
 ## Cara kerja
 

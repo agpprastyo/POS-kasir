@@ -15,8 +15,8 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import type { InternalUserUpdatePasswordRequest } from "@/lib/api/generated";
 import { useUpdatePasswordMutation } from "@/lib/api/query/auth.ts";
+import type { UpdatePasswordRequest } from "@/lib/api/types";
 
 export function UpdatePasswordCard() {
 	const { t } = useTranslation();
@@ -49,7 +49,7 @@ export function UpdatePasswordCard() {
 			setMessage(null);
 
 			try {
-				const payload: InternalUserUpdatePasswordRequest = {
+				const payload: UpdatePasswordRequest = {
 					old_password: value.old_password,
 					new_password: value.new_password,
 				};

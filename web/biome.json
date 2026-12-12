@@ -6,13 +6,7 @@
 		"useIgnoreFile": true
 	},
 	"files": {
-		"includes": [
-			"**",
-			"!!**/dist",
-			"!src/lib/api/generated",
-			"!src/routeTree.gen.ts",
-			"!public"
-		]
+		"includes": ["**", "!!**/dist", "!src/routeTree.gen.ts", "!public"]
 	},
 	"css": {
 		"parser": {

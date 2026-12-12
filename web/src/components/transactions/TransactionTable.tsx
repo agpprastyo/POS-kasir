@@ -1,3 +1,4 @@
+import type { OrderStatus } from "@pos-kasir/shared";
 import {
 	Banknote,
 	Loader2,
@@ -21,7 +22,6 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { POSKasirInternalOrdersRepositoryOrderStatus } from "@/lib/api/generated";
 import { formatRupiah, formatTime } from "@/lib/utils";
 
 // Terminal states in the Worker (`ORDER_TRANSITIONS` in api/src/routes/orders.ts):
@@ -35,10 +35,7 @@ interface TransactionTableProps {
 	isLoading: boolean;
 	userMap: Map<string, string>;
 	mutatingOrderId: string | null;
-	handleStatusUpdate: (
-		id: string,
-		newStatus: POSKasirInternalOrdersRepositoryOrderStatus,
-	) => void;
+	handleStatusUpdate: (id: string, newStatus: OrderStatus) => void;
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	handleOpenPayment: (order: any) => void;
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -184,24 +181,13 @@ export function TransactionTable({
 									disabled={
 										!canUpdateStatus ||
 										mutatingOrderId === order.id ||
-										order.status ===
-											POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusPaid ||
-										order.status ===
-											POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusCancelled ||
+										order.status === "paid" ||
+										order.status === "cancelled" ||
 										order.status === "refunded"
 									}
 									onValueChange={(val) => {
-										if (
-											order.id &&
-											val !==
-												POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusPaid &&
-											val !==
-												POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusCancelled
-										) {
-											handleStatusUpdate(
-												order.id,
-												val as POSKasirInternalOrdersRepositoryOrderStatus,
-											);
+										if (order.id && val !== "paid" && val !== "cancelled") {
+											handleStatusUpdate(order.id, val as OrderStatus);
 										} else {
 											// Optional: Alerting that specific status needs separate action
 										}
@@ -210,11 +196,9 @@ export function TransactionTable({
 									<SelectTrigger className="w-[140px] h-11 border-none bg-transparent hover:bg-muted focus:ring-0 p-0">
 										<Badge
 											variant={
-												order.status ===
-												POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusPaid
+												order.status === "paid"
 													? "default"
-													: order.status ===
-															POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusCancelled
+													: order.status === "cancelled"
 														? "destructive"
 														: "secondary"
 											}
@@ -229,18 +213,10 @@ export function TransactionTable({
 										</Badge>
 									</SelectTrigger>
 									<SelectContent>
-										<SelectItem
-											value={
-												POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusOpen
-											}
-										>
+										<SelectItem value={"open"}>
 											{t("transactions.status.open")}
 										</SelectItem>
-										<SelectItem
-											value={
-												POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusInProgress
-											}
-										>
+										<SelectItem value={"in_progress"}>
 											{t("transactions.status.in_progress")}
 										</SelectItem>
 										<SelectItem value="ready">
@@ -275,8 +251,7 @@ export function TransactionTable({
 									)}
 									{canRefund &&
 										order.is_paid &&
-										order.status !==
-											POSKasirInternalOrdersRepositoryOrderStatus.OrderStatusCancelled && (
+										order.status !== "cancelled" && (
 											<Button
 												size="sm"
 												variant="destructive"

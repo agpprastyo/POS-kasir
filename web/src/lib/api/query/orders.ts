@@ -1,4 +1,10 @@
-import type { OrderCancel, OrderCreate, PayManual } from "@pos-kasir/shared";
+import type {
+	ErrorEnvelope,
+	OrderCancel,
+	OrderCreate,
+	OrderStatus,
+	PayManual,
+} from "@pos-kasir/shared";
 import {
 	keepPreviousData,
 	queryOptions,
@@ -18,14 +24,11 @@ import {
 	unwrap,
 } from "../adapters";
 import type {
-	InternalOrdersCancelOrderRequest,
-	InternalOrdersMidtransPaymentResponse,
-	InternalOrdersOrderDetailResponse,
-	InternalOrdersRefundOrderRequest,
-	InternalOrdersUpdateOrderItemRequest,
-	InternalOrdersUpdateOrderStatusRequest,
-	POSKasirInternalCommonErrorResponse,
-} from "../generated";
+	CancelOrderRequest,
+	MidtransPaymentResponse,
+	RefundOrderRequest,
+	UpdateOrderItemRequest,
+} from "../types";
 
 export type OrdersListParams = {
 	limit?: number;
@@ -38,7 +41,7 @@ export const ordersListQueryOptions = (params?: OrdersListParams) =>
 	queryOptions<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>
+		AxiosError<ErrorEnvelope>
 	>({
 		queryKey: ["orders", "list", params],
 		queryFn: async () => {
@@ -59,7 +62,7 @@ export const useOrdersListQuery = (params?: OrdersListParams) => {
 };
 
 export const orderDetailQueryOptions = (id: string) =>
-	queryOptions<OrderDetail, AxiosError<POSKasirInternalCommonErrorResponse>>({
+	queryOptions<OrderDetail, AxiosError<ErrorEnvelope>>({
 		queryKey: ["orders", "detail", id],
 		queryFn: async () => {
 			const res = await ordersApi.ordersIdGet(id);
@@ -73,10 +76,7 @@ import type { UseQueryOptions } from "@tanstack/react-query";
 export const useOrderDetailQuery = (
 	id: string,
 	options?: Omit<
-		UseQueryOptions<
-			OrderDetail,
-			AxiosError<POSKasirInternalCommonErrorResponse>
-		>,
+		UseQueryOptions<OrderDetail, AxiosError<ErrorEnvelope>>,
 		"queryKey" | "queryFn"
 	>,
 ) => {
@@ -102,8 +102,8 @@ export const useCancelOrderMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ id: string; body: InternalOrdersCancelOrderRequest }
+		AxiosError<ErrorEnvelope>,
+		{ id: string; body: CancelOrderRequest }
 	>({
 		mutationKey: ["orders", "cancel"],
 		mutationFn: async ({ id, body }) => {
@@ -136,7 +136,7 @@ export const useConfirmManualPaymentMutation = () => {
 
 	const mutation = useMutation<
 		OrderDetail,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		AxiosError<ErrorEnvelope>,
 		{ id: string; body: PayManual; idempotencyKey?: string }
 	>({
 		mutationKey: ["orders", "complete-manual-payment"],
@@ -167,8 +167,8 @@ export const useInitiateMidtransPaymentMutation = () => {
 	const isAllowed = canAccessApi("POST", "/orders/{id}/pay-midtrans");
 
 	const mutation = useMutation<
-		InternalOrdersMidtransPaymentResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		MidtransPaymentResponse,
+		AxiosError<ErrorEnvelope>,
 		{ id: string }
 	>({
 		mutationKey: ["orders", "process-payment"],
@@ -196,9 +196,9 @@ export const useUpdateOrderStatusMutation = () => {
 	const isAllowed = canAccessApi("POST", "/orders/{id}/update-status");
 
 	const mutation = useMutation<
-		InternalOrdersOrderDetailResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ id: string; body: InternalOrdersUpdateOrderStatusRequest }
+		OrderDetail,
+		AxiosError<ErrorEnvelope>,
+		{ id: string; body: { status: OrderStatus } }
 	>({
 		mutationKey: ["orders", "update-status"],
 		mutationFn: async ({ id, body }) => {
@@ -227,7 +227,7 @@ export const useCreateOrderMutation = () => {
 
 	const mutation = useMutation<
 		OrderDetail,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		AxiosError<ErrorEnvelope>,
 		{ body: OrderCreate; idempotencyKey: string }
 	>({
 		mutationKey: ["orders", "create"],
@@ -255,14 +255,13 @@ export const useUpdateOrderItemsMutation = () => {
 	const isAllowed = canAccessApi("PUT", "/orders/{id}/items");
 
 	const mutation = useMutation<
-		InternalOrdersOrderDetailResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ id: string; body: InternalOrdersUpdateOrderItemRequest[] }
+		OrderDetail,
+		AxiosError<ErrorEnvelope>,
+		{ id: string; body: UpdateOrderItemRequest[] }
 	>({
 		mutationKey: ["orders", "update-items"],
 		mutationFn: async ({ id, body }) => {
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			const res = await ordersApi.ordersIdItemsPatch(id, body as any);
+			const res = await ordersApi.ordersIdItemsPatch(id, body);
 			return unwrap(res);
 		},
 		onSuccess: (_, variables) => {
@@ -287,7 +286,7 @@ export const usePrintInvoiceMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		AxiosError<ErrorEnvelope>,
 		{ id: string }
 	>({
 		mutationKey: ["orders", "print"],
@@ -315,8 +314,8 @@ export const useRefundOrderMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
-		{ id: string; body: InternalOrdersRefundOrderRequest }
+		AxiosError<ErrorEnvelope>,
+		{ id: string; body: RefundOrderRequest }
 	>({
 		mutationKey: ["orders", "refund"],
 		mutationFn: async ({ id, body }) => {

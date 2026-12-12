@@ -9,8 +9,8 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { POSKasirInternalOrdersRepositoryOrderType } from "@/lib/api/generated";
 import type { Product, ProductOptionView } from "@/lib/api/query/products";
+import type { UiOrderType } from "@/lib/api/types";
 import { formatRupiah } from "@/lib/utils";
 
 export interface CartItem {
@@ -27,10 +27,8 @@ interface CartContentProps {
 	customers: any[];
 	selectedCustomerId: string | null;
 	setSelectedCustomerId: (id: string | null) => void;
-	selectedOrderType: POSKasirInternalOrdersRepositoryOrderType;
-	setSelectedOrderType: (
-		type: POSKasirInternalOrdersRepositoryOrderType,
-	) => void;
+	selectedOrderType: UiOrderType;
+	setSelectedOrderType: (type: UiOrderType) => void;
 	updateQuantity: (id: string, delta: number, variantId?: string) => void;
 	removeFromCart: (id: string, variantId?: string) => void;
 	calculateTotal: () => number;
@@ -93,24 +91,14 @@ export function CartContent({
 
 				<Tabs
 					value={selectedOrderType}
-					onValueChange={(v) =>
-						setSelectedOrderType(v as POSKasirInternalOrdersRepositoryOrderType)
-					}
+					onValueChange={(v) => setSelectedOrderType(v as UiOrderType)}
 					className="w-full"
 				>
 					<TabsList className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto">
-						<TabsTrigger
-							className="h-11"
-							value={POSKasirInternalOrdersRepositoryOrderType.OrderTypeDineIn}
-						>
+						<TabsTrigger className="h-11" value={"dine_in"}>
 							{t("order.order_type.dine_in")}
 						</TabsTrigger>
-						<TabsTrigger
-							className="h-11"
-							value={
-								POSKasirInternalOrdersRepositoryOrderType.OrderTypeTakeaway
-							}
-						>
+						<TabsTrigger className="h-11" value={"takeaway"}>
 							{t("order.order_type.take_away")}
 						</TabsTrigger>
 					</TabsList>

@@ -1,4 +1,5 @@
 import type {
+	ErrorEnvelope,
 	Promotion,
 	PromotionCreate,
 	PromotionUpdate,
@@ -23,7 +24,6 @@ import {
 	toOrderDetail,
 	unwrap,
 } from "../adapters";
-import type { POSKasirInternalCommonErrorResponse } from "../generated";
 
 export type { Promotion, PromotionCreate, PromotionUpdate };
 
@@ -38,10 +38,7 @@ export type PromotionsListParams = {
 };
 
 export const promotionsListQueryOptions = (params?: PromotionsListParams) =>
-	queryOptions<
-		PagedPromotionResponse,
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<PagedPromotionResponse, AxiosError<ErrorEnvelope>>({
 		queryKey: ["promotions", "list", params],
 		queryFn: async () => {
 			const res = await axiosInstance.get("/promotions");
@@ -71,7 +68,7 @@ export const useApplyPromotionMutation = () => {
 	const qc = useQueryClient();
 	return useMutation<
 		OrderDetail,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		AxiosError<ErrorEnvelope>,
 		{ id: string; promotionId: string | null }
 	>({
 		mutationKey: ["orders", "apply-promotion"],
@@ -100,7 +97,7 @@ export const useCreatePromotionMutation = () => {
 
 	const mutation = useMutation<
 		Promotion,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		AxiosError<ErrorEnvelope>,
 		PromotionCreate
 	>({
 		mutationKey: ["promotions", "create"],
@@ -131,7 +128,7 @@ export const useUpdatePromotionMutation = () => {
 
 	const mutation = useMutation<
 		Promotion,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		AxiosError<ErrorEnvelope>,
 		{ id: string; body: PromotionUpdate }
 	>({
 		mutationKey: ["promotions", "update"],
@@ -165,7 +162,7 @@ export const useDeletePromotionMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<POSKasirInternalCommonErrorResponse>,
+		AxiosError<ErrorEnvelope>,
 		string
 	>({
 		mutationKey: ["promotions", "delete"],

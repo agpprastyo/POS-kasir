@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button.tsx";
-import type { POSKasirInternalCommonPaginationPagination } from "@/lib/api/generated";
+import type { Pagination } from "@/lib/api/adapters";
 
 interface NewPaginationProps {
-	pagination: POSKasirInternalCommonPaginationPagination | undefined;
+	pagination: Partial<Pagination> | undefined;
 	onClickPrev: () => void;
 	onClickNext: () => void;
 }

@@ -9,9 +9,7 @@
 		"lint": "biome lint .",
 		"test": "vitest run",
 		"test:e2e": "playwright test",
-		"api:gen": "openapi-generator-cli generate",
-		"check:i18n": "bun run scripts/scan-i18n.ts",
-		"debug:java": "echo PATH=$PATH && which java && java -version"
+		"check:i18n": "bun run scripts/scan-i18n.ts"
 	},
 	"dependencies": {
 		"@pos-kasir/shared": "workspace:*",
@@ -83,7 +81,6 @@
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.10",
 		"@cloudflare/vite-plugin": "^1.25.2",
-		"@openapitools/openapi-generator-cli": "^2.25.2",
 		"@playwright/test": "^1.65.2",
 		"@tanstack/devtools-vite": "^0.3.11",
 		"@testing-library/dom": "^10.4.0",

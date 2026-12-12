@@ -54,8 +54,18 @@ app.use("*", async (c, next) => {
 app.use("/api/*", rateLimit);
 
 app.onError((err, c) => {
+	// Only these fields are logged: never body, headers, cookies or user data.
 	console.error(
-		JSON.stringify({ event: "unhandled_error", message: err.message }),
+		JSON.stringify({
+			level: "error",
+			requestId: c.req.header("cf-ray") ?? crypto.randomUUID(),
+			method: c.req.method,
+			path: c.req.path,
+			status: 500,
+			name: err.name,
+			// Drizzle appends "\nparams: <bound values>" (emails, hashes): keep only the part before it.
+			message: err.message.split("\nparams:")[0]?.slice(0, 300),
+		}),
 	);
 	return fail(c, "Internal server error", 500);
 });

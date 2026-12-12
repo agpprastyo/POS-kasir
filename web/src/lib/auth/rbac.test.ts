@@ -15,6 +15,8 @@ describe("hasApiAccess mirrors Worker guards", () => {
 	][] = [
 		["cashier", "GET", "/reports/sales", false],
 		["cashier", "GET", "/reports/dashboard-summary", false],
+		["cashier", "GET", "/reports/cashier-performance", true],
+		["manager", "GET", "/reports/cashier-performance", true],
 		["cashier", "GET", "/users", false],
 		["cashier", "POST", "/customers", false],
 		["cashier", "GET", "/products", true],
@@ -43,9 +45,11 @@ describe("hasApiAccess mirrors Worker guards", () => {
 		});
 	}
 
-	it("every /reports/* rule is manager+", () => {
-		const reports = Object.entries(RBAC_RULES).filter(([k]) =>
-			k.startsWith("GET /reports/"),
+	it("every /reports/* rule is manager+, except the self-scoped cashier-performance", () => {
+		const reports = Object.entries(RBAC_RULES).filter(
+			([k]) =>
+				k.startsWith("GET /reports/") &&
+				k !== "GET /reports/cashier-performance",
 		);
 		expect(reports.length).toBeGreaterThan(0);
 		for (const [, roles] of reports) {

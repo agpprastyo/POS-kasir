@@ -47,7 +47,7 @@ export function PerformanceReport({
 	);
 	return (
 		<div className="grid gap-4 grid-cols-1 lg:grid-cols-7">
-			<Card className="col-span-1 min-w-0 lg:col-span-4 border-0">
+			<Card className="col-span-1 min-w-0 lg:col-span-7 border-0">
 				<CardHeader>
 					<CardTitle>{t("reports.performance.payment_methods")}</CardTitle>
 				</CardHeader>
@@ -88,7 +88,7 @@ export function PerformanceReport({
 					)}
 				</CardContent>
 			</Card>
-			<Card className="col-span-1 min-w-0 lg:col-span-3 border-0">
+			<Card className="col-span-1 min-w-0 lg:col-span-7 border-0">
 				<CardHeader>
 					<CardTitle>{t("reports.performance.cashier")}</CardTitle>
 				</CardHeader>
@@ -108,6 +108,21 @@ export function PerformanceReport({
 									</TableHead>
 									<TableHead className="text-right">
 										{t("reports.performance.sales")}
+									</TableHead>
+									<TableHead className="text-right">
+										{t("reports.performance.avg_order")}
+									</TableHead>
+									<TableHead className="text-right">
+										{t("reports.performance.cancelled")}
+									</TableHead>
+									<TableHead className="text-right">
+										{t("reports.performance.refunded")}
+									</TableHead>
+									<TableHead className="text-right">
+										{t("reports.performance.discount")}
+									</TableHead>
+									<TableHead className="text-right">
+										{t("reports.performance.cash_difference")}
 									</TableHead>
 								</TableRow>
 							</TableHeader>
@@ -131,12 +146,31 @@ export function PerformanceReport({
 										<TableCell className="text-right">
 											{formatCurrency(cashier.total_sales ?? 0)}
 										</TableCell>
+										<TableCell className="text-right">
+											{formatCurrency(cashier.average_order_value ?? 0)}
+										</TableCell>
+										<TableCell className="text-right">
+											{cashier.cancelled_count ?? 0} (
+											{cashier.cancelled_percent ?? 0}%)
+										</TableCell>
+										<TableCell className="text-right">
+											{cashier.refunded_count ?? 0} (
+											{cashier.refunded_percent ?? 0}%)
+										</TableCell>
+										<TableCell className="text-right">
+											{formatCurrency(cashier.total_discount ?? 0)}
+										</TableCell>
+										<TableCell className="text-right">
+											{cashier.cash_difference == null
+												? "-"
+												: formatCurrency(cashier.cash_difference)}
+										</TableCell>
 									</TableRow>
 								))}
 								{(!cashierData || cashierData.length === 0) && (
 									<TableRow>
 										<TableCell
-											colSpan={3}
+											colSpan={8}
 											className="text-center text-muted-foreground"
 										>
 											{t("common.no_data")}

@@ -239,6 +239,13 @@ export const toCashierPerformance = (data: unknown) =>
 		username: c.username,
 		order_count: c.orderCount,
 		total_sales: c.totalSales,
+		average_order_value: c.averageOrderValue ?? 0,
+		cancelled_count: c.cancelledCount ?? 0,
+		cancelled_percent: c.cancelledPercent ?? 0,
+		refunded_count: c.refundedCount ?? 0,
+		refunded_percent: c.refundedPercent ?? 0,
+		total_discount: c.totalDiscount ?? 0,
+		cash_difference: c.cashDifference ?? null,
 	}));
 
 export const toCancellationReport = (data: unknown) =>

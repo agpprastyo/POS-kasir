@@ -165,7 +165,8 @@ const RANK: Record<Role, number> = { cashier: 1, manager: 2, admin: 3 };
 
 // Copied by hand from `requireRole()` in `api/src/routes/*`: [method, path pattern, min role].
 const GUARDS: [RegExp, RegExp, Role][] = [
-	[/^.*$/, /^\/reports(\/|$)/, "manager"],
+	// cashier-performance: any role (cashier gets only own row server-side)
+	[/^.*$/, /^\/reports(?!\/cashier-performance$)(\/|$)/, "manager"],
 	[/^(GET)$/, /^\/users(\/[^/]+)?$/, "manager"],
 	[/^(POST|DELETE)$/, /^\/users(\/.*)?$/, "admin"],
 	[/^POST$/, /^\/customers$/, "manager"],

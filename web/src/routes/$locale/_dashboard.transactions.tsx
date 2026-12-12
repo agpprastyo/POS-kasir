@@ -1,3 +1,4 @@
+import type { OrderStatus } from "@pos-kasir/shared";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -11,10 +12,6 @@ import { RefundDialog } from "@/components/transactions/RefundDialog";
 import { TransactionFilters } from "@/components/transactions/TransactionFilters";
 import { TransactionTable } from "@/components/transactions/TransactionTable";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type {
-	InternalOrdersOrderListResponse,
-	POSKasirInternalOrdersRepositoryOrderStatus,
-} from "@/lib/api/generated";
 import { useCancellationReasonsListQuery } from "@/lib/api/query/cancel-reason";
 import {
 	ordersListQueryOptions,
@@ -46,7 +43,13 @@ export const Route = createFileRoute("/$locale/_dashboard/transactions")({
 	component: TransactionsPage,
 });
 
-type OrderWithItems = InternalOrdersOrderListResponse & {
+type OrderWithItems = {
+	id?: string;
+	status?: OrderStatus;
+	created_at?: string;
+	net_total?: number;
+	user_id?: string;
+	type?: string;
 	items?: Array<{
 		product_name: string;
 		quantity: number;
@@ -142,10 +145,7 @@ function TransactionsPage() {
 
 	const [mutatingOrderId, setMutatingOrderId] = useState<string | null>(null);
 
-	const handleStatusUpdate = async (
-		id: string,
-		newStatus: POSKasirInternalOrdersRepositoryOrderStatus,
-	) => {
+	const handleStatusUpdate = async (id: string, newStatus: OrderStatus) => {
 		setMutatingOrderId(id);
 		const promise = updateOrderStatusMutation.mutateAsync({
 			id,

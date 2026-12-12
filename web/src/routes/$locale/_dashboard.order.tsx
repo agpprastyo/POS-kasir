@@ -18,7 +18,6 @@ import {
 	SheetTrigger,
 } from "@/components/ui/sheet";
 import { toCreateOrderPayload } from "@/lib/api/adapters";
-import { POSKasirInternalOrdersRepositoryOrderType } from "@/lib/api/generated";
 import { useCustomersListQuery } from "@/lib/api/query/customers";
 import { useCreateOrderMutation } from "@/lib/api/query/orders";
 import {
@@ -27,6 +26,7 @@ import {
 	productDetailQueryOptions,
 	useProductsListQuery,
 } from "@/lib/api/query/products";
+import type { UiOrderType } from "@/lib/api/types";
 import { guardRoute } from "@/lib/auth/route-guard";
 
 const orderSearchSchema = z.object({
@@ -62,9 +62,7 @@ function OrderPage() {
 
 	const selectedCategory = searchParams.category || "all";
 	const [selectedOrderType, setSelectedOrderType] =
-		useState<POSKasirInternalOrdersRepositoryOrderType>(
-			POSKasirInternalOrdersRepositoryOrderType.OrderTypeDineIn,
-		);
+		useState<UiOrderType>("dine_in");
 
 	const categories = useMemo(() => {
 		const unique = new Map<string, string>();

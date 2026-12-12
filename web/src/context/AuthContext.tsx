@@ -1,25 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
-import type {
-	InternalUserLoginRequest,
-	InternalUserProfileResponse,
-} from "@/lib/api/generated";
 import {
 	useLoginMutation,
 	useLogoutMutation,
 	useMeQuery,
 } from "@/lib/api/query/auth.ts";
-
-type UserProfile = InternalUserProfileResponse;
+import type { LoginRequest, UserProfile } from "@/lib/api/types";
 
 type AuthContextValue = {
 	user: UserProfile | null;
 	isAuthenticated: boolean;
 	isLoading: boolean;
-	login: (
-		payload: InternalUserLoginRequest,
-		turnstileToken?: string,
-	) => Promise<void>;
+	login: (payload: LoginRequest, turnstileToken?: string) => Promise<void>;
 	logout: () => Promise<void>;
 };
 
@@ -40,10 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		const profile = userProfile ?? null;
 		const isAuthenticated = !!profile && !isMeError;
 
-		const login = async (
-			payload: InternalUserLoginRequest,
-			turnstileToken?: string,
-		) => {
+		const login = async (payload: LoginRequest, turnstileToken?: string) => {
 			await loginMutation.mutateAsync({ ...payload, turnstileToken });
 		};
 

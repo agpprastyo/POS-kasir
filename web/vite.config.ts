@@ -87,7 +87,6 @@ const config = defineConfig({
 		fs: { allow: [fileURLToPath(new URL("..", import.meta.url))] },
 		proxy: {
 			"/api": { target: "http://localhost:8787", ws: true },
-			"/swagger": "http://localhost:8787",
 			"/healthz": "http://localhost:8787",
 		},
 	},

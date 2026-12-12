@@ -1,17 +1,12 @@
+import type { ErrorEnvelope } from "@pos-kasir/shared";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import { useRBAC } from "@/lib/auth/rbac";
 import { paymentMethodsApi } from "../client";
-import type {
-	InternalPaymentMethodsPaymentMethodResponse,
-	POSKasirInternalCommonErrorResponse,
-} from "../generated";
+import type { PaymentMethodResponse } from "../types";
 
 export const paymentMethodsListQueryOptions = () =>
-	queryOptions<
-		InternalPaymentMethodsPaymentMethodResponse[],
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<PaymentMethodResponse[], AxiosError<ErrorEnvelope>>({
 		queryKey: ["payment-methods", "list"],
 		queryFn: async () => {
 			const res = await paymentMethodsApi.paymentMethodsGet();

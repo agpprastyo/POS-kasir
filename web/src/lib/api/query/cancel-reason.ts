@@ -1,3 +1,4 @@
+import type { ErrorEnvelope } from "@pos-kasir/shared";
 import {
 	queryOptions,
 	useMutation,
@@ -11,12 +12,9 @@ import { axiosInstance, cancellationReasonsApi } from "@/lib/api/client.ts";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
-import type {
-	InternalCancellationReasonsCancellationReasonResponse,
-	POSKasirInternalCommonErrorResponse,
-} from "../generated";
+import type { CancellationReasonResponse } from "../types";
 
-/** Worker row (`cancellation_reasons`): flat camelCase, unlike the legacy generated model. */
+/** Worker row (`cancellation_reasons`): flat camelCase. */
 export type CancellationReason = {
 	id: number;
 	reason: string;
@@ -31,10 +29,7 @@ export type CancellationReasonInput = {
 
 // --- QUERY: List Cancellation Reasons (/api/v1/cancellation-reasons) ---
 export const cancellationReasonsListQueryOptions = () =>
-	queryOptions<
-		InternalCancellationReasonsCancellationReasonResponse[],
-		AxiosError<POSKasirInternalCommonErrorResponse>
-	>({
+	queryOptions<CancellationReasonResponse[], AxiosError<ErrorEnvelope>>({
 		queryKey: ["cancellation-reasons", "list"],
 		queryFn: async () => {
 			const res = await cancellationReasonsApi.cancellationReasonsGet();

@@ -12,6 +12,7 @@ This directory contains feature-scoped Positive & Negative Test Cases (PNTC) for
 - [Activity Logs API](./activity-logs.md) — Log coverage for mutations, `GET /activity-logs` paging and filters, failed login rows
 - [Responsive](./responsive.md) — No horizontal overflow at 375/768/1024/1440 px (light + dark), tablet cart, 44px tap targets
 - [Realtime, Print & Security](./realtime-print-security.md) — `OrderSyncDO` WebSocket, `print-data` ESC/POS receipts, rate limiting, and CORS/security
+- [Offline App Shell](./offline.md) — Service worker precache, offline reload with indicator, no `/api` caching, per-build cache
 
 ## Test references (ratchet, #248)
 

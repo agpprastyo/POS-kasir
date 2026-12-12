@@ -15,3 +15,12 @@ export function apiErrorMessage(error: unknown): string | undefined {
 	const parsed = errorEnvelope.safeParse(data);
 	return parsed.success ? parsed.data.message : undefined;
 }
+
+/** Request never reached the server (offline, DNS, refused): axios error without a response. */
+export function isNetworkError(error: unknown): boolean {
+	const e = error as
+		| { isAxiosError?: boolean; response?: unknown }
+		| null
+		| undefined;
+	return !!e?.isAxiosError && !e.response;
+}

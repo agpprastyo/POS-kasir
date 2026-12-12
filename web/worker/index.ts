@@ -13,6 +13,11 @@ export default {
 		if (url.pathname.startsWith("/api/")) {
 			return env.API.fetch(request);
 		}
-		return env.ASSETS.fetch(request);
+		const res = await env.ASSETS.fetch(request);
+		if (url.pathname !== "/sw.js") return res;
+		// Browsers must revalidate the service worker on every load, or a new version never installs.
+		const sw = new Response(res.body, res);
+		sw.headers.set("Cache-Control", "no-cache");
+		return sw;
 	},
 };

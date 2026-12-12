@@ -89,6 +89,8 @@ Aturan cache SW:
 | UI indikator + daftar konflik (lazy) | Indikator kecil: ya | Ya | 2 sampai 4 KB |
 | Total tambahan | initial <= ~1 KB | ~7 sampai 12 KB | |
 
+Terukur di tahap 1 (#316, gzip): `sw.js` 0,7 KB, chunk `offline` (pendaftaran SW + indikator, `import()` setelah event `load`) 0,46 KB; `initialJsKb` naik 0,23 (217,95 jadi 218,18, batas 219; kode `load` listener di `main.tsx` + `ErrorPage`); `totalJsKb` 446,65 sebelum, 447,998 sesudah (batas 448) setelah penghematan kecil di `sw.js`/chunk. Ruang tersisa < 0,1 KB: tahap berikut harus lebih dulu memangkas JS di tempat lain. Precache: shell (`/`), `index`/`app`/`login`/`offline` JS, CSS, font woff2; chunk `charts` dan `route-reports` tidak diprecache (di-cache saat dipakai pertama kali). `/api/*` tidak pernah di-cache SW pada tahap ini.
+
 Kendali: modul berat wajib `import()` agar `initialJsKb` tak naik berarti. Tiap PR tahap harus menjalankan `node scripts/bundle-budget.mjs web` dan melampirkan selisih. Sisa ruang `totalJsKb` terhadap batas 452.5 harus diukur di awal tahap 1; jika tak cukup, tambahan harus diganti penghematan di tempat lain (bukan melonggarkan batas). Ukuran SW tidak memengaruhi LCP/TBT (diunduh setelah load), tetapi kunjungan pertama mengunduh seluruh precache di latar belakang: pertimbangkan tidak precache chunk laporan/grafik.
 
 ## Keamanan data lokal

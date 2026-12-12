@@ -809,6 +809,10 @@
 		"item_updated": "Item order berhasil diperbarui",
 		"printing_invoice": "Mencetak struk..."
 	},
+	"offline": {
+		"badge": "Offline",
+		"desc": "Halaman ini butuh koneksi. Sambungkan internet lalu coba lagi."
+	},
 	"errors": {
 		"unexpected_error": {
 			"title": "Ups...",

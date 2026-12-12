@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { AlertCircle, Home, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { isNetworkError } from "@/lib/api/errors";
 
 export function ErrorPage({
 	error,
@@ -12,10 +13,11 @@ export function ErrorPage({
 }) {
 	const router = useRouter();
 	const { t } = useTranslation();
+	const offline = isNetworkError(error);
 
 	return (
 		<div
-			data-error-page
+			data-error-page={offline ? undefined : true}
 			className="flex h-screen w-full flex-col items-center justify-center gap-6 bg-background px-4 text-center"
 		>
 			<div className="rounded-full bg-destructive/10 p-4">
@@ -23,13 +25,15 @@ export function ErrorPage({
 			</div>
 			<div className="space-y-2">
 				<h1 className="text-4xl font-bold tracking-tighter text-destructive sm:text-5xl">
-					{t("common.error.title")}
+					{offline ? t("offline.badge") : t("common.error.title")}
 				</h1>
 				<h2 className="text-2xl font-semibold tracking-tight">
 					{t("common.error.subtitle")}
 				</h2>
 				<p className="max-w-[600px] text-muted-foreground">
-					{error?.message || t("common.error.default_message")}
+					{offline
+						? t("offline.desc")
+						: error?.message || t("common.error.default_message")}
 				</p>
 			</div>
 

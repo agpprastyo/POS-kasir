@@ -25,7 +25,7 @@ export async function uploadAsset(
 	await r2.put(key, body, {
 		httpMetadata: { contentType },
 	});
-	return `/assets/${key}`;
+	return `/api/v1/assets/${key}`;
 }
 
 export async function getAsset(

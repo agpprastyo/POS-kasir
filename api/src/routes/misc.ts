@@ -3,6 +3,7 @@ import {
 	activityLogsQuery,
 } from "@pos-kasir/shared";
 import { and, desc, eq, getTableColumns, gte, lte, or, sql } from "drizzle-orm";
+import type { Context } from "hono";
 import { Hono } from "hono";
 import * as z from "zod";
 import { createDb, schema } from "../db";
@@ -95,8 +96,8 @@ miscRoutes.get("/api/v1/ws", requireAuth, async (c) => {
 	return stub.fetch(c.req.raw);
 });
 
-miscRoutes.get("/assets/*", async (c) => {
-	const key = c.req.path.replace(/^\/assets\//, "");
+const serveAsset = async (c: Context<AppEnv>) => {
+	const key = c.req.path.replace(/^(\/api\/v1)?\/assets\//, "");
 	const obj = await getAsset(c.env.R2, key);
 	if (!obj) return fail(c, "Asset not found", 404);
 
@@ -108,4 +109,8 @@ miscRoutes.get("/assets/*", async (c) => {
 	headers.set("content-security-policy", "default-src 'none'");
 
 	return new Response(obj.body, { headers });
-});
+};
+
+miscRoutes.get("/api/v1/assets/*", serveAsset);
+// legacy URLs stored before #306; web worker never forwards these
+miscRoutes.get("/assets/*", serveAsset);

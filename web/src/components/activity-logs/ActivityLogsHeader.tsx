@@ -26,7 +26,11 @@ export function ActivityLogsHeader({
 					</p>
 				</div>
 			</div>
-			<Button variant="outline" onClick={onClearFilters} className="rounded-sharp">
+			<Button
+				variant="outline"
+				onClick={onClearFilters}
+				className="rounded-sharp"
+			>
 				<X className="mr-2 h-4 w-4" />
 				{t("common.clear_filters")}
 			</Button>

@@ -56,6 +56,29 @@ describe("app.onError", () => {
 		}
 	});
 
+	it("strips bound params from drizzle-style messages and caps length", async () => {
+		const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+		await worker.fetch(
+			new Request("https://api.test/x"),
+			{
+				...env,
+				get CORS_ORIGIN(): string {
+					throw new Error(
+						`Failed query: insert into user ...${"x".repeat(400)}\nparams: a@b.c,secret-hash`,
+					);
+				},
+			},
+			{
+				waitUntil() {},
+				passThroughOnException() {},
+			} as unknown as ExecutionContext,
+		);
+		const line = String(spy.mock.calls[0]?.[0]);
+		expect(line).not.toContain("secret-hash");
+		expect(line).not.toContain("a@b.c");
+		expect(JSON.parse(line).message).toHaveLength(300);
+	});
+
 	it("falls back to a random requestId without cf-ray", async () => {
 		const spy = vi.spyOn(console, "error").mockImplementation(() => {});
 		await worker.fetch(

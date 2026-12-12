@@ -63,7 +63,8 @@ app.onError((err, c) => {
 			path: c.req.path,
 			status: 500,
 			name: err.name,
-			message: err.message,
+			// Drizzle appends "\nparams: <bound values>" (emails, hashes): keep only the part before it.
+			message: err.message.split("\nparams:")[0]?.slice(0, 300),
 		}),
 	);
 	return fail(c, "Internal server error", 500);

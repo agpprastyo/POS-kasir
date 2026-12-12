@@ -50,11 +50,14 @@ function jakartaRange(startDate: string, endDate: string) {
 	return { start: sqliteUtc(start), end: sqliteUtc(end) };
 }
 
+// Offline orders count on the day of sale (client_created_at), not the sync day.
+const orderTime = sql`coalesce(${schema.orders.clientCreatedAt}, ${schema.orders.createdAt})`;
+
 const paidInRange = (start: string, end: string) =>
 	and(
 		eq(schema.orders.status, "paid"),
-		gte(schema.orders.createdAt, start),
-		lt(schema.orders.createdAt, end),
+		gte(orderTime, start),
+		lt(orderTime, end),
 	);
 
 reportRoutes.get("/dashboard-summary", async (c) => {
@@ -262,7 +265,7 @@ reportRoutes.get("/profit-summary", async (c) => {
 	const { startDate, endDate } = parsed.data;
 	const { start, end } = jakartaRange(startDate, endDate);
 	const db = createDb(c.env.DB);
-	const day = sql<string>`date(${schema.orders.createdAt}, '+7 hours')`;
+	const day = sql<string>`date(${orderTime}, '+7 hours')`;
 	const sales = await db
 		.select({
 			date: day,

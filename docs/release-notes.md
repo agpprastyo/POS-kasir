@@ -15,6 +15,9 @@ GitHub Releases is the changelog (no `CHANGELOG.md`).
 - Breaking changes: none / description
 ```
 
+Pending for the next release (move into its Upgrade notes when tagging):
+- D1 migration: yes (`0006_orders_client_fields.sql`): nullable `orders.client_created_at`, `orders.client_order_id` and a partial UNIQUE index on `client_order_id`. Additive, no data rewrite; apply before deploying the new API.
+
 | Prefix | Label | Release group |
 |---|---|---|
 | `feat` | `type:feat` | Features |

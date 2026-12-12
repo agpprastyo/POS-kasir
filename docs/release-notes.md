@@ -6,6 +6,14 @@ GitHub Releases is the changelog (no `CHANGELOG.md`).
 2. `label-pr.yml` sets one `type:<prefix>` label from the title (on open/edit/push). Changing the title replaces the label.
 3. On tag `v*`, `release.yml` generates notes; `.github/release.yml` groups PRs by label.
 4. Add a **Highlights** section by hand when editing the release.
+5. Add an **Upgrade notes** section by hand to every release (self-hosters read it before upgrading, see `docs/self-host.md`). Template:
+
+```md
+## Upgrade notes
+- D1 migration: yes (`NNNN_name.sql`) / no
+- New secrets or variables: none / `NAME` (where to set it)
+- Breaking changes: none / description
+```
 
 | Prefix | Label | Release group |
 |---|---|---|

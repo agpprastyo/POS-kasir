@@ -91,6 +91,7 @@ Atau melalui GitHub Actions:
    - Buka tab **Actions → Deploy to Cloudflare → Run workflow**.
    - Workflow akan otomatis menjalankan migrasi D1, men-deploy `api/` ke Workers, serta `web/` dan `landing/` ke Cloudflare Pages.
 5. **(Opsional) Aktifkan pembayaran Midtrans** dengan akun production sendiri: lihat [docs/self-host-midtrans.md](docs/self-host-midtrans.md). Demo publik memakai Midtrans sandbox.
+6. **Install lengkap dan upgrade (termasuk backup D1)**: lihat [docs/self-host.md](docs/self-host.md).
 
 ---
 

@@ -1,0 +1,128 @@
+# Panduan Self-Host: Install dan Upgrade
+
+Panduan ini untuk Anda yang menjalankan LokaKas sendiri di akun Cloudflare milik Anda lewat fork GitHub. Instalasi pertama butuh terminal satu kali (membuat akun admin). Setelah itu, upgrade cukup lewat klik di GitHub.
+
+Panduan terkait: [Midtrans production](self-host-midtrans.md) (opsional), [Turnstile](security.md) (opsional), [catatan rilis](release-notes.md).
+
+## 1. Yang dibutuhkan
+
+- Akun GitHub dan akun Cloudflare (Free Tier cukup).
+- Node.js 22+ dan Bun 1.2.5+ hanya untuk langkah membuat admin (bagian 2, langkah 7).
+
+## 2. Instalasi pertama
+
+1. **Fork** repository `agpprastyo/POS-kasir` ke akun GitHub Anda.
+2. **Siapkan Cloudflare** (dash.cloudflare.com), semua nama harus persis seperti di bawah karena dipakai workflow dan `api/wrangler.jsonc`:
+   - D1 database `pos-kasir-db-prod` (*Storage & Databases → D1*). Salin **Database ID**.
+   - KV namespace, nama bebas. Salin **ID** namespace.
+   - R2 bucket `pos-kasir-assets-prod`.
+   - **API Token** (*My Profile → API Tokens → Create Token*, template *Edit Cloudflare Workers*, tambah izin D1, KV, R2). Catat juga **Account ID**.
+3. **Ubah konfigurasi di fork Anda** (edit lewat tombol pensil di GitHub, commit ke `master` fork). Ini satu-satunya perubahan kode, hanya nilai milik Anda. Nilai di repo asli adalah milik pemilik repo dan tidak jalan di akun Anda:
+
+   | File | Bagian `env.production` | Ganti dengan |
+   | --- | --- | --- |
+   | `api/wrangler.jsonc` | `d1_databases[0].database_id` | Database ID D1 Anda |
+   | `api/wrangler.jsonc` | `kv_namespaces[0].id` | ID KV Anda |
+   | `api/wrangler.jsonc` | `vars.CORS_ORIGIN` | Origin web Anda persis, mis. `https://kasir.tokoanda.com` (kosong atau `*` ditolak) |
+   | `api/wrangler.jsonc` | `routes` | Domain custom API Anda, atau hapus blok `routes` untuk memakai alamat `*.workers.dev` |
+   | `web/wrangler.jsonc`, `landing/wrangler.jsonc` | `routes` | Domain custom Anda, atau hapus blok `routes` |
+
+   Jangan menyentuh blok `staging` kecuali Anda memakainya.
+4. **Tambahkan GitHub Secrets** di fork (*Settings → Secrets and variables → Actions → New repository secret*):
+
+   | Nama | Wajib | Isi |
+   | --- | --- | --- |
+   | `CLOUDFLARE_API_TOKEN` | ya | API Token dari langkah 2 |
+   | `CLOUDFLARE_ACCOUNT_ID` | ya | Account ID Cloudflare |
+   | `BACKUP_PASSPHRASE` | untuk backup | Kata sandi panjang buatan Anda. Simpan di password manager, tanpa ini backup tidak bisa dibuka |
+
+   Opsional, tab **Variables**: `TURNSTILE_SITE_KEY` (site key publik Turnstile, dibaca saat build web; kosong = tanpa widget). Urutan pemasangan Turnstile ada di [security.md](security.md).
+
+   Workflow berjalan di GitHub environment `production`; environment dibuat otomatis pada run pertama. Secret di level repository berlaku untuk semuanya.
+5. **Jalankan deploy**: *Actions → Deploy to Cloudflare → Run workflow*, `environment` = `production`, kolom `ref` kosongkan. Workflow menjalankan migrasi D1 (`pos-kasir-db-prod`), lalu men-deploy API, web, dan landing. Jika Actions belum aktif di fork, klik tombol aktifkan di tab Actions.
+
+   **Run pertama di akun baru bisa gagal di job `Deploy Web`**: web memakai service binding ke Worker `pos-kasir-api`, dan job web berjalan paralel dengan job API sehingga Worker API belum ada. Tunggu job API selesai hijau, lalu klik **Re-run failed jobs**. Run berikutnya tidak punya masalah ini.
+6. **Secret Worker API** (tersimpan di Cloudflare, bukan GitHub). Buka *Workers & Pages → `pos-kasir-api` → Settings → Variables and Secrets*, tambahkan tipe **Secret**:
+
+   | Nama | Wajib | Fungsi |
+   | --- | --- | --- |
+   | `BETTER_AUTH_SECRET` | ya | Penanda tangan sesi login. Isi string acak panjang (mis. `openssl rand -base64 32`). Tanpa ini API membalas `500 Server misconfigured: BETTER_AUTH_SECRET missing` |
+   | `BETTER_AUTH_URL` | tidak | Base URL Better Auth (default `http://localhost:8787`) |
+   | `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION` | tidak | Lihat [self-host-midtrans.md](self-host-midtrans.md) |
+   | `TURNSTILE_SECRET` | tidak | Lihat [security.md](security.md). Pasang setelah web memakai site key |
+
+   Secret bertahan melewati deploy berikutnya. Jangan menaruh nilai rahasia di `wrangler.jsonc`.
+7. **Buat akun admin** (terminal, sekali saja):
+
+   ```sh
+   git clone https://github.com/<akun-anda>/POS-kasir.git && cd POS-kasir
+   bun install
+   cd api
+   npx wrangler login
+   npm run create-admin -- --email admin@tokoanda.com --password '<kata-sandi>' --name "Admin" --remote --env production
+   ```
+
+   **Wajib: isi data awal** (jalankan sekali, setelah migrasi dari langkah 5, masih di folder `api`). Tabel metode pembayaran hanya terisi lewat file ini; tanpa itu pembayaran order gagal.
+
+   ```sh
+   npx wrangler d1 execute pos-kasir-db-prod --env production --remote --file=./scripts/seed.sql
+   ```
+
+   Seed menambahkan kategori (Makanan, Minuman, Snack), metode bayar (Tunai, QRIS, Transfer Bank, Debit / EDC), alasan pembatalan, 4 produk contoh, dan branding contoh "Warung Kopi Nusantara". Ubah branding dan hapus produk contoh lewat aplikasi setelah login.
+8. Buka alamat web Anda dan login memakai akun admin tadi.
+
+## 3. Upgrade
+
+Ikuti urutan ini. Jangan lewati langkah 1 dan 2.
+
+1. **Baca Upgrade notes** rilis tujuan di halaman *Releases* repo asli: ada migrasi atau tidak, secret/variabel baru, perubahan yang memutus kompatibilitas. Pasang secret/variabel baru lebih dulu bila diminta.
+2. **Backup D1**: *Actions → Backup D1 → Run workflow*, `environment` = `production` (detail di bagian 4). Tunggu hijau.
+3. **Ambil kode terbaru ke fork**: di halaman fork klik **Sync fork → Update branch**. Ini membawa `master` terbaru repo asli, yang bisa lebih baru dari rilis terakhir. Cek Upgrade notes rilis terbaru dan pastikan `master` repo asli sudah sampai ke rilis yang Anda tuju.
+4. **Konflik** (hanya jika repo asli mengubah baris yang juga Anda ubah di bagian 2 langkah 3): GitHub menampilkan *Resolve conflicts*. Pertahankan **nilai milik Anda** (`database_id`, KV `id`, `CORS_ORIGIN`, `routes`) dan terima sisanya dari repo asli. Karena Anda hanya mengubah beberapa baris itu, konflik jarang terjadi.
+5. **Deploy**: *Actions → Deploy to Cloudflare → Run workflow*, `environment` = `production`, `ref` kosong. Migrasi D1 berjalan lebih dulu, lalu API, web, landing.
+6. **Cek**: login, buka halaman kasir, buat satu order uji.
+
+Kolom `ref` (opsional) men-deploy tag atau commit tertentu yang ada di fork Anda, mis. untuk kembali ke kode lama. Kosong = `master` fork. Commit itu harus sudah memuat perubahan `wrangler.jsonc` milik Anda (bagian 2 langkah 3); tag atau SHA asli repo asli membawa ID milik pemilik repo dan tidak jalan di akun Anda. Tag repo asli tidak ikut ter-sync ke fork, jadi gunakan SHA commit di fork.
+
+Catatan: push/merge ke `master` fork memicu run otomatis ke `staging` yang gagal (database staging repo asli tidak ada di akun Anda). Ini normal dan tidak memengaruhi production; abaikan run merah itu dan jalankan deploy `production` secara manual.
+
+### Rollback
+
+Migrasi D1 hanya maju. Mengembalikan kode lama tidak membatalkan migrasi. Jika upgrade gagal:
+
+1. Deploy ulang kode lama dengan `ref` (catatan: kode lama bisa tidak cocok dengan skema baru; baca Upgrade notes rilis tersebut).
+2. Untuk mengembalikan data, pakai **D1 Time Travel** (hanya lewat `wrangler`, tidak ada menu dashboard; retensi 7 hari di paket Free, 30 hari di Paid). Ini juga memundurkan status migrasi, sehingga lebih tepat setelah migrasi yang gagal. Di folder `api`:
+
+   ```sh
+   npx wrangler d1 time-travel info pos-kasir-db-prod --env production
+   npx wrangler d1 time-travel restore pos-kasir-db-prod --env production --timestamp=<unix-timestamp-sebelum-upgrade>
+   ```
+
+   **Peringatan: restore menimpa database yang berjalan dan data setelah timestamp itu hilang.** Wrangler mencetak bookmark untuk membatalkan restore; simpan.
+   Alternatif: backup dari bagian 4.
+
+## 4. Backup D1
+
+Workflow `.github/workflows/backup-d1.yml` hanya berjalan manual (tidak ada jadwal; backup terjadwal otomatis dibahas di issue #132). Selama export berjalan, D1 menahan request lain sebentar, jalankan di luar jam ramai. `BACKUP_PASSPHRASE` harus panjang dan acak.
+
+1. *Actions → Backup D1 → Run workflow*, pilih `environment`.
+2. Setelah hijau, buka run tersebut, bagian **Artifacts**, unduh `d1-backup-<env>-<run id>`. Artifact disimpan 7 hari.
+3. Isi backup berisi data pengguna dan hash kata sandi, karena itu file dienkripsi dengan `BACKUP_PASSPHRASE` (workflow gagal jika secret belum ada). Fork publik punya artifact yang bisa diunduh siapa pun yang login ke GitHub, jangan kirim file tanpa enkripsi.
+4. Buka file hasil unduhan (zip berisi `backup.sql.enc`):
+
+   ```sh
+   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in backup.sql.enc -out backup.sql
+   ```
+
+Restore dari file ini: impor ke database D1 **kosong** (`npx wrangler d1 execute <nama-db-baru> --remote --file=backup.sql`), lalu arahkan `database_id` di `api/wrangler.jsonc` ke database itu dan deploy. Mengimpor ke database yang sudah berisi tabel akan bentrok. Backup hanya mencakup D1: gambar di R2 (`pos-kasir-assets-prod`) tidak ikut.
+
+## 5. Daftar nama (diverifikasi dari kode)
+
+| Lokasi | Nama |
+| --- | --- |
+| GitHub Secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (`deploy-cloudflare.yml`, `backup-d1.yml`), `BACKUP_PASSPHRASE` (`backup-d1.yml`) |
+| GitHub Variables | `TURNSTILE_SITE_KEY` (`deploy-cloudflare.yml`) |
+| Secret Worker API | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`, `TURNSTILE_SECRET` (`api/src/types.ts`) |
+| Nama resource production | D1 `pos-kasir-db-prod`, R2 `pos-kasir-assets-prod`, Worker `pos-kasir-api`, `pos-kasir-web`, `pos-kasir-landing` |
+
+Staging memakai `pos-kasir-db-staging` dan `pos-kasir-assets-staging` dengan alur yang sama (`environment` = `staging`).

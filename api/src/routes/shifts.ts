@@ -1,4 +1,10 @@
-import { shiftEnd, shiftStart } from "@pos-kasir/shared";
+import {
+	type CashTransaction,
+	cashTransactionCreate,
+	type Shift,
+	shiftEnd,
+	shiftStart,
+} from "@pos-kasir/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
@@ -17,7 +23,7 @@ const CASH_METHOD_ID = 1;
 shiftRoutes.get("/current", async (c) => {
 	const user = c.get("user");
 	const db = createDb(c.env.DB);
-	const [shift] = await db
+	const [shift]: Shift[] = await db
 		.select()
 		.from(schema.shifts)
 		.where(
@@ -44,7 +50,7 @@ shiftRoutes.post("/start", async (c) => {
 		.limit(1);
 	if (existing) return fail(c, "You already have an open shift", 400);
 
-	const [shift] = await db
+	const [shift]: Shift[] = await db
 		.insert(schema.shifts)
 		.values({
 			id: crypto.randomUUID(),
@@ -105,7 +111,7 @@ shiftRoutes.post("/end", async (c) => {
 		Number(cashSales?.total ?? 0) +
 		Number(cashMoves?.net ?? 0);
 
-	const [closed] = await db
+	const [closed]: Shift[] = await db
 		.update(schema.shifts)
 		.set({
 			expectedCash,
@@ -135,28 +141,17 @@ shiftRoutes.post("/end", async (c) => {
 
 shiftRoutes.post("/cash-transaction", async (c) => {
 	const user = c.get("user");
-	const body: {
-		shiftId?: string;
-		amount?: number;
-		type?: "in" | "out";
-		category?: string;
-		description?: string;
-	} = await c.req.json().catch(() => ({}));
-
-	if (
-		!body.shiftId ||
-		typeof body.amount !== "number" ||
-		!Number.isInteger(body.amount) ||
-		body.amount <= 0 ||
-		(body.type !== "in" && body.type !== "out") ||
-		!body.category
-	) {
+	const parsed = cashTransactionCreate.safeParse(
+		await c.req.json().catch(() => null),
+	);
+	if (!parsed.success) {
 		return fail(
 			c,
 			"shiftId, positive integer amount, type (in/out), and category are required",
 			400,
 		);
 	}
+	const body = parsed.data;
 
 	const db = createDb(c.env.DB);
 	const [shift] = await db
@@ -174,7 +169,7 @@ shiftRoutes.post("/cash-transaction", async (c) => {
 	if (!shift) {
 		return fail(c, "Open shift not found for current user", 404);
 	}
-	const [tx] = await db
+	const [tx]: CashTransaction[] = await db
 		.insert(schema.cashTransactions)
 		.values({
 			id: crypto.randomUUID(),

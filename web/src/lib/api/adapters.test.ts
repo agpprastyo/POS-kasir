@@ -1,3 +1,14 @@
+import type {
+	CancellationReport,
+	CashierPerformance,
+	DashboardSummary,
+	PaymentMethodPerformance,
+	ProductPerformance,
+	ProductProfit,
+	ProfitDay,
+	PromotionUsage,
+	ShiftSummary,
+} from "@pos-kasir/shared";
 import { AxiosError } from "axios";
 import { describe, expect, it } from "vitest";
 import {
@@ -18,6 +29,7 @@ import {
 	toProductList,
 	toProductPayload,
 	toProductPerformance,
+	toProductProfit,
 	toProfitSummary,
 	toPromotionsReport,
 	toSalesReport,
@@ -456,5 +468,119 @@ describe("report adapters: cashier performance and cancellations", () => {
 			},
 		]);
 		expect(toProfitSummary(null)).toEqual([]);
+	});
+});
+
+describe("report adapters read the shared report rows", () => {
+	it("full shared rows map to the snake_case views", () => {
+		const summary: DashboardSummary = {
+			totalOrders: 3,
+			totalRevenue: 90000,
+			lowStockCount: 1,
+		};
+		expect(toDashboardSummary(summary, 4)).toMatchObject({
+			total_orders: 3,
+			total_sales: 90000,
+			low_stock_count: 1,
+			total_products: 4,
+		});
+		const perf: ProductPerformance = {
+			productId: "p1",
+			productName: "A",
+			totalQuantity: 2,
+			totalRevenue: 20000,
+		};
+		expect(toProductPerformance({ products: [perf] }).products[0]).toEqual({
+			product_id: "p1",
+			product_name: "A",
+			total_quantity: 2,
+			total_revenue: 20000,
+		});
+		const pm: PaymentMethodPerformance = {
+			paymentMethodId: null,
+			paymentMethodName: "Tidak tercatat",
+			orderCount: 1,
+			totalSales: 7000,
+		};
+		expect(toPaymentMethodPerformance([pm])[0]).toMatchObject({
+			payment_method_id: null,
+			total_sales: 7000,
+		});
+		const cashier: CashierPerformance = {
+			userId: null,
+			username: "Tidak tercatat",
+			orderCount: 1,
+			totalSales: 3000,
+		};
+		expect(toCashierPerformance([cashier])[0]).toMatchObject({
+			user_id: null,
+			total_sales: 3000,
+		});
+		const cancel: CancellationReport = {
+			reasonId: null,
+			reason: "Tidak tercatat",
+			cancelledOrders: 2,
+		};
+		expect(toCancellationReport([cancel])[0]).toMatchObject({
+			reason_id: null,
+			cancelled_orders: 2,
+		});
+		const day: ProfitDay = {
+			date: "2026-05-10",
+			orderCount: 1,
+			totalRevenue: 100,
+			totalCogs: 40,
+			grossProfit: 60,
+		};
+		expect(toProfitSummary({ series: [day] })[0]).toEqual({
+			date: "2026-05-10",
+			order_count: 1,
+			total_revenue: 100,
+			total_cogs: 40,
+			gross_profit: 60,
+		});
+		const pp: ProductProfit = {
+			productId: "p1",
+			productName: "A",
+			totalSold: 2,
+			totalRevenue: 100,
+			totalCogs: 40,
+			grossProfit: 60,
+		};
+		expect(toProductProfit({ products: [pp] }).products[0]).toMatchObject({
+			total_sold: 2,
+			gross_profit: 60,
+		});
+		const promo: PromotionUsage = {
+			promotionId: "pr1",
+			name: "Promo",
+			discountType: "percentage",
+			discountValue: 10,
+			usageCount: 2,
+			totalDiscount: 500,
+		};
+		expect(toPromotionsReport([promo])[0]).toMatchObject({
+			discount_type: "percentage",
+			total_discount: 500,
+		});
+		const shift: ShiftSummary = {
+			shiftId: "s1",
+			cashierName: "Ani",
+			status: "closed",
+			startTime: "2026-05-10 01:00:00",
+			endTime: "2026-05-10 09:00:00",
+			startingCash: 100000,
+			endingCash: 250000,
+			expectedCash: 240000,
+			cashDifference: 10000,
+			orderCount: 2,
+			totalSales: 27000,
+		};
+		expect(toShiftSummary([shift])[0]).toMatchObject({
+			start_cash: 100000,
+			expected_cash_end: 240000,
+			actual_cash_end: 250000,
+			cash_difference: 10000,
+		});
 	});
 });

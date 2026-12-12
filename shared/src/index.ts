@@ -22,5 +22,7 @@ export * from "./customers";
 export * from "./orders";
 export * from "./products";
 export * from "./promotions";
+export * from "./reports";
+export * from "./settings";
 export * from "./shifts";
 export * from "./users";

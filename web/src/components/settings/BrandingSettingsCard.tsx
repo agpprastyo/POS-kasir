@@ -61,7 +61,7 @@ export function BrandingSettingsCard() {
 		if (!file) return;
 
 		const promise = uploadLogoMutation.mutateAsync(file).then((res) => {
-			setLogoUrl(res.url);
+			setLogoUrl(res.logoUrl);
 		});
 
 		toast.promise(promise, {

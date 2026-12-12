@@ -1,7 +1,20 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import {
+	cancellationReport,
+	cashierPerformance,
+	dashboardSummary,
+	paymentMethodPerformance,
+	product,
+	productPerformanceReport,
+	productProfitReport,
+	profitSummary,
+	promotionUsage,
+	shiftSummary,
+} from "@pos-kasir/shared";
 import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -107,6 +120,26 @@ describe("GET /reports/products and /reports/payment-methods", () => {
 		await seedOrder("o5", "cancelled", "2026-03-10 04:00:00", 1, [
 			["pA", 5, 50000],
 		]);
+	});
+
+	it("responses match the shared report schemas", async () => {
+		const q = "?startDate=2026-03-10&endDate=2026-03-10";
+		const json = async (p: string) =>
+			((await (await get(p + q)).json()) as Env2<unknown>).data;
+		expect(
+			productPerformanceReport.parse(await json("/products")).products,
+		).toHaveLength(2);
+		expect(
+			z.array(paymentMethodPerformance).parse(await json("/payment-methods")),
+		).not.toHaveLength(0);
+		const plain = async (p: string) =>
+			((await (await get(p)).json()) as Env2<unknown>).data;
+		expect(
+			dashboardSummary.parse(await plain("/dashboard-summary")).totalOrders,
+		).toBeGreaterThan(0);
+		expect(
+			z.array(product).parse(await plain("/low-stock?threshold=100")),
+		).toHaveLength(2);
 	});
 
 	it("products: totals per product, paid only, sorted by quantity", async () => {
@@ -287,6 +320,14 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 		await order("x7", "paid", "2026-04-10 11:00:00", 1, "csh2");
 	});
 
+	it("responses match the shared report schemas", async () => {
+		const q = "?startDate=2026-04-10&endDate=2026-04-10";
+		const json = async (p: string) =>
+			((await (await get(p + q)).json()) as Env2<unknown>).data;
+		z.array(cashierPerformance).parse(await json("/cashier-performance"));
+		z.array(cancellationReport).parse(await json("/cancellations"));
+	});
+
 	it("cashier-performance: per cashier paid only, NULL cashier kept, rows sum to paid total", async () => {
 		const res = await get(
 			"/cashier-performance?startDate=2026-04-10&endDate=2026-04-10",
@@ -459,6 +500,18 @@ describe("GET /reports/profit-summary and /reports/profit-products", () => {
 		await sale("x1", "cancelled", "2026-05-10 04:00:00", [
 			["pA", 5, 50000, 6000],
 		]);
+	});
+
+	it("responses match the shared report schemas", async () => {
+		const q = "?startDate=2026-05-10&endDate=2026-05-10";
+		const json = async (p: string) =>
+			((await (await get(p + q)).json()) as Env2<unknown>).data;
+		expect(
+			profitSummary.parse(await json("/profit-summary")).series,
+		).toHaveLength(1);
+		expect(
+			productProfitReport.parse(await json("/profit-products")).products.length,
+		).toBeGreaterThan(0);
 	});
 
 	it("profit-summary: revenue, cogs, gross profit, order count (paid only)", async () => {
@@ -752,6 +805,17 @@ describe("GET /reports/promotions and /reports/shift-summary", () => {
 		);
 		await order("b1", "paid", "2026-05-09 16:59:59", 9000, 1000, "pr1", null);
 		await order("b2", "paid", "2026-05-10 17:00:00", 9000, 1000, "pr1", null);
+	});
+
+	it("responses match the shared report schemas", async () => {
+		const json = async (p: string) =>
+			((await (await get(p + Q)).json()) as Env2<unknown>).data;
+		expect(
+			z.array(promotionUsage).parse(await json("/promotions")),
+		).not.toHaveLength(0);
+		expect(
+			z.array(shiftSummary).parse(await json("/shift-summary")),
+		).not.toHaveLength(0);
 	});
 
 	it("promotions: usage and discount per promo, paid only, no-promo orders skipped", async () => {

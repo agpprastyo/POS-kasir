@@ -3,16 +3,25 @@
 // the dashboard components still read. The Worker has no server-side
 // pagination/search/filter, so those happen here on the client.
 import type {
+	CancellationReport,
+	CashierPerformance,
 	Category,
 	Customer,
+	DashboardSummary,
 	Order,
 	OrderCreate,
 	OrderItem,
 	OrderType,
 	PayManual,
+	PaymentMethodPerformance,
 	Product,
 	ProductCreate,
 	ProductOption,
+	ProductPerformance,
+	ProductProfit,
+	ProfitDay,
+	PromotionUsage,
+	ShiftSummary,
 	StockHistory,
 	User,
 } from "@pos-kasir/shared";
@@ -57,6 +66,15 @@ type ProductRow = Partial<Product>;
 type StockHistoryRow = Partial<StockHistory>;
 type CustomerRow = Partial<Customer>;
 type UserRow = Partial<User>;
+type DashboardSummaryRow = Partial<DashboardSummary>;
+type ProductPerformanceRow = Partial<ProductPerformance>;
+type PaymentMethodPerformanceRow = Partial<PaymentMethodPerformance>;
+type CashierPerformanceRow = Partial<CashierPerformance>;
+type CancellationReportRow = Partial<CancellationReport>;
+type ProfitDayRow = Partial<ProfitDay>;
+type ProductProfitRow = Partial<ProductProfit>;
+type PromotionUsageRow = Partial<PromotionUsage>;
+type ShiftSummaryRow = Partial<ShiftSummary>;
 
 export function paginate<T>(
 	items: T[],
@@ -160,7 +178,7 @@ export function toProductList(
 }
 
 export function toDashboardSummary(
-	summary: Row | undefined,
+	summary: DashboardSummaryRow | undefined,
 	totalProducts?: number,
 ) {
 	return {
@@ -195,7 +213,11 @@ export function toSalesReport(data: unknown, start?: string, end?: string) {
 
 /** `/reports/products` returns camelCase rows; components read the snake_case shape. */
 export const toProductPerformance = (data: unknown) => ({
-	products: asArray((data as Row | undefined)?.products).map((p) => ({
+	products: (
+		asArray(
+			(data as { products?: unknown } | undefined)?.products,
+		) as ProductPerformanceRow[]
+	).map((p) => ({
 		product_id: p.productId,
 		product_name: p.productName,
 		total_quantity: p.totalQuantity,
@@ -204,7 +226,7 @@ export const toProductPerformance = (data: unknown) => ({
 });
 
 export const toPaymentMethodPerformance = (data: unknown) =>
-	asArray(data).map((p) => ({
+	(asArray(data) as PaymentMethodPerformanceRow[]).map((p) => ({
 		payment_method_id: p.paymentMethodId,
 		payment_method_name: p.paymentMethodName,
 		order_count: p.orderCount,
@@ -212,7 +234,7 @@ export const toPaymentMethodPerformance = (data: unknown) =>
 	}));
 
 export const toCashierPerformance = (data: unknown) =>
-	asArray(data).map((c) => ({
+	(asArray(data) as CashierPerformanceRow[]).map((c) => ({
 		user_id: c.userId,
 		username: c.username,
 		order_count: c.orderCount,
@@ -220,7 +242,7 @@ export const toCashierPerformance = (data: unknown) =>
 	}));
 
 export const toCancellationReport = (data: unknown) =>
-	asArray(data).map((c) => ({
+	(asArray(data) as CancellationReportRow[]).map((c) => ({
 		reason_id: c.reasonId,
 		reason: c.reason,
 		cancelled_orders: c.cancelledOrders,
@@ -228,7 +250,11 @@ export const toCancellationReport = (data: unknown) =>
 
 /** `/reports/profit-summary` returns totals plus a per-day `series`; the chart reads one row per day. */
 export const toProfitSummary = (data: unknown) =>
-	asArray((data as Row | undefined)?.series).map((d) => ({
+	(
+		asArray(
+			(data as { series?: unknown } | undefined)?.series,
+		) as ProfitDayRow[]
+	).map((d) => ({
 		date: d.date,
 		order_count: d.orderCount,
 		total_revenue: d.totalRevenue,
@@ -237,7 +263,11 @@ export const toProfitSummary = (data: unknown) =>
 	}));
 
 export const toProductProfit = (data: unknown) => ({
-	products: asArray((data as Row | undefined)?.products).map((p) => ({
+	products: (
+		asArray(
+			(data as { products?: unknown } | undefined)?.products,
+		) as ProductProfitRow[]
+	).map((p) => ({
 		product_id: p.productId,
 		product_name: p.productName,
 		total_sold: p.totalSold,
@@ -248,7 +278,7 @@ export const toProductProfit = (data: unknown) => ({
 });
 
 export const toPromotionsReport = (data: unknown) =>
-	asArray(data).map((p) => ({
+	(asArray(data) as PromotionUsageRow[]).map((p) => ({
 		promotion_id: p.promotionId,
 		name: p.name,
 		discount_type:
@@ -261,7 +291,7 @@ export const toPromotionsReport = (data: unknown) =>
 	}));
 
 export const toShiftSummary = (data: unknown) =>
-	asArray(data).map((s) => ({
+	(asArray(data) as ShiftSummaryRow[]).map((s) => ({
 		shift_id: s.shiftId,
 		cashier_name: s.cashierName,
 		status: s.status,

@@ -1,3 +1,10 @@
+import {
+	type BrandingSettings,
+	brandingSettings,
+	type LogoUpload,
+	type PrinterSettings,
+	printerSettings,
+} from "@pos-kasir/shared";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { createDb, schema } from "../db";
@@ -13,7 +20,10 @@ export const settingRoutes = new Hono<AppEnv>();
 settingRoutes.use("*", requireAuth);
 
 settingRoutes.get("/branding", async (c) => {
-	const cached = await getCachedJson(c.env.KV, "settings:branding");
+	const cached = await getCachedJson<BrandingSettings>(
+		c.env.KV,
+		"settings:branding",
+	);
 	if (cached) return ok(c, cached);
 
 	const db = createDb(c.env.DB);
@@ -23,7 +33,7 @@ settingRoutes.get("/branding", async (c) => {
 		.where(eq(schema.settings.key, "branding"))
 		.limit(1);
 
-	const value = row
+	const value: BrandingSettings = row
 		? JSON.parse(row.value)
 		: { storeName: c.env.APP_NAME ?? "LokaKas" };
 	c.executionCtx.waitUntil(
@@ -33,9 +43,11 @@ settingRoutes.get("/branding", async (c) => {
 });
 
 settingRoutes.put("/branding", requireRole("admin"), async (c) => {
-	const body = await c.req.json().catch(() => null);
-	if (!body || typeof body !== "object")
-		return fail(c, "Invalid branding payload", 400);
+	const parsed = brandingSettings.safeParse(
+		await c.req.json().catch(() => null),
+	);
+	if (!parsed.success) return fail(c, "Invalid branding payload", 400);
+	const body = parsed.data;
 
 	const db = createDb(c.env.DB);
 	const serialized = JSON.stringify(body);
@@ -77,11 +89,15 @@ settingRoutes.post("/branding/logo", requireRole("admin"), async (c) => {
 		entity: "SETTINGS",
 		entityId: "logo",
 	});
-	return ok(c, { logoUrl }, "Logo uploaded");
+	const uploaded: LogoUpload = { logoUrl };
+	return ok(c, uploaded, "Logo uploaded");
 });
 
 settingRoutes.get("/printer", async (c) => {
-	const cached = await getCachedJson(c.env.KV, "settings:printer");
+	const cached = await getCachedJson<PrinterSettings>(
+		c.env.KV,
+		"settings:printer",
+	);
 	if (cached) return ok(c, cached);
 
 	const db = createDb(c.env.DB);
@@ -91,7 +107,7 @@ settingRoutes.get("/printer", async (c) => {
 		.where(eq(schema.settings.key, "printer"))
 		.limit(1);
 
-	const value = row
+	const value: PrinterSettings = row
 		? JSON.parse(row.value)
 		: { mode: "web_bluetooth", paperWidth: 58 };
 	c.executionCtx.waitUntil(
@@ -101,9 +117,11 @@ settingRoutes.get("/printer", async (c) => {
 });
 
 settingRoutes.put("/printer", requireRole("admin"), async (c) => {
-	const body = await c.req.json().catch(() => null);
-	if (!body || typeof body !== "object")
-		return fail(c, "Invalid printer settings", 400);
+	const parsed = printerSettings.safeParse(
+		await c.req.json().catch(() => null),
+	);
+	if (!parsed.success) return fail(c, "Invalid printer settings", 400);
+	const body = parsed.data;
 
 	const db = createDb(c.env.DB);
 	const serialized = JSON.stringify(body);

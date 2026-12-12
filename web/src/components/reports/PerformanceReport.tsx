@@ -47,13 +47,13 @@ export function PerformanceReport({
 	);
 	return (
 		<div className="grid gap-4 grid-cols-1 lg:grid-cols-7">
-			<Card className="col-span-1 min-w-0 lg:col-span-4 border-0 shadow-sm">
+			<Card className="col-span-1 min-w-0 lg:col-span-4 border-0">
 				<CardHeader>
 					<CardTitle>{t("reports.performance.payment_methods")}</CardTitle>
 				</CardHeader>
 				<CardContent className="pl-2">
 					{isLoadingPayments ? (
-						<Skeleton className="h-[300px] w-full rounded-xl" />
+						<Skeleton className="h-[300px] w-full rounded-sharp" />
 					) : (
 						<div className="h-[300px] w-full">
 							<ResponsiveContainer width="100%" height="100%">
@@ -88,15 +88,15 @@ export function PerformanceReport({
 					)}
 				</CardContent>
 			</Card>
-			<Card className="col-span-1 min-w-0 lg:col-span-3 border-0 shadow-sm">
+			<Card className="col-span-1 min-w-0 lg:col-span-3 border-0">
 				<CardHeader>
 					<CardTitle>{t("reports.performance.cashier")}</CardTitle>
 				</CardHeader>
 				<CardContent>
 					{isLoadingCashier ? (
 						<div className="space-y-2">
-							<Skeleton className="h-10 w-full rounded-lg" />
-							<Skeleton className="h-10 w-full rounded-lg" />
+							<Skeleton className="h-10 w-full rounded-sharp" />
+							<Skeleton className="h-10 w-full rounded-sharp" />
 						</div>
 					) : (
 						<Table>

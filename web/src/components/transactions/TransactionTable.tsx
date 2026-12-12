@@ -130,7 +130,7 @@ export function TransactionTable({
 							</TableCell>
 							<TableCell>
 								<div className="flex items-center gap-2">
-									<div className="h-6 w-6 rounded-full bg-muted flex items-center justify-center text-sm">
+									<div className="h-6 w-6 rounded-sharp bg-muted flex items-center justify-center text-sm">
 										{userMap
 											.get(order.user_id || "")
 											?.slice(0, 1)

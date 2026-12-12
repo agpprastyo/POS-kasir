@@ -51,14 +51,14 @@ export function ProfitReport({
 }: ProfitReportProps) {
 	return (
 		<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-			<Card className="col-span-1 min-w-0 md:col-span-2 lg:col-span-4 border-0 shadow-sm">
+			<Card className="col-span-1 min-w-0 md:col-span-2 lg:col-span-4 border-0">
 				<CardHeader>
 					<CardTitle>{t("reports.profit.title")}</CardTitle>
 					<CardDescription>{t("reports.profit.description")}</CardDescription>
 				</CardHeader>
 				<CardContent className="pl-2">
 					{isLoadingSummary ? (
-						<Skeleton className="h-[400px] w-full rounded-xl" />
+						<Skeleton className="h-[400px] w-full rounded-sharp" />
 					) : (
 						<ResponsiveContainer width="100%" height={400}>
 							<BarChart data={profitSummaryData}>
@@ -101,7 +101,7 @@ export function ProfitReport({
 					)}
 				</CardContent>
 			</Card>
-			<Card className="col-span-1 min-w-0 md:col-span-2 lg:col-span-3 border-0 shadow-sm">
+			<Card className="col-span-1 min-w-0 md:col-span-2 lg:col-span-3 border-0">
 				<CardHeader>
 					<CardTitle>{t("reports.profit.products")}</CardTitle>
 					<CardDescription>{t("reports.profit.products_desc")}</CardDescription>
@@ -109,8 +109,8 @@ export function ProfitReport({
 				<CardContent>
 					{isLoadingProducts ? (
 						<div className="space-y-2">
-							<Skeleton className="h-10 w-full rounded-lg" />
-							<Skeleton className="h-10 w-full rounded-lg" />
+							<Skeleton className="h-10 w-full rounded-sharp" />
+							<Skeleton className="h-10 w-full rounded-sharp" />
 						</div>
 					) : (
 						<Table>

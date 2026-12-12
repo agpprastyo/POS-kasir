@@ -33,7 +33,7 @@ export function StockReport({
 	t,
 }: StockReportProps) {
 	return (
-		<Card className="border-0 shadow-sm">
+		<Card className="border-0">
 			<CardHeader className="flex flex-row items-center justify-between">
 				<div>
 					<CardTitle>
@@ -48,7 +48,7 @@ export function StockReport({
 					variant="outline"
 					size="sm"
 					onClick={onExport}
-					className="rounded-xl"
+					className="rounded-sharp"
 				>
 					<Download className="mr-2 h-4 w-4" /> {t("reports.export_csv")}
 				</Button>
@@ -56,8 +56,8 @@ export function StockReport({
 			<CardContent>
 				{isLoading ? (
 					<div className="space-y-2">
-						<Skeleton className="h-10 w-full rounded-lg" />
-						<Skeleton className="h-10 w-full rounded-lg" />
+						<Skeleton className="h-10 w-full rounded-sharp" />
+						<Skeleton className="h-10 w-full rounded-sharp" />
 					</div>
 				) : (
 					<Table>

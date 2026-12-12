@@ -20,14 +20,15 @@ Never logged: query string, request body, headers, cookies, user data. Clients o
 
 ## Alert thresholds
 
-Created by `scripts/cf-alerts.sh` as Cloudflare Notification policies (`custom_analytics`, SQL API dataset `events.httpRequests`), emailed to the owner:
+Created by `scripts/cf-alerts.sh` as a Cloudflare Notification policy (`custom_analytics`, SQL API dataset `events.httpRequests`), emailed to the owner:
 
 | Policy | Fires when | Env to tune |
 | --- | --- | --- |
 | `pos-kasir 5xx errors` | more than 5 responses with status >= 500 in 5 min | `ALERT_5XX_COUNT` |
-| `pos-kasir 5xx spike` | 5 min 5xx count is a z-score spike (default 3) over the 1 h baseline | `ALERT_SPIKE_SENSITIVITY` |
 
-Counts cover the whole account (all zones), so web/landing 5xx also count. A new spike policy needs about 30 min of history before it can fire.
+Counts cover the whole account (all zones), so web/landing 5xx also count.
+
+The live 5xx alert already exists (policy name `pos-kasir 5xx errors`). The z-score spike alert is not supported by the script: the Cloudflare API rejects its trigger value/operator (error 17501).
 
 ## Run the script
 
@@ -37,13 +38,13 @@ Token: Account > Notifications > Edit. Never commit it.
 export CF_API_TOKEN=...
 export CF_ACCOUNT_ID=...
 export ALERT_EMAIL=owner@example.com
-scripts/cf-alerts.sh            # dry-run (default): prints bodies, sends nothing
-scripts/cf-alerts.sh --apply    # GET policies, then PUT by name or POST if missing
+bash scripts/cf-alerts.sh            # dry-run (default): prints bodies, sends nothing
+bash scripts/cf-alerts.sh --apply    # GET policies, then POST unless the name exists
 ```
 
-Idempotent: policies are matched by name, so re-running updates instead of duplicating. Exit is non-zero when Cloudflare returns `success` != true. Requires `curl` and `jq`.
+Idempotent: existing policies are matched by name and skipped, so re-running never duplicates. Run with `bash` (not `sh`). Exit is non-zero when Cloudflare returns `success` != true. Requires `curl` and `jq`.
 
-> **Status:** not applied yet. The live run and a test alert (dashboard > Notifications > the policy > Test) need the owner. The `custom_analytics` filter fields come from the Cloudflare API schema; if `--apply` is rejected, check the error and compare with a monitor created in the dashboard (Alerts > Monitors).
+> **Status:** applied. The query goes in `filters.selectors`; if `--apply` is rejected, check the error and compare with a monitor created in the dashboard (Alerts > Monitors).
 
 ## Runbook: alert received
 
@@ -55,4 +56,4 @@ Idempotent: policies are matched by name, so re-running updates instead of dupli
 
 ## Sentry (optional)
 
-Not set up. Would add a dependency and send error data to a third party, so it needs owner approval first. Structured logs and the two alerts above cover the current need.
+Not set up. Would add a dependency and send error data to a third party, so it needs owner approval first. Structured logs and the alert above cover the current need.

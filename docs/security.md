@@ -3,6 +3,8 @@
 Production rate limit for zone `agprastyo.com`, kept in `scripts/cf-rate-limit.sh`.
 Live rule: ruleset `2d380ad5c4df482d95fd7391443c9297`, rule `61c85ab45d994a5d9713ce19cb2e1bc5`.
 
+Error logs and alerts: [operations.md](operations.md).
+
 ## Values
 
 | Setting | Value | Reason |

@@ -1,4 +1,9 @@
-import type { ErrorEnvelope, UserRole } from "@pos-kasir/shared";
+import type {
+	ErrorEnvelope,
+	UserCreate,
+	UserRole,
+	UserUpdate,
+} from "@pos-kasir/shared";
 import {
 	keepPreviousData,
 	queryOptions,
@@ -10,12 +15,8 @@ import type { AxiosError } from "axios";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
-import { usersApi } from "../../api/client.ts";
+import { axiosInstance, usersApi } from "../../api/client.ts";
 import { toUser, toUserList, type UserView, unwrap } from "../adapters";
-import type {
-	InternalUserCreateUserRequest,
-	InternalUserUpdateUserRequest,
-} from "../generated";
 
 /** Pengguna seperti yang dibaca komponen (hasil `toUser` dari baris `User` shared). */
 export type User = UserView;
@@ -80,8 +81,8 @@ export const useCreateUserMutation = () => {
 	return {
 		...useMutation({
 			mutationKey: ["users", "create"],
-			mutationFn: async (body: InternalUserCreateUserRequest) => {
-				const res = await usersApi.usersPost(body);
+			mutationFn: async (body: UserCreate) => {
+				const res = await axiosInstance.post("/users", body);
 				return toUser(unwrap(res));
 			},
 			onSuccess: async () => {
@@ -105,14 +106,11 @@ export const useUpdateUserMutation = () => {
 	return {
 		...useMutation({
 			mutationKey: ["users", "update"],
-			mutationFn: async ({
-				id,
-				body,
-			}: {
-				id: string;
-				body: InternalUserUpdateUserRequest;
-			}) => {
-				const res = await usersApi.usersIdPut(id, body);
+			mutationFn: async ({ id, body }: { id: string; body: UserUpdate }) => {
+				const res = await axiosInstance.put(
+					`/users/${encodeURIComponent(id)}`,
+					body,
+				);
 				return toUser(unwrap(res));
 			},
 			onSuccess: async (data) => {

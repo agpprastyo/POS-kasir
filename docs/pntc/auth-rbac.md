@@ -35,3 +35,11 @@ Covers Better Auth sign-in/sign-out, session persistence, and role-based access 
 | AUTH-N18 | Negative | Non-login page | Site key set; open `/id` signed in | No request to the Turnstile script |
 | AUTH-N19 | Negative | Token expired before submit | Site key set; widget fires `expired-callback` | `Masuk` is disabled again; hint `Menunggu verifikasi...` |
 | AUTH-N20 | Negative | Script blocked or widget error | Site key set; script request fails or widget fires `error-callback` | Alert `Verifikasi tidak dapat dimuat...` with a retry button; submit stays disabled until a token exists |
+| AUTH-P12 | Positive | Admin creates a user | Admin session; `POST /api/v1/users` with `name`, `email`, `password` (min 6), `role` | `201`; user row without any secret column; new user can sign in with that password |
+| AUTH-P13 | Positive | Admin edits a user | Admin session; `PUT /api/v1/users/:id` with `name`, `email` and/or `role` (partial) | `200` with the updated user; no password or hash in the response |
+| AUTH-N21 | Negative | Invalid create/update body | Admin session; password under 6 chars, bad email, unknown role or blank name | `400` `Validation error`; nothing is written |
+| AUTH-N22 | Negative | Non-admin creates or edits a user | Manager session; `POST /users` or `PUT /users/:id` | `403` |
+| AUTH-N23 | Negative | Create or edit without session | No cookie; `POST /users` or `PUT /users/:id` | `401` |
+| AUTH-N24 | Negative | Duplicate email | Admin session; email already used (any letter case) on `POST /users` or another user's `PUT /users/:id` | `409` `Email already registered`; existing user untouched |
+| AUTH-N25 | Negative | Admin changes own role | Admin session; `PUT /users/<own id>` with `role` | `400` `Cannot change your own role`; other fields of self can still be edited |
+| AUTH-N26 | Negative | Edit unknown user | Admin session; `PUT /users/<unknown id>` | `404` `User not found` |

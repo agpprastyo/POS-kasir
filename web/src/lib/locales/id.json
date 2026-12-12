@@ -399,6 +399,7 @@
 				"desc_edit": "Perbarui nama kategori.",
 				"name_label": "Nama",
 				"name_placeholder": "misal, Minuman, Makanan Ringan",
+				"error_name_required": "Nama kategori wajib diisi",
 				"save": "Simpan Perubahan",
 				"saving": "Menyimpan..."
 			}

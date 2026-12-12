@@ -399,6 +399,7 @@
 				"desc_edit": "Update category name.",
 				"name_label": "Name",
 				"name_placeholder": "e.g., Beverages, Snacks",
+				"error_name_required": "Category name is required",
 				"save": "Save Changes",
 				"saving": "Saving..."
 			}

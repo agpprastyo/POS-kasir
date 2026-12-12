@@ -29,6 +29,7 @@ Covers product/category catalog, CRUD permissions, and atomic oversell preventio
 | PROD-N08 | Negative | Unknown product id | Open `/id/product/nope` | `GET /products/nope` returns `404`; page shows "Produk tidak ditemukan" with a back link, no crash |
 | PROD-N09 | Negative | Category description longer than 200 chars (#223) | Type 201 characters in `Deskripsi`, or `POST`/`PUT /categories` with a 201-char or non-string `description` | UI input stops at 200 characters (`maxLength`), so the sent body never exceeds 200 (E2E `description input is capped at 200 chars`); API returns `400 Bad Request` and the stored value is unchanged; exactly 200 chars is accepted |
 | PROD-N10 | Negative | Cancel category delete from an inline button (#222) | Click inline `Hapus Kategori`, then `Batal` | Dialog closes, no `DELETE /categories/:id` request, row stays (E2E `cancel delete sends no request`) |
+| PROD-N11 | Negative | Empty category name shows a localized message (#300) | Open `/id/settings` > `Kategori`, `Tambah Kategori`, type then clear `Nama` | Alert reads `Nama kategori wajib diisi` (not raw zod English); `Simpan Perubahan` stays disabled; no `POST /categories` request is sent (Vitest `categoryFormSchema.test.ts`) |
 
 ## Stock / Inventory (Atomic Oversell Prevention)
 

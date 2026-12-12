@@ -47,7 +47,7 @@ Aturan: baseline lebih baik dari target -> batas = baseline + 10% (dibulatkan); 
 
 | Metrik | Landing | Web | Alasan |
 |---|---|---|---|
-| JS awal | 85,4 KB | 219 KB | Landing: 77,59 x 1,1. Web: 217,94 KB setelah #254 (klien generated dan Swagger dihapus); batas = baseline + ~0,5%. |
+| JS awal | 85,4 KB | 213,1 KB | Landing: 77,59 x 1,1. Web: 212,05 KB setelah #179 (date-fns keluar dari chunk awal, charts sudah lazy); batas = baseline + ~1 KB. |
 | JS total | 85,4 KB | 448 KB | Landing: baseline x 1,1. Web: 446,68 KB setelah #254; batas = baseline + ~0,3% (batas tidak pernah naik). |
 | CSS | 5,3 KB | 26 KB | baseline x 1,1 (dibulatkan ke atas). |
 | Performa | >= 95 | >= 78 | Landing: target. Web: **di bawah target 85** pada runner CI (0,80 s/d 0,85); sementara 78. |

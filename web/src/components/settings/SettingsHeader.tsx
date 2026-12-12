@@ -8,7 +8,7 @@ interface SettingsHeaderProps {
 export function SettingsHeader({ t }: SettingsHeaderProps) {
 	return (
 		<div className="flex items-center gap-3">
-			<div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+			<div className="h-10 w-10 rounded-sharp bg-primary/10 flex items-center justify-center">
 				<Settings className="h-5 w-5 text-primary" />
 			</div>
 			<div>

@@ -100,7 +100,7 @@ export function BrandingSettingsCard() {
 				<div className="space-y-2">
 					<Label>{t("settings.branding.logo")}</Label>
 					<div className="flex items-start gap-4">
-						<div className="border rounded-lg p-2 h-24 w-24 flex items-center justify-center bg-muted/50 overflow-hidden relative group">
+						<div className="border rounded-sharp p-2 h-24 w-24 flex items-center justify-center bg-muted/50 overflow-hidden relative group">
 							{logoUrl ? (
 								<img
 									src={logoUrl}

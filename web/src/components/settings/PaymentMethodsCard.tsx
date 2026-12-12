@@ -33,10 +33,10 @@ export function PaymentMethodsCard() {
 							paymentMethods.map((method: any) => (
 								<div
 									key={method.id}
-									className="flex flex-col gap-2 rounded-lg border p-4 "
+									className="flex flex-col gap-2 rounded-sharp border p-4 "
 								>
 									<div className="flex items-center gap-2">
-										<div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+										<div className="flex h-10 w-10 items-center justify-center rounded-sharp bg-primary/10">
 											<CreditCard className="h-5 w-5 text-primary" />
 										</div>
 										<div className="flex flex-col">
@@ -46,7 +46,7 @@ export function PaymentMethodsCard() {
 								</div>
 							))
 						) : (
-							<div className="flex h-20 items-center justify-center rounded-lg border border-dashed text-muted-foreground">
+							<div className="flex h-20 items-center justify-center rounded-sharp border border-dashed text-muted-foreground">
 								{t("settings.payment_methods.empty")}
 							</div>
 						)}

@@ -76,7 +76,7 @@ export const StockHistoryTable = ({ productId }: StockHistoryTableProps) => {
 
 	return (
 		<div className="space-y-4">
-			<div className="rounded-md border">
+			<div className="rounded-sharp border">
 				<Table>
 					<TableHeader>
 						<TableRow>

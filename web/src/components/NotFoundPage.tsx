@@ -8,7 +8,7 @@ export function NotFoundPage() {
 
 	return (
 		<div className="flex h-screen w-full flex-col items-center justify-center gap-4 bg-background px-4 text-center">
-			<div className="rounded-full bg-muted p-4">
+			<div className="rounded-sharp bg-muted p-4">
 				<FileQuestion className="h-10 w-10 text-muted-foreground" />
 			</div>
 			<div className="space-y-2">

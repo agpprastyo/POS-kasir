@@ -21,7 +21,7 @@ export function CustomersTable({
 	renderActions,
 }: CustomersTableProps) {
 	return (
-		<div className="rounded-md border bg-card">
+		<div className="rounded-sharp border bg-card">
 			<Table>
 				<TableHeader>
 					<TableRow>

@@ -35,7 +35,7 @@ export function ProductTable({
 }: ProductTableProps) {
 	const navigate = useNavigate({ from: "/$locale/product" });
 	return (
-		<div className="rounded-md border bg-card">
+		<div className="rounded-sharp border bg-card">
 			<Table>
 				<TableHeader>
 					<TableRow>
@@ -88,14 +88,14 @@ export function ProductTable({
 							>
 								<TableCell className="hidden sm:table-cell">
 									<Avatar
-										className={`h-10 w-10 rounded-md border ${isTrash ? "grayscale" : ""}`}
+										className={`h-10 w-10 rounded-sharp border ${isTrash ? "grayscale" : ""}`}
 									>
 										<AvatarImage
 											src={product.image_url}
 											alt={product.name}
 											className="object-cover"
 										/>
-										<AvatarFallback className="rounded-md">
+										<AvatarFallback className="rounded-sharp">
 											<Package className="h-5 w-5 text-muted-foreground" />
 										</AvatarFallback>
 									</Avatar>

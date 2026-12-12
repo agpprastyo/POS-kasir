@@ -16,7 +16,7 @@ export function ProductHeader({
 	return (
 		<div className="flex items-center justify-between">
 			<div className="flex items-center gap-3">
-				<div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+				<div className="h-10 w-10 rounded-sharp bg-primary/10 flex items-center justify-center">
 					<Package className="h-5 w-5 text-primary" />
 				</div>
 				<div>
@@ -30,10 +30,7 @@ export function ProductHeader({
 			</div>
 			<div className="flex items-center gap-2">
 				{canCreate && (
-					<Button
-						onClick={openCreateModal}
-						className="rounded-xl shadow-md shadow-primary/20"
-					>
+					<Button onClick={openCreateModal} className="rounded-sharp">
 						<Plus className="mr-2 h-4 w-4" /> {t("products.add_button")}
 					</Button>
 				)}

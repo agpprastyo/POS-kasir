@@ -27,7 +27,7 @@ export function TransactionFilters({
 	return (
 		<div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
 			<div className="flex items-center gap-3">
-				<div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+				<div className="h-10 w-10 rounded-sharp bg-primary/10 flex items-center justify-center">
 					<Receipt className="h-5 w-5 text-primary" />
 				</div>
 				<div>
@@ -44,7 +44,7 @@ export function TransactionFilters({
 				<div className="flex items-center gap-2">
 					<UserIcon className="h-4 w-4 text-muted-foreground" />
 					<Select value={selectedUserId} onValueChange={onUserChange}>
-						<SelectTrigger className="w-[180px] rounded-xl">
+						<SelectTrigger className="w-[180px] rounded-sharp">
 							<SelectValue placeholder={t("transactions.filter_user")} />
 						</SelectTrigger>
 						<SelectContent>

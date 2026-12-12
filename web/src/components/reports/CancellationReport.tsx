@@ -29,7 +29,7 @@ export function CancellationReport({
 	t,
 }: CancellationReportProps) {
 	return (
-		<Card className="border-0 shadow-sm">
+		<Card className="border-0">
 			<CardHeader>
 				<CardTitle>{t("reports.cancellations.title")}</CardTitle>
 				<CardDescription>
@@ -39,8 +39,8 @@ export function CancellationReport({
 			<CardContent>
 				{isLoading ? (
 					<div className="space-y-2">
-						<Skeleton className="h-10 w-full rounded-lg" />
-						<Skeleton className="h-10 w-full rounded-lg" />
+						<Skeleton className="h-10 w-full rounded-sharp" />
+						<Skeleton className="h-10 w-full rounded-sharp" />
 					</div>
 				) : (
 					<Table>

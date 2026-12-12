@@ -41,7 +41,7 @@ export function SalesReport({
 	t,
 }: SalesReportProps) {
 	return (
-		<Card className="border-0 shadow-sm">
+		<Card className="border-0">
 			<CardHeader className="flex flex-row items-center justify-between">
 				<div>
 					<CardTitle>{t("reports.sales.title")}</CardTitle>
@@ -51,14 +51,14 @@ export function SalesReport({
 					variant="outline"
 					size="sm"
 					onClick={onExport}
-					className="rounded-xl"
+					className="rounded-sharp"
 				>
 					<Download className="mr-2 h-4 w-4" /> {t("reports.export_csv")}
 				</Button>
 			</CardHeader>
 			<CardContent className="pl-2">
 				{isLoading ? (
-					<Skeleton className="h-[400px] w-full rounded-xl" />
+					<Skeleton className="h-[400px] w-full rounded-sharp" />
 				) : (
 					<ResponsiveContainer width="100%" height={400}>
 						<BarChart data={data}>

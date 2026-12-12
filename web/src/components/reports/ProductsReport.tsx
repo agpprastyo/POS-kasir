@@ -31,7 +31,7 @@ export function ProductsReport({
 	t,
 }: ProductsReportProps) {
 	return (
-		<Card className="border-0 shadow-sm">
+		<Card className="border-0">
 			<CardHeader>
 				<CardTitle>{t("reports.products.title")}</CardTitle>
 				<CardDescription>{t("reports.products.description")}</CardDescription>
@@ -39,8 +39,8 @@ export function ProductsReport({
 			<CardContent>
 				{isLoading ? (
 					<div className="space-y-2">
-						<Skeleton className="h-10 w-full rounded-lg" />
-						<Skeleton className="h-10 w-full rounded-lg" />
+						<Skeleton className="h-10 w-full rounded-sharp" />
+						<Skeleton className="h-10 w-full rounded-sharp" />
 					</div>
 				) : (
 					<Table>

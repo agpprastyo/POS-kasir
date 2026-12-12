@@ -34,7 +34,7 @@ export function ActivityLogsTable({
 }: ActivityLogsTableProps) {
 	return (
 		<div className="space-y-4">
-			<div className="rounded-md border">
+			<div className="rounded-sharp border">
 				<Table>
 					<TableHeader>
 						<TableRow>
@@ -57,7 +57,7 @@ export function ActivityLogsTable({
 									</div>
 								</TableCell>
 								<TableCell>
-									<span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary text-primary-foreground hover:bg-primary/80">
+									<span className="inline-flex items-center rounded-sharp border px-2.5 py-0.5 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary text-primary-foreground hover:bg-primary/80">
 										{log.actionType}
 									</span>
 								</TableCell>
@@ -87,7 +87,7 @@ export function ActivityLogsTable({
 											</span>
 										</div>
 										<CollapsibleContent>
-											<pre className="mt-2 w-[300px] overflow-auto rounded-md bg-muted p-2 text-sm">
+											<pre className="mt-2 w-[300px] overflow-auto rounded-sharp bg-muted p-2 text-sm">
 												{JSON.stringify(log.details, null, 2)}
 											</pre>
 										</CollapsibleContent>

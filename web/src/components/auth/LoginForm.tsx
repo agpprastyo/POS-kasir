@@ -84,7 +84,7 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 	};
 
 	return (
-		<Card className="w-full max-w-md border-0 shadow-2xl shadow-primary/10 relative z-10">
+		<Card className="w-full max-w-md border-0 relative z-10">
 			<CardHeader className="text-center pb-2 pt-8">
 				<div className="flex items-center justify-center gap-3 mb-4">
 					<img src="/logo.svg" alt="" className="h-14 w-14" />
@@ -123,7 +123,7 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 									onChange={(e) => field.handleChange(e.target.value)}
 									placeholder={t("auth.email_placeholder")}
 									type="email"
-									className="h-12 rounded-xl"
+									className="h-12 rounded-sharp"
 								/>
 								{field.state.meta.errors.length > 0 && (
 									<em
@@ -159,7 +159,7 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 									onChange={(e) => field.handleChange(e.target.value)}
 									placeholder={t("auth.password_placeholder")}
 									type="password"
-									className="h-12 rounded-xl"
+									className="h-12 rounded-sharp"
 								/>
 								{field.state.meta.errors.length > 0 && (
 									<em
@@ -191,7 +191,7 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 					{serverError && (
 						<div
 							role="alert"
-							className="text-destructive text-sm bg-destructive/10 p-3 rounded-xl text-center"
+							className="text-destructive text-sm bg-destructive/10 p-3 rounded-sharp text-center"
 						>
 							{serverError}
 						</div>
@@ -202,7 +202,7 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 							<div className="pt-1">
 								<Button
 									type="submit"
-									className="w-full h-12 rounded-xl text-sm font-semibold shadow-lg shadow-primary/25"
+									className="w-full h-12 rounded-sharp text-sm font-semibold"
 									disabled={
 										!canSubmit ||
 										isSubmitting ||
@@ -221,17 +221,17 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 			</CardContent>
 
 			<CardFooter className="px-8 pb-8">
-				<div className="w-full text-center text-sm text-muted-foreground bg-muted/50 rounded-xl p-4">
+				<div className="w-full text-center text-sm text-muted-foreground bg-muted/50 rounded-sharp p-4">
 					<p className="font-medium mb-1">{t("auth.demo_account")}</p>
 					<p>
 						{t("auth.email")}:{" "}
-						<code className="text-sm bg-background px-1.5 py-0.5 rounded-md">
+						<code className="text-sm bg-background px-1.5 py-0.5 rounded-sharp">
 							{demoAccount.email}
 						</code>
 					</p>
 					<p>
 						{t("auth.password")}:{" "}
-						<code className="text-sm bg-background px-1.5 py-0.5 rounded-md">
+						<code className="text-sm bg-background px-1.5 py-0.5 rounded-sharp">
 							{demoAccount.password}
 						</code>
 					</p>

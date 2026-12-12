@@ -269,7 +269,7 @@ function PrinterSettingsForm({
 								value="BE"
 								className="space-y-4 animate-in fade-in duration-300"
 							>
-								<div className="p-4 rounded-lg bg-muted/30 border border-dashed text-center space-y-3">
+								<div className="p-4 rounded-sharp bg-muted/30 border border-dashed text-center space-y-3">
 									<div className="flex flex-col items-center gap-2">
 										<p className="text-sm font-medium">
 											{t("settings.printer.discovery_title", {
@@ -323,7 +323,7 @@ function PrinterSettingsForm({
 															value: p.ip,
 														})
 													}
-													className={`flex items-center justify-between p-3 rounded-md border transition-all text-sm ${state.connection === p.ip ? "border-l-2 border-l-brand bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50"}`}
+													className={`flex items-center justify-between p-3 rounded-sharp border transition-all text-sm ${state.connection === p.ip ? "border-l-2 border-l-brand bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50"}`}
 												>
 													<div className="flex items-center gap-3">
 														<Printer className="h-4 w-4 text-muted-foreground" />
@@ -370,7 +370,7 @@ function PrinterSettingsForm({
 								value="FE"
 								className="space-y-4 animate-in fade-in duration-300"
 							>
-								<div className="space-y-4 border p-5 rounded-lg bg-muted/20">
+								<div className="space-y-4 border p-5 rounded-sharp bg-muted/20">
 									<div className="flex items-center justify-between">
 										<div className="flex items-center gap-2">
 											<Bluetooth className="h-5 w-5 text-primary" />
@@ -382,7 +382,7 @@ function PrinterSettingsForm({
 										</div>
 										<div className="flex items-center gap-2">
 											<div
-												className={`h-2.5 w-2.5 rounded-full ${state.feConnected ? "bg-primary animate-pulse" : "bg-destructive"}`}
+												className={`h-2.5 w-2.5 rounded-sharp ${state.feConnected ? "bg-primary animate-pulse" : "bg-destructive"}`}
 											/>
 											<span className="text-xs uppercase tracking-wider font-bold">
 												{state.feConnected
@@ -394,7 +394,7 @@ function PrinterSettingsForm({
 										</div>
 									</div>
 
-									<div className="flex items-center justify-between bg-background p-4 rounded-md border shadow-sm">
+									<div className="flex items-center justify-between bg-background p-4 rounded-sharp border">
 										<span className="text-sm font-medium truncate mr-4">
 											{state.feConnected
 												? state.feDeviceName ||
@@ -455,7 +455,7 @@ function PrinterSettingsForm({
 						</Select>
 					</div>
 
-					<div className="flex items-center justify-between rounded-lg border p-4 bg-muted/5">
+					<div className="flex items-center justify-between rounded-sharp border p-4 bg-muted/5">
 						<div className="space-y-0.5">
 							<Label className="text-sm font-medium">
 								{t("settings.printer.auto_print")}
@@ -488,7 +488,7 @@ function PrinterSettingsForm({
 						<Button
 							onClick={handleSave}
 							disabled={updateMutation.isPending}
-							className="px-8 h-10 shadow-lg shadow-primary/20"
+							className="px-8 h-10"
 						>
 							{updateMutation.isPending && (
 								<Loader2 className="h-4 w-4 animate-spin mr-2" />

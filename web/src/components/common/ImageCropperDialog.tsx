@@ -47,7 +47,7 @@ export function ImageCropperDialog({
 					<DialogDescription>{t("common.crop.description")}</DialogDescription>
 				</DialogHeader>
 
-				<div className="relative h-[300px] w-full overflow-hidden rounded-md border bg-muted">
+				<div className="relative h-[300px] w-full overflow-hidden rounded-sharp border bg-muted">
 					{imageSrc && (
 						<Cropper
 							image={imageSrc}

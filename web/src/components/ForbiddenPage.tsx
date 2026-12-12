@@ -13,7 +13,7 @@ export function ForbiddenPage({ locale }: { locale?: string }) {
 			role="alert"
 			className="flex h-full min-h-[60vh] w-full flex-col items-center justify-center gap-4 px-4 text-center"
 		>
-			<div className="rounded-full bg-muted p-4">
+			<div className="rounded-sharp bg-muted p-4">
 				<ShieldAlert className="h-10 w-10 text-muted-foreground" />
 			</div>
 			<div className="space-y-2">

@@ -19,7 +19,7 @@ interface UsersTableProps {
 
 export function UsersTable({ users, t, renderActions }: UsersTableProps) {
 	return (
-		<div className="rounded-md border bg-card">
+		<div className="rounded-sharp border bg-card">
 			<Table>
 				<TableHeader>
 					<TableRow>

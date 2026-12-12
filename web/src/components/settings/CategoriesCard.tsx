@@ -75,7 +75,7 @@ export function CategoriesCard() {
 					</div>
 				</CardHeader>
 				<CardContent>
-					<div className="@container rounded-md border">
+					<div className="@container rounded-sharp border">
 						<Table>
 							<TableHeader>
 								<TableRow>

@@ -18,7 +18,7 @@ export function ErrorPage({
 			data-error-page
 			className="flex h-screen w-full flex-col items-center justify-center gap-6 bg-background px-4 text-center"
 		>
-			<div className="rounded-full bg-destructive/10 p-4">
+			<div className="rounded-sharp bg-destructive/10 p-4">
 				<AlertCircle className="h-12 w-12 text-destructive" />
 			</div>
 			<div className="space-y-2">

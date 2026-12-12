@@ -18,7 +18,7 @@ export function ProductGridView({
 }: ProductGridViewProps) {
 	if (products.length === 0) {
 		return (
-			<div className="col-span-full h-24 flex items-center justify-center text-muted-foreground border rounded-md border-dashed">
+			<div className="col-span-full h-24 flex items-center justify-center text-muted-foreground border rounded-sharp border-dashed">
 				{emptyMessage}
 			</div>
 		);

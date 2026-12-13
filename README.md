@@ -77,21 +77,24 @@ UMKM dapat menjalankan LokaKas secara mandiri menggunakan **Cloudflare Free Tier
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/agpprastyo/POS-kasir)
 
-Atau melalui GitHub Actions:
+Atau melalui GitHub Actions. **Baca [docs/self-host.md](docs/self-host.md) lengkap lebih dulu dan kerjakan langkah 1–4 di bawah sesuai urutannya** — tanpa mengubah ID D1/KV, `CORS_ORIGIN`, dan `routes` di `wrangler.jsonc` fork Anda, deploy memakai konfigurasi milik repo asli dan akan gagal. Ringkasannya:
 
 1. **Fork Repository** ini ke akun GitHub Anda.
 2. **Siapkan Akun Cloudflare**:
    - Daftar/masuk di [dash.cloudflare.com](https://dash.cloudflare.com).
-   - Buat **API Token** (*My Profile → API Tokens → Create Token* dengan template *Edit Cloudflare Workers* serta izin D1, KV, R2, dan Pages).
+   - Buat D1 `pos-kasir-db-prod`, KV namespace, dan R2 bucket `pos-kasir-assets-prod` (nama dan ID persisnya: [docs/self-host.md](docs/self-host.md) bagian 2).
+   - Buat **API Token** (*My Profile → API Tokens → Create Token* dengan template *Edit Cloudflare Workers* serta izin D1, KV, dan R2).
    - Catat **Account ID** Anda.
 3. **Tambahkan GitHub Secrets** di repository fork (*Settings → Secrets and variables → Actions*):
    - `CLOUDFLARE_API_TOKEN`
    - `CLOUDFLARE_ACCOUNT_ID`
+   - `BACKUP_PASSPHRASE` (untuk backup D1 sebelum upgrade)
 4. **Jalankan Workflow**:
-   - Buka tab **Actions → Deploy to Cloudflare → Run workflow**.
-   - Workflow akan otomatis menjalankan migrasi D1, lalu men-deploy `api/`, `web/`, dan `landing/` ke Cloudflare Workers.
-5. **(Opsional) Aktifkan pembayaran Midtrans** dengan akun production sendiri: lihat [docs/self-host-midtrans.md](docs/self-host-midtrans.md). Demo publik memakai Midtrans sandbox.
-6. **Install lengkap dan upgrade (termasuk backup D1)**: lihat [docs/self-host.md](docs/self-host.md).
+   - Buka tab **Actions → Deploy to Cloudflare → Run workflow**, `environment` = `production`, kolom `ref` kosongkan.
+   - Workflow akan otomatis menjalankan migrasi D1 lebih dulu, lalu men-deploy `api/`, `web/`, dan `landing/` sebagai Workers.
+   - Setelah deploy pertama, pasang secret Worker API (`BETTER_AUTH_SECRET`, wajib) dan buat akun admin + data awal sekali dari terminal — langkah lengkapnya di [docs/self-host.md](docs/self-host.md) bagian 2 langkah 6–7. Tanpa `BETTER_AUTH_SECRET`, API membalas `500`.
+5. **Upgrade berikutnya cukup klik**: baca Upgrade notes rilis tujuan → *Actions → Backup D1 → Run workflow* (unduh artifact) → **Sync fork → Update branch** di halaman fork → *Actions → Deploy to Cloudflare → Run workflow*. Detail dan rollback: [docs/self-host.md](docs/self-host.md) bagian 3–4.
+6. **(Opsional) Aktifkan pembayaran Midtrans** dengan akun production sendiri: lihat [docs/self-host-midtrans.md](docs/self-host-midtrans.md). Demo publik memakai Midtrans sandbox.
 
 ---
 

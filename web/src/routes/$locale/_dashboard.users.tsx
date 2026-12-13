@@ -1,9 +1,8 @@
-import { type UserRole, userRole } from "@pos-kasir/shared";
+import type { UserRole } from "@pos-kasir/shared";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { NewPagination } from "@/components/pagination.tsx";
 import { UserActions } from "@/components/users/UserActions";
 import { UserFormDialog } from "@/components/users/UserFormDialog";
@@ -19,19 +18,25 @@ import {
 	useUpdateUserMutation,
 } from "@/lib/api/query/user";
 import { guardRoute } from "@/lib/auth/route-guard";
+import { numSearch, optEnumSearch, strSearch } from "@/lib/searchParams";
 
-const usersSearchSchema = z.object({
-	page: z.number().catch(1),
-	limit: z.number().catch(10),
-	search: z.string().optional(),
-	role: userRole.optional(),
-	status: z.enum(["active", "deleted", "all"]).optional(),
-});
+const ROLES = [
+	"admin",
+	"manager",
+	"cashier",
+] as const satisfies readonly UserRole[];
+const STATUSES = ["active", "deleted", "all"] as const;
 
 // --- ROUTE DEFINITION ---
 export const Route = createFileRoute("/$locale/_dashboard/users")({
 	beforeLoad: guardRoute("/$locale/users"),
-	validateSearch: (search) => usersSearchSchema.parse(search),
+	validateSearch: (search) => ({
+		page: numSearch(search.page, 1),
+		limit: numSearch(search.limit, 10),
+		search: strSearch(search.search),
+		role: optEnumSearch(search.role, ROLES),
+		status: optEnumSearch(search.status, STATUSES),
+	}),
 
 	loaderDeps: ({ search }) => ({
 		page: search.page,

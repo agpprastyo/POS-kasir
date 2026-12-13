@@ -8,7 +8,7 @@ import { ProductFormDialog } from "@/components/products/ProductFormDialog";
 import { ProductGridView } from "@/components/products/ProductGridView";
 import { ProductHeader } from "@/components/products/ProductHeader";
 import { ProductTable } from "@/components/products/ProductTable";
-import { productsSearchSchema } from "@/components/products/searchSchema";
+import { validateProductsSearch } from "@/components/products/searchSchema";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useDebounce } from "@/hooks/use-debounce";
 import { categoriesListQueryOptions } from "@/lib/api/query/categories";
@@ -23,7 +23,7 @@ import { guardRoute } from "@/lib/auth/route-guard";
 
 export const Route = createFileRoute("/$locale/_dashboard/product")({
 	beforeLoad: guardRoute("/$locale/product"),
-	validateSearch: (search) => productsSearchSchema.parse(search),
+	validateSearch: validateProductsSearch,
 
 	loaderDeps: ({ search }) => ({
 		page: search.page,

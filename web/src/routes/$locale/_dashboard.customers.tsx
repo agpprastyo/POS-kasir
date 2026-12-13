@@ -2,7 +2,6 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { CustomerActions } from "@/components/customers/CustomerActions";
 import { CustomerFormDialog } from "@/components/customers/CustomerFormDialog";
 import { CustomersFilters } from "@/components/customers/CustomersFilters";
@@ -18,16 +17,15 @@ import {
 	useUpdateCustomerMutation,
 } from "@/lib/api/query/customers";
 import { guardRoute } from "@/lib/auth/route-guard";
-
-const customersSearchSchema = z.object({
-	page: z.number().catch(1),
-	limit: z.number().catch(10),
-	search: z.string().optional(),
-});
+import { numSearch, strSearch } from "@/lib/searchParams";
 
 export const Route = createFileRoute("/$locale/_dashboard/customers")({
 	beforeLoad: guardRoute("/$locale/customers"),
-	validateSearch: (search) => customersSearchSchema.parse(search),
+	validateSearch: (search) => ({
+		page: numSearch(search.page, 1),
+		limit: numSearch(search.limit, 10),
+		search: strSearch(search.search),
+	}),
 
 	loaderDeps: ({ search }) => ({
 		page: search.page,

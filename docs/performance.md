@@ -47,8 +47,8 @@ Aturan: baseline lebih baik dari target -> batas = baseline + 10% (dibulatkan); 
 
 | Metrik | Landing | Web | Alasan |
 |---|---|---|---|
-| JS awal | 85,4 KB | 213,1 KB | Landing: 77,59 x 1,1. Web: 212,05 KB setelah #179 (date-fns keluar dari chunk awal, charts sudah lazy); batas = baseline + ~1 KB. |
-| JS total | 85,4 KB | 448 KB | Landing: baseline x 1,1. Web: 446,68 KB setelah #254; batas = baseline + ~0,3% (batas tidak pernah naik). |
+| JS awal | 85,4 KB | 186 KB | Landing: 77,59 x 1,1. Web: 184,67 KB setelah #179 tahap 3 (zod keluar dari chunk awal); batas = baseline + ~1,3 KB. |
+| JS total | 85,4 KB | 446,5 KB | Landing: baseline x 1,1. Web: 444,88 KB setelah #179 tahap 3; batas = baseline + ~1,6 KB (batas tidak pernah naik). |
 | CSS | 5,3 KB | 26 KB | baseline x 1,1 (dibulatkan ke atas). |
 | Performa | >= 95 | >= 78 | Landing: target. Web: **di bawah target 85** pada runner CI (0,80 s/d 0,85); sementara 78. |
 | LCP | <= 1500 ms | <= 4200 ms | Landing: target (CI 1,39 s). Web: **jauh di atas target 2500**; sementara di atas run CI terburuk (4,03 s). |
@@ -94,6 +94,20 @@ Dicoba dan dibuang (tidak ada keuntungan atau regresi): memisahkan `loader` ke c
 Lighthouse lokal (mobile, 3 run, median, mesin dev; bukan runner CI): performa 93, LCP 906 ms, TBT 330 ms, CLS 0,002. Batas Lighthouse web belum diperketat karena angka runner CI belum diukur stabil.
 
 Sisa #179 (belum selesai): TBT <= 200 ms, LCP <= 2,5 s, performa >= 85 di runner CI, dan batas Lighthouse = target. Kandidat berikutnya: `zod` (240 KB mentah) dan `shared` di chunk awal lewat `lib/api/errors.ts`, `tailwind-merge`, `sonner`.
+
+## Optimasi bundle web (#179 tahap 3)
+
+Refs #179. JS awal turun karena `zod` keluar dari chunk awal: validator `validateSearch` di route stub (sebelumnya schema zod; route stub selalu di chunk awal) diganti validator polos di `web/src/lib/searchParams.ts`, `apiErrorMessage` tidak lagi mem-parse envelope zod, dan `activity-logs` tidak lagi mengimpor schema enum shared (loader route memuat modul itu ke chunk awal). `i18next-browser-languagedetector` diganti detektor inline di `lib/i18n.ts` (jalur -> localStorage -> navigator, kunci `i18nextLng` yang sama) dan dependensinya dihapus.
+
+| Metrik (gzip KB) | Sebelum | Sesudah | Batas lama | Batas baru |
+|---|---|---|---|---|
+| JS awal | 211,80 | 184,67 | 213,1 | 186 |
+| JS total | 447,18 | 444,88 | 448 | 446,5 |
+| CSS | 24,05 | 24,05 | 26 | 26 |
+
+Total hanya turun sedikit karena `zod` pindah ke chunk `app`, bukan hilang. Dicoba dan dibuang: opsi terser tambahan (`ecma`/`module`/`unsafe_*`, hasil identik), `cn()` tanpa `tailwind-merge` (-8,3 KB tetapi override kelas Tailwind bergantung urutan stylesheet, bukan urutan kelas; risiko regresi visual).
+
+Sisa #179: TBT <= 200 ms, LCP <= 2,5 s, performa >= 85 di runner CI, dan batas Lighthouse = target (perlu run CI). Kandidat berikutnya: `tailwind-merge`, `sonner`, `date-fns` di chunk `app`.
 
 ## Cara kerja
 

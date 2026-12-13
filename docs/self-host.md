@@ -23,7 +23,7 @@ Panduan terkait: [Midtrans production](self-host-midtrans.md) (opsional), [Turns
    | --- | --- | --- |
    | `api/wrangler.jsonc` | `d1_databases[0].database_id` | Database ID D1 Anda |
    | `api/wrangler.jsonc` | `kv_namespaces[0].id` | ID KV Anda |
-   | `api/wrangler.jsonc` | `vars.CORS_ORIGIN` | Origin web Anda persis, mis. `https://kasir.tokoanda.com` (kosong atau `*` ditolak) |
+   | `api/wrangler.jsonc` | `vars.CORS_ORIGIN` | Origin web Anda persis, mis. `https://lokakas.tokoanda.com` (kosong atau `*` ditolak) |
    | `api/wrangler.jsonc` | `routes` | Domain custom API Anda, atau hapus blok `routes` untuk memakai alamat `*.workers.dev` |
    | `web/wrangler.jsonc`, `landing/wrangler.jsonc` | `routes` | Domain custom Anda, atau hapus blok `routes` |
 

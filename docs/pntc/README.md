@@ -1,6 +1,6 @@
 # PNTC (Positive & Negative Test Cases) — Staging
 
-This directory contains feature-scoped Positive & Negative Test Cases (PNTC) for **POS-kasir** on the staging environment, along with live staging verification and local Playwright E2E results.
+This directory contains feature-scoped Positive & Negative Test Cases (PNTC) for **LokaKas** on the staging environment, along with live staging verification and local Playwright E2E results.
 
 ## Test Suites
 
@@ -30,17 +30,17 @@ Every scenario ID (`[A-Z]{2,6}-[PN][0-9]{2}`, a table row in these docs) must ap
 
 Without a Cloudflare Access session or service token, all three staging endpoints return `302 Found` redirecting to Cloudflare Access login (`www-authenticate: Cloudflare-Access`):
 
-- `https://staging-kasir.agprastyo.com` → `302 Found`
-- `https://staging-app-kasir.agprastyo.com` → `302 Found`
-- `https://staging-api-kasir.agprastyo.com/healthz` → `302 Found`
+- `https://staging-lokakas.agprastyo.com` → `302 Found`
+- `https://staging-app-lokakas.agprastyo.com` → `302 Found`
+- `https://staging-api-lokakas.agprastyo.com/healthz` → `302 Found`
 
 ### Authenticated Browser Verification (Orca Browser Tabs)
 
 | URL | Status | Observation |
 | --- | --- | --- |
-| `https://staging-kasir.agprastyo.com/` | **OK** | Landing page renders (`POS Kasir — Sistem Kasir Modern UMKM di Cloudflare Edge`). |
-| `https://staging-api-kasir.agprastyo.com/healthz` | **OK** | Returns `{"success":true,"message":"Healthy","data":{"status":"ok","timestamp":"2026-12-06T07:29:18.511Z"}}`. |
-| `https://staging-app-kasir.agprastyo.com/id/login` | **Issue Found (`405`)** | Login page renders with demo credentials (`admin@example.com` / `passwordrahasia`), but submitting the form returns `Request failed with status code 405`. |
+| `https://staging-lokakas.agprastyo.com/` | **OK** | Landing page renders (`LokaKas — Kasir untuk UMKM di Cloudflare Workers`). |
+| `https://staging-api-lokakas.agprastyo.com/healthz` | **OK** | Returns `{"success":true,"message":"Healthy","data":{"status":"ok","timestamp":"2026-12-06T07:29:18.511Z"}}`. |
+| `https://staging-app-lokakas.agprastyo.com/id/login` | **Issue Found (`405`)** | Login page renders with demo credentials (`admin@example.com` / `passwordrahasia`), but submitting the form returns `Request failed with status code 405`. |
 
 ## Automated Playwright E2E Results (`web/tests/e2e`)
 

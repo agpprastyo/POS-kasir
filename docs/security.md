@@ -62,7 +62,7 @@ Free Cloudflare certificate covers `*.agprastyo.com` only, so new hosts are one 
 | Web | staging | `staging-app-kasir.agprastyo.com` | `staging-app-lokakas.agprastyo.com` |
 | API | staging | `staging-api-kasir.agprastyo.com` | `staging-api-lokakas.agprastyo.com` |
 
-Stage 1: both hosts were routed side by side in `*/wrangler.jsonc`, and API `CORS_ORIGIN` (also Better Auth `trustedOrigins`) listed old and new web origins. Production is now lokakas only (see Redirects); staging still lists both. Worker names (`pos-kasir-*`), DB names, landing `canonical`/`hreflang`/`og:url` and the Midtrans notification URL stay unchanged.
+Stage 1: both hosts were routed side by side in `*/wrangler.jsonc`, and API `CORS_ORIGIN` (also Better Auth `trustedOrigins`) listed old and new web origins. Production is now lokakas only (see Redirects); staging still lists both. Worker names (`pos-kasir-*`), DB names and the Midtrans notification URL stay unchanged; landing `canonical`/`hreflang`/`og:url` now use `lokakas.agprastyo.com`.
 
 Login on the new web host does not depend on the old one: the web Worker proxies `/api/*` to the API through a service binding, so the session cookie belongs to the web host that served the request.
 

@@ -10,7 +10,6 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Slider } from "@/components/ui/slider";
 
 interface ImageCropperDialogProps {
 	open: boolean;
@@ -65,13 +64,15 @@ export function ImageCropperDialog({
 					<span className="text-sm text-muted-foreground">
 						{t("common.crop.zoom")}
 					</span>
-					<Slider
-						value={[zoom]}
+					<input
+						type="range"
+						aria-label={t("common.crop.zoom")}
+						value={zoom}
 						min={1}
 						max={3}
 						step={0.1}
-						onValueChange={(vals) => setZoom(vals[0])}
-						className="flex-1"
+						onChange={(e) => setZoom(Number(e.target.value))}
+						className="h-11 flex-1 accent-primary"
 					/>
 				</div>
 

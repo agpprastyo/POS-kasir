@@ -23,6 +23,7 @@ on:
       - "web/wrangler.jsonc"
       - "landing/wrangler.jsonc"
       - "scripts/check-old-prod-hosts.sh"
+      - "scripts/check-drizzle-migrations.sh"
       - ".github/workflows/ci-api.yml"
   pull_request:
     branches:
@@ -39,6 +40,7 @@ on:
       - "web/wrangler.jsonc"
       - "landing/wrangler.jsonc"
       - "scripts/check-old-prod-hosts.sh"
+      - "scripts/check-drizzle-migrations.sh"
       - ".github/workflows/ci-api.yml"
 
 jobs:
@@ -48,9 +50,14 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history for the applied-migration edit check
 
       - name: No old prod hosts in wrangler config
         run: sh scripts/check-old-prod-hosts.sh
+
+      - name: Check Drizzle migrations (destructive / edited applied)
+        run: sh scripts/check-drizzle-migrations.sh "${{ github.event.pull_request.base.sha || github.event.before }}"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -64,6 +71,17 @@ jobs:
 
       - name: Install Dependencies (workspace root)
         run: bun install --frozen-lockfile
+
+      - name: Check Drizzle schema drift
+        working-directory: ./api
+        run: |
+          bun run db:generate < /dev/null
+          if [ -n "$(git status --porcelain -- drizzle)" ]; then
+            echo "::error::Schema drift: api/src/db/schema.ts has no matching migration. Run 'bun run db:generate' in api/ and commit the generated files."
+            git status --porcelain -- drizzle
+            git diff -- drizzle
+            exit 1
+          fi
 
       - name: Typecheck Shared
         run: bun run --filter @pos-kasir/shared typecheck

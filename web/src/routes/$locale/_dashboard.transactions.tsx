@@ -280,7 +280,7 @@ function TransactionsPage() {
 					</TabsList>
 				</Tabs>
 
-				<div className="rounded-2xl border-0 shadow-sm bg-card overflow-hidden">
+				<div className="rounded-sharp border-0 bg-card overflow-hidden">
 					<TransactionTable
 						orders={orders}
 						isLoading={isLoading}

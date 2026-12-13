@@ -57,7 +57,7 @@ function ActivityLogsPage() {
 				onClearFilters={() => navigate({ search: { page: 1, limit: 10 } })}
 			/>
 
-			<Card className="border-0 shadow-sm">
+			<Card className="border-0">
 				<CardHeader>
 					<CardTitle>{t("activity_logs.list_title")}</CardTitle>
 					<ActivityLogsFilters

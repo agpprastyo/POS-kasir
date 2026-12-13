@@ -1,8 +1,18 @@
 # Panduan Self-Host: Install dan Upgrade
 
-Panduan ini untuk Anda yang menjalankan LokaKas sendiri di akun Cloudflare milik Anda lewat fork GitHub. Instalasi pertama butuh terminal satu kali (membuat akun admin). Setelah itu, upgrade cukup lewat klik di GitHub.
+Panduan ini untuk Anda yang menjalankan LokaKas sendiri di akun Cloudflare milik Anda lewat fork GitHub. Instalasi pertama butuh terminal satu kali (membuat akun admin dan mengisi data awal). Setelah itu, upgrade cukup lewat klik di GitHub, tanpa terminal.
 
 Panduan terkait: [Midtrans production](self-host-midtrans.md) (opsional), [Turnstile](security.md) (opsional), [catatan rilis](release-notes.md).
+
+### Ringkasan jalur klik
+
+| Jalur | Urutan klik |
+| --- | --- |
+| Instalasi pertama | Fork → buat resource Cloudflare → ubah `wrangler.jsonc` → pasang GitHub Secrets → *Actions → Deploy to Cloudflare → Run workflow* → pasang secret Worker → terminal sekali (admin + seed) |
+| Upgrade | Baca Upgrade notes → *Actions → Backup D1 → Run workflow* (unduh artifact) → **Sync fork → Update branch** → *Actions → Deploy to Cloudflare → Run workflow* → cek login dan satu order uji |
+| Backup saja | *Actions → Backup D1 → Run workflow* → unduh artifact dari run tersebut (bagian 4) |
+
+`environment` selalu `production` dan kolom `ref` dikosongkan, kecuali saat rollback (bagian 3). Di dalam job deploy API, migrasi D1 diterapkan lebih dulu, baru Worker API di-deploy.
 
 ## 1. Yang dibutuhkan
 
@@ -23,7 +33,7 @@ Panduan terkait: [Midtrans production](self-host-midtrans.md) (opsional), [Turns
    | --- | --- | --- |
    | `api/wrangler.jsonc` | `d1_databases[0].database_id` | Database ID D1 Anda |
    | `api/wrangler.jsonc` | `kv_namespaces[0].id` | ID KV Anda |
-   | `api/wrangler.jsonc` | `vars.CORS_ORIGIN` | Origin web Anda persis, mis. `https://lokakas.tokoanda.com` (kosong atau `*` ditolak) |
+   | `api/wrangler.jsonc` | `vars.CORS_ORIGIN` | Origin web Anda persis tanpa `/` di akhir, mis. `https://lokakas.tokoanda.com` (lebih dari satu origin: pisahkan koma; kosong atau `*` ditolak API dengan `500`) |
    | `api/wrangler.jsonc` | `routes` | Domain custom API Anda, atau hapus blok `routes` untuk memakai alamat `*.workers.dev` |
    | `web/wrangler.jsonc`, `landing/wrangler.jsonc` | `routes` | Domain custom Anda, atau hapus blok `routes` |
 
@@ -76,8 +86,8 @@ Panduan terkait: [Midtrans production](self-host-midtrans.md) (opsional), [Turns
 Ikuti urutan ini. Jangan lewati langkah 1 dan 2.
 
 1. **Baca Upgrade notes** rilis tujuan di halaman *Releases* repo asli: ada migrasi atau tidak, secret/variabel baru, perubahan yang memutus kompatibilitas. Pasang secret/variabel baru lebih dulu bila diminta.
-2. **Backup D1**: *Actions → Backup D1 → Run workflow*, `environment` = `production` (detail di bagian 4). Tunggu hijau.
-3. **Ambil kode terbaru ke fork**: di halaman fork klik **Sync fork → Update branch**. Ini membawa `master` terbaru repo asli, yang bisa lebih baru dari rilis terakhir. Cek Upgrade notes rilis terbaru dan pastikan `master` repo asli sudah sampai ke rilis yang Anda tuju.
+2. **Backup D1**: *Actions → Backup D1 → Run workflow*, `environment` = `production` (detail di bagian 4). Tunggu hijau, lalu **unduh artifact-nya sekarang** (`d1-backup-production-<run id>`); jangan hanya mengandalkan artifact, karena disimpan 7 hari saja.
+3. **Ambil kode terbaru ke fork**: di halaman fork klik **Sync fork → Update branch**. Jika GitHub menampilkan branch sudah terkini, langkah ini dilewati. Ini membawa `master` terbaru repo asli, yang bisa lebih baru dari rilis terakhir. Cek Upgrade notes rilis terbaru dan pastikan `master` repo asli sudah sampai ke rilis yang Anda tuju.
 4. **Konflik** (hanya jika repo asli mengubah baris yang juga Anda ubah di bagian 2 langkah 3): GitHub menampilkan *Resolve conflicts*. Pertahankan **nilai milik Anda** (`database_id`, KV `id`, `CORS_ORIGIN`, `routes`) dan terima sisanya dari repo asli. Karena Anda hanya mengubah beberapa baris itu, konflik jarang terjadi.
 5. **Deploy**: *Actions → Deploy to Cloudflare → Run workflow*, `environment` = `production`, `ref` kosong. Migrasi D1 berjalan lebih dulu, lalu API, web, landing.
 6. **Cek**: login, buka halaman kasir, buat satu order uji.
@@ -126,3 +136,14 @@ Restore dari file ini: impor ke database D1 **kosong** (`npx wrangler d1 execute
 | Nama resource production | D1 `pos-kasir-db-prod`, R2 `pos-kasir-assets-prod`, Worker `pos-kasir-api`, `pos-kasir-web`, `pos-kasir-landing` |
 
 Staging memakai `pos-kasir-db-staging` dan `pos-kasir-assets-staging` dengan alur yang sama (`environment` = `staging`).
+
+## 6. Jika gagal
+
+| Gejala | Penyebab dan perbaikan |
+| --- | --- |
+| API membalas `500 Server misconfigured: BETTER_AUTH_SECRET missing` | Secret Worker API belum dipasang. Pasang sesuai bagian 2 langkah 6, lalu muat ulang halaman (tidak perlu deploy ulang; secret bertahan melewati deploy) |
+| API membalas `500 Server misconfigured: CORS_ORIGIN must be an explicit origin` | `vars.CORS_ORIGIN` di `env.production` kosong atau `*`, atau masih milik repo asli. Isi origin web Anda persis (bagian 2 langkah 3), commit, lalu deploy `production` lagi |
+| Job `Deploy Web` merah pada run pertama di akun baru | Worker API belum ada saat job web berjalan. Tunggu job API hijau, klik **Re-run failed jobs** (bagian 2 langkah 5) |
+| Muncul *Resolve conflicts* saat Sync fork | Repo asli mengubah baris yang juga Anda ubah. Pertahankan nilai milik Anda (`database_id`, KV `id`, `CORS_ORIGIN`, `routes`), terima sisanya (bagian 3 langkah 4) |
+| Run `staging` merah setelah push atau Sync fork ke `master` fork | Normal: database staging repo asli tidak ada di akun Anda. Abaikan run itu; deploy `production` secara manual (bagian 3) |
+| Workflow `Backup D1` gagal soal `BACKUP_PASSPHRASE` | Secret GitHub belum dipasang. Tambahkan sesuai bagian 2 langkah 4, lalu jalankan ulang (bagian 4) |

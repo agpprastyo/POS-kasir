@@ -1,9 +1,10 @@
 import { type UserRole, userRole } from "@pos-kasir/shared";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { ListArea, prefetchList } from "@/components/ListArea";
 import { NewPagination } from "@/components/pagination.tsx";
 import { UserActions } from "@/components/users/UserActions";
 import { UserFormDialog } from "@/components/users/UserFormDialog";
@@ -41,15 +42,18 @@ export const Route = createFileRoute("/$locale/_dashboard/users")({
 		status: search.status,
 	}),
 
-	loader: ({ context: { queryClient }, deps }) => {
-		return queryClient.ensureQueryData(
-			usersListQueryOptions({
-				page: deps.page,
-				limit: deps.limit,
-				search: deps.search,
-				role: deps.role,
-				status: deps.status,
-			}),
+	loader: ({ context: { queryClient }, deps, cause }) => {
+		return prefetchList(
+			queryClient.ensureQueryData(
+				usersListQueryOptions({
+					page: deps.page,
+					limit: deps.limit,
+					search: deps.search,
+					role: deps.role,
+					status: deps.status,
+				}),
+			),
+			cause,
 		);
 	},
 
@@ -62,10 +66,10 @@ function UsersPage() {
 	const navigate = useNavigate({ from: Route.fullPath });
 	const searchParams = Route.useSearch();
 
-	const usersQuery = useSuspenseQuery(usersListQueryOptions(searchParams));
+	const usersQuery = useQuery(usersListQueryOptions(searchParams));
 
-	const users = usersQuery.data.users || [];
-	const pagination = usersQuery.data.pagination;
+	const users = usersQuery.data?.users || [];
+	const pagination = usersQuery.data?.pagination;
 
 	const { isAllowed: canCreate } = useCreateUserMutation();
 	const { isAllowed: canEdit } = useUpdateUserMutation();
@@ -123,33 +127,35 @@ function UsersPage() {
 				onRoleChange={handleFilterRole}
 			/>
 
-			<UsersTable
-				users={users}
-				t={t}
-				renderActions={(user) =>
-					canEdit || canDelete || canToggle ? (
-						<UserActions
-							user={user}
-							onEdit={() => openEditModal(user)}
-							canEdit={canEdit}
-							canDelete={canDelete}
-							canToggle={canToggle}
-						/>
-					) : null
-				}
-			/>
-
-			{pagination && (
-				<NewPagination
-					pagination={pagination}
-					onClickPrev={() =>
-						handlePageChange((pagination.current_page || 1) - 1)
-					}
-					onClickNext={() =>
-						handlePageChange((pagination.current_page || 1) + 1)
+			<ListArea query={usersQuery}>
+				<UsersTable
+					users={users}
+					t={t}
+					renderActions={(user) =>
+						canEdit || canDelete || canToggle ? (
+							<UserActions
+								user={user}
+								onEdit={() => openEditModal(user)}
+								canEdit={canEdit}
+								canDelete={canDelete}
+								canToggle={canToggle}
+							/>
+						) : null
 					}
 				/>
-			)}
+
+				{pagination && (
+					<NewPagination
+						pagination={pagination}
+						onClickPrev={() =>
+							handlePageChange((pagination.current_page || 1) - 1)
+						}
+						onClickNext={() =>
+							handlePageChange((pagination.current_page || 1) + 1)
+						}
+					/>
+				)}
+			</ListArea>
 
 			<UserFormDialog
 				open={isDialogOpen}

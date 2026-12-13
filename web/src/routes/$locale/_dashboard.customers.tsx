@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { CustomerFormDialog } from "@/components/customers/CustomerFormDialog";
 import { CustomersFilters } from "@/components/customers/CustomersFilters";
 import { CustomersHeader } from "@/components/customers/CustomersHeader";
 import { CustomersTable } from "@/components/customers/CustomersTable";
+import { ListArea, prefetchList } from "@/components/ListArea";
 import { NewPagination } from "@/components/pagination.tsx";
 import type { Customer } from "@/lib/api/query/customers";
 import {
@@ -35,14 +36,17 @@ export const Route = createFileRoute("/$locale/_dashboard/customers")({
 		search: search.search,
 	}),
 
-	loader: ({ context: { queryClient }, deps }) => {
+	loader: ({ context: { queryClient }, deps, cause }) => {
 		const typedDeps = deps as CustomersListParams;
-		return queryClient.ensureQueryData(
-			customersListQueryOptions({
-				page: typedDeps.page,
-				limit: typedDeps.limit,
-				search: typedDeps.search,
-			}),
+		return prefetchList(
+			queryClient.ensureQueryData(
+				customersListQueryOptions({
+					page: typedDeps.page,
+					limit: typedDeps.limit,
+					search: typedDeps.search,
+				}),
+			),
+			cause,
 		);
 	},
 
@@ -54,12 +58,10 @@ function CustomersPage() {
 	const navigate = useNavigate({ from: Route.fullPath });
 	const searchParams = Route.useSearch() as CustomersListParams;
 
-	const customersQuery = useSuspenseQuery(
-		customersListQueryOptions(searchParams),
-	);
+	const customersQuery = useQuery(customersListQueryOptions(searchParams));
 
-	const customers = customersQuery.data.customers || [];
-	const pagination = customersQuery.data.pagination;
+	const customers = customersQuery.data?.customers || [];
+	const pagination = customersQuery.data?.pagination;
 
 	const { isAllowed: canCreate } = useCreateCustomerMutation();
 	const { isAllowed: canEdit } = useUpdateCustomerMutation();
@@ -105,32 +107,34 @@ function CustomersPage() {
 				onSearch={handleSearch}
 			/>
 
-			<CustomersTable
-				customers={customers}
-				t={t}
-				renderActions={(customer) =>
-					canEdit || canDelete ? (
-						<CustomerActions
-							customer={customer}
-							onEdit={() => openEditModal(customer)}
-							canEdit={canEdit}
-							canDelete={canDelete}
-						/>
-					) : null
-				}
-			/>
-
-			{pagination && (
-				<NewPagination
-					pagination={pagination}
-					onClickPrev={() =>
-						handlePageChange((pagination.current_page || 1) - 1)
-					}
-					onClickNext={() =>
-						handlePageChange((pagination.current_page || 1) + 1)
+			<ListArea query={customersQuery}>
+				<CustomersTable
+					customers={customers}
+					t={t}
+					renderActions={(customer) =>
+						canEdit || canDelete ? (
+							<CustomerActions
+								customer={customer}
+								onEdit={() => openEditModal(customer)}
+								canEdit={canEdit}
+								canDelete={canDelete}
+							/>
+						) : null
 					}
 				/>
-			)}
+
+				{pagination && (
+					<NewPagination
+						pagination={pagination}
+						onClickPrev={() =>
+							handlePageChange((pagination.current_page || 1) - 1)
+						}
+						onClickNext={() =>
+							handlePageChange((pagination.current_page || 1) + 1)
+						}
+					/>
+				)}
+			</ListArea>
 
 			<CustomerFormDialog
 				open={isDialogOpen}

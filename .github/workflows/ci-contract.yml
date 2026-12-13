@@ -1,0 +1,102 @@
+name: CI - Contract E2E (real API)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# #249: the mock E2E suite (ci-web) cannot prove the UI matches the real API.
+# This job runs the no-mock contract suite against a local Worker + local D1
+# (web/playwright.contract.config.ts), only when the API or the web API layer
+# changes, so the extra CI time stays bounded. Duration is recorded in the
+# step summary on every run.
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "api/**"
+      - "!api/**/*.md"
+      - "!api/**/*.txt"
+      - "!api/**/LICENSE*"
+      - "!api/**/.gitignore"
+      - "shared/**"
+      - "web/src/lib/api/**"
+      - "web/tests/e2e/contract/**"
+      - "web/tests/e2e/mock-contract.spec.ts"
+      - "web/tests/e2e/support/mock-api.ts"
+      - "web/playwright.contract.config.ts"
+      - "web/package.json"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/ci-contract.yml"
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "api/**"
+      - "!api/**/*.md"
+      - "!api/**/*.txt"
+      - "!api/**/LICENSE*"
+      - "!api/**/.gitignore"
+      - "shared/**"
+      - "web/src/lib/api/**"
+      - "web/tests/e2e/contract/**"
+      - "web/tests/e2e/mock-contract.spec.ts"
+      - "web/tests/e2e/support/mock-api.ts"
+      - "web/playwright.contract.config.ts"
+      - "web/package.json"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/ci-contract.yml"
+
+jobs:
+  contract:
+    name: Contract E2E (real API, no mock)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.5"
+
+      - name: Install Dependencies (workspace root)
+        run: bun install --frozen-lockfile
+
+      - name: Install Playwright Browsers
+        working-directory: ./web
+        run: bunx playwright install --with-deps chromium
+
+      - name: Run contract E2E (local Worker + local D1, no mock)
+        working-directory: ./web
+        run: |
+          start=$(date +%s)
+          bun run test:contract 2>&1 | tee contract.log
+          status=${PIPESTATUS[0]}
+          echo "contract E2E duration: $(( $(date +%s) - start ))s" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Upload contract log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-e2e-log
+          path: web/contract.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-e2e-traces
+          path: web/test-results/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14

@@ -60,6 +60,9 @@ const workerProduct = (p: MockProduct) => ({
 	costPrice: p.costPrice ?? 0,
 	imageUrl: null,
 	deletedAt: null,
+	// Shared `product` schema fields (contract-checked by mock-contract.spec).
+	createdAt: "2026-12-11 01:00:00",
+	updatedAt: "2026-12-11 01:00:00",
 });
 
 // Mirrors `api/src/routes/{orders,products}.ts` zod schemas. `.strict()` makes
@@ -146,18 +149,28 @@ const promoUpdateSchema = z
 	.strict()
 	.refine((p) => Object.keys(p).length > 0, "At least one field is required");
 
+// Mirrors the shared `order` schema fields the Worker returns.
 type MockOrder = {
 	id: string;
 	orderNumber: string;
+	userId: string | null;
+	customerId: string | null;
+	shiftId: string | null;
 	status: "open" | "paid";
 	type: string;
 	grossTotal: number;
 	discountAmount: number;
 	netTotal: number;
-	appliedPromotionId?: string | null;
+	appliedPromotionId: string | null;
 	paymentMethodId: number | null;
 	cashReceived: number | null;
 	changeDue: number | null;
+	cancellationReasonId: number | null;
+	cancellationNotes: string | null;
+	clientCreatedAt: string | null;
+	clientOrderId: string | null;
+	createdAt: string;
+	updatedAt: string;
 	items: unknown[];
 };
 
@@ -726,6 +739,7 @@ export async function mockApi(
 				rows.unshift({
 					id: `h-${Date.now()}-${rows.length}`,
 					productId,
+					userId: `u-${session}`,
 					changeAmount: parsed.data.stock - previous,
 					previousStock: previous,
 					newStock: parsed.data.stock,
@@ -804,26 +818,39 @@ export async function mockApi(
 				gross += (product.price + extra) * i.quantity;
 				items.push({
 					id: `oi-${items.length + 1}`,
+					orderId: `o-${orderSeq + 1}`,
 					productId: product.id,
 					productName: product.name,
 					quantity: i.quantity,
 					priceAtSale: product.price + extra,
+					costPriceAtSale: product.costPrice ?? 0,
 					subtotal: (product.price + extra) * i.quantity,
+					discountAmount: 0,
 					netSubtotal: (product.price + extra) * i.quantity,
 				});
 			}
 			const order: MockOrder = {
 				id: `o-${++orderSeq}`,
 				orderNumber: `ORD-${orderSeq}`,
+				userId: `u-${session}`,
+				customerId: parsed.data.customerId ?? null,
+				shiftId: shift?.id ?? null,
 				status: "open",
 				type: parsed.data.type,
 				grossTotal: gross,
 				discountAmount: 0,
 				// Worker has no tax: netTotal = grossTotal - discountAmount.
 				netTotal: gross,
+				appliedPromotionId: null,
 				paymentMethodId: null,
 				cashReceived: null,
 				changeDue: null,
+				cancellationReasonId: null,
+				cancellationNotes: null,
+				clientCreatedAt: null,
+				clientOrderId: null,
+				createdAt: "2026-12-11 01:00:00",
+				updatedAt: "2026-12-11 01:00:00",
 				items,
 			};
 			state.orders.set(order.id, order);

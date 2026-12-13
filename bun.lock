@@ -7,7 +7,7 @@
     },
     "api": {
       "name": "pos-kasir-worker",
-      "version": "1.0.0",
+      "version": "0.5.0",
       "dependencies": {
         "@pos-kasir/shared": "workspace:*",
         "better-auth": "^1.7.29",
@@ -26,7 +26,7 @@
     },
     "landing": {
       "name": "pos-kasir-landing",
-      "version": "1.0.0",
+      "version": "0.5.0",
       "dependencies": {
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
@@ -55,6 +55,7 @@
     },
     "web": {
       "name": "web",
+      "version": "0.5.0",
       "dependencies": {
         "@fontsource/ibm-plex-sans": "^5.3.1",
         "@fontsource/jetbrains-mono": "^5.3.1",

@@ -14,7 +14,8 @@ export default defineConfig({
 	projects: [
 		{
 			name: "chromium",
-			testIgnore: "**/turnstile.spec.ts",
+			// Contract specs run under playwright.contract.config.ts (real API, #249).
+			testIgnore: ["**/turnstile.spec.ts", "**/contract/**"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{

@@ -25,3 +25,5 @@ test-results/
 playwright-report/
 
 dist-turnstile
+dist-contract
+contract.log

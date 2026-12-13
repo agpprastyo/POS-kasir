@@ -36,7 +36,7 @@ export function DashboardHeader({
 					htmlFor="dashboard-date-range"
 					className="text-sm font-medium text-foreground"
 				>
-					{t("reports.date_range", "Date Range")}
+					{t("reports.date_range")}
 				</Label>
 				<div className="[&_button]:h-11 [&_button]:w-full [&_button]:font-mono">
 					<DateRangePicker

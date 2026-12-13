@@ -7,6 +7,7 @@ import {
 	asArray,
 	emptyOn404,
 	toCancellationReport,
+	toCashierDetail,
 	toCashierPerformance,
 	toDashboardSummary,
 	toLowStock,
@@ -173,6 +174,42 @@ export const useCashierPerformanceQuery = (
 	const { canAccessApi } = useRBAC();
 	const isAllowed = canAccessApi("GET", "/reports/cashier-performance");
 	const defaultOptions = cashierPerformanceQueryOptions(startDate, endDate);
+	const query = useQuery({
+		...defaultOptions,
+		enabled: defaultOptions.enabled !== false ? isAllowed : false,
+	});
+	return { ...query, isAllowed };
+};
+
+export const cashierDetailQueryOptions = (
+	userId: string,
+	startDate: string,
+	endDate: string,
+) =>
+	queryOptions<ReturnType<typeof toCashierDetail>, AxiosError<ErrorEnvelope>>({
+		queryKey: ["reports", "cashier-detail", userId, startDate, endDate],
+		queryFn: async () => {
+			const res = await reportsApi.reportsCashierDetailGet(
+				userId,
+				startDate,
+				endDate,
+			);
+			return toCashierDetail(unwrap(res));
+		},
+		enabled: !!userId && !!startDate && !!endDate,
+	});
+
+export const useCashierDetailQuery = (
+	userId: string,
+	startDate: string,
+	endDate: string,
+) => {
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi(
+		"GET",
+		"/reports/cashier-performance/{userId}",
+	);
+	const defaultOptions = cashierDetailQueryOptions(userId, startDate, endDate);
 	const query = useQuery({
 		...defaultOptions,
 		enabled: defaultOptions.enabled !== false ? isAllowed : false,

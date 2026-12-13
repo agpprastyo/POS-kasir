@@ -49,6 +49,8 @@ export const RBAC_RULES: Record<string, string[]> = {
 	"GET /reports/cancellations": ["admin", "manager"],
 	// cashier: API returns only their own row (scoped server-side from the session)
 	"GET /reports/cashier-performance": ["admin", "manager", "cashier"],
+	// cashier: API returns only their own detail (path id must be the session user)
+	"GET /reports/cashier-performance/{userId}": ["admin", "manager", "cashier"],
 	"GET /reports/dashboard-summary": ["admin", "manager"],
 	"GET /reports/low-stock": ["admin", "manager"],
 	"GET /reports/payment-methods": ["admin", "manager"],

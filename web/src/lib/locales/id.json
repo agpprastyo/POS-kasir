@@ -266,6 +266,15 @@
 			"discount": "Diskon Diberikan",
 			"cash_difference": "Selisih Kas"
 		},
+		"cashier_detail": {
+			"back": "Kembali",
+			"daily_trend": "Tren Penjualan Harian",
+			"busiest_hours": "Jam Tersibuk",
+			"shifts": "Riwayat Shift",
+			"start": "Mulai",
+			"end": "Selesai",
+			"not_found": "Kasir tidak ditemukan"
+		},
 		"cancellations": {
 			"title": "Laporan Pembatalan",
 			"description": "Analisis pesanan yang dibatalkan dan alasannya.",

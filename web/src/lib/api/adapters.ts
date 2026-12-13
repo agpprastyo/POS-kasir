@@ -4,6 +4,7 @@
 // pagination/search/filter, so those happen here on the client.
 import type {
 	CancellationReport,
+	CashierDetail,
 	CashierPerformance,
 	Category,
 	Customer,
@@ -311,6 +312,28 @@ export const toShiftSummary = (data: unknown) =>
 		order_count: s.orderCount,
 		total_sales: s.totalSales,
 	}));
+
+export const toCashierDetail = (data: unknown) => {
+	const d = data as Partial<CashierDetail> | undefined;
+	return {
+		user_id: d?.userId,
+		username: d?.username,
+		daily: (d?.daily ?? []).map((row) => ({
+			date: row.date,
+			order_count: row.orderCount ?? 0,
+			total_sales: row.totalSales ?? 0,
+		})),
+		hourly: (d?.hourly ?? []).map((row) => ({
+			hour: row.hour ?? 0,
+			label: `${String(row.hour ?? 0).padStart(2, "0")}:00`,
+			order_count: row.orderCount ?? 0,
+			total_sales: row.totalSales ?? 0,
+		})),
+		shifts: toShiftSummary(d?.shifts),
+	};
+};
+
+export type CashierDetailView = ReturnType<typeof toCashierDetail>;
 
 export const toLowStock = (data: unknown) =>
 	asArray(data).map((p) => ({

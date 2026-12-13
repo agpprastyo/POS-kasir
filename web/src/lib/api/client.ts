@@ -99,6 +99,14 @@ const range = (path: string) => (startDate: string, endDate: string) =>
 export const reportsApi = {
 	reportsCancellationsGet: range("/reports/cancellations"),
 	reportsCashierPerformanceGet: range("/reports/cashier-performance"),
+	reportsCashierDetailGet: (
+		userId: string,
+		startDate: string,
+		endDate: string,
+	) =>
+		ax.get(`/reports/cashier-performance/${e(userId)}`, {
+			params: { startDate, endDate },
+		}),
 	reportsDashboardSummaryGet: range("/reports/dashboard-summary"),
 	reportsPaymentMethodsGet: range("/reports/payment-methods"),
 	reportsProductsGet: range("/reports/products"),

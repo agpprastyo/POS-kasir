@@ -15,6 +15,8 @@ export const ROUTE_ROLES: Record<string, Role[]> = {
 	"/$locale/settings": MANAGER_UP,
 	"/$locale/users": MANAGER_UP,
 	"/$locale/reports": MANAGER_UP,
+	// cashier may open only their own detail (guard also compares the path id to the session user)
+	"/$locale/reports/$userId": ALL,
 	"/$locale/activity-logs": ["admin"],
 };
 

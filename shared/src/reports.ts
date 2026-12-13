@@ -118,6 +118,29 @@ export const shiftSummary = z.object({
 	totalSales: z.number(),
 });
 
+/** Satu hari di `daily` `GET /reports/cashier-performance/:userId`. */
+export const cashierDailySales = z.object({
+	date: z.string(),
+	orderCount: z.number().int(),
+	totalSales: z.number().int(),
+});
+
+/** Satu jam (0-23, Asia/Jakarta) di `hourly` `GET /reports/cashier-performance/:userId`. */
+export const cashierHourlySales = z.object({
+	hour: z.number().int().min(0).max(23),
+	orderCount: z.number().int(),
+	totalSales: z.number().int(),
+});
+
+/** Data `GET /reports/cashier-performance/:userId`: tren harian, jam tersibuk, shift kasir. */
+export const cashierDetail = z.object({
+	userId: z.string(),
+	username: z.string(),
+	daily: z.array(cashierDailySales),
+	hourly: z.array(cashierHourlySales),
+	shifts: z.array(shiftSummary),
+});
+
 export type ReportDateRange = z.input<typeof reportDateRange>;
 export type DashboardSummary = z.infer<typeof dashboardSummary>;
 export type ProductPerformance = z.infer<typeof productPerformance>;
@@ -131,3 +154,6 @@ export type ProductProfit = z.infer<typeof productProfit>;
 export type ProductProfitReport = z.infer<typeof productProfitReport>;
 export type PromotionUsage = z.infer<typeof promotionUsage>;
 export type ShiftSummary = z.infer<typeof shiftSummary>;
+export type CashierDailySales = z.infer<typeof cashierDailySales>;
+export type CashierHourlySales = z.infer<typeof cashierHourlySales>;
+export type CashierDetail = z.infer<typeof cashierDetail>;

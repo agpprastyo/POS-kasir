@@ -1,5 +1,6 @@
 import {
 	type CancellationReport,
+	type CashierDetail,
 	type CashierPerformance,
 	type DashboardSummary,
 	type Order,
@@ -169,6 +170,125 @@ reportRoutes.get("/cashier-performance", async (c) => {
 		});
 	}
 	return ok(c, report);
+});
+
+// Per-cashier detail (#259): daily trend + busiest hours (paid orders, by orderTime) and the
+// cashier's shifts started in range. Registered before the manager guard like cashier-performance:
+// a cashier may read only their own detail (session id vs path), admin/manager any cashier.
+// ponytail: daily/hourly are dense (empty days/hours = 0), same pattern as profit-summary series.
+reportRoutes.get("/cashier-performance/:userId", async (c) => {
+	const parsed = reportDateRange.safeParse(c.req.query());
+	if (!parsed.success)
+		return fail(c, "Invalid date range", 400, parsed.error.issues);
+	const me = c.get("user");
+	const targetId = c.req.param("userId");
+	if (me.role === "cashier" && targetId !== me.id)
+		return fail(c, "Forbidden: cashier can only view their own detail", 403);
+	const { startDate, endDate } = parsed.data;
+	const { start, end } = jakartaRange(startDate, endDate);
+	const db = createDb(c.env.DB);
+	const o = schema.orders;
+	const [target] = await db
+		.select({ id: schema.user.id, username: schema.user.name })
+		.from(schema.user)
+		.where(eq(schema.user.id, targetId))
+		.limit(1);
+	if (!target) return fail(c, "Cashier not found", 404);
+	const mine = and(paidInRange(start, end), eq(o.userId, targetId));
+	const day = sql<string>`date(${orderTime}, '+7 hours')`;
+	const hour = sql<number>`cast(strftime('%H', ${orderTime}, '+7 hours') as integer)`;
+	const s = schema.shifts;
+	const [dailyRows, hourlyRows, shiftRows] = await Promise.all([
+		db
+			.select({
+				date: day,
+				orderCount: count(),
+				totalSales: sum(o.netTotal),
+			})
+			.from(o)
+			.where(mine)
+			.groupBy(day),
+		db
+			.select({
+				hour,
+				orderCount: count(),
+				totalSales: sum(o.netTotal),
+			})
+			.from(o)
+			.where(mine)
+			.groupBy(hour),
+		db
+			.select({
+				shiftId: s.id,
+				cashierName: max(schema.user.name),
+				status: s.status,
+				startTime: s.startTime,
+				endTime: s.endTime,
+				startingCash: s.startingCash,
+				endingCash: s.endingCash,
+				expectedCash: s.expectedCash,
+				orderCount: count(o.id),
+				totalSales: sum(o.netTotal),
+			})
+			.from(s)
+			.leftJoin(schema.user, eq(schema.user.id, s.userId))
+			.leftJoin(o, and(eq(o.shiftId, s.id), eq(o.status, "paid")))
+			.where(
+				and(
+					eq(s.userId, targetId),
+					gte(s.startTime, start),
+					lt(s.startTime, end),
+				),
+			)
+			.groupBy(s.id)
+			.orderBy(desc(s.startTime), s.id),
+	]);
+	const dailyByDay = new Map(dailyRows.map((r) => [r.date, r]));
+	const daily: CashierDetail["daily"] = [];
+	for (
+		let t = Date.parse(`${startDate}T00:00:00Z`);
+		t <= Date.parse(`${endDate}T00:00:00Z`);
+		t += 86_400_000
+	) {
+		const date = new Date(t).toISOString().slice(0, 10);
+		daily.push({
+			date,
+			orderCount: dailyByDay.get(date)?.orderCount ?? 0,
+			totalSales: Number(dailyByDay.get(date)?.totalSales ?? 0),
+		});
+	}
+	const hourlyByHour = new Map(hourlyRows.map((r) => [r.hour, r]));
+	const hourly: CashierDetail["hourly"] = Array.from(
+		{ length: 24 },
+		(_, h) => ({
+			hour: h,
+			orderCount: hourlyByHour.get(h)?.orderCount ?? 0,
+			totalSales: Number(hourlyByHour.get(h)?.totalSales ?? 0),
+		}),
+	);
+	const detail: CashierDetail = {
+		userId: target.id,
+		username: target.username,
+		daily,
+		hourly,
+		shifts: shiftRows.map((r) => ({
+			shiftId: r.shiftId,
+			cashierName: r.cashierName ?? "Tidak tercatat",
+			status: r.status,
+			startTime: r.startTime,
+			endTime: r.endTime,
+			startingCash: r.startingCash,
+			endingCash: r.endingCash,
+			expectedCash: r.expectedCash,
+			cashDifference:
+				r.endingCash !== null && r.expectedCash !== null
+					? r.endingCash - r.expectedCash
+					: null,
+			orderCount: r.orderCount,
+			totalSales: Number(r.totalSales ?? 0),
+		})),
+	};
+	return ok(c, detail);
 });
 
 reportRoutes.use("*", requireRole("manager"));

@@ -52,8 +52,8 @@
 
 ```mermaid
 flowchart LR
-    User(["Pengguna / Kasir"]) --> Landing["landing/ (Cloudflare Pages)"]
-    User --> Web["web/ (Cloudflare Pages - React 19 SPA)"]
+    User(["Pengguna / Kasir"]) --> Landing["landing/ (Cloudflare Workers - Static Assets)"]
+    User --> Web["web/ (Cloudflare Workers - React 19 SPA)"]
     Web --> API["api/ (Cloudflare Workers - Hono)"]
     API --> Auth["Better Auth"]
     API --> D1[("Cloudflare D1 (SQLite)")]
@@ -66,8 +66,8 @@ flowchart LR
 | Direktori | Tech Stack | Target Deployment |
 |-----------|------------|-------------------|
 | `api/` | Hono, Drizzle ORM, Better Auth, Zod | Cloudflare Workers (`wrangler deploy`) |
-| `web/` | React 19, Vite, TanStack Router & Query, Tailwind CSS 4 | Cloudflare Pages (`web/dist`) |
-| `landing/` | Static / Landing Page | Cloudflare Pages (`landing/`) |
+| `web/` | React 19, Vite, TanStack Router & Query, Tailwind CSS 4 | Cloudflare Workers (Static Assets `web/dist`, `wrangler deploy`) |
+| `landing/` | Static / Landing Page | Cloudflare Workers (Static Assets `landing/dist`, `wrangler deploy`) |
 
 ---
 
@@ -89,7 +89,7 @@ Atau melalui GitHub Actions:
    - `CLOUDFLARE_ACCOUNT_ID`
 4. **Jalankan Workflow**:
    - Buka tab **Actions → Deploy to Cloudflare → Run workflow**.
-   - Workflow akan otomatis menjalankan migrasi D1, men-deploy `api/` ke Workers, serta `web/` dan `landing/` ke Cloudflare Pages.
+   - Workflow akan otomatis menjalankan migrasi D1, lalu men-deploy `api/`, `web/`, dan `landing/` ke Cloudflare Workers.
 5. **(Opsional) Aktifkan pembayaran Midtrans** dengan akun production sendiri: lihat [docs/self-host-midtrans.md](docs/self-host-midtrans.md). Demo publik memakai Midtrans sandbox.
 6. **Install lengkap dan upgrade (termasuk backup D1)**: lihat [docs/self-host.md](docs/self-host.md).
 

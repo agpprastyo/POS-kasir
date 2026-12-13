@@ -291,6 +291,8 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 			.bind(id, `N-${id}`, status, net, userId, reasonId, createdAt)
 			.run();
 
+	const rowsOf = async (res: Response) =>
+		((await res.json()) as Env2<Array<Record<string, unknown>>>).data;
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
 		mgr = await seedUser("mgr2", "manager");
@@ -318,6 +320,36 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 		await order("x5", "cancelled", "2026-04-10 17:00:00", 1, "csh2", 2);
 		await order("x6", "cancelled", "2026-04-09 16:59:59", 1, "csh2", 2);
 		await order("x7", "paid", "2026-04-10 11:00:00", 1, "csh2");
+		// 2026-04-12 Jakarta: aggregates scenario
+		await order("a1", "paid", "2026-04-12 03:00:00", 10000, "csh2");
+		await order("a2", "paid", "2026-04-12 04:00:00", 20000, "csh2");
+		await order("a3", "cancelled", "2026-04-12 05:00:00", 9999, "csh2");
+		await order("a4", "refunded", "2026-04-12 06:00:00", 8888, "csh2");
+		await order("a5", "paid", "2026-04-12 07:00:00", 5000, "mgr2");
+		await order("a6", "open", "2026-04-12 08:00:00", 7777, "mgr2");
+		await db()
+			.prepare("UPDATE orders SET discount_amount = 3000 WHERE id = 'a1'")
+			.run();
+		await db()
+			.prepare("UPDATE orders SET discount_amount = 500 WHERE id = 'a3'")
+			.run();
+		const shift = (
+			id: string,
+			user: string,
+			status: string,
+			end: number | null,
+			exp: number | null,
+		) =>
+			db()
+				.prepare(
+					"INSERT INTO shifts (id, user_id, start_time, ending_cash, expected_cash, status) VALUES (?, ?, '2026-04-12 02:00:00', ?, ?, ?)",
+				)
+				.bind(id, user, end, exp, status)
+				.run();
+		await shift("s1", "csh2", "closed", 98000, 100000);
+		await shift("s2", "csh2", "closed", 51000, 50000);
+		await shift("s3", "csh2", "closed", 0, 1000);
+		await shift("s4", "mgr2", "open", null, null);
 	});
 
 	it("responses match the shared report schemas", async () => {
@@ -335,15 +367,10 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 		expect(res.status).toBe(200);
 		const rows = ((await res.json()) as Env2<Array<Record<string, unknown>>>)
 			.data;
-		expect(rows).toEqual([
-			{ userId: "mgr2", username: "manager", orderCount: 2, totalSales: 30000 },
-			{
-				userId: null,
-				username: "Tidak tercatat",
-				orderCount: 1,
-				totalSales: 7000,
-			},
-			{ userId: "csh2", username: "cashier", orderCount: 3, totalSales: 6001 },
+		expect(rows.map((r) => [r.userId, r.orderCount, r.totalSales])).toEqual([
+			["mgr2", 2, 30000],
+			[null, 1, 7000],
+			["csh2", 3, 6001],
 		]);
 		const paid = await db()
 			.prepare(
@@ -358,14 +385,14 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 		const res = await get(
 			"/cashier-performance?startDate=2026-04-09&endDate=2026-04-09",
 		);
-		expect(((await res.json()) as Env2<unknown>).data).toEqual([
-			{ userId: "csh2", username: "cashier", orderCount: 1, totalSales: 90000 },
+		expect(await rowsOf(res)).toMatchObject([
+			{ userId: "csh2", orderCount: 1, totalSales: 90000 },
 		]);
 		const next = await get(
 			"/cashier-performance?startDate=2026-04-11&endDate=2026-04-11",
 		);
-		expect(((await next.json()) as Env2<unknown>).data).toEqual([
-			{ userId: "csh2", username: "cashier", orderCount: 1, totalSales: 70000 },
+		expect(await rowsOf(next)).toMatchObject([
+			{ userId: "csh2", orderCount: 1, totalSales: 70000 },
 		]);
 	});
 
@@ -420,14 +447,86 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 		},
 	);
 
-	it.each(["/cashier-performance", "/cancellations"])(
-		"%s: cashier 403, anonymous 401",
-		async (p) => {
-			const q = "?startDate=2026-04-10&endDate=2026-04-10";
-			expect((await get(`${p}${q}`, cashier)).status).toBe(403);
-			expect((await SELF.fetch(`${BASE}${p}${q}`)).status).toBe(401);
-		},
-	);
+	it("cancellations: cashier 403, anonymous 401", async () => {
+		const q = "?startDate=2026-04-10&endDate=2026-04-10";
+		expect((await get(`/cancellations${q}`, cashier)).status).toBe(403);
+		expect((await SELF.fetch(`${BASE}/cancellations${q}`)).status).toBe(401);
+	});
+
+	it("cashier-performance: anonymous 401", async () => {
+		const q = "?startDate=2026-04-10&endDate=2026-04-10";
+		expect((await SELF.fetch(`${BASE}/cashier-performance${q}`)).status).toBe(
+			401,
+		);
+	});
+
+	// PNTC: RPT-P05 RPT-N06
+	it("cashier-performance: aggregates per cashier (avg, cancel/refund %, discount, cash difference)", async () => {
+		const rows = await rowsOf(
+			await get("/cashier-performance?startDate=2026-04-12&endDate=2026-04-12"),
+		);
+		z.array(cashierPerformance).parse(rows);
+		expect(rows).toEqual([
+			{
+				userId: "csh2",
+				username: "cashier",
+				orderCount: 2,
+				totalSales: 30000,
+				averageOrderValue: 15000,
+				cancelledCount: 1,
+				cancelledPercent: 25,
+				refundedCount: 1,
+				refundedPercent: 25,
+				totalDiscount: 3000,
+				cashDifference: -2000,
+			},
+			{
+				userId: "mgr2",
+				username: "manager",
+				orderCount: 1,
+				totalSales: 5000,
+				averageOrderValue: 5000,
+				cancelledCount: 0,
+				cancelledPercent: 0,
+				refundedCount: 0,
+				refundedPercent: 0,
+				totalDiscount: 0,
+				cashDifference: null,
+			},
+		]);
+	});
+
+	it("cashier-performance: cashier sees only own row, even when asking for another user", async () => {
+		const q = "startDate=2026-04-12&endDate=2026-04-12";
+		for (const extra of [
+			"",
+			"&userId=mgr2",
+			"&user_id=mgr2",
+			"&cashierId=mgr2",
+		]) {
+			const rows = await rowsOf(
+				await get(`/cashier-performance?${q}${extra}`, cashier),
+			);
+			expect(
+				rows.map((r) => r.userId),
+				extra,
+			).toEqual(["csh2"]);
+		}
+		const none = await rowsOf(
+			await get(
+				"/cashier-performance?startDate=2026-04-10&endDate=2026-04-10",
+				cashier,
+			),
+		);
+		expect(none.map((r) => r.userId)).toEqual(["csh2"]);
+	});
+
+	it("cashier-performance: manager sees all cashiers", async () => {
+		const rows = await rowsOf(
+			await get("/cashier-performance?startDate=2026-04-12&endDate=2026-04-12"),
+		);
+		expect(rows.map((r) => r.userId).sort()).toEqual(["csh2", "mgr2"]);
+	});
 });
 
 describe("GET /reports/profit-summary and /reports/profit-products", () => {

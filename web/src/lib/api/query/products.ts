@@ -46,6 +46,7 @@ export type ProductsListParams = {
 export const productsListQueryOptions = (params?: ProductsListParams) =>
 	queryOptions<ProductListResponse, AxiosError<ErrorEnvelope>>({
 		queryKey: ["products", "list", params],
+		retryOnMount: false,
 		queryFn: async () => {
 			// Worker ignores page/limit/search/category: filter client-side.
 			const [res, cats] = await Promise.all([

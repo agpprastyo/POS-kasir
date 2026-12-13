@@ -47,8 +47,8 @@ Aturan: baseline lebih baik dari target -> batas = baseline + 10% (dibulatkan); 
 
 | Metrik | Landing | Web | Alasan |
 |---|---|---|---|
-| JS awal | 85,4 KB | 186 KB | Landing: 77,59 x 1,1. Web: 184,67 KB setelah #179 tahap 3 (zod keluar dari chunk awal); batas = baseline + ~1,3 KB. |
-| JS total | 85,4 KB | 446,5 KB | Landing: baseline x 1,1. Web: 444,88 KB setelah #179 tahap 3; batas = baseline + ~1,6 KB (batas tidak pernah naik). |
+| JS awal | 85,4 KB | 186 KB | Landing: 77,59 x 1,1. Web: 185,01 KB setelah #179 tahap 3 (zod keluar dari chunk awal); batas = baseline + ~1 KB. |
+| JS total | 85,4 KB | 446,5 KB | Landing: baseline x 1,1. Web: 442,81 KB setelah #179 tahap 3; batas = baseline + ~3,7 KB (batas tidak pernah naik). |
 | CSS | 5,3 KB | 26 KB | baseline x 1,1 (dibulatkan ke atas). |
 | Performa | >= 95 | >= 78 | Landing: target. Web: **di bawah target 85** pada runner CI (0,80 s/d 0,85); sementara 78. |
 | LCP | <= 1500 ms | <= 4200 ms | Landing: target (CI 1,39 s). Web: **jauh di atas target 2500**; sementara di atas run CI terburuk (4,03 s). |
@@ -101,8 +101,8 @@ Refs #179. JS awal turun karena `zod` keluar dari chunk awal: validator `validat
 
 | Metrik (gzip KB) | Sebelum | Sesudah | Batas lama | Batas baru |
 |---|---|---|---|---|
-| JS awal | 211,80 | 184,67 | 213,1 | 186 |
-| JS total | 447,18 | 444,88 | 448 | 446,5 |
+| JS awal | 211,80 | 185,01 | 213,1 | 186 |
+| JS total | 447,18 | 442,81 | 448 | 446,5 |
 | CSS | 24,05 | 24,05 | 26 | 26 |
 
 Total hanya turun sedikit karena `zod` pindah ke chunk `app`, bukan hilang. Dicoba dan dibuang: opsi terser tambahan (`ecma`/`module`/`unsafe_*`, hasil identik), `cn()` tanpa `tailwind-merge` (-8,3 KB tetapi override kelas Tailwind bergantung urutan stylesheet, bukan urutan kelas; risiko regresi visual).

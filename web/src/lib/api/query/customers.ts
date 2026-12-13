@@ -36,6 +36,7 @@ export type CustomersListParams = {
 export const customersListQueryOptions = (params?: CustomersListParams) =>
 	queryOptions<CustomerListResponse, AxiosError<ErrorEnvelope>>({
 		queryKey: ["customers", "list", params],
+		retryOnMount: false,
 		queryFn: async () => {
 			const res = await customersApi.customersGet();
 			return toCustomerList(unwrap(res), params);

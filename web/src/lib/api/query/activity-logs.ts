@@ -5,7 +5,11 @@ import type {
 	ActivityLogsQuery,
 	ActivityLogsResponse,
 } from "@pos-kasir/shared";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import {
+	keepPreviousData,
+	queryOptions,
+	useQuery,
+} from "@tanstack/react-query";
 import { useRBAC } from "@/lib/auth/rbac";
 import { utc } from "../adapters";
 import { axiosInstance } from "../client";
@@ -76,6 +80,8 @@ const toParams = (p: ActivityLogsSearch): ActivityLogsQuery => ({
 export const activityLogsListQueryOptions = (search: ActivityLogsSearch) =>
 	queryOptions({
 		queryKey: ["activity-logs", search],
+		retryOnMount: false,
+		placeholderData: keepPreviousData,
 		queryFn: async () => {
 			const res = await axiosInstance.get<ActivityLogsResponse>(
 				"/activity-logs",

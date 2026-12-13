@@ -130,6 +130,9 @@ function broadcastOrder(
 	ctx.waitUntil(stub.broadcastOrderEvent(event));
 }
 
+const CLIENT_TIME_FUTURE_MS = 5 * 60_000;
+const CLIENT_TIME_MAX_AGE_MS = 24 * 3_600_000;
+
 orderRoutes.post("/", requireIdempotency, async (c) => {
 	const user = c.get("user");
 	const body = await c.req.json().catch(() => null);
@@ -138,6 +141,42 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
+	const { clientOrderId } = parsed.data;
+
+	// Same clientOrderId resent (e.g. Idempotency-Key expired): return the existing order.
+	const findExisting = async () => {
+		if (!clientOrderId) return null;
+		const [existing] = await db
+			.select()
+			.from(schema.orders)
+			.where(eq(schema.orders.clientOrderId, clientOrderId))
+			.limit(1);
+		return existing ?? null;
+	};
+	const replay = async (existing: typeof schema.orders.$inferSelect) => {
+		if (existing.userId !== user.id)
+			return fail(c, "clientOrderId already used", 409);
+		const items = await db
+			.select()
+			.from(schema.orderItems)
+			.where(eq(schema.orderItems.orderId, existing.id));
+		return ok(c, { ...existing, items }, "Order already created");
+	};
+	const existing = await findExisting();
+	if (existing) return replay(existing);
+
+	let clientCreatedAt: string | null = null;
+	if (parsed.data.clientCreatedAt) {
+		const t = Date.parse(parsed.data.clientCreatedAt);
+		const nowMs = Date.now();
+		if (t > nowMs + CLIENT_TIME_FUTURE_MS)
+			return fail(c, "clientCreatedAt is in the future", 400);
+		if (t < nowMs - CLIENT_TIME_MAX_AGE_MS)
+			return fail(c, "clientCreatedAt is older than 24 hours", 400);
+		// Same format as created_at ("YYYY-MM-DD HH:MM:SS" UTC) so it compares and groups alike.
+		clientCreatedAt = new Date(t).toISOString().slice(0, 19).replace("T", " ");
+	}
+
 	if (parsed.data.customerId) {
 		const [customer] = await db
 			.select({ id: schema.customers.id })
@@ -291,6 +330,8 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 				grossTotal,
 				discountAmount: 0,
 				netTotal: grossTotal,
+				clientCreatedAt,
+				clientOrderId,
 			})
 			.returning(),
 		db.insert(schema.orderItems).values(itemRows),
@@ -313,6 +354,11 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 			String((err as Error)?.cause).includes("insufficient stock")
 		) {
 			return fail(c, "Insufficient stock", 409);
+		}
+		// Concurrent request with the same clientOrderId won the unique index; batch rolled back.
+		if (clientOrderId && String(err).includes("client_order_id")) {
+			const raced = await findExisting();
+			if (raced) return replay(raced);
 		}
 		throw err;
 	}

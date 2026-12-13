@@ -365,10 +365,34 @@ describe("report adapters: cashier performance and cancellations", () => {
 	it("maps camelCase rows to the snake_case shape", () => {
 		expect(
 			toCashierPerformance([
-				{ userId: "u1", username: "Ani", orderCount: 2, totalSales: 30000 },
+				{
+					userId: "u1",
+					username: "Ani",
+					orderCount: 2,
+					totalSales: 30000,
+					averageOrderValue: 15000,
+					cancelledCount: 1,
+					cancelledPercent: 33.3,
+					refundedCount: 0,
+					refundedPercent: 0,
+					totalDiscount: 500,
+					cashDifference: -2000,
+				},
 			]),
 		).toEqual([
-			{ user_id: "u1", username: "Ani", order_count: 2, total_sales: 30000 },
+			{
+				user_id: "u1",
+				username: "Ani",
+				order_count: 2,
+				total_sales: 30000,
+				average_order_value: 15000,
+				cancelled_count: 1,
+				cancelled_percent: 33.3,
+				refunded_count: 0,
+				refunded_percent: 0,
+				total_discount: 500,
+				cash_difference: -2000,
+			},
 		]);
 		expect(
 			toCancellationReport([
@@ -511,6 +535,13 @@ describe("report adapters read the shared report rows", () => {
 			username: "Tidak tercatat",
 			orderCount: 1,
 			totalSales: 3000,
+			averageOrderValue: 3000,
+			cancelledCount: 0,
+			cancelledPercent: 0,
+			refundedCount: 0,
+			refundedPercent: 0,
+			totalDiscount: 0,
+			cashDifference: null,
 		};
 		expect(toCashierPerformance([cashier])[0]).toMatchObject({
 			user_id: null,

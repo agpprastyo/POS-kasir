@@ -2,6 +2,7 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ListArea, prefetchList } from "@/components/ListArea";
 import { NewPagination } from "@/components/pagination.tsx";
 import { ProductFilters } from "@/components/products/ProductFilters";
 import { ProductFormDialog } from "@/components/products/ProductFormDialog";
@@ -33,14 +34,17 @@ export const Route = createFileRoute("/$locale/_dashboard/product")({
 		tab: search.tab,
 	}),
 
-	loader: ({ context: { queryClient }, deps }) => {
-		return queryClient.ensureQueryData(
-			productsListQueryOptions({
-				limit: deps.limit,
-				page: deps.page,
-				search: deps.search,
-				category: deps.category,
-			}),
+	loader: ({ context: { queryClient }, deps, cause }) => {
+		return prefetchList(
+			queryClient.ensureQueryData(
+				productsListQueryOptions({
+					limit: deps.limit,
+					page: deps.page,
+					search: deps.search,
+					category: deps.category,
+				}),
+			),
+			cause,
 		);
 	},
 
@@ -165,32 +169,36 @@ function ProductsPage() {
 					canReadTrash={canReadTrash}
 				/>
 
-				<TabsContent value="active" className="space-y-4">
-					{viewMode === "list" ? (
-						<ProductTable
-							products={products}
-							emptyMessage={t("products.table.empty")}
-							t={t}
-						/>
-					) : (
-						<ProductGridView
-							products={products}
-							emptyMessage={t("products.table.empty")}
-							t={t}
-						/>
-					)}
+				<TabsContent value="active">
+					<ListArea query={productsQuery}>
+						<div className="space-y-4">
+							{viewMode === "list" ? (
+								<ProductTable
+									products={products}
+									emptyMessage={t("products.table.empty")}
+									t={t}
+								/>
+							) : (
+								<ProductGridView
+									products={products}
+									emptyMessage={t("products.table.empty")}
+									t={t}
+								/>
+							)}
 
-					{products.length > 0 && (
-						<NewPagination
-							pagination={pagination}
-							onClickPrev={() =>
-								handlePageChange((pagination.current_page || 1) - 1)
-							}
-							onClickNext={() =>
-								handlePageChange((pagination.current_page || 1) + 1)
-							}
-						/>
-					)}
+							{products.length > 0 && (
+								<NewPagination
+									pagination={pagination}
+									onClickPrev={() =>
+										handlePageChange((pagination.current_page || 1) - 1)
+									}
+									onClickNext={() =>
+										handlePageChange((pagination.current_page || 1) + 1)
+									}
+								/>
+							)}
+						</div>
+					</ListArea>
 				</TabsContent>
 
 				{canReadTrash && (

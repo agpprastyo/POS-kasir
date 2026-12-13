@@ -259,7 +259,12 @@
 			"cashier": "Peringkat Kasir",
 			"staff": "Anggota Staf",
 			"orders": "Total Pesanan",
-			"sales": "Total Penjualan"
+			"sales": "Total Penjualan",
+			"avg_order": "Rata-rata Pesanan",
+			"cancelled": "Dibatalkan",
+			"refunded": "Dikembalikan",
+			"discount": "Diskon Diberikan",
+			"cash_difference": "Selisih Kas"
 		},
 		"cancellations": {
 			"title": "Laporan Pembatalan",

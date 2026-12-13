@@ -26,6 +26,10 @@ export const orderCreate = z.object({
 			}),
 		)
 		.min(1),
+	/** Offline: waktu transaksi asli (ISO 8601). Server tolak > now + 5 menit atau > 24 jam lalu. */
+	clientCreatedAt: z.iso.datetime({ offset: true }).optional(),
+	/** Offline: ID order dari klien; dikirim ulang = order yang sama. */
+	clientOrderId: z.string().min(1).max(100).optional(),
 });
 
 /** Body `POST /orders/:id/update-status`. */
@@ -82,6 +86,8 @@ export const order = z.object({
 	changeDue: z.number().int().nullable(),
 	cancellationReasonId: z.number().int().nullable(),
 	cancellationNotes: z.string().nullable(),
+	clientCreatedAt: z.string().nullable().optional(),
+	clientOrderId: z.string().nullable().optional(),
 	createdAt: z.string(),
 	updatedAt: z.string(),
 });

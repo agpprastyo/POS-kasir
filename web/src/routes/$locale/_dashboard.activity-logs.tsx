@@ -1,9 +1,10 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ActivityLogsFilters } from "@/components/activity-logs/ActivityLogsFilters";
 import { ActivityLogsHeader } from "@/components/activity-logs/ActivityLogsHeader";
 import { ActivityLogsTable } from "@/components/activity-logs/ActivityLogsTable";
+import { ListArea, prefetchList } from "@/components/ListArea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	type ActivityLogsSearch,
@@ -63,9 +64,11 @@ export const Route = createFileRoute("/$locale/_dashboard/activity-logs")({
 		};
 	},
 	loaderDeps: ({ search }) => search,
-	loader: ({ context: { queryClient }, deps }) => {
-		queryClient.ensureQueryData(activityLogsListQueryOptions(deps));
-	},
+	loader: ({ context: { queryClient }, deps, cause }) =>
+		prefetchList(
+			queryClient.ensureQueryData(activityLogsListQueryOptions(deps)),
+			cause,
+		),
 	beforeLoad: guardRoute("/$locale/activity-logs"),
 	component: ActivityLogsPage,
 });
@@ -74,7 +77,8 @@ function ActivityLogsPage() {
 	const { t } = useTranslation();
 	const search: ActivityLogsSearch = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
-	const { data } = useSuspenseQuery(activityLogsListQueryOptions(search));
+	const query = useQuery(activityLogsListQueryOptions(search));
+	const data = query.data;
 
 	const handleSearch = (term: string) => {
 		navigate({
@@ -122,13 +126,15 @@ function ActivityLogsPage() {
 					/>
 				</CardHeader>
 				<CardContent>
-					<ActivityLogsTable
-						t={t}
-						logs={data?.logs}
-						page={search.page}
-						totalPages={data?.totalPages || 1}
-						onPageChange={handlePageChange}
-					/>
+					<ListArea query={query}>
+						<ActivityLogsTable
+							t={t}
+							logs={data?.logs}
+							page={search.page}
+							totalPages={data?.totalPages || 1}
+							onPageChange={handlePageChange}
+						/>
+					</ListArea>
 				</CardContent>
 			</Card>
 		</div>

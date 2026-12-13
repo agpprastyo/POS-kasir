@@ -259,7 +259,12 @@
 			"cashier": "Cashier Leaderboard",
 			"staff": "Staff Member",
 			"orders": "Total Orders",
-			"sales": "Total Sales"
+			"sales": "Total Sales",
+			"avg_order": "Avg Order Value",
+			"cancelled": "Cancelled",
+			"refunded": "Refunded",
+			"discount": "Discount Given",
+			"cash_difference": "Cash Difference"
 		},
 		"cancellations": {
 			"title": "Cancellation Report",

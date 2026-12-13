@@ -41,16 +41,16 @@ export const cashierPerformance = z.object({
 	userId: z.string().nullable(),
 	username: z.string(),
 	orderCount: z.number().int(),
-	totalSales: z.number(),
-	averageOrderValue: z.number(),
+	totalSales: z.number().int(),
+	averageOrderValue: z.number().int(),
 	cancelledCount: z.number().int(),
 	/** 0-100, dari order final (paid + cancelled + refunded) kasir tsb. */
-	cancelledPercent: z.number(),
+	cancelledPercent: z.number().min(0).max(100),
 	refundedCount: z.number().int(),
-	refundedPercent: z.number(),
-	totalDiscount: z.number(),
+	refundedPercent: z.number().min(0).max(100),
+	totalDiscount: z.number().int(),
 	/** Jumlah ending - expected cash shift tertutup di rentang; null bila tidak ada. */
-	cashDifference: z.number().nullable(),
+	cashDifference: z.number().int().nullable(),
 });
 
 /** Baris `GET /reports/cancellations`. */

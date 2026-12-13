@@ -274,6 +274,8 @@ describe("GET /reports/products and /reports/payment-methods", () => {
 describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 	let mgr = "";
 	let cashier = "";
+	let shiftOnly = "";
+	let emptyCashier = "";
 	const get = (path: string, cookie = mgr) =>
 		SELF.fetch(`${BASE}${path}`, { headers: { Cookie: cookie } });
 	const order = (
@@ -297,6 +299,8 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
 		mgr = await seedUser("mgr2", "manager");
 		cashier = await seedUser("csh2", "cashier");
+		shiftOnly = await seedUser("cshshift", "cashier");
+		emptyCashier = await seedUser("cshempty", "cashier");
 		await db()
 			.prepare(
 				"INSERT INTO cancellation_reasons (id, reason) VALUES (1, 'Salah pesan'), (2, 'Pelanggan batal')",
@@ -350,6 +354,22 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 		await shift("s2", "csh2", "closed", 51000, 50000);
 		await shift("s3", "csh2", "closed", 0, 1000);
 		await shift("s4", "mgr2", "open", null, null);
+		// 2026-04-13 Jakarta: 1/3 cancelled for csh2; cshshift has a closed
+		// shift but no orders at all (shift-only row, #337)
+		await order("r1", "paid", "2026-04-13 03:00:00", 10000, "csh2");
+		await order("r2", "paid", "2026-04-13 04:00:00", 20000, "csh2");
+		await order("r3", "cancelled", "2026-04-13 05:00:00", 9999, "csh2");
+		await order("r4", "paid", "2026-04-13 06:00:00", 5000, "mgr2");
+		await db()
+			.prepare(
+				"INSERT INTO shifts (id, user_id, start_time, ending_cash, expected_cash, status) VALUES ('s13', 'csh2', '2026-04-13 02:00:00', 49000, 50000, 'closed')",
+			)
+			.run();
+		await db()
+			.prepare(
+				"INSERT INTO shifts (id, user_id, start_time, ending_cash, expected_cash, status) VALUES ('s13shift', 'cshshift', '2026-04-13 02:00:00', 4000, 9000, 'closed')",
+			)
+			.run();
 	});
 
 	it("responses match the shared report schemas", async () => {
@@ -526,6 +546,122 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 			await get("/cashier-performance?startDate=2026-04-12&endDate=2026-04-12"),
 		);
 		expect(rows.map((r) => r.userId).sort()).toEqual(["csh2", "mgr2"]);
+	});
+
+	// PNTC: RPT-P05 RPT-N06 (#337)
+	it("cashier-performance: cancelledPercent rounds 1/3 to 33.3, shift-only cashier gets zero-order row", async () => {
+		const rows = await rowsOf(
+			await get("/cashier-performance?startDate=2026-04-13&endDate=2026-04-13"),
+		);
+		z.array(cashierPerformance).parse(rows);
+		expect(rows).toEqual([
+			{
+				userId: "csh2",
+				username: "cashier",
+				orderCount: 2,
+				totalSales: 30000,
+				averageOrderValue: 15000,
+				cancelledCount: 1,
+				cancelledPercent: 33.3,
+				refundedCount: 0,
+				refundedPercent: 0,
+				totalDiscount: 0,
+				cashDifference: -1000,
+			},
+			{
+				userId: "mgr2",
+				username: "manager",
+				orderCount: 1,
+				totalSales: 5000,
+				averageOrderValue: 5000,
+				cancelledCount: 0,
+				cancelledPercent: 0,
+				refundedCount: 0,
+				refundedPercent: 0,
+				totalDiscount: 0,
+				cashDifference: null,
+			},
+			{
+				userId: "cshshift",
+				username: "cashier",
+				orderCount: 0,
+				totalSales: 0,
+				averageOrderValue: 0,
+				cancelledCount: 0,
+				cancelledPercent: 0,
+				refundedCount: 0,
+				refundedPercent: 0,
+				totalDiscount: 0,
+				cashDifference: -5000,
+			},
+		]);
+	});
+
+	it("cashier-performance: shift scope stays own-only, cashier without data gets []", async () => {
+		const q = "?startDate=2026-04-13&endDate=2026-04-13";
+		// Dropping the shift-side ownOnly filter must fail here: cshshift's
+		// shift-only row (and its -5000 cashDifference) would leak into csh2's view.
+		const own = await rowsOf(await get(`/cashier-performance${q}`, cashier));
+		expect(own.map((r) => [r.userId, r.cashDifference])).toEqual([
+			["csh2", -1000],
+		]);
+		// Shift-only cashier sees only their own zero-order row; dropping the
+		// shift filter would append csh2's row (csh2 has orders, filtered above).
+		expect(
+			await rowsOf(await get(`/cashier-performance${q}`, shiftOnly)),
+		).toEqual([
+			expect.objectContaining({
+				userId: "cshshift",
+				orderCount: 0,
+				cashDifference: -5000,
+			}),
+		]);
+		// No finalized orders and no closed shifts in range -> []
+		expect(
+			await rowsOf(await get(`/cashier-performance${q}`, emptyCashier)),
+		).toEqual([]);
+	});
+
+	// Sibling routes without a cashier-403 test elsewhere in this file
+	// (/products, /payment-methods, /cancellations, /profit-* and /promotions /
+	// /shift-summary each have one above); together every sibling asserts 403.
+	// Kept short: the file shares the 120/min test rate-limit bucket (#337).
+	it("cashier-performance: sibling /reports/* routes stay 403 for cashier", async () => {
+		const q = "?startDate=2026-04-13&endDate=2026-04-13";
+		for (const p of ["/dashboard-summary", "/low-stock", "/sales"]) {
+			expect((await get(`${p}${q}`, cashier)).status, p).toBe(403);
+		}
+	});
+
+	it("cashierPerformance schema: money is int, percents within 0-100 (#337)", () => {
+		const base = {
+			userId: "u1",
+			username: "cashier",
+			orderCount: 3,
+			totalSales: 30000,
+			averageOrderValue: 10000,
+			cancelledCount: 1,
+			cancelledPercent: 33.3,
+			refundedCount: 0,
+			refundedPercent: 0,
+			totalDiscount: 0,
+			cashDifference: -1000,
+		};
+		expect(cashierPerformance.safeParse(base).success).toBe(true);
+		for (const patch of [
+			{ totalSales: 1.5 },
+			{ averageOrderValue: 1.5 },
+			{ totalDiscount: 0.5 },
+			{ cashDifference: 0.5 },
+			{ cancelledPercent: 100.1 },
+			{ cancelledPercent: -0.1 },
+			{ refundedPercent: 101 },
+		]) {
+			expect(
+				cashierPerformance.safeParse({ ...base, ...patch }).success,
+				JSON.stringify(patch),
+			).toBe(false);
+		}
 	});
 });
 

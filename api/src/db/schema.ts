@@ -6,6 +6,7 @@ import {
 	real,
 	sqliteTable,
 	text,
+	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 const timestamp = () =>
@@ -252,11 +253,16 @@ export const orders = sqliteTable(
 			() => cancellationReasons.id,
 		),
 		cancellationNotes: text("cancellation_notes"),
+		clientCreatedAt: text("client_created_at"),
+		clientOrderId: text("client_order_id"),
 		createdAt: timestamp(),
 		updatedAt: updatedTimestamp(),
 	},
 	(table) => [
 		index("idx_orders_status_created_at").on(table.status, table.createdAt),
+		uniqueIndex("uq_orders_client_order_id")
+			.on(table.clientOrderId)
+			.where(sql`client_order_id IS NOT NULL`),
 	],
 );
 

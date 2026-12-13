@@ -5,6 +5,7 @@ export default mergeConfig(
 	viteConfig,
 	defineConfig({
 		test: {
+			// Playwright suites (tests/e2e, tests/smoke) are not Vitest tests.
 			exclude: [
 				"**/node_modules/**",
 				"**/dist/**",

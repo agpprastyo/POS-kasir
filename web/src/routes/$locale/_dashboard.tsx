@@ -107,7 +107,7 @@ function DashboardLayout() {
 			/>
 
 			<div className="min-w-0 overflow-hidden">
-				<div className="flex flex-col bg-card/50 backdrop-blur-sm overflow-hidden h-[calc(100vh)] shadow-sm">
+				<div className="flex flex-col bg-card/50 backdrop-blur-sm overflow-hidden h-[calc(100vh)]">
 					<main className="flex flex-1 flex-col gap-4 p-4 sm:p-5 lg:gap-6 lg:p-6 relative overflow-y-auto overflow-x-hidden min-w-0">
 						<DashboardMobileNav
 							t={t}

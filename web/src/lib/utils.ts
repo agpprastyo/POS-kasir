@@ -1,7 +1,4 @@
 import { type ClassValue, clsx } from "clsx";
-import { format } from "date-fns/format";
-import { enUS } from "date-fns/locale/en-US";
-import { id as idID } from "date-fns/locale/id";
 import i18n from "i18next";
 import type { Area } from "react-easy-crop";
 import { twMerge } from "tailwind-merge";
@@ -16,20 +13,32 @@ export const intlLocale = () => (isEn() ? "en-US" : "id-ID");
 
 export const formatNumber = (n: number) => n.toLocaleString(intlLocale());
 
+// Intl instead of date-fns: keeps ~25 KB gzip out of the initial chunk.
+const dateParts = (date: Date | string | number, time: boolean) => {
+	const p: Record<string, string> = {};
+	for (const x of new Intl.DateTimeFormat(intlLocale(), {
+		day: "numeric",
+		month: "short",
+		year: "numeric",
+		...(time && { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+	}).formatToParts(new Date(date)))
+		p[x.type] = x.value;
+	return p;
+};
+
 export const formatDate = (date: Date | string | number) => {
-	return format(new Date(date), "d MMM yyyy", {
-		locale: isEn() ? enUS : idID,
-	});
+	const p = dateParts(date, false);
+	return `${p.day} ${p.month} ${p.year}`;
 };
 
 export const formatDateTime = (date: Date | string | number) => {
-	return format(new Date(date), "d MMM yyyy HH:mm", {
-		locale: isEn() ? enUS : idID,
-	});
+	const p = dateParts(date, true);
+	return `${p.day} ${p.month} ${p.year} ${p.hour}:${p.minute}`;
 };
 
 export const formatTime = (date: Date | string | number) => {
-	return format(new Date(date), "HH:mm");
+	const d = new Date(date);
+	return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
 export function readFile(file: File) {

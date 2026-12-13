@@ -4,7 +4,6 @@ import { ShoppingCart } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { z } from "zod";
 import { CartContent, type CartItem } from "@/components/orders/CartContent";
 import { ProductGrid } from "@/components/orders/ProductGrid";
 import { ProductSearch } from "@/components/orders/ProductSearch";
@@ -28,14 +27,16 @@ import {
 } from "@/lib/api/query/products";
 import type { UiOrderType } from "@/lib/api/types";
 import { guardRoute } from "@/lib/auth/route-guard";
-
-const orderSearchSchema = z.object({
-	category: z.string().optional().catch("all"),
-});
+import { strSearch } from "@/lib/searchParams";
 
 export const Route = createFileRoute("/$locale/_dashboard/order")({
 	beforeLoad: guardRoute("/$locale/order"),
-	validateSearch: (search) => orderSearchSchema.parse(search),
+	// zod was string().optional().catch("all"): absent stays undefined.
+	validateSearch: (search) => ({
+		category:
+			strSearch(search.category) ??
+			(search.category === undefined ? undefined : "all"),
+	}),
 	loaderDeps: ({ search }) => ({ category: search.category }),
 	component: OrderPage,
 });

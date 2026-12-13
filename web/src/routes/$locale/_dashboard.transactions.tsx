@@ -4,7 +4,6 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { z } from "zod";
 import { NewPagination } from "@/components/pagination.tsx";
 import { PaymentDialog } from "@/components/payment/PaymentDialog";
 import { CancellationDialog } from "@/components/transactions/CancellationDialog";
@@ -23,17 +22,18 @@ import {
 } from "@/lib/api/query/orders";
 import { useUsersListQuery } from "@/lib/api/query/user";
 import { guardRoute } from "@/lib/auth/route-guard";
+import { enumSearch, numSearch, strSearch } from "@/lib/searchParams";
 
-const transactionsSearchSchema = z.object({
-	page: z.number().catch(1),
-	limit: z.number().min(1).catch(10),
-	status: z.enum(["active", "paid", "cancelled", "all"]).catch("active"),
-	user_id: z.string().optional(),
-});
+const STATUSES = ["active", "paid", "cancelled", "all"] as const;
 
 export const Route = createFileRoute("/$locale/_dashboard/transactions")({
 	beforeLoad: guardRoute("/$locale/transactions"),
-	validateSearch: (search) => transactionsSearchSchema.parse(search),
+	validateSearch: (search) => ({
+		page: numSearch(search.page, 1),
+		limit: numSearch(search.limit, 10, 1),
+		status: enumSearch(search.status, STATUSES, "active"),
+		user_id: strSearch(search.user_id),
+	}),
 	loaderDeps: ({ search }) => ({
 		page: search.page,
 		limit: search.limit,

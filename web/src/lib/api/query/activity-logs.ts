@@ -1,48 +1,41 @@
-import {
-	type ActivityAction,
-	type ActivityEntity,
-	type ActivityLog,
-	type ActivityLogsQuery,
-	type ActivityLogsResponse,
-	activityAction,
-	activityEntity,
+import type {
+	ActivityAction,
+	ActivityEntity,
+	ActivityLog,
+	ActivityLogsQuery,
+	ActivityLogsResponse,
 } from "@pos-kasir/shared";
 import {
 	keepPreviousData,
 	queryOptions,
 	useQuery,
 } from "@tanstack/react-query";
-import { z } from "zod";
 import { useRBAC } from "@/lib/auth/rbac";
 import { utc } from "../adapters";
 import { axiosInstance } from "../client";
 
-export const ACTIVITY_ACTIONS = activityAction.options;
-export const ACTIVITY_ENTITIES = activityEntity.options;
-
-export const activityLogsSearchSchema = z.object({
-	page: z.number().min(1).catch(1),
-	limit: z.number().min(1).max(100).catch(10),
-	search: z.string().optional(),
-	start_date: z.string().optional(),
-	end_date: z.string().optional(),
-	user_id: z.string().optional(),
-	entity_type: z
-		.preprocess(
-			(val) => (typeof val === "string" ? val.toUpperCase() : val),
-			activityEntity.optional().catch(undefined),
-		)
-		.optional(),
-	action_type: z
-		.preprocess((val) => {
-			if (typeof val !== "string") return val;
-			const upper = val.toUpperCase();
-			if (upper === "LOGIN") return "LOGIN_SUCCESS";
-			if (upper === "LOGOUT") return undefined;
-			return upper;
-		}, activityAction.optional().catch(undefined))
-		.optional(),
-});
+// Local copies of the shared enum values: importing the zod schemas here would
+// pull zod into the initial chunk (this module is loaded by a route loader).
+export const ACTIVITY_ACTIONS: ActivityAction[] = [
+	"CREATE",
+	"UPDATE",
+	"DELETE",
+	"CANCEL",
+	"PROCESS_PAYMENT",
+	"LOGIN_SUCCESS",
+	"LOGIN_FAILED",
+];
+export const ACTIVITY_ENTITIES: ActivityEntity[] = [
+	"PRODUCT",
+	"CATEGORY",
+	"CANCELLATION_REASON",
+	"PROMOTION",
+	"ORDER",
+	"USER",
+	"CUSTOMER",
+	"SETTINGS",
+	"SHIFT",
+];
 
 export type { ActivityAction, ActivityEntity };
 

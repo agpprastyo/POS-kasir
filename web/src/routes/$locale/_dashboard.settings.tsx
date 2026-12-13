@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Ban, CreditCard, Palette, Printer, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { BrandingSettingsCard } from "@/components/settings/BrandingSettingsCard.tsx";
 import { CancellationReasonsCard } from "@/components/settings/CancellationReasonsCard.tsx";
 import { CategoriesCard } from "@/components/settings/CategoriesCard.tsx";
@@ -11,14 +10,13 @@ import { SettingsHeader } from "@/components/settings/SettingsHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useRBAC } from "@/lib/auth/rbac";
 import { guardRoute } from "@/lib/auth/route-guard";
-
-const searchSchema = z.object({
-	tab: z.string().optional().default("cancellation"),
-});
+import { strSearch } from "@/lib/searchParams";
 
 export const Route = createFileRoute("/$locale/_dashboard/settings")({
 	beforeLoad: guardRoute("/$locale/settings"),
-	validateSearch: (search) => searchSchema.parse(search),
+	validateSearch: (search) => ({
+		tab: strSearch(search.tab) ?? "cancellation",
+	}),
 	component: SettingsPage,
 });
 

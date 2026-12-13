@@ -3,7 +3,6 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Loader2, Package, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { z } from "zod";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -26,9 +25,9 @@ import {
 import { formatRupiah } from "@/lib/utils";
 import { ProductFormDialog } from "./ProductFormDialog";
 import { StockHistoryTable } from "./StockHistoryTable";
-import type { productsSearchSchema } from "./searchSchema";
+import type { ProductsSearch } from "./searchSchema";
 
-type ListSearch = z.infer<typeof productsSearchSchema>;
+type ListSearch = ProductsSearch;
 
 export function ProductDetail({
 	id,

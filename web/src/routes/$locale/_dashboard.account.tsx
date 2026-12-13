@@ -2,21 +2,19 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { ShieldCheck, User } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { AccountHeader } from "@/components/account/AccountHeader";
 import { UpdateAvatarCard } from "@/components/account/UpdateAvatarCard.tsx";
 import { UpdatePasswordCard } from "@/components/account/UpdatePasswordCard.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { meQueryOptions } from "@/lib/api/query/auth";
 import { guardRoute } from "@/lib/auth/route-guard";
-
-const searchSchema = z.object({
-	tab: z.string().optional().default("account"),
-});
+import { strSearch } from "@/lib/searchParams";
 
 export const Route = createFileRoute("/$locale/_dashboard/account")({
 	beforeLoad: guardRoute("/$locale/account"),
-	validateSearch: (search) => searchSchema.parse(search),
+	validateSearch: (search) => ({
+		tab: strSearch(search.tab) ?? "account",
+	}),
 	component: AccountPage,
 });
 

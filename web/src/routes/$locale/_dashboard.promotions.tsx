@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { NewPagination } from "@/components/pagination";
 import { PromotionFormDialog } from "@/components/promotions/PromotionFormDialog";
 import { PromotionsActionDialogs } from "@/components/promotions/PromotionsActionDialogs";
@@ -16,15 +15,14 @@ import {
 	useUpdatePromotionMutation,
 } from "@/lib/api/query/promotions";
 import { guardRoute } from "@/lib/auth/route-guard";
-
-const promotionsSearchSchema = z.object({
-	page: z.number().catch(1),
-	limit: z.number().min(1).catch(10),
-});
+import { numSearch } from "@/lib/searchParams";
 
 export const Route = createFileRoute("/$locale/_dashboard/promotions")({
 	beforeLoad: guardRoute("/$locale/promotions"),
-	validateSearch: (search) => promotionsSearchSchema.parse(search),
+	validateSearch: (search) => ({
+		page: numSearch(search.page, 1),
+		limit: numSearch(search.limit, 10, 1),
+	}),
 	loaderDeps: ({ search }) => ({
 		page: search.page,
 		limit: search.limit,

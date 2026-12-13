@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ProductDetail } from "@/components/products/ProductDetail";
-import { productsSearchSchema } from "@/components/products/searchSchema";
+import { validateProductsSearch } from "@/components/products/searchSchema";
 import { guardRoute } from "@/lib/auth/route-guard";
 
 // `product_` (trailing underscore): sibling of the list route, not rendered inside it.
 export const Route = createFileRoute("/$locale/_dashboard/product_/$id")({
 	beforeLoad: guardRoute("/$locale/product"),
-	validateSearch: (search) => productsSearchSchema.parse(search),
+	validateSearch: validateProductsSearch,
 	component: ProductDetailPage,
 });
 

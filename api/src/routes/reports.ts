@@ -65,7 +65,8 @@ const paidInRange = (start: string, end: string) =>
 // from the session user, never from the query. Do not move this below `requireRole("manager")`.
 // ponytail: row shows paid sales/discount; cancel/refund % is of finalized orders (paid + cancelled
 // + refunded, by created_at). cashDifference sums closed shifts started in range, null if none;
-// a cashier with shifts but no finalized orders gets no row. Add a user-driven query if needed.
+// a cashier with closed shifts but no finalized orders gets a zero-order row (#337), so the
+// cash difference is not lost.
 reportRoutes.get("/cashier-performance", async (c) => {
 	const parsed = reportDateRange.safeParse(c.req.query());
 	if (!parsed.success)
@@ -109,9 +110,11 @@ reportRoutes.get("/cashier-performance", async (c) => {
 	const diffs = await db
 		.select({
 			userId: s.userId,
+			username: max(schema.user.name),
 			diff: sql<number>`sum(${s.endingCash} - ${s.expectedCash})`,
 		})
 		.from(s)
+		.leftJoin(schema.user, eq(schema.user.id, s.userId))
 		.where(
 			and(
 				eq(s.status, "closed"),
@@ -147,6 +150,24 @@ reportRoutes.get("/cashier-performance", async (c) => {
 			cashDifference: r.userId ? (diffByUser.get(r.userId) ?? null) : null,
 		};
 	});
+	// Shift-only cashiers (#337): closed shift in range but no finalized orders -> zero-order row,
+	// otherwise their cashDifference would silently disappear. Appended last (totalSales 0).
+	for (const d of diffs) {
+		if (report.some((r) => r.userId === d.userId)) continue;
+		report.push({
+			userId: d.userId,
+			username: d.username ?? "Tidak tercatat",
+			orderCount: 0,
+			totalSales: 0,
+			averageOrderValue: 0,
+			cancelledCount: 0,
+			cancelledPercent: 0,
+			refundedCount: 0,
+			refundedPercent: 0,
+			totalDiscount: 0,
+			cashDifference: Number(d.diff),
+		});
+	}
 	return ok(c, report);
 });
 

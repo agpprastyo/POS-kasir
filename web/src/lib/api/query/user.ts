@@ -34,6 +34,7 @@ export type UsersListParams = {
 export const usersListQueryOptions = (params?: UsersListParams) =>
 	queryOptions<UserListResponse, AxiosError<ErrorEnvelope>>({
 		queryKey: ["users", "list", params],
+		retryOnMount: false,
 		queryFn: async () => {
 			const res = await usersApi.usersGet();
 			return toUserList(unwrap(res), params);

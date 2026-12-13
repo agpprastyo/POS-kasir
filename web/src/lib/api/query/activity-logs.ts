@@ -87,6 +87,7 @@ const toParams = (p: ActivityLogsSearch): ActivityLogsQuery => ({
 export const activityLogsListQueryOptions = (search: ActivityLogsSearch) =>
 	queryOptions({
 		queryKey: ["activity-logs", search],
+		retryOnMount: false,
 		placeholderData: keepPreviousData,
 		queryFn: async () => {
 			const res = await axiosInstance.get<ActivityLogsResponse>(

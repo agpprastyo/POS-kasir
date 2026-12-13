@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { isForbiddenError } from "@/lib/api/errors";
 
 type ListQuery = {
 	isPending: boolean;
@@ -38,8 +39,13 @@ export function ListArea({
 	);
 }
 
-/** Route loader helper: await only on first entry; later navigations refetch in place. A failed load shows in ListArea, not the route error page. */
+/** Route loader helper: await only on first entry; later navigations refetch in place. A failed load shows in ListArea, except 403, which still goes to the friendly forbidden page (router defaultErrorComponent). */
 export const prefetchList = (p: Promise<unknown>, cause: string) => {
-	const settled = p.catch(() => {});
-	return cause === "enter" ? settled : undefined;
+	if (cause !== "enter") {
+		p.catch(() => {});
+		return undefined;
+	}
+	return p.catch((e) => {
+		if (isForbiddenError(e)) throw e;
+	});
 };

@@ -10,6 +10,7 @@ import {
 	SheetTitle,
 	SheetTrigger,
 } from "@/components/ui/sheet";
+import { APP_VERSION_LABEL } from "@/lib/config";
 import { cn } from "@/lib/utils";
 import { DashboardUserMenu } from "./DashboardUserMenu";
 
@@ -107,6 +108,9 @@ export function DashboardMobileNav({
 
 				{/* Footer */}
 				<div className="mt-auto p-3 border-t border-hairline">
+					<p className="px-1 pb-2 text-xs text-muted-foreground">
+						{APP_VERSION_LABEL}
+					</p>
 					<DashboardUserMenu
 						t={t}
 						user={user}

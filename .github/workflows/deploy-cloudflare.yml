@@ -35,15 +35,27 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       environment: ${{ steps.set-env.outputs.environment }}
+      app_version: ${{ steps.set-env.outputs.app_version }}
     steps:
       - name: Resolve environment
         id: set-env
+        env:
+          INPUT_REF: ${{ inputs.ref }}
         run: |
           if [[ "${{ github.ref }}" == refs/tags/v* ]] || [[ "${{ github.event.inputs.environment }}" == "production" ]]; then
             echo "environment=production" >> "$GITHUB_OUTPUT"
           else
             echo "environment=staging" >> "$GITHUB_OUTPUT"
           fi
+          # App version (#341): tag without leading v; staging/manual non-tag deploys stay dev.
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            app_version="${GITHUB_REF_NAME#v}"
+          elif [[ "$INPUT_REF" == v* ]]; then
+            app_version="${INPUT_REF#v}"
+          else
+            app_version="dev"
+          fi
+          echo "app_version=$app_version" >> "$GITHUB_OUTPUT"
 
   detect-changes:
     name: Detect Changed Workers
@@ -163,6 +175,7 @@ jobs:
         env:
           VITE_API_BASE: /api/v1
           VITE_AUTH_BASE: /api/auth
+          VITE_APP_VERSION: ${{ needs.determine-env.outputs.app_version }}
           VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: bun run build
 

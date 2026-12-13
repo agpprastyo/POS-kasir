@@ -78,8 +78,23 @@ function offlineShell(): Plugin {
 
 const CHARTS =
 	/\/DashboardCharts\.tsx$|\/node_modules\/(recharts|d3-[a-z-]+|victory-vendor|es-toolkit|decimal\.js-light|redux|redux-thunk|react-is|react-redux|@reduxjs\/toolkit|reselect|eventemitter3|immer|internmap)\//;
+
+// App version (#341): deploy injects VITE_APP_VERSION from the `v*` tag (or
+// `dev` on staging); local builds fall back to this package's synced version.
+// ponytail: no git-describe derivation — env/package.json is enough until a
+// build must self-describe a checkout with neither.
+const pkgVersion = (
+	JSON.parse(
+		readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+	) as { version?: string }
+).version;
+const appVersion = process.env.VITE_APP_VERSION || pkgVersion || "dev";
+
 const config = defineConfig({
 	base: "/",
+	define: {
+		"import.meta.env.VITE_APP_VERSION": JSON.stringify(appVersion),
+	},
 	plugins: [
 		viteTsConfigPaths({
 			projects: ["./tsconfig.json"],

@@ -15,6 +15,7 @@ import {
 	SIDEBAR_MIN,
 	type useSidebarWidth,
 } from "@/hooks/useSidebarWidth";
+import { APP_VERSION_LABEL } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
 interface DashboardSidebarProps {
@@ -137,6 +138,9 @@ export function DashboardSidebar({
 							<div className="hidden md:block">
 								<ShiftControl />
 							</div>
+							<p className="text-xs text-muted-foreground">
+								{APP_VERSION_LABEL}
+							</p>
 						</>
 					)}
 

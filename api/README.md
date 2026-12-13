@@ -1,8 +1,8 @@
-# POS-Kasir Cloudflare Workers Backend (`api/`)
+# LokaKas Cloudflare Workers Backend (`api/`)
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/agprastyo/POS-kasir/tree/feat/cloudflare-revamp/api)
 
-Backend POS-Kasir **single-tenant** (1 deployment = 1 bisnis UMKM) yang berjalan 100% di atas **Cloudflare Developer Platform**:
+Backend LokaKas **single-tenant** (1 deployment = 1 bisnis UMKM) yang berjalan 100% di atas **Cloudflare Developer Platform**:
 
 - **Hono** + **Cloudflare Workers** (API & routing)
 - **Better Auth** (`better-auth` + Drizzle D1 adapter) dengan role `admin`, `manager`, `cashier` (`/api/auth/*`)

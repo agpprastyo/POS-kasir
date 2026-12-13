@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest a new feature or enhancement for POS-kasir
+about: Suggest a new feature or enhancement for LokaKas
 title: "[FEAT] "
 labels: enhancement
 assignees: ''

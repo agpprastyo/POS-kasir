@@ -1,147 +1,311 @@
 # Mode offline kasir: riset dan rancangan
 
-Refs #244. Dokumen rancangan, belum ada kode. Implementasi dipecah jadi issue bertahap setelah pemilik menyetujui dan menjawab bagian "Keputusan untuk pemilik".
+Closes #244. Dokumen riset dan rancangan checkout offline. Keputusan pemilik
+2026-12-12 dicatat di #318, #319, dan #320. Implementasi bertahap:
+#316 (tahap 1, selesai), #317 (tahap 2), #318 (tahap 3), #319 (tahap 4),
+#320 (tahap 5, selesai). Tahap 6 opsional belum ada issue.
+
+## Ringkasan keputusan
+
+- Hanya tunai (`Tunai`) yang boleh antre offline. QRIS/Midtrans, promo,
+  mulai/akhiri shift, kas masuk/keluar tetap butuh online.
+- Antrean lokal IndexedDB (outbox) per perangkat, sinkron otomatis saat
+  online memakai API yang ada: `POST /orders` lalu
+  `POST /orders/:id/pay/manual`.
+- Server menang atas semua konflik. Penjualan yang ditolak tidak dihapus
+  diam-diam: masuk daftar konflik untuk diputuskan manajer.
+- Tanpa enkripsi lokal tahap ini. Logout dan tutup shift diblokir selama
+  antrean belum kosong.
+- Batas antrean 50 transaksi atau 23 jam (selaras TTL kunci idempotensi
+  24 jam). Perangkat target: Chrome Android + desktop, Safari best effort.
 
 ## Kondisi sekarang (dari kode)
 
 | Area | Fakta | Lokasi |
 |---|---|---|
-| App shell | Tidak ada service worker, PWA, atau antrean lokal. Hanya `manifest.json` statis. Aset disajikan Worker (`ASSETS`, fallback SPA), `/api/*` diteruskan ke service binding `API` | `web/wrangler.jsonc`, `web/worker/index.ts`, `web/public/manifest.json` |
-| Checkout | Dua panggilan berurutan: `POST /orders` (potong stok, hitung harga di server) lalu `POST /orders/:id/pay/manual`. Panggilan kedua butuh `id` dari balasan pertama | `web/src/routes/$locale/_dashboard.order.tsx`, `web/src/lib/api/query/orders.ts` |
-| Idempotensi | Web sudah kirim `Idempotency-Key` (UUID per percobaan, reset saat keranjang berubah). API klaim kunci atomik di D1 per `(user_id, route, key)`, simpan balasan, hash body (beda body = 422), baris dihapus cron setelah 24 jam | `api/src/middleware/idempotency.ts`, `api/src/cron.ts` |
-| Nomor order | `ORD-` + 8 hex acak dibuat server, `order_number` unik | `api/src/routes/orders.ts` |
-| Stok | Server tolak `409 Insufficient stock` (cek di handler + trigger DB `products.stock < 0` untuk balapan) | `api/src/routes/orders.ts` |
-| Shift | `shiftId` order = `SELECT id FROM shifts WHERE status = 'open' LIMIT 1` saat order dibuat (bukan per kasir). Mulai/akhiri shift hanya lewat API | `api/src/routes/orders.ts`, `api/src/routes/shifts.ts`, `web/src/context/ShiftContext.tsx` |
-| Waktu order | `created_at` diisi server saat insert. Tidak ada kolom waktu dari klien | `api/src/db/schema.ts` |
-| Promo | Panggilan terpisah `POST /orders/:id/apply-promotion`, diskon dihitung server | `api/src/routes/orders.ts` |
-| Sesi | Cookie sesi (better-auth, `withCredentials`). Respons 401 langsung mengalihkan ke `/login` | `web/src/lib/api/client.ts` |
+| App shell | SELESAI tahap 1 (#316): service worker tulis sendiri `web/sw/sw.js`, precache aset per build dari plugin `offlineShell` di `vite.config.ts` (chunk `charts`/`route-reports` tidak diprecache), navigasi offline balas shell dari cache, `/api/*` dan non-GET tidak pernah di-cache. Registrasi lazy setelah event `load` di `web/src/main.tsx` lewat `web/src/offline/mount.tsx`. Worker sajikan `/sw.js` dengan `Cache-Control: no-cache` | `web/sw/sw.js`, `web/vite.config.ts`, `web/worker/index.ts` |
+| Checkout online | Dua panggilan berurutan: `POST /orders` (server hitung harga, potong stok) lalu `POST /orders/:id/pay/manual`. Panggilan kedua butuh `id` dari balasan pertama | `web/src/routes/$locale/_dashboard.order.tsx`, `web/src/lib/api/query/orders.ts` |
+| Idempotensi | SELESAI sebagian (middleware, tahap 5 tidak mengubahnya): API klaim kunci atomik di D1 per `(user_id, route, key)`, simpan balasan sukses, hash body (beda body = 422), kunci non-2xx dilepas untuk retry, klaim `in_progress` basi > 60 detik boleh diambil alih, TTL 24 jam dibersihkan cron dan takeover inline. Web kirim kunci untuk create (per checkout, reset saat keranjang berubah) dan pay (acak per percobaan, belum persisten) | `api/src/middleware/idempotency.ts`, `api/src/cron.ts` |
+| Waktu & ID klien | SELESAI tahap 5 (#320): kolom `client_created_at` dan `client_order_id` (unique index parsial `WHERE client_order_id IS NOT NULL`). Server tolak `clientCreatedAt` > now + 5 menit atau > 24 jam lalu (400), normalisasi ke UTC `YYYY-MM-DD HH:MM:SS`. Laporan pakai `coalesce(client_created_at, created_at)` agar transaksi offline masuk hari penjualan | `api/drizzle/0006_orders_client_fields.sql`, `api/src/routes/orders.ts`, `api/src/routes/reports.ts`, `shared/src/orders.ts` |
+| Nomor order | `ORD-` + 8 hex acak dibuat server, unik. Nomor lokal sementara hanya di perangkat | `api/src/routes/orders.ts` |
+| Stok | Server tolak stok kurang: handler cek + trigger DB `products.stock < 0` membatalkan satu batch D1 (order + item + riwayat stok) | `api/src/routes/orders.ts` |
+| Bayar manual | `POST /pay/manual` satu UPDATE terjaga status (`open`/`in_progress`/`ready`) + tunai >= total. Order sudah `paid` = 400 | `api/src/routes/orders.ts` |
+| Shift | `shiftId` = `SELECT id FROM shifts WHERE status = 'open' LIMIT 1` saat order dibuat di server (waktu sinkron, bukan waktu jual). Mulai/akhiri shift hanya lewat API | `api/src/routes/orders.ts`, `api/src/routes/shifts.ts`, `web/src/context/ShiftContext.tsx` |
+| Sesi | Cookie sesi better-auth `httpOnly` (`withCredentials`). Respons 401 mengalihkan ke `/login` | `web/src/lib/api/client.ts` |
 | Metode bayar | Web pilih alur dari nama seed: `Tunai` = input tunai, `QRIS` = Midtrans, lainnya = konfirmasi manual | `web/src/lib/api/query/payment-methods.ts` |
 
 ## Cakupan
 
-Minimum yang bermakna (tahap 1 sampai 3):
+Minimum yang bermakna (tahap 1 sampai 4):
 
 | Masuk | Tidak masuk (tetap butuh online) |
 |---|---|
-| App shell terbuka saat offline (cache aset) | QRIS dinamis / Midtrans (webhook, polling) |
-| Katalog produk, kategori, opsi, metode bayar dari cache terakhir (read-only, tandai "data per jam X") | Mulai/akhiri shift, kas masuk/keluar |
-| Checkout **tunai** (`Tunai`) masuk antrean IndexedDB, sinkron otomatis saat online | Promo, batal/refund order, edit produk, laporan, manajemen user |
-| Indikator status: offline, jumlah antrean, konflik | Pelanggan baru (hanya pelanggan yang sudah ada di cache) |
-| Struk sementara dari data lokal | |
+| App shell terbuka saat offline (tahap 1, selesai) | QRIS dinamis / Midtrans (Intinya webhook, polling, redirect) |
+| Katalog, kategori, metode bayar, pelanggan dari cache terakhir, read-only, bertanda umur data (tahap 2, #317) | Promo offline (validasi harga server tidak bisa dibuktikan dari perangkat) |
+| Checkout **tunai** masuk outbox IndexedDB, struk sementara, sinkron otomatis saat online (tahap 3, #318) | Mulai/akhiri shift, kas masuk/keluar (tutup shift diblokir selama antrean berisi) |
+| Indikator status: offline, jumlah antrean, konflik | Edit produk/harga, laporan, manajemen user, pelanggan baru |
+| Layar konflik "Perlu ditinjau": coba lagi, buang dengan izin manajer, ekspor (tahap 4, #319) | Transfer Bank, Debit/EDC, QRIS statis manual (tahap 6 opsional, uang tidak bisa diverifikasi offline) |
 
-Transfer Bank dan Debit/EDC secara teknis bisa diantre (konfirmasi manual), tetapi uangnya tidak bisa diverifikasi offline. Usulan: tunda ke tahap 4 jika pemilik mau.
+## Rancangan outbox IndexedDB (tahap 3, #318)
 
-## Alur antrean (usulan)
+Penyimpanan antrean: IndexedDB mentah dengan pembungkus kecil di modul lazy,
+atau `idb` (~1,2 KB gzip). Hindari Dexie (~16 KB gzip) dan `localStorage`
+(sinkron, kuota 5 MB). Belum ada dependensi IndexedDB di `web/` saat dokumen
+ini ditulis; pilihan final diukur di PR tahap 3 terhadap `perf/budget.json`.
 
-1. Offline, kasir tekan Bayar tunai. Klien buat `clientOrderId` (UUID), dua `Idempotency-Key` (satu per panggilan), nomor struk sementara `OFF-<4 digit>`, dan simpan `{items, type, customerId, cashReceived, createdAtClient, userId}` di IndexedDB. Stok lokal dikurangi supaya produk tidak terjual melebihi stok terakhir yang diketahui.
-2. Saat online (event `online` + ping ringan ke `/api/v1/...`; `navigator.onLine` saja tidak cukup), pemroses antrean jalan satu per satu, urut `createdAtClient`: `POST /orders` lalu `POST /orders/:id/pay/manual`, memakai kunci tersimpan. Langkah selesai disimpan di antrean, jadi crash di tengah aman diulang (kunci menjamin tidak ganda).
-3. Sukses: hapus entri, petakan `OFF-xxxx` ke `ORD-xxxx` di riwayat. Gagal jaringan/5xx: coba lagi dengan backoff. Gagal 4xx: pindah ke daftar konflik, jangan diulang otomatis.
+### Skema
 
-Opsi alternatif: endpoint batch baru `POST /orders/offline-sync` (satu transaksi, terima `clientOrderId`, `createdAtClient`, tunai). Lebih bersih untuk waktu dan shift, tapi butuh perubahan API dan skema. Lihat keputusan K2.
+Database `pos-outbox` versi 1, satu object store `outbox` dengan
+`keyPath: "clientOrderId"` dan index `by_created` pada `createdAtClient`.
+Minta `navigator.storage.persist()` saat antrean pertama dibuat; jika
+ditolak, tampilkan peringatan bahwa data bisa hilang saat kuota penuh
+(IndexedDB dan Cache Storage sama-sama bisa dieviktik browser).
+
+| Field | Isi |
+|---|---|
+| `clientOrderId` | UUID, primary key. Dikirim sebagai `clientOrderId` API (batas 100 karakter, lolos validasi `shared/src/orders.ts`) |
+| `localRef` | Nomor struk sementara `OFF-<4 digit>` untuk struk/cetakan lokal |
+| `userId` | Pemilik sesi saat enqueue. Hanya user ini yang boleh menyinkronkan |
+| `createdAtClient` | ISO 8601 waktu jual lokal. Dikirim sebagai `clientCreatedAt` |
+| `payload` | `{type, customerId?, items: [{productId, quantity, optionIds?}], paymentMethodId, cashReceived}` — persis body API, tanpa harga |
+| `snapshot` | Nama produk, qty, harga lokal per baris, `expectedTotal`. Hanya untuk struk sementara dan layar konflik; server tidak pernah percaya field ini |
+| `keys.create` / `keys.pay` | `Idempotency-Key` UUID per panggilan, dibuat sekali saat enqueue, tidak pernah diganti selama body sama |
+| `serverOrderId` / `serverOrderNumber` / `serverNetTotal` | Diisi segera setelah create sukses, sebelum pay dicoba |
+| `state` | `pending` \| `syncing` \| `conflict` \| selesai (entri dihapus) |
+| `attempts`, `nextAttemptAt`, `lastError` | `{status, message, at}` untuk backoff dan layar konflik |
+| `conflict` | `{reason, detail, at}` saat masuk daftar konflik |
+
+Data pribadi minimum: tanpa nama/telepon pelanggan, tanpa kredensial.
+`customerId` saja cukup karena API hanya butuh ID (404 bila sudah dihapus,
+lihat tabel konflik).
+
+### Alur enqueue (offline)
+
+1. Kasir tekan Bayar tunai. Klien buat entri di atas dalam satu transaksi
+   IndexedDB, lalu tampilkan struk sementara berlabel "belum tersinkron".
+   Transaksi selesai sebelum keranjang dikosongkan: crash setelah enqueue
+   tidak kehilangan penjualan.
+2. Stok lokal dari cache katalog (tahap 2) dikurangi qty antrean supaya
+   kasir tidak menjual melebihi stok terakhir yang diketahui. Ini
+   pengaman tampilan saja; stok di perangkat lain tidak terlihat.
+3. Batas keras ditegakkan saat enqueue: antrean >= 50 entri atau entri
+   tertua berumur >= 23 jam = checkout offline ditolak dengan pesan
+   "sinkronkan dulu". Batas 23 jam memberi margin terhadap TTL kunci 24 jam
+   dan penolakan `clientCreatedAt` > 24 jam di server.
+
+### Alur sinkron (online)
+
+Pemroses antrean jalan satu per satu berurut `createdAtClient`, dipicu saat
+enqueue, event `online`, aplikasi dimuat, tab kembali terlihat, dan tombol
+coba lagi manual. `navigator.onLine` saja tidak cukup (portal captive
+mengaku online): pemroses memverifikasi dengan panggilan GET ringan yang
+sudah ada, misalnya daftar metode bayar, sebelum mengirim POST.
+
+Per entri, dalam urutan ketat:
+
+1. Lewati bila `state = conflict`, atau `userId` entri berbeda dari sesi
+   aktif, atau `nextAttemptAt` belum lewat.
+2. Klaim entri (`syncing` + lease waktu). Lease hanya pengaman multi-tab
+   dan crash; kebenaran akhir tetap di server lewat kunci idempotensi dan
+   `clientOrderId`, jadi dua tab yang sama-sama mencoba tidak bisa membuat
+   order ganda.
+3. Bila `serverOrderId` kosong: `POST /orders` dengan body
+   `{...payload, clientCreatedAt, clientOrderId}` dan header
+   `Idempotency-Key: keys.create`. Simpan `serverOrderId`, nomor `ORD-`,
+   dan `serverNetTotal` dalam transaksi terpisah sebelum lanjut.
+4. Bandingkan `serverNetTotal` dengan `snapshot.expectedTotal`. Beda =
+   konflik "harga berubah", **jangan bayar otomatis** (lihat konflik).
+5. `POST /orders/:id/pay/manual` dengan
+   `{paymentMethodId, cashReceived}` dan header
+   `Idempotency-Key: keys.pay`.
+6. Sukses: hapus entri, petakan `localRef` ke nomor `ORD-` di riwayat
+   lokal. Gagal jaringan/5xx: `attempts++`, `nextAttemptAt` = backoff
+   2s, 5s, 15s, 60s, lalu maks 5 menit, state kembali `pending`.
+   Gagal 4xx final: pindah ke `conflict` dengan alasan server, antrean
+   lanjut ke entri berikutnya (konflik tidak memblokir antrean).
+   401: berhenti, antrean utuh, minta login ulang (jangan redirect
+   otomatis; guard di `web/src/lib/api/client.ts` harus memeriksa outbox).
+
+Crash di tengah langkah mana pun aman diulang dari awal langkah itu,
+dengan aturan replay di bagian Idempotensi.
+
+Endpoint batch `POST /orders/offline-sync` dipertimbangkan dan **ditolak
+untuk sekarang**: tahap 5 (#320) sudah memberi `clientOrderId` +
+`clientCreatedAt` tanpa endpoint baru, dan alur dua langkah yang sama
+dengan checkout online mengurangi permukaan API. Batch hanya dibuka lagi
+bila pemrosesan satu-satu terbukti bermasalah di lapangan (mis. antrean
+50 entri terasa lambat).
+
+## Idempotensi: tiga lapis
+
+Sinkron ulang tidak boleh membuat order atau pembayaran ganda. Urutan
+pemeriksaan saat entri dikirim ulang:
+
+| Lapis | Mekanisme | Perilaku replay |
+|---|---|---|
+| 1. `Idempotency-Key` per panggilan (tersimpan di outbox) | Hash body SHA-256 dan klaim atomik per `(user_id, route, key)` di D1. Beda body dengan kunci sama = 422. Respons non-2xx melepas kunci. TTL 24 jam (cron hapus + takeover inline) | <= 24 jam: balasan sukses tersimpan dikembalikan persis. `keys.create` dan `keys.pay` terpisah karena route berbeda |
+| 2. `clientOrderId` (tahap 5) | Unique index parsial di `orders.client_order_id`. Diperiksa server **sebelum** validasi `clientCreatedAt` | Kunci kedaluwarsa pun aman: `POST /orders` dengan `clientOrderId` yang sama dan user sama mengembalikan order lama ("Order already created"). User lain = 409 |
+| 3. Guard status bayar | Update `pay/manual` hanya menyentuh status bayar `open`/`in_progress`/`ready` | Kunci pay kedaluwarsa setelah pembayaran sukses: percobaan ulang balas 400 `Order cannot be paid in status 'paid'`. Pemroses lalu `GET /orders/:id`: bila `paid` dan `paymentMethodId` + `cashReceived` cocok dengan entri, tandai selesai; tidak cocok = konflik |
+
+Konsekuensi batas waktu yang keras:
+
+- Create belum pernah berhasil dan umur > 24 jam: server tolak
+  `clientCreatedAt` dengan 400. Entri masuk konflik "terlalu lama";
+  manajer membuat ulang secara online (waktu baru) atau membuang entri.
+  Inilah alasan batas enqueue 23 jam.
+- Create sudah berhasil, pay belum: replay create mengembalikan order
+  lama lewat lapis 2, lalu pay dilanjutkan dengan `keys.pay` sendiri.
+- Mengubah body entri (mis. membuang `customerId` yang sudah terhapus)
+  wajib merotasi `keys.create`: kunci lama + body beda = 422. `clientOrderId`
+  tetap, jadi lapis 2 tetap melindungi dari duplikat.
+- 422 dari server berarti body berubah tanpa rotasi kunci atau entri
+  korup. Perlakukan sebagai konflik "data tidak valid", jangan retry
+  otomatis; ekspor entri mentah untuk investigasi.
+
+Catatan perilaku web saat ini yang harus diubah tahap 3: kunci pay di
+`useConfirmManualPaymentMutation` acak per percobaan. Untuk antrean,
+kunci pay wajib persisten di outbox sebelum percobaan pertama.
 
 ## Konflik dan strategi: server menang + laporan konflik
 
-Prinsip: server tidak pernah dipaksa menerima data klien yang melanggar aturan. Penjualan yang ditolak tidak dihapus diam-diam; masuk daftar konflik (layar "Perlu ditinjau", dapat diekspor) agar manajer memutuskan.
+Prinsip: server tidak pernah dipaksa menerima data klien yang melanggar
+aturan. Penjualan yang ditolak tidak dihapus diam-diam; masuk daftar
+konflik (tahap 4, #319) agar manajer memutuskan. Konflik tidak memblokir
+entri antrean lain.
 
-| Konflik | Perilaku sekarang | Strategi offline |
+| Konflik | Respons server | Aksi manajer di layar konflik |
 |---|---|---|
-| Stok kurang saat sinkron | `409 Insufficient stock`, trigger DB menolak stok < 0 | Order ditolak, masuk daftar konflik dengan nama produk dan selisih. Barang sudah diserahkan ke pelanggan, jadi manajer koreksi stok lalu tekan "Coba lagi", atau catat sebagai selisih. Opsi K3: izinkan stok negatif untuk sinkron offline (butuh ubah trigger) |
-| Harga/opsi berubah | Server hitung ulang harga dari DB, abaikan harga klien | Total server bisa beda dari total yang dibayar pelanggan. Bandingkan `netTotal` server dengan total lokal: beda = konflik "harga berubah", jangan bayar otomatis. Tunai kurang dari total baru ditolak `400 Cash received is less than net total` |
-| Produk dihapus/nonaktif | `404`/validasi | Konflik "produk tidak ada" |
-| Pelanggan dihapus | `404 Customer not found` | Konflik. Opsi: kirim ulang tanpa `customerId` setelah konfirmasi |
-| Promo | Panggilan terpisah, validasi di server | Tidak ada promo offline (tahap 1 sampai 3). Hindari diskon yang tidak bisa dibuktikan |
-| Nomor order | Acak di server, tak bisa bentrok | Nomor struk sementara `OFF-xxxx` hanya lokal; setelah sinkron tampilkan `ORD-xxxx`. Struk offline harus mencantumkan "belum tersinkron" |
-| Idempotensi | Kunci hidup 24 jam | Entri antrean lebih tua dari ~23 jam: sebelum kirim ulang cek `GET /orders` (cari lewat catatan/`clientOrderId` bila ada, lihat K2), karena kunci yang sudah dihapus cron akan membuat order ganda jika balasan sukses sebelumnya hilang. Kunci terikat `user_id`: antrean hanya boleh dikirim oleh user pemilik |
-| Shift | `shiftId` = shift terbuka pertama saat order dibuat | Jika shift sudah ditutup sebelum sinkron, order masuk dengan `shiftId` NULL atau shift lain, kas laci tidak cocok. Aturan usulan: akhiri shift diblokir selama antrean tidak kosong (online). Dan waktu penjualan hilang karena `created_at` = waktu sinkron; butuh kolom `client_created_at` (K2) agar laporan harian benar |
-| Sesi habis | 401 mengalihkan ke login | Saat ada antrean, jangan redirect otomatis. Tampilkan "login ulang untuk sinkron"; antrean tetap utuh |
-| Duplikat dua perangkat | n/a | Antrean per perangkat, kunci per perangkat: tidak bentrok |
+| Stok kurang saat sinkron | 409 `Insufficient stock`, batch D1 rollback utuh | Koreksi stok lalu "Coba lagi", atau buang entri dengan alasan. Keputusan pemilik: tolak + konflik (bukan stok negatif) |
+| Harga/opsi berubah | Server hitung ulang dari DB; total baru di response create | Bila `cashReceived >= serverNetTotal`: "Terima total baru" lalu bayar manual. Bila kurang: pelanggan bayar selisih secara online, kasir ubah `cashReceived` di entri (pay belum sukses, kunci pay aman dipakai ulang dengan body baru karena kegagalan non-2xx melepas kunci), lalu coba lagi |
+| Tunai kurang dari total server (tanpa perubahan harga terdeteksi) | 400 `Cash received is less than net total` | Sama seperti baris di atas |
+| Waktu jual > 24 jam, create belum berhasil | 400 `clientCreatedAt is older than 24 hours` | Buat ulang online dengan waktu sekarang, atau buang entri dengan alasan |
+| `clientCreatedAt` di masa depan > 5 menit (jam perangkat salah) | 400 `clientCreatedAt is in the future` | Perbaiki jam perangkat lalu coba lagi; enqueue tetap menyimpan waktu lokal agar penjualan tidak hilang |
+| Produk dihapus/nonaktif | 404/validasi body | Ganti item tidak tersedia dari daftar konflik, atau buang entri |
+| Pelanggan dihapus | 404 `Customer <id> not found` | "Kirim tanpa pelanggan": hapus `customerId`, rotasi `keys.create`, coba lagi |
+| `clientOrderId` milik user lain | 409 `clientOrderId already used` | Konflik data: jangan retry. Ekspor dan investigasi (perangkat/UUID tertukar) |
+| Order sudah `paid` tapi rincian beda (lapis 3) | Verifikasi GET tidak cocok | Konflik: jangan bayar lagi, manajer cocokkan dengan kas laci |
+| Order server sudah dibayar/dibatalkan orang lain sebelum pay antrean | 400 status tidak bisa dibayar | Konflik: tampilkan status server saat ini |
+| Shift sudah tutup sebelum sinkron | `shiftId` terisi shift terbuka saat sinkron, atau NULL bila tidak ada | Dicegah sebisa mungkin: tutup shift diblokir selama antrean berisi (tahap 3). Sisa kasus (shift ditutup dari perangkat/admin lain): laporan harian tetap benar hari jualnya via `client_created_at`, tetapi atribusi shift dan kas laci bisa meleset; manajer koreksi lewat tutup shift + catatan selisih |
+| Sesi habis (401) | 401 | Bukan konflik. Sinkron berhenti, antrean utuh, kasir login ulang sebagai user pemilik antrean |
+
+Pembuangan entri konflik hanya oleh peran manajer, dengan alasan yang
+tersimpan, dan hanya untuk entri yang belum punya `serverOrderId`. Entri
+yang sudah terbuat di server tetapi gagal bayar tidak boleh dibuang dari
+outbox: order server tetap ada (`open`) dan harus diselesaikan lewat alur
+online biasa (bayar manual di riwayat, atau batalkan), baru entri lokal
+boleh ditandai selesai.
 
 ## Opsi teknis
 
 | Opsi | Kelebihan | Kekurangan |
 |---|---|---|
-| A. `vite-plugin-pwa` (Workbox) | Precache manifest otomatis, update SW siap pakai, sedikit kode sendiri | Dependensi baru + runtime Workbox masuk `sw.js`. Kompatibilitas dengan `@cloudflare/vite-plugin` dan Vite 7 belum dicek (PoC) |
-| B. Service worker tulis sendiri | Paling kecil (perkiraan 1 sampai 2 KB gzip), tanpa dependensi, kendali penuh atas apa yang di-cache | Harus buat sendiri daftar precache (nama aset berhash). Bisa lewat langkah build kecil yang membaca `dist` |
-| C. Workbox modul tertentu (`workbox-precaching`, `workbox-routing`) di SW tulis sendiri | Tengah-tengah, precache teruji | Butuh langkah injeksi manifest (`workbox-build`) |
+| A. `vite-plugin-pwa` (Workbox) | Precache manifest otomatis, update SW siap pakai | Dependensi baru + runtime Workbox. Kompatibilitas dengan `@cloudflare/vite-plugin` belum terbukti. **Tidak dipilih**: tahap 1 membuktikan opsi B cukup |
+| B. Service worker tulis sendiri | Paling kecil, tanpa dependensi, kendali penuh atas cache. Sudah terpasang tahap 1: `web/sw/sw.js` ~0,7 KB gzip terukur di #316 | Daftar precache dibuat plugin build kecil yang membaca bundle |
+| C. Workbox modul tertentu di SW tulis sendiri | Precache teruji di tengah jalan | Langkah injeksi manifest ekstra |
 
-Penyimpanan antrean: `idb` (sekitar 1,2 KB gzip) atau IndexedDB mentah dengan pembungkus ~40 baris. Hindari Dexie (sekitar 16 KB gzip). Jangan pakai `localStorage` (sinkron, 5 MB, tidak aman untuk data banyak).
+Keputusan: **B** (sudah berjalan). Cache SW tahap ini hanya aset shell;
+tahap 2 menambah daftar putih GET katalog lewat SW atau cache terpisah,
+dengan cap waktu kedaluwarsa dan penanda umur data. Jangan cache
+`/api/auth/*`, laporan, user, atau log aktivitas. Antrean dikelola thread
+utama, bukan Background Sync (tidak ada di Safari/iOS); Chrome Android
+boleh memakai Background Sync hanya sebagai pemicu tambahan, bukan
+sumber kebenaran.
 
-Usulan: **B** untuk SW + IndexedDB mentah/`idb`, antrean dimuat lazy. Alasan: anggaran JS ketat dan kebutuhan cache sempit (aset statis + beberapa GET katalog). Angka ukuran di atas perkiraan, ukur di PoC tahap 1.
-
-Catatan Worker: `/sw.js` harus disajikan tanpa cache panjang (`Cache-Control: no-cache`) dan pada root `/` agar scope mencakup seluruh app. Fallback SPA di `wrangler.jsonc` sudah menangani navigasi.
-
-Aturan cache SW:
-
-- Aset berhash (`/assets/*`): precache, cache-first.
-- Navigasi: balas `index.html` dari cache saat offline.
-- `GET /api/v1/{products,categories,payment-methods,customers}`: stale-while-revalidate, daftar putih eksplisit. Semua `/api/auth/*` dan metode non-GET **tidak pernah** di-cache.
-- Antrean checkout dikelola di thread utama (bukan Background Sync, tidak ada di Safari/iOS). Background Sync hanya bonus Chromium.
+Catatan Worker: `/sw.js` disajikan `Cache-Control: no-cache` di root
+(sudah berjalan di `web/worker/index.ts`) agar versi baru tidak terjebak
+cache lama.
 
 ## Dampak ke anggaran JS
 
-`perf/budget.json` (web): batas keras `initialJsKb 223.5`, `totalJsKb 452.5`, `cssKb 26` (gzip); target dokumen `docs/performance.md`: 300 / 500 / 30. Batas hanya boleh diperketat, melonggarkan butuh persetujuan pemilik.
+`perf/budget.json` (web): batas keras `initialJsKb 186`, `totalJsKb 446.5`,
+`cssKb 26` (gzip); target `docs/performance.md`: 300 / 500 / 30. Batas
+hanya boleh diperketat; melonggarkan butuh persetujuan pemilik.
 
-| Komponen | Masuk initial? | Masuk total? | Perkiraan gzip |
+Terukur tahap 1 (#316): `sw.js` 0,7 KB gzip, chunk `offline` 0,46 KB
+(`import()` setelah event `load`, di luar initial), `initialJsKb` naik
+0,23 KB. Angka ini dari PR tahap 1; tiap tahap berikutnya wajib menjalankan
+`node scripts/bundle-budget.mjs web` dan melampirkan selisih di PR.
+
+| Komponen tahap 2-4 | Masuk initial? | Masuk total? | Perkiraan gzip |
 |---|---|---|---|
-| Kode daftar SW di `main.tsx` | Ya | Ya | <= 0,5 KB |
-| `sw.js` (opsi B) | Tidak (bukan di `index.html`) | **Ya**: `scripts/bundle-budget.mjs` menjumlah semua `.js` di `dist` | 1 sampai 2 KB (opsi A: lebih besar, ukur) |
-| Modul antrean + pemroses + IndexedDB | Tidak jika `import()` saat offline/checkout pertama | Ya | 3 sampai 5 KB |
-| UI indikator + daftar konflik (lazy) | Indikator kecil: ya | Ya | 2 sampai 4 KB |
-| Total tambahan | initial <= ~1 KB | ~7 sampai 12 KB | |
+| Cache katalog + penanda umur data | Tidak, lazy | Ya | 2 sampai 4 KB |
+| Modul outbox + pemroses sinkron | Tidak, `import()` saat checkout offline pertama | Ya | 3 sampai 5 KB |
+| UI indikator antrean + layar konflik (lazy) | Indikator kecil: ya | Ya | 2 sampai 4 KB |
+| Total tambahan tahap 2-4 | <= ~1 KB | ~7 sampai 13 KB |  |
 
-Terukur di tahap 1 (#316, gzip): `sw.js` 0,7 KB, chunk `offline` (pendaftaran SW + indikator, `import()` setelah event `load`) 0,46 KB; `initialJsKb` naik 0,23 (217,95 jadi 218,18, batas 219; kode `load` listener di `main.tsx` + `ErrorPage`); `totalJsKb` 446,65 sebelum, 447,998 sesudah (batas 448) setelah penghematan kecil di `sw.js`/chunk. Ruang tersisa < 0,1 KB: tahap berikut harus lebih dulu memangkas JS di tempat lain. Precache: shell (`/`), `index`/`app`/`login`/`offline` JS, CSS, font woff2; chunk `charts` dan `route-reports` tidak diprecache (di-cache saat dipakai pertama kali). `/api/*` tidak pernah di-cache SW pada tahap ini.
-
-Kendali: modul berat wajib `import()` agar `initialJsKb` tak naik berarti. Tiap PR tahap harus menjalankan `node scripts/bundle-budget.mjs web` dan melampirkan selisih. Sisa ruang `totalJsKb` terhadap batas 452.5 harus diukur di awal tahap 1; jika tak cukup, tambahan harus diganti penghematan di tempat lain (bukan melonggarkan batas). Ukuran SW tidak memengaruhi LCP/TBT (diunduh setelah load), tetapi kunjungan pertama mengunduh seluruh precache di latar belakang: pertimbangkan tidak precache chunk laporan/grafik.
+Ruang `totalJsKb` terhadap batas 446.5 ketat: bila tak cukup, tambahan
+diganti dengan penghematan di tempat lain, bukan melonggarkan batas.
+Ukuran SW tidak memengaruhi LCP/TBT (diunduh setelah load), tetapi
+kunjungan pertama mengunduh seluruh precache di latar belakang; chunk
+berat (`charts`, `route-reports`) tetap di luar precache.
 
 ## Keamanan data lokal
 
-| Risiko | Mitigasi usulan |
+| Risiko | Mitigasi (keputusan pemilik) |
 |---|---|
-| Perangkat bersama / dicuri: antrean berisi penjualan, jumlah tunai, `customerId` | Simpan minimum (id produk, qty, total, tunai). Tanpa nama/telepon pelanggan. Antrean dan cache katalog dihapus saat logout bila antrean kosong; logout dengan antrean berisi diblokir (atau minta konfirmasi manajer) |
-| Sesi | Cookie sesi tetap `httpOnly`, **tidak** disalin ke IndexedDB. Tidak ada login offline: kasir harus sudah login sebelum jaringan putus. Antrean menyimpan `userId`, hanya user itu yang boleh mengirim |
-| Enkripsi IndexedDB | Kunci WebCrypto di perangkat yang sama tidak melindungi dari pemilik perangkat. Enkripsi bermakna butuh PIN/kata sandi turunan (PBKDF2): menambah gesekan di kasir dan kode. Usulan: **tidak dienkripsi** di tahap 1 (data bukan kredensial/kartu), putuskan di K5 |
-| Cache SW membocorkan data | Daftar putih GET katalog saja; tak ada `/api/auth/*`, laporan, user, log aktivitas |
-| Replay/manipulasi antrean oleh user | Server tetap hitung ulang harga, cek stok, cek peran. Antrean hanya mengirim item dan tunai; kunci idempotensi + hash body mencegah ganda |
-| Cache lama setelah deploy | Versi cache per build, hapus cache lama saat `activate`; SW baru menunggu antrean selesai sebelum `skipWaiting` agar skema antrean tidak patah |
+| Perangkat bersama/dicuri: antrean berisi penjualan dan jumlah tunai | Simpan minimum (ID produk, qty, total, tunai, `customerId`; tanpa nama/telepon). Tanpa enkripsi tahap ini, ditegaskan lagi di K5 |
+| Sesi | Cookie `httpOnly` tidak disalin ke IndexedDB. Tidak ada login offline: kasir harus sudah login sebelum jaringan putus. Antrean menyimpan `userId`; hanya user itu yang menyinkronkan |
+| Logout dengan antrean berisi | Diblokir (tahap 3), bukan sekadar konfirmasi: tujuan agar penjualan offline tidak yatim |
+| Cache katalog membocorkan data | Daftar putih GET katalog saja. Logout dengan antrean kosong menghapus cache katalog dan outbox kosong |
+| Replay/manipulasi antrean oleh user | Server hitung ulang harga, cek stok, cek peran, cek kepemilikan `clientOrderId`. Antrean hanya mengirim item dan tunai |
+| Cache lama setelah deploy | Nama cache per build (hash di plugin), cache lama dihapus saat `activate` (sudah jalan tahap 1) |
+| Tab ditutup paksa saat sinkron | Lease `syncing` kedaluwarsa dan entri kembali `pending` saat pemroses berikutnya jalan; langkah create/pay diulang aman lewat tiga lapis idempotensi |
 
 ## Cara tes
 
 | Lapisan | Cara |
 |---|---|
-| Unit (Vitest) | Modul antrean dengan `fake-indexeddb` (devDependency, tidak masuk bundle): urutan, backoff, kunci tetap saat ulang, entri 4xx pindah ke konflik, entri tua > 23 jam memeriksa dulu |
-| API (Vitest) | Ulang `POST /orders` + `pay/manual` dengan kunci sama (sudah ada ORD-N02), stok kurang saat sinkron, harga berubah, shift tertutup |
-| E2E (Playwright) | `context.setOffline(true)` dengan `serviceWorkers: 'allow'` (default config perlu dicek): muat app, matikan jaringan, reload tetap terbuka, checkout tunai masuk antrean, `setOffline(false)` lalu antrean kosong dan `POST /orders` terkirim satu kali per entri. Mock API E2E yang ada menolak kunci tak dikenal, jadi cukup diperluas |
-| Manual | Matikan Wi-Fi sungguhan di tablet kasir (Android Chrome, iOS Safari), tutup tab di tengah sinkron, dua kasir satu toko |
-| PNTC | Skenario baru ditambah ke `docs/pntc/orders-checkout.md` dengan ID `ORD-*` dan test pada PR yang sama; `sh scripts/pntc-check.sh` tidak boleh naik baseline |
+| Unit (Vitest) | Modul outbox dengan `fake-indexeddb` (devDependency khusus tes, tidak masuk bundle): enqueue dalam transaksi, urutan FIFO, backoff, kunci tetap saat ulang, rotasi kunci saat body berubah, 4xx pindah ke konflik tanpa memblokir entri lain, lease basi diambil alih |
+| API (Vitest) | Ulang `POST /orders` dengan `clientOrderId` sama sesudah kunci idempotensi kedaluwarsa mengembalikan order sama; user lain 409; `clientCreatedAt` masa depan/>24 jam 400; stok kurang 409; bayar ulang order `paid` 400. Sebagian sudah ada dari tahap 5 (#320) |
+| E2E (Playwright) | `context.setOffline(true)`: aplikasi sudah online sekali, putus, reload tetap terbuka (OFFL-P01...N03 tahap 1), checkout tunai masuk outbox + struk sementara, non-tunai dan promo ditolak, `setOffline(false)` lalu outbox kosong dan tercipta tepat satu order `paid` per entri. Skenario sinkron ulang dua kali tanpa duplikat |
+| Manual | Matikan Wi-Fi sungguhan di tablet kasir (Android Chrome, iOS Safari), tutup tab di tengah sinkron, dua kasir satu toko, jam perangkat digeser, antrean > 24 jam |
+| PNTC | Skenario `ORD-*` baru di `docs/pntc/orders-checkout.md` pada PR tahap 3/4 yang sama; `sh scripts/pntc-check.sh` tidak boleh naik baseline |
 
 ## Tahap dan estimasi
 
-Estimasi hari kerja satu pengembang, termasuk tes dan review. Tahap 1 mengukur ulang sebelum tahap berikut.
+Estimasi hari kerja satu pengembang termasuk tes dan review, dari dokumen
+awal. Tahap 5 selesai mendahului urutan karena keputusan API, dan tahap 1
+sudah terukur; sisa estimasi tahap 2-4 perlu diukur ulang saat PR jalan.
 
-| Tahap | Isi | Estimasi |
+| Tahap | Isi | Status |
 |---|---|---|
-| 0 | Wawancara desain dengan pemilik, putuskan K1 sampai K7, buat issue tahap | 0,5 hari |
-| 1 | PoC + app shell offline: SW (opsi B), precache, fallback navigasi, header Worker, indikator online/offline, ukur anggaran, tes E2E reload offline | 3 sampai 4 hari |
-| 2 | Cache katalog read-only (produk, kategori, metode bayar, pelanggan) dengan penanda umur data | 2 hari |
-| 3 | Antrean checkout tunai: IndexedDB, pemroses dua langkah, struk sementara, pengaman sesi/shift/logout, UI status antrean. Memakai API yang ada | 5 sampai 6 hari |
-| 4 | Penanganan konflik: layar "Perlu ditinjau", coba lagi, ekspor, pemeriksaan kunci > 23 jam | 3 hari |
-| 5 | Perubahan API bila disetujui: `client_created_at`, `clientOrderId`, endpoint batch, kebijakan stok negatif (migrasi D1 + tes) | 3 sampai 4 hari |
-| 6 | Opsional: Transfer/Debit di antrean, enkripsi dengan PIN, Background Sync | 2 sampai 4 hari |
+| 0 | Riset, wawancara pemilik, keputusan K1-K9 | Selesai 2026-12-12 (dokumen ini + #318/#319/#320) |
+| 1 | App shell offline: SW opsi B, precache, fallback navigasi, header Worker, indikator, anggaran JS, E2E reload offline | Selesai (#316, PR #335) |
+| 2 | Cache katalog read-only dengan penanda umur data | Terbuka (#317) |
+| 3 | Outbox checkout tunai, pemroses dua langkah, struk sementara, pengaman sesi/shift/logout, batas 50/23 jam | Terbuka (#318) |
+| 4 | Layar konflik "Perlu ditinjau": terima total baru, kirim tanpa pelanggan, coba lagi, buang oleh manajer, ekspor | Terbuka (#319) |
+| 5 | `client_created_at` + `clientOrderId` di API (migrasi D1 `0006`, validasi server, laporan `coalesce`). Endpoint batch ditolak untuk sekarang | Selesai (#320, PR #336) |
+| 6 | Opsional: Transfer/Debit/QRIS statis di antrean, enkripsi PIN, Background Sync | Belum ada issue; putuskan setelah tahap 3-4 live |
 
-Total tahap 1 sampai 5: sekitar 16 sampai 20 hari kerja. Tahap 1 dan 2 berguna sendiri (toko bisa membuka app dan melihat katalog saat putus), tahap 3 adalah nilai inti.
+## Keputusan yang sudah diputuskan pemilik (2026-12-12)
 
-## Keputusan untuk pemilik
+Sumber: catatan keputusan di #318, #319, #320.
 
-| ID | Pertanyaan | Usulan |
+| ID | Keputusan |
+|---|---|
+| K1 | Cakupan hanya tunai. Transfer/Debit/QRIS manual ditunda (tahap 6 opsional) |
+| K2 | Perubahan API/skema disetujui dan selesai di tahap 5 (#320). Endpoint batch tidak dibuat |
+| K3 | Stok kurang saat sinkron: tolak + masuk daftar konflik. Stok negatif tidak diizinkan |
+| K4 | Promo offline tidak ada |
+| K5 | Tanpa enkripsi IndexedDB. Logout diblokir selama antrean berisi |
+| K6 | Batas antrean 50 transaksi / 23 jam sebelum kasir dipaksa sinkron |
+| K7 | Penambahan SW + kode antrean lazy diterima sepanjang `perf/budget.json` tidak dilonggarkan |
+| K8 | Chrome Android + desktop wajib; iOS Safari best effort |
+| K9 | Mulai/akhiri shift tetap online; tutup shift diblokir selama antrean belum sinkron |
+
+## Keputusan tersisa
+
+Keputusan ini tidak memblokir tahap 2-3, tetapi harus dijawab sebelum
+tahap terkait selesai:
+
+| ID | Pertanyaan | Usulan dokumen |
 |---|---|---|
-| K1 | Cakupan: hanya tunai, atau Transfer/Debit juga? | Hanya tunai dulu |
-| K2 | Boleh ubah API/skema (`client_created_at`, `clientOrderId`, endpoint batch) agar waktu dan shift benar? Tanpa ini laporan harian memakai waktu sinkron | Ya, di tahap 5, tahap 3 tetap jalan tanpa itu dengan batasan di atas |
-| K3 | Stok kurang saat sinkron: tolak (laporan konflik) atau izinkan stok negatif? | Tolak + konflik; barang sudah keluar, manajer yang koreksi |
-| K4 | Promo/diskon saat offline: tidak ada, atau tersimpan dengan validasi ulang? | Tidak ada |
-| K5 | Data lokal dienkripsi dengan PIN? Logout diblokir saat antrean berisi? | Tanpa enkripsi tahap 1; logout diblokir |
-| K6 | Batas waktu/jumlah antrean (mis. maks 50 transaksi atau 24 jam) sebelum kasir dipaksa online? | 50 transaksi / 23 jam (selaras TTL kunci) |
-| K7 | Boleh menambah SW + sekitar 7 sampai 12 KB gzip ke `totalJsKb` (batas 452.5) tanpa melonggarkan batas? | Ya, dengan lazy-load; ukur di tahap 1 |
-| K8 | Perangkat kasir yang harus didukung (Android Chrome, iOS Safari, desktop)? Menentukan Background Sync dan kuota IndexedDB | Chrome Android + desktop, Safari best effort |
-| K9 | Shift tak bisa mulai/akhir offline: cukup? | Ya |
+| S1 | Siapa boleh membuang entri konflik (tahap 4)? | Hanya manajer, wajib alasan tercatat (sudah tersirat di #319) |
+| S2 | Format ekspor konflik untuk audit/pembukuan | CSV satu baris per entri: `localRef`, `clientOrderId`, alasan, total lokal vs server |
+| S3 | Layar konflik tampil peringatan umur data katalog tahap 2 harus berapa jam? | 24 jam (selaras `clientCreatedAt`) |
+| S4 | Tahap 6 (Transfer/Debit/QRIS statis, enkripsi PIN, Background Sync) dibuka sebagai issue? | Putuskan setelah tahap 3-4 dipakai di toko nyata; ukur dulu masalah yang muncul |
 
-Acceptance (dari issue): dokumen disetujui pemilik, lalu issue implementasi per tahap dibuat dari dokumen ini.
+Acceptance (dari issue): dokumen disetujui pemilik, lalu issue
+implementasi bertahap dibuat dari dokumen ini. Issue tahap 1-5 sudah
+dibuat (#316-#320); tahap 1 dan 5 selesai. Dokumen ini menutup #244
+sebagai dokumen riset dan rancangan.

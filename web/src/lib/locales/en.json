@@ -499,7 +499,7 @@
 		},
 		"backup": {
 			"title": "Database Backups",
-			"description": "Scheduled D1 backups stored in R2 as .sql.gz. Daily every day, weekly on Sundays, monthly on the 1st (UTC).",
+			"description": "Scheduled D1 backups stored in R2 as encrypted .sql.gz.enc files (decrypt before restoring, see docs/backup-restore.md). Daily every day, weekly on Sundays, monthly on the 1st (UTC).",
 			"run_now": "Back up now",
 			"running": "Backing up...",
 			"run_success": "Backup created",
@@ -919,7 +919,8 @@
 			"USER": "User",
 			"CUSTOMER": "Customer",
 			"SETTINGS": "Settings",
-			"SHIFT": "Shift"
+			"SHIFT": "Shift",
+			"BACKUP": "Backup"
 		}
 	},
 	"category": {

@@ -194,48 +194,61 @@ settingRoutes.put(
 	},
 );
 
-settingRoutes.get("/backup", requirePermission("settings.manage"), async (c) => {
-	const db = createDb(c.env.DB);
-	const [row] = await db
-		.select()
-		.from(schema.settings)
-		.where(eq(schema.settings.key, "backup"))
-		.limit(1);
-	let parsed: ReturnType<typeof backupSettings.safeParse> | null = null;
-	if (row) {
-		try {
-			parsed = backupSettings.safeParse(JSON.parse(row.value) as unknown);
-		} catch {
-			parsed = null;
+settingRoutes.get(
+	"/backup",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const db = createDb(c.env.DB);
+		const [row] = await db
+			.select()
+			.from(schema.settings)
+			.where(eq(schema.settings.key, "backup"))
+			.limit(1);
+		let parsed: ReturnType<typeof backupSettings.safeParse> | null = null;
+		if (row) {
+			try {
+				parsed = backupSettings.safeParse(JSON.parse(row.value) as unknown);
+			} catch {
+				parsed = null;
+			}
 		}
-	}
-	return ok(c, parsed?.success ? parsed.data : { ...DEFAULT_BACKUP_SETTINGS });
-});
+		return ok(
+			c,
+			parsed?.success ? parsed.data : { ...DEFAULT_BACKUP_SETTINGS },
+		);
+	},
+);
 
-settingRoutes.put("/backup", requirePermission("settings.manage"), async (c) => {
-	const parsed = backupSettings.safeParse(await c.req.json().catch(() => null));
-	if (!parsed.success) return fail(c, "Invalid backup settings", 400);
-	const body: BackupSettings = parsed.data;
+settingRoutes.put(
+	"/backup",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const parsed = backupSettings.safeParse(
+			await c.req.json().catch(() => null),
+		);
+		if (!parsed.success) return fail(c, "Invalid backup settings", 400);
+		const body: BackupSettings = parsed.data;
 
-	const db = createDb(c.env.DB);
-	const fields = changedKeys(
-		{ ...DEFAULT_BACKUP_SETTINGS, ...(await readSetting(db, "backup")) },
-		body,
-	);
-	const serialized = JSON.stringify(body);
-	await db
-		.insert(schema.settings)
-		.values({ key: "backup", value: serialized })
-		.onConflictDoUpdate({
-			target: schema.settings.key,
-			set: { value: serialized, updatedAt: new Date().toISOString() },
-		});
-	if (fields.length)
-		logActivity(c, {
-			action: "UPDATE",
-			entity: "SETTINGS",
-			entityId: "backup",
-			details: { fields },
-		});
-	return ok(c, body, "Backup settings updated");
-});
+		const db = createDb(c.env.DB);
+		const fields = changedKeys(
+			{ ...DEFAULT_BACKUP_SETTINGS, ...(await readSetting(db, "backup")) },
+			body,
+		);
+		const serialized = JSON.stringify(body);
+		await db
+			.insert(schema.settings)
+			.values({ key: "backup", value: serialized })
+			.onConflictDoUpdate({
+				target: schema.settings.key,
+				set: { value: serialized, updatedAt: new Date().toISOString() },
+			});
+		if (fields.length)
+			logActivity(c, {
+				action: "UPDATE",
+				entity: "SETTINGS",
+				entityId: "backup",
+				details: { fields },
+			});
+		return ok(c, body, "Backup settings updated");
+	},
+);

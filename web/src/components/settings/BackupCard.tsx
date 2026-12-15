@@ -60,14 +60,18 @@ export function BackupCard() {
 		});
 	};
 
+	const [downloading, setDownloading] = useState<string | null>(null);
 	const handleDownload = (kind: string, date: string) => {
-		downloadBackup(kind, date).catch(() =>
-			toast.error(t("settings.backup.download_failed")),
-		);
+		setDownloading(`${kind}/${date}`);
+		downloadBackup(kind, date)
+			.catch(() => toast.error(t("settings.backup.download_failed")))
+			.finally(() => setDownloading(null));
 	};
 
 	const handleSaveRetention = () => {
-		const values = [daily, weekly, monthly].map((v) => Number(v));
+		const values = [daily, weekly, monthly].map((v) =>
+			v.trim() === "" ? Number.NaN : Number(v),
+		);
 		if (values.some((v) => !Number.isInteger(v) || v < 0 || v > 365)) {
 			toast.error(t("settings.backup.retention_invalid"));
 			return;
@@ -140,6 +144,7 @@ export function BackupCard() {
 											type="button"
 											variant="outline"
 											size="sm"
+											disabled={downloading !== null}
 											onClick={() => handleDownload(b.kind, b.date)}
 										>
 											<Download className="h-4 w-4" />

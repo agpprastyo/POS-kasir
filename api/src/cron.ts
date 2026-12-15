@@ -1,15 +1,57 @@
 import { and, eq, lt, sql } from "drizzle-orm";
 import { createDb, schema } from "./db";
-import { runScheduledBackups } from "./lib/backup";
+import { runScheduledBackups, safeErrorMessage } from "./lib/backup";
 import { IDEMPOTENCY_TTL_MS } from "./middleware/idempotency";
 
 export async function handleScheduled(
 	_controller: ScheduledController,
-	env: Env,
+	env: Env & { BACKUP_PASSPHRASE?: string },
 	_ctx: ExecutionContext,
 ): Promise<void> {
-	const db = createDb(env.DB);
+	const failures: unknown[] = [];
+	const step = async (event: string, fn: () => Promise<unknown>) => {
+		try {
+			await fn();
+		} catch (err) {
+			failures.push(err);
+			console.error(
+				JSON.stringify({
+					event: `${event}_failed`,
+					message: safeErrorMessage(err),
+					timestamp: new Date().toISOString(),
+				}),
+			);
+		}
+	};
 
+	// Backup first and isolated: a failing shift/idempotency step must not skip it, and vice versa.
+	// Harian selalu, mingguan Minggu, bulanan tanggal 1 (UTC, jam cron 03:00 UTC di wrangler.jsonc).
+	// ponytail: belum ada notifikasi (#133); kegagalan = activity log `BACKUP` + cron dilaporkan gagal.
+	await step("cron_backup", async () => {
+		const { made, failed } = await runScheduledBackups(env);
+		console.log(
+			JSON.stringify({
+				event: "cron_backup",
+				kinds: made.map((b) => b.kind),
+				keys: made.map((b) => b.key),
+				timestamp: new Date().toISOString(),
+			}),
+		);
+		if (failed.length > 0) throw failed[0]?.error;
+	});
+
+	await step("cron_auto_close_shifts", () => closeStaleShifts(env));
+	await step("cron_cleanup_idempotency_keys", () => cleanupIdempotency(env));
+
+	if (failures.length > 0) {
+		throw new Error(
+			`cron: ${failures.length} step(s) failed: ${failures.map((e) => safeErrorMessage(e)).join(" | ")}`,
+		);
+	}
+}
+
+async function closeStaleShifts(env: Env) {
+	const db = createDb(env.DB);
 	// Auto-close shifts that have been open for more than 12 hours
 	// Use SQLite datetime('now', '-12 hours') to match shifts.startTime format (YYYY-MM-DD HH:MM:SS)
 	const closed = await db
@@ -35,7 +77,9 @@ export async function handleScheduled(
 			timestamp: new Date().toISOString(),
 		}),
 	);
+}
 
+async function cleanupIdempotency(env: Env) {
 	const expired = await env.DB.prepare(
 		"DELETE FROM idempotency_keys WHERE created_at < ?",
 	)
@@ -49,30 +93,4 @@ export async function handleScheduled(
 			timestamp: new Date().toISOString(),
 		}),
 	);
-
-	// Backup terjadwal ke R2: harian selalu, mingguan Minggu, bulanan tanggal 1
-	// (UTC, ikut jam cron 03:00 UTC di wrangler.jsonc).
-	// ponytail: belum ada sistem notifikasi (#133); gagal hanya dicatat sebagai log error terstruktur.
-	try {
-		const backups = await runScheduledBackups(env.DB, env.R2);
-		console.log(
-			JSON.stringify({
-				event: "cron_backup",
-				kinds: backups.map((b) => b.kind),
-				keys: backups.map((b) => b.key),
-				timestamp: new Date().toISOString(),
-			}),
-		);
-	} catch (err) {
-		const cause = err instanceof Error ? (err.cause ?? err) : err;
-		console.error(
-			JSON.stringify({
-				event: "cron_backup_failed",
-				message: (cause instanceof Error ? cause.message : String(cause))
-					.split("\nparams:")[0]
-					?.slice(0, 300),
-				timestamp: new Date().toISOString(),
-			}),
-		);
-	}
 }

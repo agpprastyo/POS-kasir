@@ -91,3 +91,4 @@ API: `api/test/cancellation-reasons.test.ts`. Web: `web/tests/e2e/cancellation-r
 | --- | --- | --- | --- | --- |
 | ASSET-P01 | Positive | Uploaded logo loads through the web origin | `POST /settings/branding/logo` as `admin`, then `GET` the returned `logoUrl` (`/api/v1/assets/branding/logo-<uuid>`); legacy `/assets/...` path still served by the API | `200` with image `content-type`, `nosniff`, `default-src 'none'` CSP and long `cache-control` |
 | ASSET-N01 | Negative | Unknown asset key | `GET /api/v1/assets/branding/nope` | `404`, no body leak |
+| ASSET-N02 | Negative | Backups are never served as assets | `GET /api/v1/assets/backups/daily/<date>.sql.gz.enc` and `GET /assets/backups/...` unauthenticated, even when the object exists in R2 | `404` on both routes, no body leak and no `max-age` cache header |

@@ -73,7 +73,7 @@ export function useUpdateBackupSettingsMutation() {
 	return { ...mutation, isAllowed };
 }
 
-/** Unduh satu backup `.sql.gz` lewat API (stream), simpan sebagai file. */
+/** Unduh satu backup terenkripsi `.sql.gz.enc` lewat API, simpan sebagai file (dekripsi: docs/backup-restore.md). */
 export async function downloadBackup(kind: string, date: string) {
 	const res = await axiosInstance.get(
 		`/backups/${encodeURIComponent(kind)}/${encodeURIComponent(date)}/download`,
@@ -82,7 +82,7 @@ export async function downloadBackup(kind: string, date: string) {
 	const url = URL.createObjectURL(res.data as Blob);
 	const a = document.createElement("a");
 	a.href = url;
-	a.download = `${kind}-${date}.sql.gz`;
+	a.download = `${kind}-${date}.sql.gz.enc`;
 	a.click();
-	URL.revokeObjectURL(url);
+	setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

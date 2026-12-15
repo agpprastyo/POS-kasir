@@ -6,9 +6,20 @@ import {
 } from "@pos-kasir/shared";
 import { eq } from "drizzle-orm";
 import { createDb, schema } from "../db";
+import { encryptBackup } from "./backupCrypto";
 
 export const BACKUP_KINDS: BackupKind[] = ["daily", "weekly", "monthly"];
 const BATCH_SIZE = 500;
+/** Ceiling on uncompressed SQL text per dump (Worker CPU/memory). Re-evaluate before raising: docs/backup-restore.md. */
+export const MAX_DUMP_BYTES = 100 * 1024 * 1024;
+/** Live credentials: schema only, no rows, in every dump. */
+const SCHEMA_ONLY_TABLES = new Set(["session", "verification"]);
+
+export interface BackupEnv {
+	DB: D1Database;
+	R2: R2Bucket;
+	BACKUP_PASSPHRASE?: string;
+}
 
 /** Tanggal UTC `YYYY-MM-DD` untuk sebuah run. */
 export function backupDate(date: Date): string {
@@ -27,11 +38,11 @@ export function backupKindsForDate(date: Date): BackupKind[] {
 }
 
 export function backupKey(kind: BackupKind, date: string): string {
-	return `backups/${kind}/${date}.sql.gz`;
+	return `backups/${kind}/${date}.sql.gz.enc`;
 }
 
 const KEY_RE =
-	/^backups\/(daily|weekly|monthly)\/(\d{4}-\d{2}-\d{2})\.sql\.gz$/;
+	/^backups\/(daily|weekly|monthly)\/(\d{4}-\d{2}-\d{2})\.sql\.gz\.enc$/;
 
 export function parseBackupKey(
 	key: string,
@@ -62,7 +73,12 @@ export function sqlLiteral(value: unknown): string {
 		if (!Number.isFinite(value)) throw new Error("non-finite number in D1 row");
 		return String(value);
 	}
-	if (typeof value === "string") return `'${value.replaceAll("'", "''")}'`;
+	if (typeof value === "string")
+		// One statement per line (D1 import/exec): newlines become char() concatenations, like `wrangler d1 export`.
+		return `'${value
+			.replaceAll("'", "''")
+			.replaceAll("\r", "' || char(13) || '")
+			.replaceAll("\n", "' || char(10) || '")}'`;
 	if (value instanceof Uint8Array || value instanceof ArrayBuffer) {
 		const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
 		const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -78,28 +94,48 @@ interface SchemaRow {
 }
 
 /**
- * Dump seluruh D1 sebagai SQL: skema dulu (tabel, index, trigger), lalu INSERT
- * per tabel dalam batch `LIMIT/OFFSET` supaya memori Worker tetap kecil.
- * `PRAGMA foreign_keys=OFF` di awal supaya urutan INSERT bebas saat restore.
+ * Dump seluruh D1 sebagai SQL, satu statement per baris: skema dulu (tabel,
+ * index, trigger), lalu INSERT per tabel dengan keyset paging (`rowid > ?
+ * ORDER BY rowid`, tanpa OFFSET) supaya memori dan CPU Worker tetap kecil.
+ * `session` dan `verification` hanya skema (token aktif). `d1_migrations` ikut
+ * dump supaya `wrangler d1 migrations apply` setelah restore tidak mengulang migrasi.
+ * `PRAGMA defer_foreign_keys=true` menunda cek FK sampai akhir impor.
+ * ponytail: bukan snapshot lintas tabel (D1 tak punya transaksi multi-query); tabel
+ * `WITHOUT ROWID` ditolak. Untuk snapshot konsisten pakai D1 Time Travel.
  */
 export async function* dumpDatabase(
 	db: D1Database,
 	batchSize = BATCH_SIZE,
 ): AsyncGenerator<string> {
-	yield "-- LokaKas D1 backup. Restore manual: docs/backup-restore.md\n";
-	yield "PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n";
+	let version = "unknown";
+	try {
+		const last = await db
+			.prepare("SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1")
+			.first<{ name: string }>();
+		if (last) version = last.name;
+	} catch {
+		// d1_migrations belum ada (DB tanpa migrasi wrangler): versi tak diketahui.
+	}
+	// D1 exec/import runs line by line and rejects `--` comment lines: the header is a one-line block comment before the PRAGMA.
+	yield `/* LokaKas D1 backup; schema-version: ${version.replace(/[^\w.-]/g, "_")}; restore: docs/backup-restore.md */ PRAGMA defer_foreign_keys=true;\n`;
 
 	const { results: objects } = await db
 		.prepare(
-			"SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf_%' ESCAPE '\\' AND name <> 'd1_migrations' ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END, rowid",
+			"SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf_%' ESCAPE '\\' ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END, rowid",
 		)
 		.all<SchemaRow>();
-	for (const row of objects) yield `${row.sql};\n`;
+	for (const row of objects) {
+		const ddl = row.sql.replace(/\s*\n\s*/g, " ");
+		yield `${row.name === "d1_migrations" ? ddl.replace(/^CREATE TABLE /i, "CREATE TABLE IF NOT EXISTS ") : ddl};\n`;
+	}
 
-	// Urutan INSERT mengikuti FK (tabel dirujuk dulu) agar restore jalan walau
-	// executor mengabaikan PRAGMA foreign_keys=OFF.
+	// Urutan INSERT mengikuti FK (tabel dirujuk dulu).
 	const deps = new Map<string, Set<string>>();
 	for (const o of objects.filter((x) => x.type === "table")) {
+		if (/\bWITHOUT\s+ROWID\b/i.test(o.sql))
+			throw new Error(
+				`table ${o.name} is WITHOUT ROWID: keyset paging unsupported`,
+			);
 		const refs = new Set(
 			[...o.sql.matchAll(/REFERENCES\s+[`"[]?(\w+)/gi)].map(
 				(m) => m[1] as string,
@@ -119,17 +155,22 @@ export async function* dumpDatabase(
 	for (const t of deps.keys()) visit(t);
 
 	for (const table of ordered) {
+		if (SCHEMA_ONLY_TABLES.has(table)) {
+			continue;
+		}
 		// Kolom dari baris pertama: D1 menolak PRAGMA table_info (SQLITE_AUTH).
-		// Tabel kosong tidak menghasilkan INSERT, jadi daftar kolom tak diperlukan.
 		let cols: string[] | undefined;
-		yield `-- ${table}\n`;
-		for (let offset = 0; ; offset += batchSize) {
+		for (let last = 0; ; ) {
 			const { results } = await db
-				.prepare(`SELECT * FROM ${quoteIdent(table)} LIMIT ? OFFSET ?`)
-				.bind(batchSize, offset)
+				.prepare(
+					`SELECT rowid AS _rid, * FROM ${quoteIdent(table)} WHERE rowid > ? ORDER BY rowid LIMIT ?`,
+				)
+				.bind(last, batchSize)
 				.all<Record<string, unknown>>();
 			if (results.length === 0) break;
-			cols ??= Object.keys(results[0] as Record<string, unknown>);
+			cols ??= Object.keys(results[0] as Record<string, unknown>).filter(
+				(c) => c !== "_rid",
+			);
 			const colList = cols.map(quoteIdent).join(", ");
 			yield `${results
 				.map(
@@ -137,36 +178,48 @@ export async function* dumpDatabase(
 						`INSERT INTO ${quoteIdent(table)} (${colList}) VALUES (${cols?.map((c) => sqlLiteral(row[c])).join(", ")});`,
 				)
 				.join("\n")}\n`;
+			last = Number(
+				(results[results.length - 1] as Record<string, unknown>)._rid,
+			);
 			if (results.length < batchSize) break;
 		}
 	}
-	yield "COMMIT;\nPRAGMA foreign_keys=ON;\n";
 }
 
-/** Tulis satu file `.sql.gz` ke R2 lewat stream (dump -> gzip -> put). */
+/** Dump -> gzip -> AES-GCM (`BACKUP_PASSPHRASE`, wajib) -> R2. Tanpa secret: gagal, tidak ada fallback plaintext. */
 export async function createBackup(
-	db: D1Database,
-	r2: R2Bucket,
+	env: BackupEnv,
 	kind: BackupKind,
 	now = new Date(),
+	maxBytes = MAX_DUMP_BYTES,
 ): Promise<BackupInfo> {
+	if (!env.BACKUP_PASSPHRASE) {
+		throw new Error("BACKUP_PASSPHRASE secret is not set; backup not written");
+	}
 	const date = backupDate(now);
 	const key = backupKey(kind, date);
-	const iter = dumpDatabase(db)[Symbol.asyncIterator]();
+	const iter = dumpDatabase(env.DB)[Symbol.asyncIterator]();
 	const encoder = new TextEncoder();
+	let total = 0;
 	const source = new ReadableStream<Uint8Array>({
 		async pull(controller) {
 			const next = await iter.next();
-			if (next.done) controller.close();
-			else controller.enqueue(encoder.encode(next.value));
+			if (next.done) return controller.close();
+			const chunk = encoder.encode(next.value);
+			total += chunk.byteLength;
+			if (total > maxBytes) {
+				throw new Error(`backup dump exceeds ${maxBytes} bytes; aborted`);
+			}
+			controller.enqueue(chunk);
 		},
 	});
-	// ponytail: gzip dimaterialisasi dulu (dump POS berukuran MB); streaming langsung ke put menyisakan pull menggantung. Upgrade ke TransformStream bila dump membesar.
+	// ponytail: gzip dimaterialisasi (hasil terkompresi kecil); streaming langsung ke put menyisakan pull menggantung. Upgrade ke chunked AES-GCM bila gz > ~50 MB.
 	const gz = await new Response(
 		source.pipeThrough(new CompressionStream("gzip")),
 	).arrayBuffer();
-	const obj = await r2.put(key, gz, {
-		httpMetadata: { contentType: "application/gzip" },
+	const sealed = await encryptBackup(gz, env.BACKUP_PASSPHRASE);
+	const obj = await env.R2.put(key, sealed, {
+		httpMetadata: { contentType: "application/octet-stream" },
 		customMetadata: { backupKind: kind, backupDate: date },
 	});
 	return {
@@ -179,9 +232,12 @@ export async function createBackup(
 }
 
 /** Semua backup di R2, terbaru dulu. Kunci tak dikenal dilewati. */
-export async function listBackups(r2: R2Bucket): Promise<BackupInfo[]> {
+export async function listBackups(
+	r2: R2Bucket,
+	kinds: BackupKind[] = BACKUP_KINDS,
+): Promise<BackupInfo[]> {
 	const out: BackupInfo[] = [];
-	for (const kind of BACKUP_KINDS) {
+	for (const kind of kinds) {
 		let cursor: string | undefined;
 		do {
 			const page = await r2.list({
@@ -215,9 +271,7 @@ export async function pruneBackups(
 	keep: number,
 ): Promise<string[]> {
 	if (keep <= 0) return [];
-	const keys = (await listBackups(r2))
-		.filter((b) => b.kind === kind)
-		.map((b) => b.key);
+	const keys = (await listBackups(r2, [kind])).map((b) => b.key);
 	const expired = selectExpired(keys, keep);
 	if (expired.length > 0) await r2.delete(expired);
 	return expired;
@@ -240,29 +294,81 @@ export async function readBackupSettings(db: D1Database) {
 
 /** Backup manual (`POST /backups/run`): satu jenis + prune jenis itu. */
 export async function runBackupNow(
-	db: D1Database,
-	r2: R2Bucket,
+	env: BackupEnv,
 	kind: BackupKind = "daily",
 	now = new Date(),
 ): Promise<BackupInfo> {
-	const info = await createBackup(db, r2, kind, now);
-	const settings = await readBackupSettings(db);
-	await pruneBackups(r2, kind, settings[kind]);
+	const info = await createBackup(env, kind, now);
+	const settings = await readBackupSettings(env.DB);
+	await pruneBackups(env.R2, kind, settings[kind]);
 	return info;
 }
 
-/** Jadwal cron: semua jenis untuk tanggal `now`, masing-masing + prune. */
-export async function runScheduledBackups(
+/** Pesan galat aman untuk log/activity: tanpa parameter bind Drizzle, maksimal 300 karakter. */
+export function safeErrorMessage(err: unknown): string {
+	const cause = err instanceof Error ? (err.cause ?? err) : err;
+	return (cause instanceof Error ? cause.message : String(cause))
+		.split("\nparams:")[0]
+		?.slice(0, 300) as string;
+}
+
+/** Catat kegagalan backup ke activity log (`BACKUP`, userId null untuk cron). Tidak pernah melempar. */
+export async function logBackupFailure(
 	db: D1Database,
-	r2: R2Bucket,
-	now = new Date(),
-): Promise<BackupInfo[]> {
-	const settings = await readBackupSettings(db);
-	const out: BackupInfo[] = [];
-	for (const kind of backupKindsForDate(now)) {
-		const info = await createBackup(db, r2, kind, now);
-		await pruneBackups(r2, kind, settings[kind]);
-		out.push(info);
+	kind: BackupKind,
+	date: string,
+	err: unknown,
+): Promise<void> {
+	try {
+		await createDb(db)
+			.insert(schema.activityLogs)
+			.values({
+				id: crypto.randomUUID(),
+				userId: null,
+				actionType: "CREATE",
+				entityType: "BACKUP",
+				entityId: backupKey(kind, date),
+				details: JSON.stringify({
+					status: "failed",
+					kind,
+					date,
+					error: safeErrorMessage(err),
+				}),
+			});
+	} catch (logErr) {
+		console.error(
+			JSON.stringify({
+				event: "backup_failure_log_failed",
+				message: safeErrorMessage(logErr),
+			}),
+		);
 	}
-	return out;
+}
+
+/**
+ * Jadwal cron: tiap jenis untuk tanggal `now` berdiri sendiri (satu gagal tidak
+ * menghentikan yang lain). Kegagalan dicatat di activity log; hasilnya dikembalikan.
+ */
+export async function runScheduledBackups(
+	env: BackupEnv,
+	now = new Date(),
+): Promise<{
+	made: BackupInfo[];
+	failed: { kind: BackupKind; error: unknown }[];
+}> {
+	const made: BackupInfo[] = [];
+	const failed: { kind: BackupKind; error: unknown }[] = [];
+	const date = backupDate(now);
+	for (const kind of backupKindsForDate(now)) {
+		try {
+			const info = await createBackup(env, kind, now);
+			made.push(info);
+			const settings = await readBackupSettings(env.DB);
+			await pruneBackups(env.R2, kind, settings[kind]);
+		} catch (error) {
+			failed.push({ kind, error });
+			await logBackupFailure(env.DB, kind, date, error);
+		}
+	}
+	return { made, failed };
 }

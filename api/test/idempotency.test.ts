@@ -226,11 +226,15 @@ describe("idempotency middleware", () => {
 		);
 		await ins.bind("old", Date.now() - 86_400_000 - 1000).run();
 		await ins.bind("fresh", Date.now() - 3_600_000).run();
-		await handleScheduled(
-			{} as ScheduledController,
-			testEnv,
-			{} as ExecutionContext,
-		);
+		// No BACKUP_PASSPHRASE: the backup step fails closed and the cron run is reported failed,
+		// but the cleanup step still ran (steps are isolated).
+		await expect(
+			handleScheduled(
+				{} as ScheduledController,
+				testEnv,
+				{} as ExecutionContext,
+			),
+		).rejects.toThrow(/BACKUP_PASSPHRASE/);
 		expect(await rowOf("old")).toBeNull();
 		expect(await rowOf("fresh")).not.toBeNull();
 	});

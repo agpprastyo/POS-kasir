@@ -35,6 +35,7 @@ export const ACTIVITY_ENTITIES: ActivityEntity[] = [
 	"CUSTOMER",
 	"SETTINGS",
 	"SHIFT",
+	"BACKUP",
 ];
 
 export type { ActivityAction, ActivityEntity };

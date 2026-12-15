@@ -10,6 +10,7 @@ This directory contains feature-scoped Positive & Negative Test Cases (PNTC) for
 - [Promotions API](./promotions.md) — Promotion edit/toggle, percentage cap, 404 and RBAC on the Worker routes
 - [Shifts & Reports](./shifts-reports.md) — Shift open/close, scheduled cron cleanup, and sales/revenue reports
 - [Activity Logs API](./activity-logs.md) — Log coverage for mutations, `GET /activity-logs` paging and filters, failed login rows
+- [Scheduled D1 Backups](./backups.md) — Encrypted dump to R2, cron isolation/failure reporting, no public download, restore as documented
 - [List pages](./lists.md) — Lists refetch in place (keep previous data, dimmed rows, error inside the table area)
 - [Responsive](./responsive.md) — No horizontal overflow at 375/768/1024/1440 px (light + dark), tablet cart, 44px tap targets
 - [Realtime, Print & Security](./realtime-print-security.md) — `OrderSyncDO` WebSocket, `print-data` ESC/POS receipts, rate limiting, and CORS/security

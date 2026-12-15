@@ -60,6 +60,7 @@ Panduan terkait: [Midtrans production](self-host-midtrans.md) (opsional), [Turns
    | `BETTER_AUTH_URL` | tidak | Base URL Better Auth (default `http://localhost:8787`) |
    | `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION` | tidak | Lihat [self-host-midtrans.md](self-host-midtrans.md) |
    | `TURNSTILE_SECRET` | tidak | Lihat [security.md](security.md). Pasang setelah web memakai site key |
+   | `BACKUP_PASSPHRASE` | ya, untuk backup terjadwal | Mengenkripsi setiap backup D1 di R2 (AES-256-GCM). Isi string acak panjang, minimal 16 karakter (mis. `openssl rand -base64 32`). Tanpa ini backup gagal (tidak ada fallback plaintext). Simpan juga di password manager: hilang = backup tidak bisa dibuka. Lihat [backup-restore.md](backup-restore.md) |
 
    Secret bertahan melewati deploy berikutnya. Jangan menaruh nilai rahasia di `wrangler.jsonc`.
 7. **Buat akun admin** (terminal, sekali saja):
@@ -113,7 +114,7 @@ Migrasi D1 hanya maju. Mengembalikan kode lama tidak membatalkan migrasi. Jika u
 
 ## 4. Backup D1
 
-Workflow `.github/workflows/backup-d1.yml` hanya berjalan manual (tidak ada jadwal; backup terjadwal otomatis dibahas di issue #132). Selama export berjalan, D1 menahan request lain sebentar, jalankan di luar jam ramai. `BACKUP_PASSPHRASE` harus panjang dan acak.
+Ada dua jalur backup. **Terjadwal (otomatis):** cron Worker harian menulis dump terenkripsi ke R2 (`backups/daily|weekly|monthly/`), lihat [backup-restore.md](backup-restore.md); butuh secret Worker `BACKUP_PASSPHRASE`. **Manual:** workflow `.github/workflows/backup-d1.yml` hanya berjalan manual (tanpa jadwal) dan menghasilkan artifact terpisah dengan secret GitHub `BACKUP_PASSPHRASE` (format `openssl`, bukan format Worker). Selama export berjalan, D1 menahan request lain sebentar, jalankan di luar jam ramai. `BACKUP_PASSPHRASE` harus panjang dan acak.
 
 1. *Actions → Backup D1 → Run workflow*, pilih `environment`.
 2. Setelah hijau, buka run tersebut, bagian **Artifacts**, unduh `d1-backup-<env>-<run id>`. Artifact disimpan 7 hari.
@@ -132,7 +133,7 @@ Restore dari file ini: impor ke database D1 **kosong** (`npx wrangler d1 execute
 | --- | --- |
 | GitHub Secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (`deploy-cloudflare.yml`, `backup-d1.yml`), `BACKUP_PASSPHRASE` (`backup-d1.yml`) |
 | GitHub Variables | `TURNSTILE_SITE_KEY` (`deploy-cloudflare.yml`) |
-| Secret Worker API | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`, `TURNSTILE_SECRET` (`api/src/types.ts`) |
+| Secret Worker API | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`, `TURNSTILE_SECRET`, `BACKUP_PASSPHRASE` (`api/src/types.ts`) |
 | Nama resource production | D1 `pos-kasir-db-prod`, R2 `pos-kasir-assets-prod`, Worker `pos-kasir-api`, `pos-kasir-web`, `pos-kasir-landing` |
 
 Staging memakai `pos-kasir-db-staging` dan `pos-kasir-assets-staging` dengan alur yang sama (`environment` = `staging`).

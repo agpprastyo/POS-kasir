@@ -54,6 +54,14 @@ Idempotent: existing policies are matched by name and skipped, so re-running nev
 4. Spike from one `cf-ray` colo or IP only: likely abuse, see rate limit in [security.md](security.md).
 5. After the fix: confirm no new error lines for 15 min. Open an issue with `requestId`s, cause and fix.
 
+## Database migrations (CI gates)
+
+Refs #339. `.github/workflows/ci-api.yml` guards every migration in `api/drizzle/`:
+
+- Drift: schema changes in `api/src/db/schema.ts` must ship a generated migration (`drizzle-kit generate` must produce no diff).
+- Destructive scan: `scripts/check-drizzle-migrations.sh` rejects new `DROP TABLE` / `DROP COLUMN` / `DELETE FROM` etc. and edits to already-applied migrations. A deliberate destructive migration needs a `-- ci:allow-destructive <reason>` comment in the SQL file.
+- Over-data test: `api/test/migration-over-data.test.ts` applies all migrations except the latest (per `api/drizzle/meta/_journal.json`), seeds representative rows (users, categories, products, orders + items, shifts, settings), applies the latest migration, and asserts the rows and key values survive with FK/NOT NULL constraints intact. It runs as part of the normal API vitest suite and automatically covers each new latest migration.
+
 ## Sentry (optional)
 
 Not set up. Would add a dependency and send error data to a third party, so it needs owner approval first. Structured logs and the alert above cover the current need.

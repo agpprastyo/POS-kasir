@@ -95,11 +95,13 @@ describe("POST /orders/:id/apply-promotion", () => {
 		min?: number;
 		active?: boolean;
 		deleted?: boolean;
+		start?: string;
+		end?: string;
 	}) => {
 		const id = `ap-promo-${++n}`;
 		await db()
 			.prepare(
-				"INSERT INTO promotions (id, name, discount_type, discount_value, max_discount_amount, min_order_amount, is_active, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+				"INSERT INTO promotions (id, name, discount_type, discount_value, max_discount_amount, min_order_amount, is_active, deleted_at, start_date, end_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			)
 			.bind(
 				id,
@@ -110,6 +112,8 @@ describe("POST /orders/:id/apply-promotion", () => {
 				p.min ?? 0,
 				p.active === false ? 0 : 1,
 				p.deleted ? "2026-01-01T00:00:00.000Z" : null,
+				p.start ?? null,
+				p.end ?? null,
 			)
 			.run();
 		return id;
@@ -207,6 +211,69 @@ describe("POST /orders/:id/apply-promotion", () => {
 			.bind(order.id)
 			.first();
 		expect(row).toEqual({ discount_amount: 0, applied_promotion_id: null });
+	});
+
+	const day = 86_400_000;
+	const iso = (offset: number) => new Date(Date.now() + offset).toISOString();
+
+	it("ORD-N23 expired or not-yet-started promotion: 400, order untouched (#369)", async () => {
+		for (const dates of [
+			{ end: iso(-day) },
+			{ start: iso(day) },
+			{ start: iso(day), end: iso(2 * day) },
+		]) {
+			const order = await makeOrder([10000]);
+			const promo = await makePromo({ type: "fixed", value: 1000, ...dates });
+			expect((await apply(order.id, promo)).status).toBe(400);
+			const row = await db()
+				.prepare(
+					"SELECT discount_amount, applied_promotion_id FROM orders WHERE id = ?",
+				)
+				.bind(order.id)
+				.first();
+			expect(row).toEqual({ discount_amount: 0, applied_promotion_id: null });
+		}
+	});
+
+	it("ORD-P18 promotion inside its date window is applied; date-only end_date is valid through that day (#369)", async () => {
+		const today = iso(0).slice(0, 10);
+		for (const dates of [
+			{ start: iso(-day), end: iso(day) },
+			{ start: today, end: today },
+			{ start: iso(-day) },
+			{ end: iso(day) },
+		]) {
+			const order = await makeOrder([10000]);
+			const promo = await makePromo({ type: "fixed", value: 1000, ...dates });
+			const res = await apply(order.id, promo);
+			expect(res.status).toBe(200);
+			expect(await data(res)).toMatchObject({ discountAmount: 1000 });
+		}
+	});
+
+	it("ORD-P19 fixed discount that does not divide evenly across lines: line sums equal the order totals, no negative line (#370)", async () => {
+		const lineSums = async (id: string) =>
+			db()
+				.prepare(
+					"SELECT SUM(discount_amount) AS d, SUM(net_subtotal) AS s, MIN(net_subtotal) AS m FROM order_items WHERE order_id = ?",
+				)
+				.bind(id)
+				.first<{ d: number; s: number; m: number }>();
+		const even = await makeOrder([10000, 10000, 10000]);
+		const o = await data(
+			await apply(even.id, await makePromo({ type: "fixed", value: 1000 })),
+		);
+		expect(o).toMatchObject({ discountAmount: 1000, netTotal: 29000 });
+		expect(await lineSums(even.id)).toMatchObject({ d: 1000, s: 29000 });
+
+		const uneven = await makeOrder([1000, 5000, 5000]);
+		const u = await data(
+			await apply(uneven.id, await makePromo({ type: "fixed", value: 10000 })),
+		);
+		expect(u).toMatchObject({ discountAmount: 10000, netTotal: 1000 });
+		const sums = await lineSums(uneven.id);
+		expect(sums).toMatchObject({ d: 10000, s: 1000 });
+		expect(sums?.m).toBeGreaterThanOrEqual(0);
 	});
 
 	it("paid, cancelled and refunded orders: 400", async () => {

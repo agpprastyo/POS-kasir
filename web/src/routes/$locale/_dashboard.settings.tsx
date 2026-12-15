@@ -1,6 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Ban, CreditCard, Palette, Printer, ShieldCheck } from "lucide-react";
+import {
+	Ban,
+	CreditCard,
+	DatabaseBackup,
+	Palette,
+	Printer,
+	ShieldCheck,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { BackupCard } from "@/components/settings/BackupCard.tsx";
 import { BrandingSettingsCard } from "@/components/settings/BrandingSettingsCard.tsx";
 import { CancellationReasonsCard } from "@/components/settings/CancellationReasonsCard.tsx";
 import { CategoriesCard } from "@/components/settings/CategoriesCard.tsx";
@@ -31,6 +39,7 @@ function SettingsPage() {
 	const canViewPaymentMethods = canAccessApi("GET", "/payment-methods");
 	const canViewBranding = canAccessApi("GET", "/settings/branding");
 	const canViewPrinter = canAccessApi("GET", "/settings/printer");
+	const canViewBackup = canAccessApi("GET", "/backups");
 
 	return (
 		<div className="flex flex-col gap-6">
@@ -84,6 +93,13 @@ function SettingsPage() {
 							{t("settings.tabs.printer")}
 						</TabsTrigger>
 					)}
+
+					{canViewBackup && (
+						<TabsTrigger value="backup" className="flex items-center gap-2">
+							<DatabaseBackup className="h-4 w-4" />
+							{t("settings.tabs.backup")}
+						</TabsTrigger>
+					)}
 				</TabsList>
 
 				{canViewCancellations && (
@@ -118,6 +134,13 @@ function SettingsPage() {
 					<TabsContent value="printer">
 						<div className="grid gap-6">
 							<PrinterSettingsCard />
+						</div>
+					</TabsContent>
+				)}
+				{canViewBackup && (
+					<TabsContent value="backup">
+						<div className="grid gap-6">
+							<BackupCard />
 						</div>
 					</TabsContent>
 				)}

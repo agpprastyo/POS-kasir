@@ -4,6 +4,12 @@
 
 export const RBAC_RULES: Record<string, string[]> = {
 	"GET /activity-logs": ["admin"],
+	// ponytail: permission `backup.manage` (#129) belum ada; admin-only adalah padanannya sekarang.
+	"GET /backups": ["admin"],
+	"POST /backups/run": ["admin"],
+	"GET /backups/{kind}/{date}/download": ["admin"],
+	"GET /settings/backup": ["admin"],
+	"PUT /settings/backup": ["admin"],
 	"GET /cancellation-reasons": ["admin", "manager", "cashier"],
 	"POST /cancellation-reasons": ["admin"],
 	"PUT /cancellation-reasons/{id}": ["admin"],

@@ -9,6 +9,7 @@ import { createAuth } from "./lib/betterAuth";
 import { fail } from "./lib/response";
 import { loginGuard } from "./middleware/loginGuard";
 import { rateLimit } from "./middleware/rateLimit";
+import { backupRoutes } from "./routes/backups";
 import { cancellationReasonRoutes } from "./routes/cancellationReasons";
 import { categoryRoutes } from "./routes/categories";
 import { customerRoutes } from "./routes/customers";
@@ -159,6 +160,7 @@ app.route("/api/v1/shifts", shiftRoutes);
 app.route("/api/v1/customers", customerRoutes);
 app.route("/api/v1/reports", reportRoutes);
 app.route("/api/v1/settings", settingRoutes);
+app.route("/api/v1/backups", backupRoutes);
 
 export { OrderSyncDO };
 

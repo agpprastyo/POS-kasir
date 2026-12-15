@@ -1,5 +1,6 @@
 import { and, eq, lt, sql } from "drizzle-orm";
 import { createDb, schema } from "./db";
+import { runScheduledBackups } from "./lib/backup";
 import { IDEMPOTENCY_TTL_MS } from "./middleware/idempotency";
 
 export async function handleScheduled(
@@ -48,4 +49,30 @@ export async function handleScheduled(
 			timestamp: new Date().toISOString(),
 		}),
 	);
+
+	// Backup terjadwal ke R2: harian selalu, mingguan Minggu, bulanan tanggal 1
+	// (UTC, ikut jam cron 03:00 UTC di wrangler.jsonc).
+	// ponytail: belum ada sistem notifikasi (#133); gagal hanya dicatat sebagai log error terstruktur.
+	try {
+		const backups = await runScheduledBackups(env.DB, env.R2);
+		console.log(
+			JSON.stringify({
+				event: "cron_backup",
+				kinds: backups.map((b) => b.kind),
+				keys: backups.map((b) => b.key),
+				timestamp: new Date().toISOString(),
+			}),
+		);
+	} catch (err) {
+		const cause = err instanceof Error ? (err.cause ?? err) : err;
+		console.error(
+			JSON.stringify({
+				event: "cron_backup_failed",
+				message: (cause instanceof Error ? cause.message : String(cause))
+					.split("\nparams:")[0]
+					?.slice(0, 300),
+				timestamp: new Date().toISOString(),
+			}),
+		);
+	}
 }

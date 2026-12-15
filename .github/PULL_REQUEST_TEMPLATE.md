@@ -15,6 +15,7 @@ Closes #<!-- issue number -->
 - [ ] Typecheck (`npm run typecheck` / `tsc --noEmit` passes)
 - [ ] Test (`npm test` / unit & integration tests pass)
 - [ ] Skenario PNTC baru/diubah (`docs/pntc`) dirujuk ID-nya di test (nama test atau `// PNTC: ID`); `sh scripts/pntc-check.sh` lolos, baseline `pntc/unreferenced-baseline.txt` hanya turun
+- [ ] Writes/exports data to storage: bypass via existing public routes checked
 - [ ] Self-review completed according to `.github/REVIEW_TEMPLATE.md` standards
 - [ ] PR parsial (`Refs #n`): komentar progres di issue sudah ditulis (apa selesai, apa sisa) dan checklist issue dicentang
 - [ ] PR yang memindah/mengembalikan isi (layout, section): tabel "ada di versi lama vs di PR ini" sudah ada di body

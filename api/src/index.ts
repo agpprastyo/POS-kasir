@@ -1,6 +1,8 @@
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { handleScheduled } from "./cron";
+import { createDb, schema } from "./db";
 import { OrderSyncDO } from "./durable-objects/OrderSyncDO";
 import { logActivity, logLoginFailed } from "./lib/activity";
 import { createAuth } from "./lib/betterAuth";
@@ -16,6 +18,7 @@ import { orderRoutes } from "./routes/orders";
 import { productRoutes } from "./routes/products";
 import { promotionRoutes } from "./routes/promotions";
 import { reportRoutes } from "./routes/reports";
+import { roleRoutes } from "./routes/roles";
 import { settingRoutes } from "./routes/settings";
 import { shiftRoutes } from "./routes/shifts";
 import { userRoutes } from "./routes/users";
@@ -75,8 +78,47 @@ app.post("/api/auth/sign-in/email", loginGuard);
 
 // Better Auth handler (/api/auth/*)
 app.on(["POST", "GET"], "/api/auth/*", async (c) => {
+	// Bootstrap (#129): only the very first sign-up (empty user table) is public
+	// and becomes super_admin; afterwards registration is closed. The claim is a
+	// single insert-if-absent against `settings`, so concurrent first sign-ups
+	// race on one statement and exactly one wins.
+	// ponytail: a crash after claiming but before sign-up leaves registration
+	// closed on an empty DB; recover by creating the first admin with
+	// api/scripts/create-admin.mjs.
+	const isSignUp =
+		c.req.method === "POST" && c.req.path === "/api/auth/sign-up/email";
+	let bootstrapClaimed = false;
+	if (isSignUp) {
+		const claim = await c.env.DB.prepare(
+			"INSERT OR IGNORE INTO settings (key, value, updated_at) SELECT 'bootstrap_claimed', '1', datetime('now') WHERE NOT EXISTS (SELECT 1 FROM user)",
+		).run();
+		bootstrapClaimed = claim.meta.changes === 1;
+		if (!bootstrapClaimed) {
+			return fail(c, "Registration is closed", 403);
+		}
+	}
+
 	const auth = createAuth(c.env);
 	const res = await auth.handler(c.req.raw);
+	if (isSignUp && bootstrapClaimed) {
+		if (res.ok) {
+			const body: { user?: { id?: string } } | null = await res
+				.clone()
+				.json<{ user?: { id?: string } }>()
+				.catch(() => null);
+			if (body?.user?.id) {
+				await createDb(c.env.DB)
+					.update(schema.user)
+					.set({ role: "super_admin", roleId: "role-super-admin" })
+					.where(eq(schema.user.id, body.user.id));
+			}
+		} else {
+			// Sign-up rejected (e.g. validation): release the claim so bootstrap can retry.
+			await c.env.DB.prepare(
+				"DELETE FROM settings WHERE key = 'bootstrap_claimed'",
+			).run();
+		}
+	}
 	if (c.req.path === "/api/auth/sign-in/email" && res.ok) {
 		// Only the user id is read from the response: never the token or the request body.
 		const body: { user?: { id?: string } } | null = await res
@@ -107,6 +149,7 @@ app.on(["POST", "GET"], "/api/auth/*", async (c) => {
 app.route("/", healthRoutes);
 app.route("/", miscRoutes);
 app.route("/api/v1/users", userRoutes);
+app.route("/api/v1/roles", roleRoutes);
 app.route("/api/v1/categories", categoryRoutes);
 app.route("/api/v1/cancellation-reasons", cancellationReasonRoutes);
 app.route("/api/v1/products", productRoutes);

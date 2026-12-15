@@ -2,10 +2,10 @@
 -- `api/scripts/seed.sql` (payment methods, cancellation reasons, categories).
 -- Password for all three users: contract123 (better-auth scrypt hash, generated
 -- with `hashPassword` from better-auth/crypto). Local/CI only, never production.
-INSERT OR IGNORE INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES
-  ('contract-admin', 'Contract Admin', 'contract-admin@example.com', 1, 'admin', 1, CAST(strftime('%s', 'now') AS INTEGER) * 1000, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
-  ('contract-manager', 'Contract Manager', 'contract-manager@example.com', 1, 'manager', 1, CAST(strftime('%s', 'now') AS INTEGER) * 1000, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
-  ('contract-cashier', 'Contract Cashier', 'contract-cashier@example.com', 1, 'cashier', 1, CAST(strftime('%s', 'now') AS INTEGER) * 1000, CAST(strftime('%s', 'now') AS INTEGER) * 1000);
+INSERT OR IGNORE INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES
+  ('contract-admin', 'Contract Admin', 'contract-admin@example.com', 1, 'admin', 'role-admin', 1, CAST(strftime('%s', 'now') AS INTEGER) * 1000, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
+  ('contract-manager', 'Contract Manager', 'contract-manager@example.com', 1, 'manager', 'role-manager', 1, CAST(strftime('%s', 'now') AS INTEGER) * 1000, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
+  ('contract-cashier', 'Contract Cashier', 'contract-cashier@example.com', 1, 'cashier', 'role-cashier', 1, CAST(strftime('%s', 'now') AS INTEGER) * 1000, CAST(strftime('%s', 'now') AS INTEGER) * 1000);
 
 INSERT OR IGNORE INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES
   ('acc-contract-admin', 'contract-admin', 'credential', 'contract-admin', 'e8520c60e41b4face19a04b38c4d545b:1eac8c73191b236eb430b60d784740c4beed53769bdfa105a6f6ae07f2f1de550bedde5be05d753b24c009e528306b47ee61505cced1e55e79cc02fa7643e569', CAST(strftime('%s', 'now') AS INTEGER) * 1000, CAST(strftime('%s', 'now') AS INTEGER) * 1000),

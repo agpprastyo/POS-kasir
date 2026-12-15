@@ -1,4 +1,6 @@
 import {
+	type Permission,
+	SUPER_ADMIN_ROLE,
 	type User,
 	type UserToggle,
 	userCreate,
@@ -11,8 +13,12 @@ import * as z from "zod";
 import { createDb, schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
-import { requireAuth, requireRole } from "../middleware/auth";
-import type { AppEnv } from "../types";
+import {
+	holdsAllPermissions,
+	requireAuth,
+	requirePermission,
+} from "../middleware/auth";
+import type { AppEnv, AuthUser } from "../types";
 
 export const userRoutes = new Hono<AppEnv>();
 
@@ -22,7 +28,8 @@ const publicUser = {
 	id: schema.user.id,
 	name: schema.user.name,
 	email: schema.user.email,
-	role: schema.user.role,
+	role: schema.roles.name,
+	roleId: schema.user.roleId,
 	image: schema.user.image,
 	isActive: schema.user.isActive,
 	createdAt: schema.user.createdAt,
@@ -41,17 +48,59 @@ const isEmailConflict = (e: unknown) => {
 	);
 };
 
-userRoutes.get("/", requireRole("manager"), async (c) => {
+type RoleRef = { id: string; name: string; permissions: Permission[] };
+
+/** Resolve `roleId` (preferred) or legacy `role` name to a role row; null if unknown. */
+async function resolveRole(
+	db: ReturnType<typeof createDb>,
+	input: { roleId?: string; role?: string },
+): Promise<RoleRef | null> {
+	const roleColumns = {
+		id: schema.roles.id,
+		name: schema.roles.name,
+		permissions: schema.roles.permissions,
+	};
+	const toRef = (found?: {
+		id: string;
+		name: string;
+		permissions: string[];
+	}): RoleRef | null =>
+		found ? { ...found, permissions: found.permissions as Permission[] } : null;
+
+	if (input.roleId) {
+		const [found] = await db
+			.select(roleColumns)
+			.from(schema.roles)
+			.where(eq(schema.roles.id, input.roleId))
+			.limit(1);
+		return toRef(found);
+	}
+	if (input.role) {
+		const [found] = await db
+			.select(roleColumns)
+			.from(schema.roles)
+			.where(eq(schema.roles.name, input.role))
+			.limit(1);
+		return toRef(found);
+	}
+	return null;
+}
+
+userRoutes.get("/", requirePermission("user.view"), async (c) => {
 	const db = createDb(c.env.DB);
-	const rows = await db.select(publicUser).from(schema.user);
+	const rows = await db
+		.select(publicUser)
+		.from(schema.user)
+		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id));
 	return ok(c, rows.map(toUser));
 });
 
-userRoutes.get("/:id", requireRole("manager"), async (c) => {
+userRoutes.get("/:id", requirePermission("user.view"), async (c) => {
 	const db = createDb(c.env.DB);
 	const [found] = await db
 		.select(publicUser)
 		.from(schema.user)
+		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
 		.where(eq(schema.user.id, c.req.param("id")))
 		.limit(1);
 
@@ -59,13 +108,32 @@ userRoutes.get("/:id", requireRole("manager"), async (c) => {
 	return ok(c, toUser(found));
 });
 
-userRoutes.post("/", requireRole("admin"), async (c) => {
+userRoutes.post("/", requirePermission("user.manage"), async (c) => {
 	const parsed = userCreate.safeParse(await c.req.json().catch(() => null));
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
-	const { password, ...fields } = parsed.data;
+	const { password, roleId, role, ...fields } = parsed.data;
 
 	const db = createDb(c.env.DB);
+	const resolved = await resolveRole(db, { roleId, role });
+	if (!resolved) return fail(c, "Invalid role", 400);
+	// Only a super admin may create another super admin (#129).
+	if (resolved.name === SUPER_ADMIN_ROLE && !c.get("user").isSuperAdmin) {
+		return fail(
+			c,
+			"Forbidden: only a super admin can create a super admin",
+			403,
+		);
+	}
+	// Anti-escalation: cannot assign a role holding permissions the actor lacks.
+	if (!holdsAllPermissions(c.get("user"), resolved.permissions)) {
+		return fail(
+			c,
+			"Forbidden: cannot assign a role with permissions you do not hold",
+			403,
+		);
+	}
+
 	const [taken] = await db
 		.select({ id: schema.user.id })
 		.from(schema.user)
@@ -80,6 +148,8 @@ userRoutes.post("/", requireRole("admin"), async (c) => {
 			db.insert(schema.user).values({
 				id,
 				...fields,
+				role: resolved.name,
+				roleId: resolved.id,
 				emailVerified: true,
 				createdAt: now,
 				updatedAt: now,
@@ -104,37 +174,82 @@ userRoutes.post("/", requireRole("admin"), async (c) => {
 		action: "CREATE",
 		entity: "USER",
 		entityId: id,
-		details: { email: fields.email, role: fields.role },
+		details: { email: fields.email, role: resolved.name },
 	});
 	return created(c, {
 		id,
 		...fields,
+		role: resolved.name,
+		roleId: resolved.id,
 		image: null,
 		isActive: true,
 		createdAt: now.toISOString(),
 	} satisfies User);
 });
 
-userRoutes.put("/:id", requireRole("admin"), async (c) => {
+userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 	const id = c.req.param("id");
 	const parsed = userUpdate.safeParse(await c.req.json().catch(() => null));
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
-	const changes = parsed.data;
-	const actor = c.get("user");
-	// own role may be sent back unchanged (web dialog always sends it); only a change is rejected,
-	// so the acting admin always stays admin and the last admin cannot be demoted
-	if (actor?.id === id && changes.role && changes.role !== actor.role) {
-		return fail(c, "Cannot change your own role", 400);
-	}
+	const { roleId, role, ...rest } = parsed.data;
+	const changes = rest;
+	const actor: AuthUser = c.get("user");
 
 	const db = createDb(c.env.DB);
 	const [found] = await db
-		.select({ id: schema.user.id })
+		.select({
+			id: schema.user.id,
+			roleId: schema.user.roleId,
+			role: schema.roles.name,
+		})
 		.from(schema.user)
+		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
 		.where(eq(schema.user.id, id))
 		.limit(1);
 	if (!found) return fail(c, "User not found", 404);
+
+	const wantsRoleChange = roleId !== undefined || role !== undefined;
+	const resolved = wantsRoleChange
+		? await resolveRole(db, { roleId, role })
+		: null;
+	if (wantsRoleChange && !resolved) {
+		return fail(c, "Invalid role", 400);
+	}
+	const roleChanged = resolved !== null && resolved.id !== found.roleId;
+
+	// Non-super admins cannot edit a super admin's profile at all (#129).
+	if (found.role === SUPER_ADMIN_ROLE && !actor.isSuperAdmin) {
+		return fail(c, "Forbidden: cannot edit a super admin", 403);
+	}
+	// Super admins cannot be demoted via API, not even by another super admin (#129).
+	if (found.role === SUPER_ADMIN_ROLE && roleChanged) {
+		return fail(c, "Forbidden: cannot change a super admin's role", 403);
+	}
+	if (
+		resolved?.name === SUPER_ADMIN_ROLE &&
+		!actor.isSuperAdmin &&
+		roleChanged
+	) {
+		return fail(c, "Forbidden: only a super admin can grant super admin", 403);
+	}
+	// Anti-escalation: a changed role must not hold permissions the actor lacks.
+	if (
+		roleChanged &&
+		resolved &&
+		!holdsAllPermissions(actor, resolved.permissions)
+	) {
+		return fail(
+			c,
+			"Forbidden: cannot assign a role with permissions you do not hold",
+			403,
+		);
+	}
+	// Own role may be sent back unchanged (web dialog always sends it); only a change is rejected,
+	// so the acting admin always stays admin and the last admin cannot be demoted
+	if (actor.id === id && roleChanged) {
+		return fail(c, "Cannot change your own role", 400);
+	}
 
 	if (changes.email) {
 		const [taken] = await db
@@ -148,64 +263,99 @@ userRoutes.put("/:id", requireRole("admin"), async (c) => {
 	try {
 		const [updated] = await db
 			.update(schema.user)
-			.set({ ...changes, updatedAt: new Date() })
+			.set({
+				...changes,
+				...(resolved ? { roleId: resolved.id, role: resolved.name } : {}),
+				updatedAt: new Date(),
+			})
 			.where(eq(schema.user.id, id))
-			.returning(publicUser);
+			.returning({
+				id: schema.user.id,
+				name: schema.user.name,
+				email: schema.user.email,
+				roleId: schema.user.roleId,
+				image: schema.user.image,
+				isActive: schema.user.isActive,
+				createdAt: schema.user.createdAt,
+			});
 		if (!updated) return fail(c, "User not found", 404);
 		logActivity(c, {
 			action: "UPDATE",
 			entity: "USER",
 			entityId: id,
-			details: { fields: Object.keys(changes) },
+			details: { fields: Object.keys(parsed.data) },
 		});
-		return ok(c, toUser(updated));
+		return ok(c, toUser({ ...updated, role: resolved?.name ?? found.role }));
 	} catch (e) {
 		if (isEmailConflict(e)) return fail(c, "Email already registered", 409);
 		throw e;
 	}
 });
 
-userRoutes.post("/:id/toggle-status", requireRole("admin"), async (c) => {
-	const id = c.req.param("id");
-	const currentUser = c.get("user");
-	if (currentUser?.id === id) {
-		return fail(c, "Cannot toggle your own status", 400);
-	}
-	const db = createDb(c.env.DB);
-	const [found] = await db
-		.select()
-		.from(schema.user)
-		.where(eq(schema.user.id, id))
-		.limit(1);
-	if (!found) return fail(c, "User not found", 404);
+userRoutes.post(
+	"/:id/toggle-status",
+	requirePermission("user.manage"),
+	async (c) => {
+		const id = c.req.param("id");
+		const currentUser = c.get("user");
+		if (currentUser?.id === id) {
+			return fail(c, "Cannot toggle your own status", 400);
+		}
+		const db = createDb(c.env.DB);
+		const [found] = await db
+			.select({
+				id: schema.user.id,
+				isActive: schema.user.isActive,
+				role: schema.roles.name,
+			})
+			.from(schema.user)
+			.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
+			.where(eq(schema.user.id, id))
+			.limit(1);
+		if (!found) return fail(c, "User not found", 404);
+		if (found.role === SUPER_ADMIN_ROLE) {
+			return fail(c, "Forbidden: cannot change a super admin's status", 403);
+		}
 
-	const nextStatus = !found.isActive;
-	await db
-		.update(schema.user)
-		.set({ isActive: nextStatus, updatedAt: new Date() })
-		.where(eq(schema.user.id, id));
+		const nextStatus = !found.isActive;
+		await db
+			.update(schema.user)
+			.set({ isActive: nextStatus, updatedAt: new Date() })
+			.where(eq(schema.user.id, id));
 
-	if (!nextStatus) {
-		await db.delete(schema.session).where(eq(schema.session.userId, id));
-	}
+		if (!nextStatus) {
+			await db.delete(schema.session).where(eq(schema.session.userId, id));
+		}
 
-	logActivity(c, {
-		action: "UPDATE",
-		entity: "USER",
-		entityId: id,
-		details: { isActive: nextStatus },
-	});
-	const toggled: UserToggle = { id, isActive: nextStatus };
-	return ok(c, toggled, "User status toggled");
-});
+		logActivity(c, {
+			action: "UPDATE",
+			entity: "USER",
+			entityId: id,
+			details: { isActive: nextStatus },
+		});
+		const toggled: UserToggle = { id, isActive: nextStatus };
+		return ok(c, toggled, "User status toggled");
+	},
+);
 
-userRoutes.delete("/:id", requireRole("admin"), async (c) => {
+userRoutes.delete("/:id", requirePermission("user.manage"), async (c) => {
 	const id = c.req.param("id");
 	const currentUser = c.get("user");
 	if (currentUser?.id === id) {
 		return fail(c, "Cannot delete your own account", 400);
 	}
 	const db = createDb(c.env.DB);
+	const [found] = await db
+		.select({ id: schema.user.id, role: schema.roles.name })
+		.from(schema.user)
+		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
+		.where(eq(schema.user.id, id))
+		.limit(1);
+	if (!found) return fail(c, "User not found", 404);
+	if (found.role === SUPER_ADMIN_ROLE) {
+		return fail(c, "Forbidden: cannot delete a super admin", 403);
+	}
+
 	const [deactivated] = await db
 		.update(schema.user)
 		.set({ isActive: false, updatedAt: new Date() })

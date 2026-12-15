@@ -1,10 +1,17 @@
-export type UserRole = "admin" | "manager" | "cashier";
+import type { Permission } from "@pos-kasir/shared";
+
+export type { Permission };
 
 export interface AuthUser {
 	id: string;
 	name: string;
 	email: string;
-	role: UserRole;
+	/** Role row id (`roles.id`); satu user satu role (#129). */
+	roleId: string;
+	/** Nama role dari tabel `roles` (bisa kustom). Legacy `users.role` dihapus di #357. */
+	role: string;
+	permissions: Permission[];
+	isSuperAdmin: boolean;
 	image?: string | null;
 }
 

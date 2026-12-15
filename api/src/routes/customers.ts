@@ -9,7 +9,7 @@ import * as z from "zod";
 import { createDb, schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
-import { requireAuth, requireRole } from "../middleware/auth";
+import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 export const customerRoutes = new Hono<AppEnv>();
@@ -22,7 +22,7 @@ customerRoutes.get("/", async (c) => {
 	return ok(c, rows);
 });
 
-customerRoutes.post("/", requireRole("manager"), async (c) => {
+customerRoutes.post("/", requirePermission("customer.write"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = customerCreate.safeParse(body);
 	if (!parsed.success)
@@ -55,7 +55,7 @@ customerRoutes.get("/:id", async (c) => {
 	return ok(c, customer);
 });
 
-customerRoutes.put("/:id", requireRole("manager"), async (c) => {
+customerRoutes.put("/:id", requirePermission("customer.write"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = customerUpdate.safeParse(body);
 	if (!parsed.success)

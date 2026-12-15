@@ -21,6 +21,7 @@ export const activityEntity = z.enum([
 	"CUSTOMER",
 	"SETTINGS",
 	"SHIFT",
+	"ROLE",
 ]);
 export type ActivityEntity = z.infer<typeof activityEntity>;
 

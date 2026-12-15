@@ -26,5 +26,8 @@ export function canAccessRoute(
 ): boolean {
 	if (!role) return false;
 	const allowed = ROUTE_ROLES[route];
-	return !!allowed && (allowed as string[]).includes(role);
+	// ponytail: stage-1 web knows only admin|manager|cashier; super_admin (#356)
+	// acts as admin here until stage 2 (#357) switches web to permissions.
+	const effective = role === "super_admin" ? "admin" : role;
+	return !!allowed && (allowed as string[]).includes(effective);
 }

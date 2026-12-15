@@ -34,9 +34,10 @@ export function createAuth(env: WorkerEnv) {
 					},
 				}
 			: {}),
+		// Public sign-up stays enabled here; the /api/auth handler in index.ts
+		// rejects it once any user exists (first user becomes super_admin, #129).
 		emailAndPassword: {
 			enabled: true,
-			disableSignUp: true,
 		},
 		user: {
 			additionalFields: {
@@ -44,6 +45,12 @@ export function createAuth(env: WorkerEnv) {
 					type: "string",
 					required: false,
 					defaultValue: "cashier",
+					input: false,
+				},
+				roleId: {
+					type: "string",
+					required: false,
+					defaultValue: "role-cashier",
 					input: false,
 				},
 				isActive: {

@@ -47,3 +47,25 @@ Covers Better Auth sign-in/sign-out, session persistence, and role-based access 
 | AUTH-P15 | Positive | Changed email signs in | Admin changes a user's email (any letter case) | User signs in with the new (lowercased) email; old email gets `401` |
 
 `PUT /users/:id` has no password field: there is no admin password reset yet. It also works on deactivated users (needed to fix a user before reactivating).
+
+## Custom RBAC (#129, stage 1 API: #356)
+
+Access is gated by permission (`requirePermission`), not role name. `super_admin` passes every
+check. Built-in roles `admin`/`manager`/`cashier` are system roles (editable, not deletable) whose
+permission sets match the previous role behaviour; existing `admin` users become `super_admin` in
+the migration. Web-side permission gating is stage 2 (#357).
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| AUTH-P16 | Positive | Bootstrap first user | Empty `user` table; `POST /api/auth/sign-up/email` with valid name/email/password | `200`; user row has `role = super_admin`, `role_id = role-super-admin`; can sign in and call `GET /roles` (`200`, 4 system roles) |
+| AUTH-N27 | Negative | Public sign-up after bootstrap | Any user exists; `POST /api/auth/sign-up/email` again | `403` `Registration is closed`; no second account created unauthenticated |
+| AUTH-N28 | Negative | Super admin cannot be demoted/deactivated/deleted via API | Super admin session; `PUT /users/<super admin id>` with another `roleId`, `POST /users/<id>/toggle-status`, or `DELETE /users/<id>` (self or other super admin) | `403` in all cases; target keeps `role-super-admin` and stays active. Grant/revoke only via DB or `api/scripts/create-admin.mjs` (`--promote`/`--demote`) |
+| AUTH-N29 | Negative | Non-super `user.manage` cannot grant super admin | User whose role has `user.manage` (not super admin); `POST /users` with `roleId = role-super-admin` | `403`; creating a normal user with the same session still works (`201`) |
+| AUTH-P17 | Positive | Custom role allows only its permissions | Super admin creates role with `["product.write"]` and a user in it; `POST /api/v1/products` | `201`; user can still read products (`GET /api/v1/products` `200`) |
+| AUTH-N30 | Negative | Custom role blocked outside its permissions | Same product.write user calls `DELETE /api/v1/products/:id`; a user in a role with `[]` permissions calls `POST /api/v1/products` | `403` in both cases |
+| AUTH-P18 | Positive | Role management lifecycle | Super admin: create custom role, `PUT /roles/:id` rename, `DELETE /roles/:id` while unassigned | `201` / `200` / `200`; renamed role also updates the legacy `users.role` name of its users |
+| AUTH-N31 | Negative | System/in-use roles cannot be deleted; super admin role cannot be edited | `DELETE /roles/role-cashier`; `DELETE /roles/<id of role with users>`; `PUT /roles/role-super-admin` | `403` system role / `409` role in use / `403` super admin role |
+| AUTH-N32 | Negative | Roles API needs `role.manage` | Cashier session; `GET /roles`, `GET /roles/permissions`, `POST /roles` | `403` in all cases |
+| AUTH-P19 | Positive | Concurrent bootstrap sign-ups make exactly one super admin | Empty `user` table; two concurrent `POST /api/auth/sign-up/email`; a rejected (invalid) sign-up first | Invalid attempt releases the bootstrap claim; exactly one of the concurrent pair gets `200` (the other `403`), and exactly one `role-super-admin` user exists |
+| AUTH-N33 | Negative | Non-super cannot assign/widen roles beyond own permissions | `user.manage` holder (not super) assigns a role containing `role.manage`, or promotes a user to built-in `admin` via `PUT /users/:id`; `role.manage` holder widens a role with `settings.manage` via `PUT /roles/:id` | `403` in all cases; assigning a subset role (`role-cashier`) still `201`, narrowing own role permissions still `200` |
+| AUTH-N34 | Negative | Non-super cannot edit a super admin profile | Built-in `admin` session; `PUT /users/<super admin id>` with new `name`/`email` (no role change) | `403`; super admin row unchanged. A super admin editing a super admin profile still gets `200` |

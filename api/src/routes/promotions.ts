@@ -10,7 +10,7 @@ import * as z from "zod";
 import { createDb, schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
-import { requireAuth, requireRole } from "../middleware/auth";
+import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 export const promotionRoutes = new Hono<AppEnv>();
@@ -26,7 +26,7 @@ promotionRoutes.get("/", async (c) => {
 	return ok(c, rows);
 });
 
-promotionRoutes.post("/", requireRole("manager"), async (c) => {
+promotionRoutes.post("/", requirePermission("promotion.write"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = promotionCreate.safeParse(body);
 	if (!parsed.success)
@@ -48,7 +48,7 @@ promotionRoutes.post("/", requireRole("manager"), async (c) => {
 	return created(c, inserted);
 });
 
-promotionRoutes.put("/:id", requireRole("manager"), async (c) => {
+promotionRoutes.put("/:id", requirePermission("promotion.write"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = promotionUpdate.safeParse(body);
 	if (!parsed.success)
@@ -90,17 +90,21 @@ promotionRoutes.put("/:id", requireRole("manager"), async (c) => {
 	return ok(c, updated);
 });
 
-promotionRoutes.delete("/:id", requireRole("manager"), async (c) => {
-	const id = c.req.param("id");
-	const db = createDb(c.env.DB);
-	const [deleted] = await db
-		.update(schema.promotions)
-		.set({ deletedAt: new Date().toISOString() })
-		.where(
-			and(eq(schema.promotions.id, id), isNull(schema.promotions.deletedAt)),
-		)
-		.returning({ id: schema.promotions.id });
-	if (!deleted) return fail(c, "Promotion not found", 404);
-	logActivity(c, { action: "DELETE", entity: "PROMOTION", entityId: id });
-	return ok(c, null, "Promotion deleted");
-});
+promotionRoutes.delete(
+	"/:id",
+	requirePermission("promotion.write"),
+	async (c) => {
+		const id = c.req.param("id");
+		const db = createDb(c.env.DB);
+		const [deleted] = await db
+			.update(schema.promotions)
+			.set({ deletedAt: new Date().toISOString() })
+			.where(
+				and(eq(schema.promotions.id, id), isNull(schema.promotions.deletedAt)),
+			)
+			.returning({ id: schema.promotions.id });
+		if (!deleted) return fail(c, "Promotion not found", 404);
+		logActivity(c, { action: "DELETE", entity: "PROMOTION", entityId: id });
+		return ok(c, null, "Promotion deleted");
+	},
+);

@@ -24,7 +24,8 @@ export function hasApiAccess(
 	// Default deny: a key missing from RBAC_RULES (mirror of the Worker guards) is not callable.
 	if (!allowedRoles) return false;
 
-	return allowedRoles.includes(role);
+	// ponytail: super_admin (#356) acts as admin in stage-1 web until #357.
+	return allowedRoles.includes(role === "super_admin" ? "admin" : role);
 }
 
 export function useRBAC() {

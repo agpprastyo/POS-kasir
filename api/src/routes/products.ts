@@ -14,7 +14,7 @@ import { createDb, schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
 import { uploadAsset, validateImageUpload } from "../lib/storage";
-import { requireAuth, requireRole } from "../middleware/auth";
+import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 export const productRoutes = new Hono<AppEnv>();
@@ -30,7 +30,7 @@ productRoutes.get("/", async (c) => {
 	return ok(c, rows);
 });
 
-productRoutes.get("/trash", requireRole("admin"), async (c) => {
+productRoutes.get("/trash", requirePermission("product.delete"), async (c) => {
 	const db = createDb(c.env.DB);
 	const rows: Product[] = await db
 		.select()
@@ -39,7 +39,7 @@ productRoutes.get("/trash", requireRole("admin"), async (c) => {
 	return ok(c, rows);
 });
 
-productRoutes.post("/", requireRole("manager"), async (c) => {
+productRoutes.post("/", requirePermission("product.write"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = productCreate.safeParse(body);
 	if (!parsed.success)
@@ -93,7 +93,7 @@ productRoutes.get("/:id", async (c) => {
 	return ok(c, detail);
 });
 
-productRoutes.patch("/:id", requireRole("manager"), async (c) => {
+productRoutes.patch("/:id", requirePermission("product.write"), async (c) => {
 	const id = c.req.param("id");
 	const body = await c.req.json().catch(() => null);
 	const parsed = productUpdate.safeParse(body);
@@ -130,7 +130,7 @@ productRoutes.patch("/:id", requireRole("manager"), async (c) => {
 	return ok(c, updated);
 });
 
-productRoutes.delete("/:id", requireRole("admin"), async (c) => {
+productRoutes.delete("/:id", requirePermission("product.delete"), async (c) => {
 	const id = c.req.param("id");
 	const db = createDb(c.env.DB);
 	const [deleted] = await db
@@ -143,73 +143,85 @@ productRoutes.delete("/:id", requireRole("admin"), async (c) => {
 	return ok(c, null, "Product moved to trash");
 });
 
-productRoutes.post("/trash/:id/restore", requireRole("admin"), async (c) => {
-	const id = c.req.param("id");
-	const db = createDb(c.env.DB);
-	const [restored]: Product[] = await db
-		.update(schema.products)
-		.set({ deletedAt: null, updatedAt: new Date().toISOString() })
-		.where(eq(schema.products.id, id))
-		.returning();
-	if (!restored) return fail(c, "Product not found", 404);
-	logActivity(c, {
-		action: "UPDATE",
-		entity: "PRODUCT",
-		entityId: id,
-		details: { name: restored.name, restored: true },
-	});
-	return ok(c, restored, "Product restored");
-});
-
-productRoutes.post("/:id/image", requireRole("manager"), async (c) => {
-	const id = c.req.param("id");
-	const formData = await c.req.formData().catch(() => null);
-	const file = formData?.get("image");
-	if (!(file instanceof File)) return fail(c, "image file is required", 400);
-	const validationError = validateImageUpload(file);
-	if (validationError) return fail(c, validationError, 400);
-
-	const key = `products/${id}-${crypto.randomUUID()}`;
-	const imageUrl = await uploadAsset(
-		c.env.R2,
-		key,
-		await file.arrayBuffer(),
-		file.type,
-	);
-
-	const db = createDb(c.env.DB);
-	const [updated] = await db
-		.update(schema.products)
-		.set({ imageUrl, updatedAt: new Date().toISOString() })
-		.where(eq(schema.products.id, id))
-		.returning({ id: schema.products.id });
-	if (updated) {
+productRoutes.post(
+	"/trash/:id/restore",
+	requirePermission("product.delete"),
+	async (c) => {
+		const id = c.req.param("id");
+		const db = createDb(c.env.DB);
+		const [restored]: Product[] = await db
+			.update(schema.products)
+			.set({ deletedAt: null, updatedAt: new Date().toISOString() })
+			.where(eq(schema.products.id, id))
+			.returning();
+		if (!restored) return fail(c, "Product not found", 404);
 		logActivity(c, {
 			action: "UPDATE",
 			entity: "PRODUCT",
 			entityId: id,
-			details: { fields: ["imageUrl"] },
+			details: { name: restored.name, restored: true },
 		});
-	}
+		return ok(c, restored, "Product restored");
+	},
+);
 
-	const data: ProductImage = { imageUrl };
-	return ok(c, data, "Product image uploaded");
-});
+productRoutes.post(
+	"/:id/image",
+	requirePermission("product.write"),
+	async (c) => {
+		const id = c.req.param("id");
+		const formData = await c.req.formData().catch(() => null);
+		const file = formData?.get("image");
+		if (!(file instanceof File)) return fail(c, "image file is required", 400);
+		const validationError = validateImageUpload(file);
+		if (validationError) return fail(c, validationError, 400);
 
-productRoutes.get("/:id/stock-history", requireRole("manager"), async (c) => {
-	const id = c.req.param("id");
-	const db = createDb(c.env.DB);
-	const rows: StockHistory[] = await db
-		.select()
-		.from(schema.stockHistory)
-		.where(eq(schema.stockHistory.productId, id))
-		.orderBy(desc(schema.stockHistory.createdAt));
-	return ok(c, rows);
-});
+		const key = `products/${id}-${crypto.randomUUID()}`;
+		const imageUrl = await uploadAsset(
+			c.env.R2,
+			key,
+			await file.arrayBuffer(),
+			file.type,
+		);
+
+		const db = createDb(c.env.DB);
+		const [updated] = await db
+			.update(schema.products)
+			.set({ imageUrl, updatedAt: new Date().toISOString() })
+			.where(eq(schema.products.id, id))
+			.returning({ id: schema.products.id });
+		if (updated) {
+			logActivity(c, {
+				action: "UPDATE",
+				entity: "PRODUCT",
+				entityId: id,
+				details: { fields: ["imageUrl"] },
+			});
+		}
+
+		const data: ProductImage = { imageUrl };
+		return ok(c, data, "Product image uploaded");
+	},
+);
+
+productRoutes.get(
+	"/:id/stock-history",
+	requirePermission("product.write"),
+	async (c) => {
+		const id = c.req.param("id");
+		const db = createDb(c.env.DB);
+		const rows: StockHistory[] = await db
+			.select()
+			.from(schema.stockHistory)
+			.where(eq(schema.stockHistory.productId, id))
+			.orderBy(desc(schema.stockHistory.createdAt));
+		return ok(c, rows);
+	},
+);
 
 productRoutes.post(
 	"/:product_id/options",
-	requireRole("manager"),
+	requirePermission("product.write"),
 	async (c) => {
 		const productId = c.req.param("product_id");
 		const parsed = productOptionCreate.safeParse(

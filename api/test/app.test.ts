@@ -20,12 +20,13 @@ async function seedUser(opts: {
 	const now = Date.now();
 	await db
 		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)",
+			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ('role-' || ?), ?, ?, ?)",
 		)
 		.bind(
 			opts.id,
 			opts.role,
 			opts.email,
+			opts.role,
 			opts.role,
 			opts.isActive === false ? 0 : 1,
 			now,
@@ -111,24 +112,21 @@ describe("POS-Kasir Worker", () => {
 		expect(count).toBe(0);
 	});
 
-	it("blocks public sign-up", async () => {
-		const res = await SELF.fetch(
-			"http://localhost:8787/api/auth/sign-up/email",
-			{
+	it("blocks public sign-up once a user exists (bootstrap is the only exception, #129)", async () => {
+		const signUp = (email: string, name: string) =>
+			SELF.fetch("http://localhost:8787/api/auth/sign-up/email", {
 				method: "POST",
 				headers: {
 					"Content-Type": "application/json",
 					Origin: "http://localhost:5173",
 				},
-				body: JSON.stringify({
-					name: "Attacker",
-					email: "attacker@example.com",
-					password: "password123",
-					role: "admin",
-				}),
-			},
-		);
+				body: JSON.stringify({ name, email, password: "password123" }),
+			});
+		// First user on an empty table bootstraps as super_admin.
+		expect((await signUp("owner@example.com", "Owner")).ok).toBe(true);
+		const res = await signUp("attacker@example.com", "Attacker");
 		expect(res.ok).toBe(false);
+		expect(res.status).toBe(403);
 	});
 
 	it("enforces role matrix and isActive on protected endpoints", async () => {

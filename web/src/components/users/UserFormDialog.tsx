@@ -49,6 +49,10 @@ export function UserFormDialog({
 	const { t } = useTranslation();
 	const createMutation = useCreateUserMutation();
 	const updateMutation = useUpdateUserMutation();
+	// Custom/super_admin roles (#129) are not in the stage-1 select: keep the
+	// original roleId untouched instead of silently downgrading to cashier.
+	const unknownRole =
+		userToEdit !== null && !userRole.safeParse(userToEdit.role).success;
 
 	const form = useForm({
 		defaultValues: {
@@ -73,7 +77,9 @@ export function UserFormDialog({
 					const payload: UserUpdate = {
 						name: value.username,
 						email: value.email,
-						role: value.role,
+						...(unknownRole
+							? { roleId: userToEdit.roleId }
+							: { role: value.role }),
 					};
 
 					await updateMutation.mutateAsync({
@@ -108,7 +114,9 @@ export function UserFormDialog({
 				form.setFieldValue("email", userToEdit.email || "", PREFILL);
 				form.setFieldValue(
 					"role",
-					userToEdit.role ?? userRole.enum.cashier,
+					// Unknown (custom/super_admin) roles keep the placeholder value;
+					// the select is replaced by a disabled input and submit sends roleId.
+					userRole.safeParse(userToEdit.role).data ?? userRole.enum.cashier,
 					PREFILL,
 				);
 			} else {
@@ -226,25 +234,35 @@ export function UserFormDialog({
 							<div className="grid gap-2">
 								<Label htmlFor={field.name}>{t("users.form.role")}</Label>
 								<div className="flex flex-col gap-1">
-									<Select
-										value={field.state.value}
-										onValueChange={(val: UserRole) => field.handleChange(val)}
-									>
-										<SelectTrigger>
-											<SelectValue placeholder={t("users.form.select_role")} />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value={userRole.enum.admin}>
-												{t("users.roles.admin")}
-											</SelectItem>
-											<SelectItem value={userRole.enum.manager}>
-												{t("users.roles.manager")}
-											</SelectItem>
-											<SelectItem value={userRole.enum.cashier}>
-												{t("users.roles.cashier")}
-											</SelectItem>
-										</SelectContent>
-									</Select>
+									{unknownRole ? (
+										<Input
+											id={field.name}
+											value={userToEdit?.role ?? ""}
+											disabled
+										/>
+									) : (
+										<Select
+											value={field.state.value}
+											onValueChange={(val: UserRole) => field.handleChange(val)}
+										>
+											<SelectTrigger>
+												<SelectValue
+													placeholder={t("users.form.select_role")}
+												/>
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value={userRole.enum.admin}>
+													{t("users.roles.admin")}
+												</SelectItem>
+												<SelectItem value={userRole.enum.manager}>
+													{t("users.roles.manager")}
+												</SelectItem>
+												<SelectItem value={userRole.enum.cashier}>
+													{t("users.roles.cashier")}
+												</SelectItem>
+											</SelectContent>
+										</Select>
+									)}
 									{field.state.meta.errors.length > 0 && (
 										<em
 											role="alert"

@@ -19,7 +19,7 @@ import { logActivity } from "../lib/activity";
 import { getCachedJson } from "../lib/cache";
 import { buildEscPosReceipt } from "../lib/escpos";
 import { created, fail, ok } from "../lib/response";
-import { requireAuth } from "../middleware/auth";
+import { hasPermission, requireAuth } from "../middleware/auth";
 import { requireIdempotency } from "../middleware/idempotency";
 import type { AppEnv } from "../types";
 
@@ -739,8 +739,8 @@ orderRoutes.post("/:id/update-status", async (c) => {
 	const targetStatus = parsed.data.status;
 	if (targetStatus === "refunded") {
 		const user = c.get("user");
-		if (user.role !== "manager" && user.role !== "admin") {
-			return fail(c, "Forbidden: requires manager role to refund", 403);
+		if (!hasPermission(user, "order.refund")) {
+			return fail(c, "Forbidden: requires order.refund permission", 403);
 		}
 	}
 
@@ -808,10 +808,10 @@ orderRoutes.post("/:id/cancel", async (c) => {
 	}
 	if (existing.status === "paid") {
 		const user = c.get("user");
-		if (user.role !== "manager" && user.role !== "admin") {
+		if (!hasPermission(user, "order.cancel")) {
 			return fail(
 				c,
-				"Forbidden: requires manager role to cancel a paid order",
+				"Forbidden: requires order.cancel permission to cancel a paid order",
 				403,
 			);
 		}

@@ -31,7 +31,11 @@ import {
 import { Hono } from "hono";
 import { createDb, schema } from "../db";
 import { fail, ok } from "../lib/response";
-import { requireAuth, requireRole } from "../middleware/auth";
+import {
+	hasPermission,
+	requireAuth,
+	requirePermission,
+} from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 export const reportRoutes = new Hono<AppEnv>();
@@ -62,8 +66,9 @@ const paidInRange = (start: string, end: string) =>
 		lt(orderTime, end),
 	);
 
-// Registered before the manager guard below: a cashier may read only their own row. The scope comes
-// from the session user, never from the query. Do not move this below `requireRole("manager")`.
+// Registered before the report.view guard below: a user without report.view may read only their
+// own row (the cashier case). The scope comes from the session user, never from the query.
+// Do not move this below `requirePermission("report.view")`.
 // ponytail: row shows paid sales/discount; cancel/refund % is of finalized orders (paid + cancelled
 // + refunded, by created_at). cashDifference sums closed shifts started in range, null if none;
 // a cashier with closed shifts but no finalized orders gets a zero-order row (#337), so the
@@ -77,7 +82,7 @@ reportRoutes.get("/cashier-performance", async (c) => {
 		parsed.data.endDate,
 	);
 	const me = c.get("user");
-	const ownOnly = me.role === "cashier";
+	const ownOnly = !hasPermission(me, "report.view");
 	const db = createDb(c.env.DB);
 	const o = schema.orders;
 	const countOf = (status: string) =>
@@ -182,7 +187,7 @@ reportRoutes.get("/cashier-performance/:userId", async (c) => {
 		return fail(c, "Invalid date range", 400, parsed.error.issues);
 	const me = c.get("user");
 	const targetId = c.req.param("userId");
-	if (me.role === "cashier" && targetId !== me.id)
+	if (!hasPermission(me, "report.view") && targetId !== me.id)
 		return fail(c, "Forbidden: cashier can only view their own detail", 403);
 	const { startDate, endDate } = parsed.data;
 	const { start, end } = jakartaRange(startDate, endDate);
@@ -291,7 +296,7 @@ reportRoutes.get("/cashier-performance/:userId", async (c) => {
 	return ok(c, detail);
 });
 
-reportRoutes.use("*", requireRole("manager"));
+reportRoutes.use("*", requirePermission("report.view"));
 
 reportRoutes.get("/dashboard-summary", async (c) => {
 	const db = createDb(c.env.DB);

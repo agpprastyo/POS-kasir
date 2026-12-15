@@ -9,7 +9,7 @@ import * as z from "zod";
 import { createDb, schema } from "../db";
 import { fail, ok } from "../lib/response";
 import { getAsset } from "../lib/storage";
-import { requireAuth, requireRole } from "../middleware/auth";
+import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 export const miscRoutes = new Hono<AppEnv>();
@@ -26,7 +26,7 @@ miscRoutes.get("/api/v1/payment-methods", requireAuth, async (c) => {
 miscRoutes.get(
 	"/api/v1/activity-logs",
 	requireAuth,
-	requireRole("admin"),
+	requirePermission("activity_log.view"),
 	async (c) => {
 		const parsed = activityLogsQuery.safeParse(c.req.query());
 		if (!parsed.success)

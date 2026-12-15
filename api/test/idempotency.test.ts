@@ -30,7 +30,10 @@ app.use("*", async (c, next) => {
 		id: "u1",
 		name: "u1",
 		email: "u1@example.com",
+		roleId: "role-cashier",
 		role: "cashier",
+		permissions: [],
+		isSuperAdmin: false,
 	});
 	await next();
 });

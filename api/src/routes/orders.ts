@@ -504,6 +504,13 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 		promo = promoRows[0];
 		if (!promo || promo.deletedAt) return fail(c, "Promotion not found", 404);
 		if (!promo.isActive) return fail(c, "Promotion is not active", 400);
+		const now = Date.now();
+		// ponytail: date-only end_date counts through the end of that UTC day.
+		const end = promo.endDate && Date.parse(promo.endDate);
+		const endMs = end && promo.endDate?.length === 10 ? end + 86_400_000 : end;
+		if (promo.startDate && now < Date.parse(promo.startDate))
+			return fail(c, "Promotion has not started", 400);
+		if (endMs && now >= endMs) return fail(c, "Promotion has expired", 400);
 		if (order.grossTotal < promo.minOrderAmount) {
 			return fail(
 				c,
@@ -837,14 +844,27 @@ orderRoutes.post("/:id/cancel", async (c) => {
 		.returning();
 	if (!updated) return fail(c, "Order status conflict", 409);
 
-	for (const item of items) {
-		await db
-			.update(schema.products)
-			.set({
-				stock: sql`${schema.products.stock} + ${item.quantity}`,
-				updatedAt: now,
-			})
-			.where(eq(schema.products.id, item.productId));
+	if (items.length > 0) {
+		const userId = c.get("user").id;
+		const restock = items.flatMap((item) => [
+			db
+				.update(schema.products)
+				.set({
+					stock: sql`${schema.products.stock} + ${item.quantity}`,
+					updatedAt: now,
+				})
+				.where(eq(schema.products.id, item.productId)),
+			db.insert(schema.stockHistory).values({
+				id: crypto.randomUUID(),
+				productId: item.productId,
+				userId,
+				changeAmount: item.quantity,
+				previousStock: sql`(SELECT stock FROM products WHERE id = ${item.productId}) - ${item.quantity}`,
+				newStock: sql`(SELECT stock FROM products WHERE id = ${item.productId})`,
+				reason: `Cancel ${updated.orderNumber}`,
+			}),
+		]);
+		await db.batch(restock as [(typeof restock)[0], ...typeof restock]);
 	}
 
 	broadcastOrder(c.env, c.executionCtx, {

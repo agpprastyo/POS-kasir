@@ -64,7 +64,7 @@ Refs #339. `.github/workflows/ci-api.yml` guards every migration in `api/drizzle
 
 ## Post-deploy smoke tests (issue #198)
 
-The `Deploy to Cloudflare` workflow runs a Playwright smoke test after a deploy in the same environment (jobs `smoke-staging` / `smoke-production` in `.github/workflows/deploy-cloudflare.yml`, specs in `web/tests/smoke/`, config `web/playwright.smoke.config.ts`). A smoke failure turns the workflow run red and notifies like any failed run; traces/screenshots upload as the `smoke-*` artifact.
+The `Deploy to Cloudflare` workflow runs a Playwright smoke test after a deploy in the same environment (jobs `smoke-staging` / `smoke-production` in `.github/workflows/deploy-cloudflare.yml`, specs in `web/tests/smoke/`, config `web/playwright.smoke.config.ts`). Once enabled, a smoke failure turns the workflow run red and notifies like any failed run; traces/screenshots upload as the `smoke-*` artifact.
 
 | Job | Spec | Checks | Writes |
 | --- | --- | --- | --- |
@@ -82,7 +82,7 @@ Staging sits behind Cloudflare Access, so the job needs a service token:
 3. Store the values as GitHub secrets (repo Settings > Secrets, or the `staging` environment): `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`. This is the same token the API benchmark uses (`scripts/bench-api.ts`).
 4. Optional: if the demo passwords were rotated, store `E2E_ADMIN_PASSWORD`, `E2E_MANAGER_PASSWORD`, `E2E_CASHIER_PASSWORD` secrets instead of the default `passwordrahasia`.
 
-Without the token secrets the staging job fails fast with an explanatory error.
+Until `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` exist, `smoke-staging` is skipped with a `::warning::` (the run stays green). Likewise `smoke-production` is skipped with a warning while the `E2E_ADMIN_PASSWORD` secret is empty (set it on the `production` environment to enable). With the secrets present, a smoke failure fails the run.
 
 ### Run locally
 

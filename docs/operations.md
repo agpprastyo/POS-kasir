@@ -62,6 +62,52 @@ Refs #339. `.github/workflows/ci-api.yml` guards every migration in `api/drizzle
 - Destructive scan: `scripts/check-drizzle-migrations.sh` rejects new `DROP TABLE` / `DROP COLUMN` / `DELETE FROM` etc. and edits to already-applied migrations. A deliberate destructive migration needs a `-- ci:allow-destructive <reason>` comment in the SQL file.
 - Over-data test: `api/test/migration-over-data.test.ts` applies all migrations except the latest (per `api/drizzle/meta/_journal.json`), seeds representative rows (users, categories, products, orders + items, shifts, settings), applies the latest migration, and asserts the rows and key values survive with FK/NOT NULL constraints intact. It runs as part of the normal API vitest suite and automatically covers each new latest migration.
 
+## Post-deploy smoke tests (issue #198)
+
+The `Deploy to Cloudflare` workflow runs a Playwright smoke test after a deploy in the same environment (jobs `smoke-staging` / `smoke-production` in `.github/workflows/deploy-cloudflare.yml`, specs in `web/tests/smoke/`, config `web/playwright.smoke.config.ts`). Once enabled, a smoke failure turns the workflow run red and notifies like any failed run; traces/screenshots upload as the `smoke-*` artifact.
+
+| Job | Spec | Checks | Writes |
+| --- | --- | --- | --- |
+| `smoke-staging` | `staging.spec.ts` | Login as admin, manager, cashier via UI; cashier cash checkout via UI; order in `GET /api/v1/orders`; stock drops by 1 and stock-history shows it (API + product page) | One `E2E-` product + one order (product deleted after; shift closed only if the smoke opened it) |
+| `smoke-production` | `prod.spec.ts` | `lokakas`, `app-lokakas`, `api-lokakas/healthz` answer 200; old hosts redirect `301`/`301`/`308` with path+query preserved; login page shows the demo admin, the Turnstile gate keeps `Masuk` disabled until verified, and `GET /api/auth/get-session` answers 200 | Nothing (asserts zero non-GET `/api/v1/` requests) |
+
+Production login completion itself is not asserted: the real Turnstile widget never completes in headless automation (verified 2026-12-13; a fake token gets `403`), so a full login is proven on staging, where the dummy Turnstile keys pass.
+
+### Setup (one time, staging only)
+
+Staging sits behind Cloudflare Access, so the job needs a service token:
+
+1. Cloudflare dashboard > Zero Trust > Access > Service Auth: create a service token.
+2. Add it to the Access application policy for the staging app host (Action `Service Auth`).
+3. Store the values as GitHub secrets (repo Settings > Secrets, or the `staging` environment): `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`. This is the same token the API benchmark uses (`scripts/bench-api.ts`).
+4. Optional: if the demo passwords were rotated, store `E2E_ADMIN_PASSWORD`, `E2E_MANAGER_PASSWORD`, `E2E_CASHIER_PASSWORD` secrets instead of the default `passwordrahasia`.
+
+Until `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` exist, `smoke-staging` is skipped with a `::warning::` (the run stays green). Likewise `smoke-production` is skipped with a warning while the `E2E_ADMIN_PASSWORD` secret is empty (set it on the `production` environment to enable). With the secrets present, a smoke failure fails the run.
+
+### Run locally
+
+```sh
+cd web
+bunx playwright install chromium
+# Staging (needs the Access token in env):
+SMOKE_BASE_URL=https://staging-app-lokakas.agprastyo.com \
+CF_ACCESS_CLIENT_ID=... CF_ACCESS_CLIENT_SECRET=... \
+bun run test:smoke tests/smoke/staging.spec.ts
+# Production (read-only):
+SMOKE_BASE_URL=https://app-lokakas.agprastyo.com \
+bun run test:smoke tests/smoke/prod.spec.ts
+```
+
+The staging spec refuses any host that is not `staging-*` or localhost, so `SMOKE_BASE_URL=http://localhost:5173` against a local dev stack (web + `wrangler dev` API) works for local verification.
+
+### If the production smoke fails
+
+Treat a red production smoke as a bad deploy until proven otherwise:
+
+1. Open the failed run's `smoke-production-*` artifact (trace/screenshot) and check which check failed.
+2. Roll back manually in each worker directory: `npx wrangler rollback --env production` (previous version by default; pass a version id to pick one). D1 migrations are not rolled back by this.
+3. Confirm `GET https://api-lokakas.agprastyo.com/healthz` and the login page again, then re-run the deploy workflow or fix forward.
+
 ## Sentry (optional)
 
 Not set up. Would add a dependency and send error data to a third party, so it needs owner approval first. Structured logs and the alert above cover the current need.

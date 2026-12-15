@@ -231,3 +231,127 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler deploy --env ${{ needs.determine-env.outputs.environment }}
+
+  # Post-deploy smoke (#198). Runs only when at least one deploy job in this
+  # environment succeeded; a failure turns the workflow run red. Staging is the
+  # full flow (E2E- data); production is read-only (web/tests/smoke/prod.spec.ts).
+  smoke-staging:
+    name: Smoke E2E (staging)
+    needs: [determine-env, deploy-api, deploy-web, deploy-landing]
+    if: ${{ !cancelled() && needs.determine-env.outputs.environment == 'staging' && (needs.deploy-api.result == 'success' || needs.deploy-web.result == 'success' || needs.deploy-landing.result == 'success') }}
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Check Cloudflare Access service token
+        id: gate
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          if [ -z "$CF_ACCESS_CLIENT_ID" ] || [ -z "$CF_ACCESS_CLIENT_SECRET" ]; then
+            echo "::warning::Staging smoke skipped: GitHub secrets CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET (Cloudflare Access service token) are not set. Setup: docs/operations.md (#198)."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout code
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Set up Bun
+        if: steps.gate.outputs.enabled == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.5"
+
+      - name: Install Dependencies (workspace root)
+        if: steps.gate.outputs.enabled == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: Install Playwright Browsers
+        if: steps.gate.outputs.enabled == 'true'
+        working-directory: ./web
+        run: bunx playwright install --with-deps chromium
+
+      - name: Smoke E2E (staging, full flow)
+        if: steps.gate.outputs.enabled == 'true'
+        working-directory: ./web
+        env:
+          SMOKE_BASE_URL: https://staging-app-lokakas.agprastyo.com
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_MANAGER_PASSWORD: ${{ secrets.E2E_MANAGER_PASSWORD }}
+          E2E_CASHIER_PASSWORD: ${{ secrets.E2E_CASHIER_PASSWORD }}
+        run: bunx playwright test --config playwright.smoke.config.ts tests/smoke/staging.spec.ts
+
+      - name: Upload smoke artifacts
+        if: failure() && steps.gate.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-staging-${{ github.run_id }}
+          path: web/test-results/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
+
+  smoke-production:
+    name: Smoke (production, read-only)
+    needs: [determine-env, deploy-api, deploy-web, deploy-landing]
+    if: ${{ !cancelled() && needs.determine-env.outputs.environment == 'production' && (needs.deploy-api.result == 'success' || needs.deploy-web.result == 'success' || needs.deploy-landing.result == 'success') }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check smoke credentials
+        id: gate
+        env:
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+        run: |
+          if [ -z "$E2E_ADMIN_PASSWORD" ]; then
+            echo "::warning::Production smoke skipped: GitHub secret E2E_ADMIN_PASSWORD is not set. Setup: docs/operations.md (#198)."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout code
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Set up Bun
+        if: steps.gate.outputs.enabled == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.5"
+
+      - name: Install Dependencies (workspace root)
+        if: steps.gate.outputs.enabled == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: Install Playwright Browsers
+        if: steps.gate.outputs.enabled == 'true'
+        working-directory: ./web
+        run: bunx playwright install --with-deps chromium
+
+      - name: Smoke (production, read-only)
+        if: steps.gate.outputs.enabled == 'true'
+        working-directory: ./web
+        env:
+          SMOKE_BASE_URL: https://app-lokakas.agprastyo.com
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+        run: bunx playwright test --config playwright.smoke.config.ts tests/smoke/prod.spec.ts
+
+      - name: Upload smoke artifacts
+        if: failure() && steps.gate.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-production-${{ github.run_id }}
+          path: web/test-results/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14

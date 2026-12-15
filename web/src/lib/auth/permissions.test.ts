@@ -39,7 +39,7 @@ describe("canAccessRoute", () => {
 		}
 	});
 
-	it("super_admin reaches every known route (stage-1 web, #356)", () => {
+	it("super_admin reaches every known route (stage-1 web)", () => {
 		for (const r of Object.keys(ROUTE_ROLES)) {
 			expect(canAccessRoute("super_admin", r)).toBe(true);
 		}

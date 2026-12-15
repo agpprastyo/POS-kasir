@@ -50,6 +50,13 @@
       "when": 1797060985921,
       "tag": "0006_orders_client_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797149630144,
+      "tag": "0007_rbac",
+      "breakpoints": true
     }
   ]
 }

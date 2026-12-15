@@ -108,7 +108,8 @@ export function UserFormDialog({
 				form.setFieldValue("email", userToEdit.email || "", PREFILL);
 				form.setFieldValue(
 					"role",
-					userToEdit.role ?? userRole.enum.cashier,
+					// ponytail: role is a free string now (custom roles, #129); fall back to cashier until stage 2 (#357) reworks this form.
+					userRole.safeParse(userToEdit.role).data ?? userRole.enum.cashier,
 					PREFILL,
 				);
 			} else {

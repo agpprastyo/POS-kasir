@@ -12,7 +12,7 @@ import { logActivity } from "../lib/activity";
 import { getCachedJson, setCachedJson } from "../lib/cache";
 import { fail, ok } from "../lib/response";
 import { uploadAsset, validateImageUpload } from "../lib/storage";
-import { requireAuth, requireRole } from "../middleware/auth";
+import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 export const settingRoutes = new Hono<AppEnv>();
@@ -65,65 +65,73 @@ settingRoutes.get("/branding", async (c) => {
 	return ok(c, value);
 });
 
-settingRoutes.put("/branding", requireRole("admin"), async (c) => {
-	const parsed = brandingSettings.safeParse(
-		await c.req.json().catch(() => null),
-	);
-	if (!parsed.success) return fail(c, "Invalid branding payload", 400);
-	const body = parsed.data;
+settingRoutes.put(
+	"/branding",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const parsed = brandingSettings.safeParse(
+			await c.req.json().catch(() => null),
+		);
+		if (!parsed.success) return fail(c, "Invalid branding payload", 400);
+		const body = parsed.data;
 
-	const db = createDb(c.env.DB);
-	const fields = changedKeys(await readSetting(db, "branding"), body);
-	const serialized = JSON.stringify(body);
-	await db
-		.insert(schema.settings)
-		.values({ key: "branding", value: serialized })
-		.onConflictDoUpdate({
-			target: schema.settings.key,
-			set: { value: serialized, updatedAt: new Date().toISOString() },
-		});
+		const db = createDb(c.env.DB);
+		const fields = changedKeys(await readSetting(db, "branding"), body);
+		const serialized = JSON.stringify(body);
+		await db
+			.insert(schema.settings)
+			.values({ key: "branding", value: serialized })
+			.onConflictDoUpdate({
+				target: schema.settings.key,
+				set: { value: serialized, updatedAt: new Date().toISOString() },
+			});
 
-	c.executionCtx.waitUntil(
-		setCachedJson(c.env.KV, "settings:branding", body, 300),
-	);
-	if (fields.length)
+		c.executionCtx.waitUntil(
+			setCachedJson(c.env.KV, "settings:branding", body, 300),
+		);
+		if (fields.length)
+			logActivity(c, {
+				action: "UPDATE",
+				entity: "SETTINGS",
+				entityId: "branding",
+				details: {
+					fields,
+					...(fields.includes("app_logo") && {
+						logo: body.app_logo ? "set" : "removed",
+					}),
+				},
+			});
+		return ok(c, body, "Branding updated");
+	},
+);
+
+settingRoutes.post(
+	"/branding/logo",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const formData = await c.req.formData().catch(() => null);
+		const file = formData?.get("logo");
+		if (!(file instanceof File)) return fail(c, "logo file is required", 400);
+		const validationError = validateImageUpload(file);
+		if (validationError) return fail(c, validationError, 400);
+
+		const key = `branding/logo-${crypto.randomUUID()}`;
+		const logoUrl = await uploadAsset(
+			c.env.R2,
+			key,
+			await file.arrayBuffer(),
+			file.type,
+		);
 		logActivity(c, {
 			action: "UPDATE",
 			entity: "SETTINGS",
-			entityId: "branding",
-			details: {
-				fields,
-				...(fields.includes("app_logo") && {
-					logo: body.app_logo ? "set" : "removed",
-				}),
-			},
+			entityId: "logo",
+			details: { logo: "uploaded" },
 		});
-	return ok(c, body, "Branding updated");
-});
-
-settingRoutes.post("/branding/logo", requireRole("admin"), async (c) => {
-	const formData = await c.req.formData().catch(() => null);
-	const file = formData?.get("logo");
-	if (!(file instanceof File)) return fail(c, "logo file is required", 400);
-	const validationError = validateImageUpload(file);
-	if (validationError) return fail(c, validationError, 400);
-
-	const key = `branding/logo-${crypto.randomUUID()}`;
-	const logoUrl = await uploadAsset(
-		c.env.R2,
-		key,
-		await file.arrayBuffer(),
-		file.type,
-	);
-	logActivity(c, {
-		action: "UPDATE",
-		entity: "SETTINGS",
-		entityId: "logo",
-		details: { logo: "uploaded" },
-	});
-	const uploaded: LogoUpload = { logoUrl };
-	return ok(c, uploaded, "Logo uploaded");
-});
+		const uploaded: LogoUpload = { logoUrl };
+		return ok(c, uploaded, "Logo uploaded");
+	},
+);
 
 settingRoutes.get("/printer", async (c) => {
 	const cached = await getCachedJson<PrinterSettings>(
@@ -148,33 +156,37 @@ settingRoutes.get("/printer", async (c) => {
 	return ok(c, value);
 });
 
-settingRoutes.put("/printer", requireRole("admin"), async (c) => {
-	const parsed = printerSettings.safeParse(
-		await c.req.json().catch(() => null),
-	);
-	if (!parsed.success) return fail(c, "Invalid printer settings", 400);
-	const body = parsed.data;
+settingRoutes.put(
+	"/printer",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const parsed = printerSettings.safeParse(
+			await c.req.json().catch(() => null),
+		);
+		if (!parsed.success) return fail(c, "Invalid printer settings", 400);
+		const body = parsed.data;
 
-	const db = createDb(c.env.DB);
-	const fields = changedKeys(await readSetting(db, "printer"), body);
-	const serialized = JSON.stringify(body);
-	await db
-		.insert(schema.settings)
-		.values({ key: "printer", value: serialized })
-		.onConflictDoUpdate({
-			target: schema.settings.key,
-			set: { value: serialized, updatedAt: new Date().toISOString() },
-		});
+		const db = createDb(c.env.DB);
+		const fields = changedKeys(await readSetting(db, "printer"), body);
+		const serialized = JSON.stringify(body);
+		await db
+			.insert(schema.settings)
+			.values({ key: "printer", value: serialized })
+			.onConflictDoUpdate({
+				target: schema.settings.key,
+				set: { value: serialized, updatedAt: new Date().toISOString() },
+			});
 
-	c.executionCtx.waitUntil(
-		setCachedJson(c.env.KV, "settings:printer", body, 300),
-	);
-	if (fields.length)
-		logActivity(c, {
-			action: "UPDATE",
-			entity: "SETTINGS",
-			entityId: "printer",
-			details: { fields },
-		});
-	return ok(c, body, "Printer settings updated");
-});
+		c.executionCtx.waitUntil(
+			setCachedJson(c.env.KV, "settings:printer", body, 300),
+		);
+		if (fields.length)
+			logActivity(c, {
+				action: "UPDATE",
+				entity: "SETTINGS",
+				entityId: "printer",
+				details: { fields },
+			});
+		return ok(c, body, "Printer settings updated");
+	},
+);

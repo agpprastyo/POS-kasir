@@ -15,9 +15,9 @@ async function seedUser(id: string, role: "cashier" | "manager") {
 	const now = Date.now();
 	await db()
 		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, 1, ?, ?)",
+			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ('role-' || ?), 1, ?, ?)",
 		)
-		.bind(id, role, `${id}@example.com`, role, now, now)
+		.bind(id, role, `${id}@example.com`, role, role, now, now)
 		.run();
 	await db()
 		.prepare(

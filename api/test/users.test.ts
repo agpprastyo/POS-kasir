@@ -15,7 +15,7 @@ async function seedUser(id: string, role: "manager" | "admin" | "cashier") {
 	const now = Date.now();
 	await db()
 		.prepare(
-			`INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES (?, 'm', ?, 1, '${role}', 1, ?, ?)`,
+			`INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, 'm', ?, 1, '${role}', 'role-${role}', 1, ?, ?)`,
 		)
 		.bind(id, `${id}@example.com`, now, now)
 		.run();
@@ -89,7 +89,16 @@ describe("user responses and guards", () => {
 			}
 		).data;
 		expect(Object.keys(user.parse(one)).sort()).toEqual(
-			["createdAt", "email", "id", "image", "isActive", "name", "role"].sort(),
+			[
+				"createdAt",
+				"email",
+				"id",
+				"image",
+				"isActive",
+				"name",
+				"role",
+				"roleId",
+			].sort(),
 		);
 	});
 
@@ -115,7 +124,7 @@ describe("user responses and guards", () => {
 		const now = Date.now();
 		await db()
 			.prepare(
-				"INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES ('u-t', 't', 't@example.com', 1, 'cashier', 1, ?, ?)",
+				"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES ('u-t', 't', 't@example.com', 1, 'cashier', 'role-cashier', 1, ?, ?)",
 			)
 			.bind(now, now)
 			.run();

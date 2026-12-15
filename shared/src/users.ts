@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+/**
+ * Nama role bawaan lama. Dipertahankan selama transisi tahap 1 (#356):
+ * respons pengguna membawa nama role (`role`) di samping `roleId`.
+ * Dihapus di tahap 2 (#357) bersama kolom legacy `users.role` di DB.
+ */
 export const userRole = z.enum(["admin", "manager", "cashier"]);
 export type UserRole = z.infer<typeof userRole>;
 
@@ -8,7 +13,9 @@ export const user = z.object({
 	id: z.string(),
 	name: z.string(),
 	email: z.string(),
-	role: userRole,
+	roleId: z.string(),
+	/** Nama role (dari tabel `roles`); bisa nama kustom. */
+	role: z.string(),
 	image: z.string().nullable(),
 	isActive: z.boolean(),
 	createdAt: z.string(),
@@ -16,20 +23,33 @@ export const user = z.object({
 
 const email = z.string().trim().toLowerCase().pipe(z.email());
 
-/** Body `POST /users` (admin). Kata sandi min 8 sama dengan Better Auth (ganti/reset kata sandi); tidak pernah dikembalikan. */
-export const userCreate = z.object({
-	name: z.string().trim().min(1),
-	email,
-	password: z.string().min(8).max(128),
-	role: userRole,
-});
+/**
+ * Body `POST /users` (user.manage). Kata sandi min 8 sama dengan Better Auth
+ * (ganti/reset kata sandi); tidak pernah dikembalikan.
+ * `roleId` adalah bentuk utama; `role` (nama) diterima sebagai kompatibilitas
+ * web tahap 1 dan dihapus di tahap 2 (#357).
+ */
+export const userCreate = z
+	.object({
+		name: z.string().trim().min(1),
+		email,
+		password: z.string().min(8).max(128),
+		roleId: z.string().min(1).optional(),
+		role: z.string().min(1).optional(),
+	})
+	.refine((b) => b.roleId !== undefined || b.role !== undefined, {
+		message: "roleId is required",
+	});
 
-/** Body `PUT /users/:id` (admin): parsial, tanpa kata sandi. */
-export const userUpdate = z.object({
-	name: z.string().trim().min(1),
-	email,
-	role: userRole,
-}).partial();
+/** Body `PUT /users/:id` (user.manage): parsial, tanpa kata sandi. */
+export const userUpdate = z
+	.object({
+		name: z.string().trim().min(1),
+		email,
+		roleId: z.string().min(1),
+		role: z.string().min(1).optional(),
+	})
+	.partial();
 
 /** Data `POST /users/:id/toggle-status`. */
 export const userToggle = z.object({ id: z.string(), isActive: z.boolean() });

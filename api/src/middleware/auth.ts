@@ -1,7 +1,12 @@
+import { eq } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
+import { createDb, schema } from "../db";
 import { createAuth } from "../lib/betterAuth";
 import { fail } from "../lib/response";
-import type { AppEnv, UserRole } from "../types";
+import type { AppEnv, AuthUser, Permission } from "../types";
+
+export const hasPermission = (user: AuthUser, permission: Permission) =>
+	user.isSuperAdmin || user.permissions.includes(permission);
 
 export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
 	if (!c.env.BETTER_AUTH_SECRET) {
@@ -18,36 +23,42 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
 		return fail(c, "Forbidden: account is deactivated", 403);
 	}
 
-	const rawRole = session.user.role;
-	if (typeof rawRole !== "string" || !(rawRole in ROLE_RANK)) {
+	const roleId = (session.user as { roleId?: unknown }).roleId;
+	if (typeof roleId !== "string" || !roleId) {
 		return fail(c, "Forbidden: invalid user role", 403);
 	}
-	const role = rawRole as UserRole;
+
+	// Permission dimuat fresh dari DB: perubahan role berlaku tanpa login ulang.
+	const [roleRow] = await createDb(c.env.DB)
+		.select({ name: schema.roles.name, permissions: schema.roles.permissions })
+		.from(schema.roles)
+		.where(eq(schema.roles.id, roleId))
+		.limit(1);
+	if (!roleRow) {
+		return fail(c, "Forbidden: invalid user role", 403);
+	}
+
 	c.set("user", {
 		id: session.user.id,
 		name: session.user.name,
 		email: session.user.email,
-		role,
+		roleId,
+		role: roleRow.name,
+		permissions: roleRow.permissions as Permission[],
+		isSuperAdmin: roleRow.name === "super_admin",
 		image: session.user.image,
 	});
 	await next();
 });
 
-const ROLE_RANK: Record<UserRole, number> = {
-	cashier: 1,
-	manager: 2,
-	admin: 3,
-};
-
-export function requireRole(minRole: UserRole) {
+export function requirePermission(permission: Permission) {
 	return createMiddleware<AppEnv>(async (c, next) => {
 		const user = c.get("user");
 		if (!user) {
 			return fail(c, "Unauthorized", 401);
 		}
-		const rank = ROLE_RANK[user.role];
-		if (rank === undefined || rank < ROLE_RANK[minRole]) {
-			return fail(c, `Forbidden: requires ${minRole} role`, 403);
+		if (!hasPermission(user, permission)) {
+			return fail(c, `Forbidden: requires ${permission} permission`, 403);
 		}
 		await next();
 	});

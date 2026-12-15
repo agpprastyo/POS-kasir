@@ -15,7 +15,22 @@ const timestamp = () =>
 const updatedTimestamp = () =>
 	text("updated_at").notNull().default(sql`(datetime('now'))`);
 
+/** Custom RBAC roles (#129). `permissions` holds names from the fixed list in `shared/`. */
+export const roles = sqliteTable("roles", {
+	id: text("id").primaryKey(),
+	name: text("name").notNull().unique(),
+	permissions: text("permissions", { mode: "json" })
+		.$type<string[]>()
+		.notNull()
+		.default([]),
+	isSystem: integer("is_system", { mode: "boolean" }).notNull().default(false),
+	createdAt: timestamp(),
+	updatedAt: updatedTimestamp(),
+});
+
 // Better Auth core tables (with POS role & active status)
+// ponytail: `role` (name) is the legacy column kept in sync with `roleId` for the
+// stage-1 web client; drop it in stage 2 (#357) once web reads permissions.
 export const user = sqliteTable("user", {
 	id: text("id").primaryKey(),
 	name: text("name").notNull(),
@@ -24,9 +39,11 @@ export const user = sqliteTable("user", {
 		.notNull()
 		.default(false),
 	image: text("image"),
-	role: text("role", { enum: ["admin", "manager", "cashier"] })
+	role: text("role").notNull().default("cashier"),
+	roleId: text("role_id")
 		.notNull()
-		.default("cashier"),
+		.default("role-cashier")
+		.references(() => roles.id),
 	isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
 	createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 	updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),

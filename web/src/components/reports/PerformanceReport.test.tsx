@@ -1,7 +1,22 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PerformanceReport } from "./PerformanceReport";
+
+// Link needs a router context; render it as a plain anchor (params fn gets a fake locale).
+vi.mock("@tanstack/react-router", () => ({
+	Link: ({
+		children,
+		params,
+	}: {
+		children: ReactNode;
+		params?: (p: Record<string, string>) => Record<string, string>;
+	}) => {
+		const p = params?.({ locale: "id" }) ?? {};
+		return <a href={`/${p.locale}/reports/${p.userId}`}>{children}</a>;
+	},
+}));
 
 afterEach(cleanup);
 
@@ -46,6 +61,14 @@ describe("PerformanceReport cashier columns", () => {
 		expect(screen.getAllByText(/1\s*\(\s*25%\)/)).toHaveLength(2);
 		expect(screen.getByText("Rp3000")).toBeTruthy();
 		expect(screen.getByText("Rp-2000")).toBeTruthy();
+	});
+
+	it("cashier name links to the per-cashier detail page", () => {
+		renderIt([row]);
+		const link = screen.getByText("Ani").closest("a");
+		expect(link?.getAttribute("href")).toBe("/id/reports/u1");
+		renderIt([{ ...row, user_id: null, username: "Tidak tercatat" }]);
+		expect(screen.getByText("Tidak tercatat").closest("a")).toBeNull();
 	});
 
 	it("open-shift-only cashier shows a dash, not 0, for cash difference", () => {

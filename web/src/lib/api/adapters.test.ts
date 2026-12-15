@@ -1,5 +1,6 @@
 import type {
 	CancellationReport,
+	CashierDetail,
 	CashierPerformance,
 	DashboardSummary,
 	PaymentMethodPerformance,
@@ -16,6 +17,7 @@ import {
 	paginate,
 	stockChangeType,
 	toCancellationReport,
+	toCashierDetail,
 	toCashierPerformance,
 	toCreateOrderPayload,
 	toCustomerList,
@@ -546,6 +548,49 @@ describe("report adapters read the shared report rows", () => {
 		expect(toCashierPerformance([cashier])[0]).toMatchObject({
 			user_id: null,
 			total_sales: 3000,
+		});
+		const detail: CashierDetail = {
+			userId: "u1",
+			username: "Ani",
+			daily: [{ date: "2026-04-12", orderCount: 2, totalSales: 30000 }],
+			hourly: [{ hour: 9, orderCount: 1, totalSales: 10000 }],
+			shifts: [
+				{
+					shiftId: "s1",
+					cashierName: "Ani",
+					status: "closed",
+					startTime: "2026-04-12 02:00:00",
+					endTime: "2026-04-12 10:00:00",
+					startingCash: 100000,
+					endingCash: 129000,
+					expectedCash: 130000,
+					cashDifference: -1000,
+					orderCount: 2,
+					totalSales: 30000,
+				},
+			],
+		};
+		const mappedDetail = toCashierDetail(detail);
+		expect(mappedDetail.user_id).toBe("u1");
+		expect(mappedDetail.daily[0]).toEqual({
+			date: "2026-04-12",
+			order_count: 2,
+			total_sales: 30000,
+		});
+		expect(mappedDetail.hourly[0]).toMatchObject({
+			hour: 9,
+			label: "09:00",
+			order_count: 1,
+		});
+		expect(mappedDetail.shifts[0]).toMatchObject({
+			shift_id: "s1",
+			cash_difference: -1000,
+			start_time: "2026-04-12T02:00:00Z",
+		});
+		expect(toCashierDetail(undefined)).toMatchObject({
+			daily: [],
+			hourly: [],
+			shifts: [],
 		});
 		const cancel: CancellationReport = {
 			reasonId: null,

@@ -16,7 +16,9 @@ export default defineWorkersConfig(async () => {
 					miniflare: {
 						// Bundled wrangler 4.35 in vitest-pool-workers predates `ratelimits` (4.36), so declare it here.
 						ratelimits: {
-							RATE_LIMITER: { simple: { limit: 120, period: 60 } },
+							// High limit (test only): the reports suite alone issues >120 requests
+							// from one key in a minute; limiter behaviour is tested with fakes.
+							RATE_LIMITER: { simple: { limit: 1000, period: 60 } },
 							// High limit: many suites sign in from the same key; limiter behaviour is tested with fakes.
 							LOGIN_LIMITER: { simple: { limit: 1000, period: 60 } },
 						},

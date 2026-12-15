@@ -17,6 +17,8 @@ describe("hasApiAccess mirrors Worker guards", () => {
 		["cashier", "GET", "/reports/dashboard-summary", false],
 		["cashier", "GET", "/reports/cashier-performance", true],
 		["manager", "GET", "/reports/cashier-performance", true],
+		["cashier", "GET", "/reports/cashier-performance/{userId}", true],
+		["manager", "GET", "/reports/cashier-performance/{userId}", true],
 		["cashier", "GET", "/users", false],
 		["cashier", "POST", "/customers", false],
 		["cashier", "GET", "/products", true],
@@ -49,7 +51,8 @@ describe("hasApiAccess mirrors Worker guards", () => {
 		const reports = Object.entries(RBAC_RULES).filter(
 			([k]) =>
 				k.startsWith("GET /reports/") &&
-				k !== "GET /reports/cashier-performance",
+				k !== "GET /reports/cashier-performance" &&
+				k !== "GET /reports/cashier-performance/{userId}",
 		);
 		expect(reports.length).toBeGreaterThan(0);
 		for (const [, roles] of reports) {
@@ -71,10 +74,24 @@ describe("route coverage", () => {
 				.replace(".tsx", "")
 				.replace(/_\..*$/, "");
 			if (name === "forbidden") continue;
-			const key = name === "index" ? "/$locale" : `/$locale/${name}`;
+			// cashier detail has its own key + self check (cashier sees only themselves)
+			const isCashierDetail = f === "_dashboard.reports_.$userId.tsx";
+			const key = isCashierDetail
+				? "/$locale/reports/$userId"
+				: name === "index"
+					? "/$locale"
+					: `/$locale/${name}`;
 			expect(ROUTE_ROLES[key], `${f} missing in ROUTE_ROLES`).toBeDefined();
 			const src = readFileSync(join(dir, f), "utf8");
-			expect(src, `${f} missing guardRoute`).toContain(`guardRoute("${key}")`);
+			if (isCashierDetail) {
+				expect(src, `${f} missing self guard`).toContain(
+					`canAccessRoute(user?.role, "${key}")`,
+				);
+			} else {
+				expect(src, `${f} missing guardRoute`).toContain(
+					`guardRoute("${key}")`,
+				);
+			}
 		}
 	});
 });

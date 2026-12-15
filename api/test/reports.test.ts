@@ -2,6 +2,7 @@
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import {
 	cancellationReport,
+	cashierDetail,
 	cashierPerformance,
 	dashboardSummary,
 	paymentMethodPerformance,
@@ -631,6 +632,76 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 		for (const p of ["/dashboard-summary", "/low-stock", "/sales"]) {
 			expect((await get(`${p}${q}`, cashier)).status, p).toBe(403);
 		}
+	});
+
+	// PNTC: RPT-P07 RPT-N07 (#259)
+	it("cashier detail: daily trend, busiest hours, shifts for one cashier", async () => {
+		const res = await get(
+			"/cashier-performance/csh2?startDate=2026-04-11&endDate=2026-04-13",
+		);
+		expect(res.status).toBe(200);
+		const data = cashierDetail.parse(
+			((await res.json()) as Env2<unknown>).data,
+		);
+		expect(data.userId).toBe("csh2");
+		expect(data.username).toBe("cashier");
+		// dense per Jakarta day; cancelled/refunded excluded. 04-11 = c6 (00:00 Jakarta)
+		expect(data.daily).toEqual([
+			{ date: "2026-04-11", orderCount: 1, totalSales: 70000 },
+			{ date: "2026-04-12", orderCount: 2, totalSales: 30000 },
+			{ date: "2026-04-13", orderCount: 2, totalSales: 30000 },
+		]);
+		// a1/r1 at 10:00 Jakarta, a2/r2 at 11:00; cancelled a3 (12:00) excluded
+		expect(data.hourly).toHaveLength(24);
+		expect(data.hourly[0]).toEqual({
+			hour: 0,
+			orderCount: 1,
+			totalSales: 70000,
+		});
+		expect(data.hourly[10]).toEqual({
+			hour: 10,
+			orderCount: 2,
+			totalSales: 20000,
+		});
+		expect(data.hourly[11]).toEqual({
+			hour: 11,
+			orderCount: 2,
+			totalSales: 40000,
+		});
+		expect(data.hourly.reduce((a, r) => a + r.orderCount, 0)).toBe(5);
+		// s13 (04-13) newest first, then the three 04-12 shifts
+		expect(data.shifts.map((s) => s.shiftId)).toEqual([
+			"s13",
+			"s1",
+			"s2",
+			"s3",
+		]);
+		expect(data.shifts.map((s) => s.cashDifference)).toEqual([
+			-1000, -2000, 1000, -1000,
+		]);
+		expect(data.shifts.every((s) => s.status === "closed")).toBe(true);
+	});
+
+	it("cashier detail: cashier sees only themselves, manager unknown cashier 404, anonymous 401", async () => {
+		const q = "?startDate=2026-04-12&endDate=2026-04-12";
+		expect((await get(`/cashier-performance/csh2${q}`, cashier)).status).toBe(
+			200,
+		);
+		expect((await get(`/cashier-performance/mgr2${q}`, cashier)).status).toBe(
+			403,
+		);
+		// a nonexistent id is still another cashier to a cashier: 403, no existence leak
+		expect((await get(`/cashier-performance/nope${q}`, cashier)).status).toBe(
+			403,
+		);
+		expect((await get(`/cashier-performance/nope${q}`)).status).toBe(404);
+		expect(
+			(await SELF.fetch(`${BASE}/cashier-performance/csh2${q}`)).status,
+		).toBe(401);
+		expect(
+			(await get("/cashier-performance/csh2?startDate=bad&endDate=2026-04-12"))
+				.status,
+		).toBe(400);
 	});
 
 	it("cashierPerformance schema: money is int, percents within 0-100 (#337)", () => {

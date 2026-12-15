@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import {
 	Cell,
 	Legend,
@@ -137,7 +138,18 @@ export function PerformanceReport({
 														{cashier.username?.substring(0, 2).toUpperCase()}
 													</AvatarFallback>
 												</Avatar>
-												{cashier.username}
+												{cashier.user_id ? (
+													<Link
+														from="/$locale/reports"
+														to="/$locale/reports/$userId"
+														params={(p) => ({ ...p, userId: cashier.user_id })}
+														className="hover:underline"
+													>
+														{cashier.username}
+													</Link>
+												) : (
+													cashier.username
+												)}
 											</div>
 										</TableCell>
 										<TableCell className="text-right">

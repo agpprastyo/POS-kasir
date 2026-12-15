@@ -266,6 +266,15 @@
 			"discount": "Discount Given",
 			"cash_difference": "Cash Difference"
 		},
+		"cashier_detail": {
+			"back": "Back",
+			"daily_trend": "Daily Sales Trend",
+			"busiest_hours": "Busiest Hours",
+			"shifts": "Shift History",
+			"start": "Start",
+			"end": "End",
+			"not_found": "Cashier not found"
+		},
 		"cancellations": {
 			"title": "Cancellation Report",
 			"description": "Analysis of cancelled orders and reasons.",

@@ -4,10 +4,10 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { toast } from "sonner";
 import i18n from "@/lib/i18n";
 import { authAxiosInstance } from "../../api/client.ts";
+import { HttpError } from "../http";
 import type {
 	ApiErrorResponse,
 	LoginRequest,
@@ -33,25 +33,17 @@ function mapBetterAuthUser(user: any): UserProfile {
 
 // --- QUERY: current user (/api/auth/get-session) ---
 export const meQueryOptions = () =>
-	queryOptions<UserProfile, AxiosError<ApiErrorResponse>>({
+	queryOptions<UserProfile, HttpError<ApiErrorResponse>>({
 		queryKey: ["auth", "me"],
 		queryFn: async () => {
 			const res = await authAxiosInstance.get("/get-session");
 			const user = res.data?.user;
 			if (!user) {
-				throw new AxiosError(
-					"Unauthorized",
-					"ERR_BAD_REQUEST",
-					undefined,
-					undefined,
-					{
-						status: 401,
-						statusText: "Unauthorized",
-						headers: {},
-						config: res.config,
-						data: { error: "Unauthorized" },
-					},
-				);
+				throw new HttpError("Unauthorized", {
+					status: 401,
+					headers: {},
+					data: { error: "Unauthorized" },
+				});
 			}
 			return mapBetterAuthUser(user);
 		},
@@ -69,7 +61,7 @@ export const useLoginMutation = () => {
 
 	return useMutation<
 		LoginResponse,
-		AxiosError<ApiErrorResponse>,
+		HttpError<ApiErrorResponse>,
 		LoginRequest & { turnstileToken?: string }
 	>({
 		mutationKey: ["auth", "login"],
@@ -96,7 +88,7 @@ export const useLogoutMutation = () => {
 	return useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<ApiErrorResponse>,
+		HttpError<ApiErrorResponse>,
 		void
 	>({
 		mutationKey: ["auth", "logout"],
@@ -111,7 +103,7 @@ export const useLogoutMutation = () => {
 			await clearCatalogCache();
 			await qc.invalidateQueries({ queryKey: ["auth", "me"] });
 		},
-		onError: (error: AxiosError<ApiErrorResponse>) => {
+		onError: (error: HttpError<ApiErrorResponse>) => {
 			const msg = error.response?.data?.error || "Unknown error";
 			toast.error(i18n.t("auth.logout_failed", { message: msg }));
 		},
@@ -122,7 +114,7 @@ export const useLogoutMutation = () => {
 export const useUpdateAvatarMutation = () => {
 	const qc = useQueryClient();
 
-	return useMutation<UserProfile, AxiosError<ApiErrorResponse>, File>({
+	return useMutation<UserProfile, HttpError<ApiErrorResponse>, File>({
 		mutationKey: ["auth", "update-avatar"],
 		mutationFn: async (file) => {
 			const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -140,7 +132,7 @@ export const useUpdateAvatarMutation = () => {
 			qc.setQueryData(["auth", "me"], newData);
 			return qc.invalidateQueries({ queryKey: ["auth", "me"] });
 		},
-		onError: (error: AxiosError<ApiErrorResponse>) => {
+		onError: (error: HttpError<ApiErrorResponse>) => {
 			const msg = error.response?.data?.error || "Unknown error";
 			toast.error(i18n.t("auth.update_avatar_failed", { message: msg }));
 		},
@@ -152,7 +144,7 @@ export const useUpdatePasswordMutation = () => {
 	return useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<ApiErrorResponse>,
+		HttpError<ApiErrorResponse>,
 		UpdatePasswordRequest
 	>({
 		mutationKey: ["auth", "update-password"],
@@ -176,7 +168,7 @@ export const useUpdatePasswordMutation = () => {
 		onSuccess: async () => {
 			toast.success(i18n.t("auth.update_password_success"));
 		},
-		onError: (error: AxiosError<ApiErrorResponse>) => {
+		onError: (error: HttpError<ApiErrorResponse>) => {
 			const msg = error.response?.data?.error || "Unknown error";
 			toast.error(i18n.t("auth.update_password_failed", { message: msg }));
 		},

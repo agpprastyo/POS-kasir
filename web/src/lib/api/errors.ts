@@ -1,3 +1,5 @@
+import { HttpError } from "./http";
+
 export function isForbiddenError(error: unknown): boolean {
 	const e = error as
 		| { response?: { status?: number }; status?: number }
@@ -17,11 +19,6 @@ export function apiErrorMessage(error: unknown): string | undefined {
 		: undefined;
 }
 
-/** Request never reached the server (offline, DNS, refused): axios error without a response. */
-export function isNetworkError(error: unknown): boolean {
-	const e = error as
-		| { isAxiosError?: boolean; response?: unknown }
-		| null
-		| undefined;
-	return !!e?.isAxiosError && !e.response;
-}
+/** Request never reached the server (offline, DNS, refused): HttpError without a response. */
+export const isNetworkError = (error: unknown): boolean =>
+	error instanceof HttpError && !error.response;

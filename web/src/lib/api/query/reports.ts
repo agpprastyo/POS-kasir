@@ -1,6 +1,5 @@
 import type { ErrorEnvelope } from "@pos-kasir/shared";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import type { AxiosError } from "axios";
 import { useRBAC } from "@/lib/auth/rbac";
 import { productsApi, reportsApi } from "../../api/client";
 import {
@@ -20,29 +19,29 @@ import {
 	toShiftSummary,
 	unwrap,
 } from "../adapters";
+import type { HttpError } from "../http";
 
 export const dashboardSummaryQueryOptions = (
 	startDate: string,
 	endDate: string,
 ) =>
-	queryOptions<
-		ReturnType<typeof toDashboardSummary>,
-		AxiosError<ErrorEnvelope>
-	>({
-		queryKey: ["reports", "dashboard-summary", startDate, endDate],
-		queryFn: async () => {
-			const [res, products] = await Promise.all([
-				reportsApi.reportsDashboardSummaryGet(startDate, endDate),
-				emptyOn404(productsApi.productsGet(), null),
-			]);
-			return toDashboardSummary(
-				unwrap(res),
-				// undefined (shown as "-") when the product list is unavailable (404)
-				products ? asArray(unwrap(products)).length : undefined,
-			);
+	queryOptions<ReturnType<typeof toDashboardSummary>, HttpError<ErrorEnvelope>>(
+		{
+			queryKey: ["reports", "dashboard-summary", startDate, endDate],
+			queryFn: async () => {
+				const [res, products] = await Promise.all([
+					reportsApi.reportsDashboardSummaryGet(startDate, endDate),
+					emptyOn404(productsApi.productsGet(), null),
+				]);
+				return toDashboardSummary(
+					unwrap(res),
+					// undefined (shown as "-") when the product list is unavailable (404)
+					products ? asArray(unwrap(products)).length : undefined,
+				);
+			},
+			enabled: !!startDate && !!endDate,
 		},
-		enabled: !!startDate && !!endDate,
-	});
+	);
 
 export const useDashboardSummaryQuery = (
 	startDate: string,
@@ -59,7 +58,7 @@ export const useDashboardSummaryQuery = (
 };
 
 export const salesReportQueryOptions = (startDate: string, endDate: string) =>
-	queryOptions<ReturnType<typeof toSalesReport>, AxiosError<ErrorEnvelope>>({
+	queryOptions<ReturnType<typeof toSalesReport>, HttpError<ErrorEnvelope>>({
 		queryKey: ["reports", "sales", startDate, endDate],
 		queryFn: async () => {
 			const res = await reportsApi.reportsSalesGet(startDate, endDate);
@@ -85,7 +84,7 @@ export const productPerformanceQueryOptions = (
 ) =>
 	queryOptions<
 		ReturnType<typeof toProductPerformance>,
-		AxiosError<ErrorEnvelope>
+		HttpError<ErrorEnvelope>
 	>({
 		queryKey: ["reports", "products", startDate, endDate],
 		queryFn: async () => {
@@ -118,7 +117,7 @@ export const paymentMethodPerformanceQueryOptions = (
 ) =>
 	queryOptions<
 		ReturnType<typeof toPaymentMethodPerformance>,
-		AxiosError<ErrorEnvelope>
+		HttpError<ErrorEnvelope>
 	>({
 		queryKey: ["reports", "payment-methods", startDate, endDate],
 		queryFn: async () => {
@@ -154,7 +153,7 @@ export const cashierPerformanceQueryOptions = (
 ) =>
 	queryOptions<
 		ReturnType<typeof toCashierPerformance>,
-		AxiosError<ErrorEnvelope>
+		HttpError<ErrorEnvelope>
 	>({
 		queryKey: ["reports", "cashier-performance", startDate, endDate],
 		queryFn: async () => {
@@ -186,7 +185,7 @@ export const cashierDetailQueryOptions = (
 	startDate: string,
 	endDate: string,
 ) =>
-	queryOptions<ReturnType<typeof toCashierDetail>, AxiosError<ErrorEnvelope>>({
+	queryOptions<ReturnType<typeof toCashierDetail>, HttpError<ErrorEnvelope>>({
 		queryKey: ["reports", "cashier-detail", userId, startDate, endDate],
 		queryFn: async () => {
 			const res = await reportsApi.reportsCashierDetailGet(
@@ -223,7 +222,7 @@ export const cancellationReportsQueryOptions = (
 ) =>
 	queryOptions<
 		ReturnType<typeof toCancellationReport>,
-		AxiosError<ErrorEnvelope>
+		HttpError<ErrorEnvelope>
 	>({
 		queryKey: ["reports", "cancellations", startDate, endDate],
 		queryFn: async () => {
@@ -251,7 +250,7 @@ export const useCancellationReportsQuery = (
 };
 
 export const profitSummaryQueryOptions = (startDate: string, endDate: string) =>
-	queryOptions<ReturnType<typeof toProfitSummary>, AxiosError<ErrorEnvelope>>({
+	queryOptions<ReturnType<typeof toProfitSummary>, HttpError<ErrorEnvelope>>({
 		queryKey: ["reports", "profit-summary", startDate, endDate],
 		queryFn: async () => {
 			const res = await emptyOn404(
@@ -278,7 +277,7 @@ export const productProfitReportsQueryOptions = (
 	startDate: string,
 	endDate: string,
 ) =>
-	queryOptions<ReturnType<typeof toProductProfit>, AxiosError<ErrorEnvelope>>({
+	queryOptions<ReturnType<typeof toProductProfit>, HttpError<ErrorEnvelope>>({
 		queryKey: ["reports", "profit-products", startDate, endDate],
 		queryFn: async () => {
 			const res = await emptyOn404(
@@ -305,7 +304,7 @@ export const useProductProfitReportsQuery = (
 };
 
 export const lowStockReportQueryOptions = (threshold?: number) =>
-	queryOptions<ReturnType<typeof toLowStock>, AxiosError<ErrorEnvelope>>({
+	queryOptions<ReturnType<typeof toLowStock>, HttpError<ErrorEnvelope>>({
 		queryKey: ["reports", "low-stock", threshold],
 		queryFn: async () => {
 			const res = await reportsApi.reportsLowStockGet(threshold);
@@ -328,20 +327,19 @@ export const promotionsReportQueryOptions = (
 	startDate: string,
 	endDate: string,
 ) =>
-	queryOptions<
-		ReturnType<typeof toPromotionsReport>,
-		AxiosError<ErrorEnvelope>
-	>({
-		queryKey: ["reports", "promotions", startDate, endDate],
-		queryFn: async () => {
-			const res = await emptyOn404(
-				reportsApi.reportsPromotionsGet(startDate, endDate),
-				null,
-			);
-			return toPromotionsReport(unwrap(res));
+	queryOptions<ReturnType<typeof toPromotionsReport>, HttpError<ErrorEnvelope>>(
+		{
+			queryKey: ["reports", "promotions", startDate, endDate],
+			queryFn: async () => {
+				const res = await emptyOn404(
+					reportsApi.reportsPromotionsGet(startDate, endDate),
+					null,
+				);
+				return toPromotionsReport(unwrap(res));
+			},
+			enabled: !!startDate && !!endDate,
 		},
-		enabled: !!startDate && !!endDate,
-	});
+	);
 
 export const usePromotionsReportQuery = (
 	startDate: string,
@@ -361,7 +359,7 @@ export const shiftSummaryReportQueryOptions = (
 	startDate: string,
 	endDate: string,
 ) =>
-	queryOptions<ReturnType<typeof toShiftSummary>, AxiosError<ErrorEnvelope>>({
+	queryOptions<ReturnType<typeof toShiftSummary>, HttpError<ErrorEnvelope>>({
 		queryKey: ["reports", "shift-summary", startDate, endDate],
 		queryFn: async () => {
 			const res = await emptyOn404(

@@ -26,7 +26,7 @@ import type {
 	StockHistory,
 	User,
 } from "@pos-kasir/shared";
-import { isAxiosError } from "axios";
+import { HttpError } from "./http";
 
 export type Pagination = {
 	current_page: number;
@@ -111,7 +111,7 @@ export async function emptyOn404<T>(request: Promise<T>, empty: T): Promise<T> {
 	try {
 		return await request;
 	} catch (e) {
-		if (isAxiosError(e) && e.response?.status === 404) return empty;
+		if (e instanceof HttpError && e.response?.status === 404) return empty;
 		throw e;
 	}
 }

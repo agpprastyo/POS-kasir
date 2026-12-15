@@ -13,7 +13,6 @@ const FRAMEWORK = new Set([
 	"react",
 	"react-dom",
 	"scheduler",
-	"axios",
 	"i18next",
 	"react-i18next",
 	"use-sync-external-store",

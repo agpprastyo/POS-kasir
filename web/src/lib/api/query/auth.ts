@@ -106,6 +106,9 @@ export const useLogoutMutation = () => {
 		},
 		onSuccess: async () => {
 			qc.setQueryData(["auth", "me"], null);
+			// Cached catalog must not outlive the session (#317).
+			const { clearCatalogCache } = await import("@/offline/catalog-cache");
+			await clearCatalogCache();
 			await qc.invalidateQueries({ queryKey: ["auth", "me"] });
 		},
 		onError: (error: AxiosError<ApiErrorResponse>) => {

@@ -9,9 +9,12 @@ export const paymentMethodsListQueryOptions = () =>
 	queryOptions<PaymentMethodResponse[], AxiosError<ErrorEnvelope>>({
 		queryKey: ["payment-methods", "list"],
 		queryFn: async () => {
-			const res = await paymentMethodsApi.paymentMethodsGet();
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			return (res.data as any).data;
+			const { withCatalogCache } = await import("@/offline/catalog-cache");
+			return withCatalogCache("payment-methods", async () => {
+				const res = await paymentMethodsApi.paymentMethodsGet();
+				// biome-ignore lint/suspicious/noExplicitAny: legacy any
+				return (res.data as any).data;
+			});
 		},
 	});
 

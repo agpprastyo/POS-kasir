@@ -271,7 +271,7 @@ sudah terukur; sisa estimasi tahap 2-4 perlu diukur ulang saat PR jalan.
 |---|---|---|
 | 0 | Riset, wawancara pemilik, keputusan K1-K9 | Selesai 2026-12-12 (dokumen ini + #318/#319/#320) |
 | 1 | App shell offline: SW opsi B, precache, fallback navigasi, header Worker, indikator, anggaran JS, E2E reload offline | Selesai (#316, PR #335) |
-| 2 | Cache katalog read-only dengan penanda umur data | Terbuka (#317) |
+| 2 | Cache katalog read-only dengan penanda umur data | Selesai (#317): cache IndexedDB `pos-catalog` di `web/src/offline/catalog-cache.ts` (lazy), penanda "Data per ..." di halaman kasir, peringatan bila data > 24 jam, pesan cache kosong; `/api/*` tetap tidak masuk cache service worker |
 | 3 | Outbox checkout tunai, pemroses dua langkah, struk sementara, pengaman sesi/shift/logout, batas 50/23 jam | Terbuka (#318) |
 | 4 | Layar konflik "Perlu ditinjau": terima total baru, kirim tanpa pelanggan, coba lagi, buang oleh manajer, ekspor | Terbuka (#319) |
 | 5 | `client_created_at` + `clientOrderId` di API (migrasi D1 `0006`, validasi server, laporan `coalesce`). Endpoint batch ditolak untuk sekarang | Selesai (#320, PR #336) |

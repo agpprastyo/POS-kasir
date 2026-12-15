@@ -38,8 +38,12 @@ export const customersListQueryOptions = (params?: CustomersListParams) =>
 		queryKey: ["customers", "list", params],
 		retryOnMount: false,
 		queryFn: async () => {
-			const res = await customersApi.customersGet();
-			return toCustomerList(unwrap(res), params);
+			const { withCatalogCache } = await import("@/offline/catalog-cache");
+			const raw = await withCatalogCache("customers", async () => {
+				const res = await customersApi.customersGet();
+				return unwrap(res);
+			});
+			return toCustomerList(raw, params);
 		},
 		placeholderData: keepPreviousData,
 	});

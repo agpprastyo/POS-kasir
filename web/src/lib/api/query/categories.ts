@@ -26,8 +26,11 @@ export const categoriesListQueryOptions = (params?: CategoriesListParams) =>
 	queryOptions<Category[], AxiosError<ErrorEnvelope>>({
 		queryKey: ["categories", "list", params],
 		queryFn: async () => {
-			const res = await categoriesApi.categoriesGet();
-			const rows = asArray(unwrap(res)).map(toCategory);
+			const { withCatalogCache } = await import("@/offline/catalog-cache");
+			const rows = await withCatalogCache("categories", async () => {
+				const res = await categoriesApi.categoriesGet();
+				return asArray(unwrap(res)).map(toCategory);
+			});
 			const offset = params?.offset ?? 0;
 			return rows.slice(
 				offset,

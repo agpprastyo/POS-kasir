@@ -1,6 +1,6 @@
 import { type Cfg, createHttp } from "./http";
 
-const BASE_PATH = import.meta.env.VITE_API_BASE || "/api/v1";
+export const BASE_PATH = import.meta.env.VITE_API_BASE || "/api/v1";
 const AUTH_BASE_PATH = import.meta.env.VITE_AUTH_BASE || "/api/auth";
 
 // biome-ignore lint/suspicious/noExplicitAny: response bodies are untyped, like axios' default

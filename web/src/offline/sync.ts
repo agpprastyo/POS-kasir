@@ -1,4 +1,10 @@
-import { createHttp, type Http, type HttpError } from "../lib/api/http";
+import { BASE_PATH } from "../lib/api/client";
+import {
+	type Cfg,
+	createHttp,
+	type Http,
+	type HttpError,
+} from "../lib/api/http";
 import { list, type OutboxEntry, remove, update } from "./outbox";
 
 /**
@@ -9,12 +15,16 @@ import { list, type OutboxEntry, remove, update } from "./outbox";
 export const BACKOFF_MS = [2e3, 5e3, 15e3, 6e4, 3e5];
 /** Multi-tab/crash guard only; the server's idempotency keys are the real safety. */
 export const LEASE_MS = 2 * 60 * 1000;
+/** Per request; must stay well under LEASE_MS so a hung fetch cannot outlive its claim. */
+export const REQUEST_TIMEOUT_MS = 30 * 1000;
+/** After this many failed attempts a reachable-but-failing entry becomes a conflict. */
+export const MAX_ATTEMPTS = 10;
 
 export type SyncResult = {
 	synced: number;
 	conflicts: number;
 	/** Why the run ended early; undefined = every due entry was processed. */
-	stopped?: "offline" | "unauthorized" | "retry";
+	stopped?: "offline" | "unauthorized";
 	/** Earliest `nextAttemptAt` among pending entries, for the caller's timer. */
 	retryAt?: number;
 };
@@ -24,16 +34,33 @@ export type SyncOptions = {
 	userId: string;
 	http?: Pick<Http, "get" | "post">;
 	now?: () => number;
+	timeoutMs?: number;
 };
 
 // No 401 redirect (unlike axiosInstance): a dead session must keep the queue.
-const defaultHttp = createHttp(import.meta.env.VITE_API_BASE || "/api/v1");
+const defaultHttp = createHttp(BASE_PATH);
 
 type Body = { message?: string; data?: Record<string, unknown> };
 const statusOf = (e: unknown) => (e as HttpError).response?.status;
 const messageOf = (e: unknown) =>
 	((e as HttpError<Body>).response?.data?.message as string | undefined) ??
 	(e as Error).message;
+
+/** Server answered 2xx with something unexpected (captive portal HTML): retry, never a conflict. */
+class Retryable extends Error {}
+
+const isRetryable = (e: unknown) => {
+	if (e instanceof Retryable) return true;
+	const status = statusOf(e);
+	return (
+		status === undefined ||
+		status >= 500 ||
+		status === 408 ||
+		status === 429 ||
+		// Idempotency middleware: a duplicate is still in flight (or a crashed claim, up to 60 s).
+		(status === 409 && /request in progress/i.test(messageOf(e)))
+	);
+};
 
 class Conflict extends Error {
 	constructor(
@@ -54,8 +81,34 @@ export function syncOutbox(opts: SyncOptions): Promise<SyncResult> {
 	return running;
 }
 
+type Client = Pick<Http, "get" | "post">;
+
+/**
+ * Every request gets a deadline (abort signal for the real client, a race for
+ * anything else) so a blackholed network cannot wedge `running` forever.
+ */
+function withTimeout(http: Client, ms: number): Client {
+	const guard = <T>(call: (cfg: Cfg) => Promise<T>, cfg?: Cfg) => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const dead = new Promise<never>((_, reject) => {
+			timer = setTimeout(() => reject(new Error("Request timed out")), ms);
+		});
+		return Promise.race([
+			call({ ...cfg, signal: AbortSignal.timeout(ms) }),
+			dead,
+		]).finally(() => clearTimeout(timer));
+	};
+	return {
+		get: (url, cfg) => guard((c) => http.get(url, c), cfg),
+		post: (url, body, cfg) => guard((c) => http.post(url, body, c), cfg),
+	} as Client;
+}
+
 async function run(opts: SyncOptions): Promise<SyncResult> {
-	const http = opts.http ?? defaultHttp;
+	const http = withTimeout(
+		opts.http ?? defaultHttp,
+		opts.timeoutMs ?? REQUEST_TIMEOUT_MS,
+	);
 	const now = opts.now ?? Date.now;
 	const result: SyncResult = { synced: 0, conflicts: 0 };
 
@@ -66,9 +119,12 @@ async function run(opts: SyncOptions): Promise<SyncResult> {
 			e.nextAttemptAt <= now(),
 	);
 	if (due.length) {
-		// navigator.onLine lies behind captive portals: probe with an existing GET.
+		// navigator.onLine lies behind captive portals: probe with an existing GET
+		// and require its JSON shape (a portal answers 200 HTML).
 		try {
-			await http.get("/payment-methods");
+			const res = await http.get("/payment-methods");
+			if (!Array.isArray((res.data as Body | undefined)?.data))
+				throw new Retryable("Unexpected probe response");
 		} catch (e) {
 			result.stopped = statusOf(e) === 401 ? "unauthorized" : "offline";
 			return result;
@@ -87,9 +143,9 @@ async function run(opts: SyncOptions): Promise<SyncResult> {
 		);
 		if (!entry) continue;
 		try {
-			await process(entry, http);
+			const done = await process(entry, http);
 			await remove(entry.clientOrderId);
-			result.synced++;
+			if (done) result.synced++;
 		} catch (e) {
 			const status = statusOf(e);
 			if (status === 401) {
@@ -97,24 +153,26 @@ async function run(opts: SyncOptions): Promise<SyncResult> {
 				result.stopped = "unauthorized";
 				break;
 			}
-			const retryable =
-				!(e instanceof Conflict) &&
-				(status === undefined ||
-					status >= 500 ||
-					status === 408 ||
-					status === 429);
-			if (retryable) {
-				await retry(entry.clientOrderId, status ?? 0, messageOf(e), now());
-				result.stopped = status === undefined ? "offline" : "retry";
-				break;
-			}
-			const c =
-				e instanceof Conflict
-					? e
-					: new Conflict(
-							status === 422 ? "invalid_data" : "rejected",
-							messageOf(e),
-						);
+			let c: Conflict;
+			if (e instanceof Conflict) c = e;
+			else if (isRetryable(e)) {
+				const answered = status !== undefined || e instanceof Retryable;
+				if (!answered || entry.attempts + 1 < MAX_ATTEMPTS) {
+					await retry(entry.clientOrderId, status ?? 0, messageOf(e), now());
+					// No answer at all = network down: stop. A server error on one
+					// entry must not block the rest of the queue.
+					if (!answered) {
+						result.stopped = "offline";
+						break;
+					}
+					continue;
+				}
+				c = new Conflict("server_error", messageOf(e));
+			} else
+				c = new Conflict(
+					status === 422 ? "invalid_data" : "rejected",
+					messageOf(e),
+				);
 			await update(entry.clientOrderId, (cur) => ({
 				...cur,
 				state: "conflict",
@@ -125,17 +183,25 @@ async function run(opts: SyncOptions): Promise<SyncResult> {
 		}
 	}
 
+	// Timer hint: pending backoffs, and leases of entries another tab holds.
 	const next = (await list())
-		.filter((e) => e.state === "pending" && e.userId === opts.userId)
-		.map((e) => e.nextAttemptAt);
+		.filter((e) => e.userId === opts.userId)
+		.flatMap((e) =>
+			e.state === "pending"
+				? [e.nextAttemptAt]
+				: e.state === "syncing" && e.leaseUntil
+					? [e.leaseUntil]
+					: [],
+		);
 	if (next.length) result.retryAt = Math.min(...next);
 	return result;
 }
 
-async function process(
-	entry: OutboxEntry,
-	http: Pick<Http, "get" | "post">,
-): Promise<void> {
+const unexpected = (what: string) =>
+	new Retryable(`Unexpected ${what} response`);
+
+/** Resolves false when another tab removed the entry meanwhile (nothing to count). */
+async function process(entry: OutboxEntry, http: Client): Promise<boolean> {
 	let e = entry;
 	if (!e.serverOrderId) {
 		const { type, customerId, items } = e.payload;
@@ -150,14 +216,16 @@ async function process(
 			},
 			{ headers: { "Idempotency-Key": e.keys.create } },
 		);
-		const d = (res.data as Body | undefined)?.data ?? {};
+		const d = (res.data as Body | undefined)?.data;
+		if (typeof d?.id !== "string" || !d.id || !Number.isInteger(d.netTotal))
+			throw unexpected("create");
 		const saved = await update(e.clientOrderId, (cur) => ({
 			...cur,
 			serverOrderId: d.id as string,
 			serverOrderNumber: d.orderNumber as string,
 			serverNetTotal: d.netTotal as number,
 		}));
-		if (!saved) return;
+		if (!saved) return false;
 		e = saved;
 	}
 	if (e.serverNetTotal !== e.snapshot.expectedTotal)
@@ -166,27 +234,30 @@ async function process(
 			`expected ${e.snapshot.expectedTotal}, server ${e.serverNetTotal}`,
 		);
 	const { paymentMethodId, cashReceived } = e.payload;
+	const url = `/orders/${encodeURIComponent(e.serverOrderId as string)}`;
 	try {
-		await http.post(
-			`/orders/${encodeURIComponent(e.serverOrderId as string)}/pay/manual`,
+		const res = await http.post(
+			`${url}/pay/manual`,
 			{ paymentMethodId, cashReceived },
 			{ headers: { "Idempotency-Key": e.keys.pay } },
 		);
+		// A 2xx that is not a paid order (portal HTML) must not delete the sale.
+		if ((res.data as Body | undefined)?.data?.status !== "paid")
+			throw unexpected("pay");
 	} catch (err) {
 		// Pay key expired after a successful pay: layer 3 of the idempotency design.
 		if (statusOf(err) !== 400 || !/status 'paid'/.test(messageOf(err)))
 			throw err;
-		const res = await http.get(
-			`/orders/${encodeURIComponent(e.serverOrderId as string)}`,
-		);
-		const o = (res.data as Body | undefined)?.data ?? {};
+		const o = (await http.get(url)).data as Body | undefined;
+		if (typeof o?.data?.status !== "string") throw unexpected("order");
 		if (
-			o.status !== "paid" ||
-			o.paymentMethodId !== paymentMethodId ||
-			o.cashReceived !== cashReceived
+			o.data.status !== "paid" ||
+			o.data.paymentMethodId !== paymentMethodId ||
+			o.data.cashReceived !== cashReceived
 		)
-			throw new Conflict("pay_mismatch", `server order is ${o.status}`);
+			throw new Conflict("pay_mismatch", `server order is ${o.data.status}`);
 	}
+	return true;
 }
 
 const release = (id: string) =>

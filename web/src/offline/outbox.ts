@@ -69,7 +69,15 @@ function open(): Promise<IDBDatabase> {
 			req.result
 				.createObjectStore(STORE, { keyPath: "clientOrderId" })
 				.createIndex("by_created", "createdAtClient");
-		req.onsuccess = () => resolve(req.result);
+		req.onsuccess = () => {
+			const db = req.result;
+			// Safari may close the connection when backgrounded; never reuse a dead one.
+			db.onclose = db.onversionchange = () => {
+				db.close();
+				dbPromise = undefined;
+			};
+			resolve(db);
+		};
 		req.onerror = () => reject(req.error);
 	});
 	dbPromise.catch(() => {
@@ -89,7 +97,12 @@ async function run<T>(
 	mode: IDBTransactionMode,
 	fn: (s: IDBObjectStore) => Promise<T>,
 ): Promise<T> {
-	const tx = (await open()).transaction(STORE, mode);
+	// "strict": `oncomplete` must mean flushed to disk (Chrome defaults to relaxed).
+	const tx = (await open()).transaction(
+		STORE,
+		mode,
+		mode === "readwrite" ? { durability: "strict" } : undefined,
+	);
 	const done = new Promise<void>((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = tx.onabort = () => reject(tx.error);
@@ -100,18 +113,57 @@ async function run<T>(
 	return out;
 }
 
+let persistP: Promise<boolean> | undefined;
+/** Asked once per session, never awaited by enqueue (Firefox may prompt); a denial stays visible. */
+const persist = () =>
+	(persistP ??= (async () => {
+		try {
+			return (await navigator.storage.persist()) === true;
+		} catch {
+			return false;
+		}
+	})());
+
+/** Copies only the known fields: nothing else (names, phones, credentials) reaches IndexedDB. */
+function clean(i: EnqueueInput): Pick<OutboxEntry, "payload" | "snapshot"> {
+	const p = i.payload;
+	return {
+		payload: {
+			type: p.type,
+			customerId: p.customerId,
+			items: p.items.map((x) => ({
+				productId: x.productId,
+				quantity: x.quantity,
+				optionIds: x.optionIds,
+			})),
+			paymentMethodId: p.paymentMethodId,
+			cashReceived: p.cashReceived,
+		},
+		snapshot: {
+			items: i.snapshot.items.map((x) => ({
+				name: x.name,
+				quantity: x.quantity,
+				price: x.price,
+			})),
+			expectedTotal: i.snapshot.expectedTotal,
+		},
+	};
+}
+
 /**
  * Adds an entry in one transaction. Rejects with `OutboxLimitError` when the
- * queue holds 50 entries or the oldest is >= 23 h old. `persisted` is the
- * `navigator.storage.persist()` answer, requested when the queue was empty
- * (false = browser may evict the data: warn the cashier).
+ * queue holds 50 entries or the oldest is >= 23 h old. `persisted` resolves to
+ * the `navigator.storage.persist()` answer (false = browser may evict the
+ * data: warn the cashier); do not await it before showing the receipt.
  */
 export async function enqueue(
 	input: EnqueueInput,
 	now = Date.now(),
-): Promise<{ entry: OutboxEntry; persisted?: boolean }> {
+): Promise<{ entry: OutboxEntry; persisted: Promise<boolean> }> {
 	const entry: OutboxEntry = {
-		...input,
+		localRef: input.localRef,
+		userId: input.userId,
+		...clean(input),
 		clientOrderId: input.clientOrderId ?? crypto.randomUUID(),
 		createdAtClient: input.createdAtClient ?? new Date(now).toISOString(),
 		keys: { create: crypto.randomUUID(), pay: crypto.randomUUID() },
@@ -119,23 +171,17 @@ export async function enqueue(
 		attempts: 0,
 		nextAttemptAt: 0,
 	};
-	const wasEmpty = await run("readwrite", async (s) => {
-		const count = await wrap(s.count());
-		if (count >= MAX_ENTRIES) throw new OutboxLimitError("full");
+	await run("readwrite", async (s) => {
+		if ((await wrap(s.count())) >= MAX_ENTRIES)
+			throw new OutboxLimitError("full");
 		const oldest = await wrap(s.index("by_created").openCursor());
 		const age = oldest
 			? now - Date.parse((oldest.value as OutboxEntry).createdAtClient)
 			: 0;
 		if (age >= MAX_AGE_MS) throw new OutboxLimitError("too_old");
 		await wrap(s.add(entry));
-		return count === 0;
 	});
-	if (!wasEmpty) return { entry };
-	try {
-		return { entry, persisted: await navigator.storage.persist() };
-	} catch {
-		return { entry, persisted: false };
-	}
+	return { entry, persisted: persist() };
 }
 
 /** All entries ordered by `createdAtClient`. */

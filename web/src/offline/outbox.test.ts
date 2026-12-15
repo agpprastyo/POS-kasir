@@ -47,17 +47,47 @@ describe("outbox", () => {
 		]);
 	});
 
-	it("requests persistent storage only for the first entry", async () => {
-		const persist = vi.fn().mockResolvedValue(true);
+	it("requests persistent storage once, never blocks enqueue, keeps the answer", async () => {
+		vi.resetModules();
+		const fresh = await import("./outbox");
+		let grant: (v: boolean) => void = () => {};
+		const persist = vi.fn(() => new Promise<boolean>((r) => (grant = r)));
 		vi.stubGlobal("navigator", { storage: { persist } });
-		expect((await enqueue(input())).persisted).toBe(true);
-		expect((await enqueue(input())).persisted).toBeUndefined();
+		const first = await fresh.enqueue(input()); // resolves while persist is pending
+		const second = await fresh.enqueue(input());
+		grant(false);
+		expect(await first.persisted).toBe(false);
+		expect(await second.persisted).toBe(false);
 		expect(persist).toHaveBeenCalledTimes(1);
 	});
 
 	it("reports persisted=false when persist is unavailable", async () => {
+		vi.resetModules();
+		const fresh = await import("./outbox");
 		vi.stubGlobal("navigator", {});
-		expect((await enqueue(input())).persisted).toBe(false);
+		expect(await (await fresh.enqueue(input())).persisted).toBe(false);
+	});
+
+	it("stores only whitelisted payload/snapshot fields", async () => {
+		const dirty = input() as EnqueueInput & Record<string, unknown>;
+		dirty.customerName = "Budi";
+		(dirty.payload as Record<string, unknown>).customerPhone = "0812";
+		(dirty.snapshot.items[0] as Record<string, unknown>).secret = "x";
+		const { entry } = await enqueue(dirty);
+		expect(JSON.stringify(await list())).not.toMatch(/Budi|0812|secret/);
+		expect(entry).not.toHaveProperty("customerName");
+	});
+
+	it("reopens after the database connection is closed under it", async () => {
+		await enqueue(input());
+		await new Promise<void>((resolve, reject) => {
+			const r = indexedDB.deleteDatabase("pos-outbox");
+			r.onsuccess = () => resolve();
+			r.onerror = () => reject(r.error);
+		});
+		expect(await list()).toEqual([]);
+		await enqueue(input());
+		expect(await list()).toHaveLength(1);
 	});
 
 	it("rejects the 51st entry", async () => {

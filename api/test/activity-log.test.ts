@@ -301,7 +301,7 @@ describe("activity log coverage", () => {
 			headers: { Cookie: mgr, Origin: ORIGIN },
 			body: form("image"),
 		});
-		expect(missing.status).toBe(200); // existing behavior: upload still answers 200
+		expect(missing.status).toBe(404);
 		expect(await noRow("p-none")).toHaveLength(0);
 	});
 

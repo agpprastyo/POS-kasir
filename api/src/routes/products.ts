@@ -13,7 +13,7 @@ import * as z from "zod";
 import { createDb, schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
-import { uploadAsset, validateImageUpload } from "../lib/storage";
+import { deleteAsset, uploadAsset, validateImageUpload } from "../lib/storage";
 import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
@@ -176,6 +176,15 @@ productRoutes.post(
 		const validationError = validateImageUpload(file);
 		if (validationError) return fail(c, validationError, 400);
 
+		const db = createDb(c.env.DB);
+		const [exists] = await db
+			.select({ id: schema.products.id })
+			.from(schema.products)
+			.where(
+				and(eq(schema.products.id, id), isNull(schema.products.deletedAt)),
+			);
+		if (!exists) return fail(c, "Product not found", 404);
+
 		const key = `products/${id}-${crypto.randomUUID()}`;
 		const imageUrl = await uploadAsset(
 			c.env.R2,
@@ -184,20 +193,25 @@ productRoutes.post(
 			file.type,
 		);
 
-		const db = createDb(c.env.DB);
 		const [updated] = await db
 			.update(schema.products)
 			.set({ imageUrl, updatedAt: new Date().toISOString() })
-			.where(eq(schema.products.id, id))
-			.returning({ id: schema.products.id });
-		if (updated) {
-			logActivity(c, {
-				action: "UPDATE",
-				entity: "PRODUCT",
-				entityId: id,
-				details: { fields: ["imageUrl"] },
+			.where(and(eq(schema.products.id, id), isNull(schema.products.deletedAt)))
+			.returning({ id: schema.products.id })
+			.catch(async (err) => {
+				await deleteAsset(c.env.R2, key);
+				throw err;
 			});
+		if (!updated) {
+			await deleteAsset(c.env.R2, key);
+			return fail(c, "Product not found", 404);
 		}
+		logActivity(c, {
+			action: "UPDATE",
+			entity: "PRODUCT",
+			entityId: id,
+			details: { fields: ["imageUrl"] },
+		});
 
 		const data: ProductImage = { imageUrl };
 		return ok(c, data, "Product image uploaded");

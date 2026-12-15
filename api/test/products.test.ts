@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { hashPassword } from "better-auth/crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -109,5 +109,102 @@ describe("product validation", () => {
 			additionalPrice: 500,
 		});
 		expect(res.status).toBe(201);
+	});
+});
+
+describe("product image upload", () => {
+	let mgr = "";
+	const upload = (id: string, cookie = mgr) => {
+		const body = new FormData();
+		body.set(
+			"image",
+			new File([new Uint8Array([1, 2, 3])], "a.png", { type: "image/png" }),
+		);
+		return SELF.fetch(`${API}/products/${id}/image`, {
+			method: "POST",
+			headers: {
+				...(cookie ? { Cookie: cookie } : {}),
+				Origin: "http://localhost:5173",
+			},
+			body,
+		});
+	};
+	const logs = async (id: string) =>
+		(
+			await db()
+				.prepare("SELECT id FROM activity_logs WHERE entity_id = ?")
+				.bind(id)
+				.all()
+		).results;
+	const r2Keys = async (id: string) =>
+		(await (env as TestEnv).R2.list({ prefix: `products/${id}-` })).objects.map(
+			(o) => o.key,
+		);
+
+	beforeAll(async () => {
+		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
+		mgr = await seedManager("mgr-img");
+		await db()
+			.prepare(
+				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('p-img', 'A', 100, 50, 1)",
+			)
+			.run();
+		await db()
+			.prepare(
+				"INSERT INTO products (id, name, price, cost_price, stock, deleted_at) VALUES ('p-img-del', 'B', 100, 50, 1, datetime('now'))",
+			)
+			.run();
+	});
+
+	it("PROD-P14 uploads to R2, sets image_url, writes one log row", async () => {
+		const res = await upload("p-img");
+		expect(res.status).toBe(200);
+		const { imageUrl } = ((await res.json()) as { data: { imageUrl: string } })
+			.data;
+		expect(imageUrl).toMatch(/^\/api\/v1\/assets\/products\/p-img-/);
+		expect(await r2Keys("p-img")).toHaveLength(1);
+		const row = await db()
+			.prepare("SELECT image_url FROM products WHERE id = 'p-img'")
+			.first<{ image_url: string }>();
+		expect(row?.image_url).toBe(imageUrl);
+		await vi.waitFor(async () => expect(await logs("p-img")).toHaveLength(1));
+	});
+
+	it("PROD-N12 missing or soft-deleted product: 404, no R2 put, no log row", async () => {
+		const put = vi.spyOn((env as TestEnv).R2, "put");
+		try {
+			for (const id of ["p-none", "p-img-del"]) {
+				const res = await upload(id);
+				expect(res.status).toBe(404);
+				expect(await r2Keys(id)).toHaveLength(0);
+				expect(await logs(id)).toHaveLength(0);
+			}
+			expect(put).not.toHaveBeenCalled();
+		} finally {
+			put.mockRestore();
+		}
+	});
+
+	it("PROD-N13 failed DB update after upload deletes the R2 object", async () => {
+		await db()
+			.prepare(
+				"CREATE TRIGGER img_fail BEFORE UPDATE OF image_url ON products WHEN NEW.id = 'p-img-fail' BEGIN SELECT RAISE(ABORT, 'boom'); END",
+			)
+			.run();
+		await db()
+			.prepare(
+				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('p-img-fail', 'C', 100, 50, 1)",
+			)
+			.run();
+		const res = await upload("p-img-fail");
+		expect(res.status).toBe(500);
+		expect(await r2Keys("p-img-fail")).toHaveLength(0);
+		expect(await logs("p-img-fail")).toHaveLength(0);
+	});
+
+	it("PROD-N14 unauthenticated upload: 401, nothing stored", async () => {
+		const res = await upload("p-img", "");
+		expect(res.status).toBe(401);
+		expect(await r2Keys("p-img")).toHaveLength(0);
 	});
 });

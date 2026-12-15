@@ -1,5 +1,5 @@
 // Minimal fetch client with the slice of axios the app used (replaces it: ~14 KB gzip).
-// ponytail: no timeout, abort, upload progress, retries or XSRF cookie; add when a caller needs one.
+// ponytail: no default timeout (callers pass `signal`), upload progress, retries or XSRF cookie; add when a caller needs one.
 export type HttpResponse<T> = {
 	status: number;
 	data: T;
@@ -24,6 +24,7 @@ export class HttpError<T = unknown> extends Error {
 export type Cfg = {
 	params?: Record<string, unknown>;
 	headers?: Record<string, string>;
+	signal?: AbortSignal;
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: response bodies are untyped, like axios' default
@@ -61,7 +62,13 @@ export function createHttp<D>(
 		try {
 			res = await fetch(
 				`${base}/${url.replace(/^\/+/, "")}${qs.size ? `?${qs}` : ""}`,
-				{ method, headers, body: payload, credentials: "include" },
+				{
+					method,
+					headers,
+					body: payload,
+					credentials: "include",
+					signal: cfg?.signal,
+				},
 			);
 		} catch {
 			return fail(new HttpError("Network Error", undefined, { url }));

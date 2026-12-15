@@ -1,0 +1,241 @@
+/// <reference types="@cloudflare/vitest-pool-workers" />
+import { applyD1Migrations, env } from "cloudflare:test";
+import { beforeAll, describe, expect, it } from "vitest";
+import journal from "../drizzle/meta/_journal.json";
+
+type TestEnv = Env & {
+	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
+};
+const db = () => (env as TestEnv).DB;
+
+// Seed users use cashier/manager roles: their `role` text is unchanged by
+// 0007_rbac (only admin -> super_admin), so key-value asserts stay valid
+// when 0007 becomes the latest migration this test applies over data.
+const SEED = {
+	categoryId: 9001,
+	paymentMethodId: 9002,
+	ts: 1760000000000,
+};
+
+let latestTag = "";
+let latestName = "";
+
+async function countWhere(sql: string, ...binds: unknown[]): Promise<number> {
+	const row = await db()
+		.prepare(sql)
+		.bind(...binds)
+		.first<{ n: number }>();
+	return row?.n ?? 0;
+}
+
+describe("latest migration over existing data (#339)", () => {
+	beforeAll(async () => {
+		const all = (env as TestEnv).TEST_MIGRATIONS;
+		const entries = [...journal.entries].sort((a, b) => a.idx - b.idx);
+		latestTag = entries.at(-1)?.tag ?? "";
+		const idx = all.findIndex((m) => m.name.includes(latestTag));
+		// ponytail: fail loudly if there is no prior migration to seed against;
+		// a single-migration repo would need a different seed strategy.
+		expect(latestTag).toMatch(/^\d{4}_/);
+		expect(idx).toBeGreaterThan(0);
+		latestName = all[idx]?.name ?? "";
+
+		await applyD1Migrations(db(), all.slice(0, idx));
+		await db().batch([
+			db()
+				.prepare("INSERT INTO payment_methods (id, name) VALUES (?, ?)")
+				.bind(SEED.paymentMethodId, "Tunai W339"),
+			db()
+				.prepare(
+					"INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, 1, ?, ?)",
+				)
+				.bind(
+					"w339-cashier",
+					"Kasir W339",
+					"cashier-w339@example.com",
+					"cashier",
+					SEED.ts,
+					SEED.ts,
+				),
+			db()
+				.prepare(
+					"INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, 1, ?, ?)",
+				)
+				.bind(
+					"w339-manager",
+					"Manager W339",
+					"manager-w339@example.com",
+					"manager",
+					SEED.ts,
+					SEED.ts,
+				),
+			db()
+				.prepare("INSERT INTO categories (id, name) VALUES (?, ?)")
+				.bind(SEED.categoryId, "Minuman W339"),
+			db()
+				.prepare(
+					"INSERT INTO products (id, name, category_id, price, cost_price, stock) VALUES (?, ?, ?, ?, ?, ?)",
+				)
+				.bind("w339-prod", "Kopi W339", SEED.categoryId, 18000, 9000, 7),
+			db()
+				.prepare(
+					"INSERT INTO shifts (id, user_id, starting_cash, status) VALUES (?, ?, ?, ?)",
+				)
+				.bind("w339-shift", "w339-cashier", 50000, "open"),
+			db()
+				.prepare("INSERT INTO settings (key, value) VALUES (?, ?)")
+				.bind("w339_store_name", "Toko W339"),
+			db()
+				.prepare(
+					"INSERT INTO orders (id, order_number, user_id, shift_id, type, status, gross_total, discount_amount, net_total, payment_method_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				)
+				.bind(
+					"w339-order",
+					"W339-001",
+					"w339-cashier",
+					"w339-shift",
+					"dine_in",
+					"paid",
+					36000,
+					0,
+					36000,
+					SEED.paymentMethodId,
+				),
+			db()
+				.prepare(
+					"INSERT INTO order_items (id, order_id, product_id, product_name, quantity, price_at_sale, cost_price_at_sale, subtotal, discount_amount, net_subtotal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				)
+				.bind(
+					"w339-item",
+					"w339-order",
+					"w339-prod",
+					"Kopi W339",
+					2,
+					18000,
+					9000,
+					36000,
+					0,
+					36000,
+				),
+		]);
+		await applyD1Migrations(db(), all.slice(idx));
+	});
+
+	it("records the latest migration as applied", async () => {
+		const rows = await db()
+			.prepare("SELECT name FROM d1_migrations")
+			.all<{ name: string }>();
+		expect(rows.results.map((r) => r.name)).toContain(latestName);
+		expect(latestName).toContain(latestTag);
+	});
+
+	it("keeps every seeded row after the latest migration", async () => {
+		expect(
+			await countWhere(
+				"SELECT COUNT(*) AS n FROM user WHERE id IN ('w339-cashier', 'w339-manager')",
+			),
+		).toBe(2);
+		expect(
+			await countWhere(
+				"SELECT COUNT(*) AS n FROM categories WHERE id = ?",
+				SEED.categoryId,
+			),
+		).toBe(1);
+		expect(
+			await countWhere(
+				"SELECT COUNT(*) AS n FROM products WHERE id = 'w339-prod'",
+			),
+		).toBe(1);
+		expect(
+			await countWhere(
+				"SELECT COUNT(*) AS n FROM payment_methods WHERE id = ?",
+				SEED.paymentMethodId,
+			),
+		).toBe(1);
+		expect(
+			await countWhere(
+				"SELECT COUNT(*) AS n FROM shifts WHERE id = 'w339-shift'",
+			),
+		).toBe(1);
+		expect(
+			await countWhere(
+				"SELECT COUNT(*) AS n FROM settings WHERE key = 'w339_store_name'",
+			),
+		).toBe(1);
+		expect(
+			await countWhere(
+				"SELECT COUNT(*) AS n FROM orders WHERE id = 'w339-order'",
+			),
+		).toBe(1);
+		expect(
+			await countWhere(
+				"SELECT COUNT(*) AS n FROM order_items WHERE id = 'w339-item'",
+			),
+		).toBe(1);
+	});
+
+	it("keeps key seeded values after the latest migration", async () => {
+		const cashier = await db()
+			.prepare("SELECT email, role FROM user WHERE id = 'w339-cashier'")
+			.first<{ email: string; role: string }>();
+		expect(cashier).toEqual({
+			email: "cashier-w339@example.com",
+			role: "cashier",
+		});
+		const product = await db()
+			.prepare(
+				"SELECT price, stock, category_id FROM products WHERE id = 'w339-prod'",
+			)
+			.first<{ price: number; stock: number; category_id: number }>();
+		expect(product).toEqual({
+			price: 18000,
+			stock: 7,
+			category_id: SEED.categoryId,
+		});
+		const order = await db()
+			.prepare("SELECT status, net_total FROM orders WHERE id = 'w339-order'")
+			.first<{ status: string; net_total: number }>();
+		expect(order).toEqual({ status: "paid", net_total: 36000 });
+		const item = await db()
+			.prepare(
+				"SELECT quantity, net_subtotal FROM order_items WHERE id = 'w339-item'",
+			)
+			.first<{ quantity: number; net_subtotal: number }>();
+		expect(item).toEqual({ quantity: 2, net_subtotal: 36000 });
+		const setting = await db()
+			.prepare("SELECT value FROM settings WHERE key = 'w339_store_name'")
+			.first<{ value: string }>();
+		expect(setting?.value).toBe("Toko W339");
+		const shift = await db()
+			.prepare(
+				"SELECT starting_cash, status FROM shifts WHERE id = 'w339-shift'",
+			)
+			.first<{ starting_cash: number; status: string }>();
+		expect(shift).toEqual({ starting_cash: 50000, status: "open" });
+	});
+
+	// ponytail: D1's authorizer rejects PRAGMA table_info/pragma_table_info
+	// (SQLITE_AUTH), so NOT NULL is proven by the rejected insert below
+	// instead of introspecting every table.
+	it("leaves no FK violations in any table", async () => {
+		const fk = await db().prepare("PRAGMA foreign_key_check").all();
+		expect(fk.results).toEqual([]);
+	});
+
+	it("still rejects NULL in a NOT NULL column and a dangling FK", async () => {
+		await expect(
+			db()
+				.prepare(
+					"INSERT INTO orders (id, order_number, net_total) VALUES ('w339-bad-order', NULL, 1)",
+				)
+				.run(),
+		).rejects.toThrow();
+		await expect(
+			db()
+				.prepare(
+					"INSERT INTO order_items (id, order_id, product_id, product_name, price_at_sale, subtotal, net_subtotal) VALUES ('w339-bad-item', 'w339-missing-order', 'w339-prod', 'Kopi W339', 1, 1, 1)",
+				)
+				.run(),
+		).rejects.toThrow();
+	});
+});

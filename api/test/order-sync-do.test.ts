@@ -14,7 +14,7 @@ async function signIn(id: string) {
 	const now = Date.now();
 	await db()
 		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, 'cashier', 1, ?, ?)",
+			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, 'cashier', 'role-cashier', 1, ?, ?)",
 		)
 		.bind(id, id, `${id}@example.com`, now, now)
 		.run();

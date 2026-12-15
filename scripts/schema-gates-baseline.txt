@@ -9,8 +9,6 @@ real-money-schema:cost_price_at_sale:1 # #361 order_items.cost_price_at_sale is 
 real-money-sql:cost_price:1 # #361 products.cost_price is real()
 real-money-sql:cost_price_at_sale:1 # #361 order_items.cost_price_at_sale is real()
 # Pre-existing setTimeout( waits in tests (#363; new ones must use vi.waitFor)
-setTimeout:api/test/activity-log.test.ts:3 # #363 pre-existing setTimeout waits
-setTimeout:api/test/app.test.ts:1 # #363 pre-existing setTimeout wait
 setTimeout:api/test/apply-promotion.test.ts:1 # #363 pre-existing setTimeout wait
 setTimeout:api/test/idempotency.test.ts:1 # #363 pre-existing setTimeout wait
 setTimeout:api/test/promotions.test.ts:2 # #363 pre-existing setTimeout waits

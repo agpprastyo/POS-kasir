@@ -17,6 +17,7 @@ import {
 	SheetTrigger,
 } from "@/components/ui/sheet";
 import { toCreateOrderPayload } from "@/lib/api/adapters";
+import { isNetworkError } from "@/lib/api/errors";
 import { useCustomersListQuery } from "@/lib/api/query/customers";
 import { useCreateOrderMutation } from "@/lib/api/query/orders";
 import {
@@ -28,6 +29,8 @@ import {
 import type { UiOrderType } from "@/lib/api/types";
 import { guardRoute } from "@/lib/auth/route-guard";
 import { strSearch } from "@/lib/searchParams";
+import { formatDateTime } from "@/lib/utils";
+import { CATALOG_STALE_MS, useCatalogCachedAt } from "@/offline/catalog-cache";
 
 export const Route = createFileRoute("/$locale/_dashboard/order")({
 	beforeLoad: guardRoute("/$locale/order"),
@@ -48,11 +51,23 @@ function OrderPage() {
 	const searchParams = Route.useSearch();
 
 	const [searchTerm, setSearchTerm] = useState("");
-	const { data: productsData } = useProductsListQuery({
+	const productsQuery = useProductsListQuery({
 		limit: 100,
 		search: searchTerm,
 	});
-	const products = productsData?.products || [];
+	const products = productsQuery.data?.products || [];
+
+	// Offline catalog (#317): a cache timestamp is recorded only when the
+	// data was actually served from the on-device cache (and cleared on the
+	// next live fetch), so its presence is the marker signal.
+	const cachedAt = useCatalogCachedAt("products");
+	const catalogFromCache = cachedAt > 0;
+	const catalogStale =
+		catalogFromCache && Date.now() - cachedAt > CATALOG_STALE_MS;
+	const catalogEmpty =
+		!catalogFromCache &&
+		productsQuery.isError &&
+		isNetworkError(productsQuery.error);
 
 	const { data: customersData } = useCustomersListQuery({ limit: 100 });
 	const customers = customersData?.customers || [];
@@ -245,6 +260,31 @@ function OrderPage() {
 					categories={categories}
 					t={t}
 				/>
+
+				{catalogFromCache && (
+					<p
+						role="status"
+						data-catalog-age={catalogStale ? "stale" : "cached"}
+						className={
+							catalogStale
+								? "bg-destructive/10 px-3 py-1 text-sm font-semibold text-destructive"
+								: "bg-brand px-3 py-1 text-sm font-semibold text-on-brand"
+						}
+					>
+						{t(catalogStale ? "offline.catalog_stale" : "offline.catalog_at", {
+							date: formatDateTime(cachedAt),
+						})}
+					</p>
+				)}
+				{catalogEmpty && (
+					<p
+						role="status"
+						data-catalog-empty
+						className="bg-destructive/10 px-3 py-1 text-sm font-semibold text-destructive"
+					>
+						{t("offline.catalog_empty")}
+					</p>
+				)}
 
 				<div className="flex-1 min-h-0">
 					<ProductGrid

@@ -49,11 +49,16 @@ export const productsListQueryOptions = (params?: ProductsListParams) =>
 		retryOnMount: false,
 		queryFn: async () => {
 			// Worker ignores page/limit/search/category: filter client-side.
-			const [res, cats] = await Promise.all([
-				productsApi.productsGet(),
-				categoriesApi.categoriesGet(),
-			]);
-			return toProductList(unwrap(res), asArray(unwrap(cats)), params);
+			// The raw payload is cached (#317) so offline it still filters here.
+			const { withCatalogCache } = await import("@/offline/catalog-cache");
+			const raw = await withCatalogCache("products", async () => {
+				const [res, cats] = await Promise.all([
+					productsApi.productsGet(),
+					categoriesApi.categoriesGet(),
+				]);
+				return { products: unwrap(res), categories: asArray(unwrap(cats)) };
+			});
+			return toProductList(raw.products, raw.categories, params);
 		},
 		placeholderData: keepPreviousData,
 	});

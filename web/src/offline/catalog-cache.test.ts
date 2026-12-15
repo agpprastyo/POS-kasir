@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+import { renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// Minimal in-memory IndexedDB: only open/get/put/clear, the surface used by
+// catalog-cache. Requests complete on a microtask like the real API.
+function installFakeIdb() {
+	const store = new Map<string, unknown>();
+	type Req = {
+		result: unknown;
+		onsuccess: (() => void) | null;
+		onerror: (() => void) | null;
+		onupgradeneeded: (() => void) | null;
+	};
+	const req = (result: unknown): Req => {
+		const r: Req = {
+			result,
+			onsuccess: null,
+			onerror: null,
+			onupgradeneeded: null,
+		};
+		queueMicrotask(() => r.onsuccess?.());
+		return r;
+	};
+	const db = {
+		createObjectStore: () => ({}),
+		transaction: () => ({
+			objectStore: () => ({
+				get: (k: string) => req(store.get(k)),
+				put: (v: { key: string }) => {
+					store.set(v.key, v);
+					return req(v.key);
+				},
+				clear: () => {
+					store.clear();
+					return req(undefined);
+				},
+			}),
+		}),
+	};
+	vi.stubGlobal("indexedDB", {
+		open: () => {
+			const r: Req = {
+				result: db,
+				onsuccess: null,
+				onerror: null,
+				onupgradeneeded: null,
+			};
+			queueMicrotask(() => {
+				r.onupgradeneeded?.();
+				r.onsuccess?.();
+			});
+			return r;
+		},
+	});
+	return store;
+}
+
+const load = async () => {
+	vi.resetModules();
+	return import("@/offline/catalog-cache");
+};
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
+
+describe("catalog cache (offline stage 2)", () => {
+	it("PNTC: OFFL-P02 serves the last payload when the network is unreachable", async () => {
+		installFakeIdb();
+		const { withCatalogCache } = await load();
+		const rows = [{ id: "p-1", name: "Kopi Susu" }];
+		await expect(withCatalogCache("products", async () => rows)).resolves.toBe(
+			rows,
+		);
+
+		const offline = () => Promise.reject(new Error("Network Error"));
+		await expect(withCatalogCache("products", offline)).resolves.toEqual(rows);
+	});
+
+	it("PNTC: OFFL-N04 rethrows when the cache is empty (never online)", async () => {
+		installFakeIdb();
+		const { withCatalogCache } = await load();
+		const err = new Error("Network Error");
+		await expect(
+			withCatalogCache("products", () => Promise.reject(err)),
+		).rejects.toBe(err);
+	});
+
+	it("PNTC: OFFL-N05 server answers are never masked with cached data", async () => {
+		installFakeIdb();
+		const { withCatalogCache } = await load();
+		await withCatalogCache("products", async () => ["stale"]);
+		const err = { response: { status: 500 } };
+		await expect(
+			withCatalogCache("products", () => Promise.reject(err)),
+		).rejects.toBe(err);
+	});
+
+	it("exposes the cache timestamp only while serving from cache, and clears it", async () => {
+		const store = installFakeIdb();
+		const { withCatalogCache, clearCatalogCache, useCatalogCachedAt } =
+			await load();
+		const before = Date.now();
+		await withCatalogCache("products", async () => ["x"]);
+		// write() is fire-and-forget from the caller's side; flush microtasks.
+		await vi.waitFor(() =>
+			expect(
+				(store.get("products") as { at: number }).at,
+			).toBeGreaterThanOrEqual(before),
+		);
+
+		const { result } = renderHook(() => useCatalogCachedAt("products"));
+		// Fresh network data carries no cache age...
+		expect(result.current).toBe(0);
+		// ...until a payload is actually served from the cache.
+		await withCatalogCache("products", () =>
+			Promise.reject(new Error("Network Error")),
+		);
+		expect(result.current).toBeGreaterThanOrEqual(before);
+
+		await clearCatalogCache();
+		expect(store.has("products")).toBe(false);
+		expect(result.current).toBe(0);
+	});
+});

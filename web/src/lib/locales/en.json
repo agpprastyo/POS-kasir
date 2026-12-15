@@ -830,7 +830,10 @@
 	},
 	"offline": {
 		"badge": "Offline",
-		"desc": "This page needs a connection. Reconnect and try again."
+		"desc": "This page needs a connection. Reconnect and try again.",
+		"catalog_at": "Data as of {{date}}",
+		"catalog_stale": "Stale data as of {{date}}. Reconnect to refresh",
+		"catalog_empty": "No catalog saved on this device yet. Connect to the internet and open the cashier page once"
 	},
 	"errors": {
 		"unexpected_error": {

@@ -40,6 +40,9 @@ describe("hasApiAccess mirrors Worker guards", () => {
 		["manager", "PUT", "/promotions/{id}", true],
 		["admin", "PUT", "/promotions/{id}", true],
 		["admin", "GET", "/not-in-rules", false],
+		["super_admin", "GET", "/activity-logs", true],
+		["super_admin", "DELETE", "/products/{id}", true],
+		["super_admin", "GET", "/not-in-rules", false],
 	];
 	for (const [role, method, path, allowed] of cases) {
 		it(`${role} ${method} ${path} -> ${allowed}`, () => {

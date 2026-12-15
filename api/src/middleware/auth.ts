@@ -8,6 +8,12 @@ import type { AppEnv, AuthUser, Permission } from "../types";
 export const hasPermission = (user: AuthUser, permission: Permission) =>
 	user.isSuperAdmin || user.permissions.includes(permission);
 
+/** True when the user holds every permission in `perms` (super admin holds all). Anti-escalation guard for role assignment (#129 review). */
+export const holdsAllPermissions = (
+	user: AuthUser,
+	perms: readonly Permission[],
+) => user.isSuperAdmin || perms.every((p) => user.permissions.includes(p));
+
 export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
 	if (!c.env.BETTER_AUTH_SECRET) {
 		return fail(c, "Server misconfigured: BETTER_AUTH_SECRET missing", 500);

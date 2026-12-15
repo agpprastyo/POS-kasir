@@ -15,7 +15,6 @@ export const permissions = [
 	"role.manage",
 	"settings.manage",
 	"activity_log.view",
-	"backup.manage",
 ] as const;
 
 export const permission = z.enum(permissions);

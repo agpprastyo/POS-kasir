@@ -480,6 +480,7 @@ export const toUser = (u: UserRow) => ({
 	username: u.name,
 	email: u.email,
 	role: u.role,
+	roleId: u.roleId,
 	avatar: u.image ?? undefined,
 	is_active: !!u.isActive,
 	created_at: utc(u.createdAt),

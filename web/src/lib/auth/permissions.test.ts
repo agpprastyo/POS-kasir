@@ -39,6 +39,13 @@ describe("canAccessRoute", () => {
 		}
 	});
 
+	it("super_admin reaches every known route (stage-1 web, #356)", () => {
+		for (const r of Object.keys(ROUTE_ROLES)) {
+			expect(canAccessRoute("super_admin", r)).toBe(true);
+		}
+		expect(canAccessRoute("super_admin", "/$locale/nope")).toBe(false);
+	});
+
 	it("denies missing, unknown role and unknown route", () => {
 		expect(canAccessRoute(undefined, "/$locale")).toBe(false);
 		expect(canAccessRoute(null, "/$locale")).toBe(false);

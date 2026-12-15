@@ -305,6 +305,153 @@ describe("custom RBAC (#129 stage 1)", () => {
 		).toBe(200);
 	});
 
+	// PNTC: AUTH-P19
+	it("AUTH-P19 concurrent first sign-ups produce exactly one super_admin", async () => {
+		const signUp = (email: string, password = "password123") =>
+			SELF.fetch(`${AUTH}/sign-up/email`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Origin: "http://localhost:5173",
+				},
+				body: JSON.stringify({ name: "Owner", email, password }),
+			});
+
+		// A rejected sign-up releases the bootstrap claim for a retry.
+		const bad = await signUp("weak@example.com", "x");
+		expect(bad.status).toBeGreaterThanOrEqual(400);
+		const claim = await db()
+			.prepare("SELECT key FROM settings WHERE key = 'bootstrap_claimed'")
+			.first();
+		expect(claim).toBeNull();
+
+		const [a, b] = await Promise.all([
+			signUp("race-a@example.com"),
+			signUp("race-b@example.com"),
+		]);
+		expect([a.status, b.status].sort()).toEqual([200, 403]);
+
+		const row = await db()
+			.prepare(
+				"SELECT count(*) AS n FROM user WHERE role_id = 'role-super-admin'",
+			)
+			.first<{ n: number }>();
+		expect(row?.n).toBe(1);
+	});
+
+	// PNTC: AUTH-N33
+	it("AUTH-N33 non-super cannot assign or widen roles beyond own permissions", async () => {
+		const superCookie = await ensureSuper();
+		const mkRole = async (name: string, perms: string[]) => {
+			const res = await call("POST", "/roles", superCookie, {
+				name,
+				permissions: perms,
+			});
+			expect(res.status).toBe(201);
+			return ((await data(res)) as { id: string }).id;
+		};
+		const mkUser = async (email: string, roleId: string) => {
+			const res = await call("POST", "/users", superCookie, {
+				name: "U",
+				email,
+				password: "password123",
+				roleId,
+			});
+			expect(res.status).toBe(201);
+			return ((await data(res)) as { id: string }).id;
+		};
+
+		const highRoleId = await mkRole("high-role", [
+			"role.manage",
+			"user.manage",
+		]);
+		const mgrRoleId = await mkRole("user-mgr", ["user.manage", "user.view"]);
+		await mkUser("mgr3@example.com", mgrRoleId);
+		const mgrCookie = await signIn("mgr3@example.com");
+
+		// POST: role.manage is beyond the actor's permissions
+		expect(
+			(
+				await call("POST", "/users", mgrCookie, {
+					name: "Sneaky",
+					email: "sneaky3@example.com",
+					password: "password123",
+					roleId: highRoleId,
+				})
+			).status,
+		).toBe(403);
+
+		// PUT: promoting an existing user to the built-in admin role is beyond the actor too
+		const staffId = await mkUser("staff3@example.com", "role-cashier");
+		expect(
+			(
+				await call("PUT", `/users/${staffId}`, mgrCookie, {
+					roleId: "role-admin",
+				})
+			).status,
+		).toBe(403);
+
+		// subset assignment still works
+		expect(
+			(
+				await call("POST", "/users", mgrCookie, {
+					name: "Staff",
+					email: "staff4@example.com",
+					password: "password123",
+					roleId: "role-cashier",
+				})
+			).status,
+		).toBe(201);
+
+		// PUT /roles: a role.manage holder cannot widen a role past own permissions
+		const limitedRoleId = await mkRole("limited", ["role.manage", "user.view"]);
+		await mkUser("limited@example.com", limitedRoleId);
+		const limitedCookie = await signIn("limited@example.com");
+		expect(
+			(
+				await call("PUT", `/roles/${limitedRoleId}`, limitedCookie, {
+					permissions: ["role.manage", "settings.manage"],
+				})
+			).status,
+		).toBe(403);
+		expect(
+			(
+				await call("PUT", `/roles/${limitedRoleId}`, limitedCookie, {
+					permissions: ["role.manage"],
+				})
+			).status,
+		).toBe(200);
+	});
+
+	// PNTC: AUTH-N34
+	it("AUTH-N34 non-super user.manage cannot edit a super admin profile", async () => {
+		const superCookie = await ensureSuper();
+		await insertUser("rbac-admin2", "role-admin", "admin");
+		const adminCookie = await signIn("rbac-admin2@example.com");
+
+		expect(
+			(
+				await call("PUT", "/users/rbac-super", adminCookie, {
+					name: "Hacked",
+					email: "hacked@example.com",
+				})
+			).status,
+		).toBe(403);
+		const row = await db()
+			.prepare("SELECT name, email FROM user WHERE id = 'rbac-super'")
+			.first<{ name: string; email: string }>();
+		expect(row).toMatchObject({ name: "m", email: "rbac-super@example.com" });
+
+		// a super admin may still edit a super admin profile
+		expect(
+			(
+				await call("PUT", "/users/rbac-super", superCookie, {
+					name: "Renamed",
+				})
+			).status,
+		).toBe(200);
+	});
+
 	// PNTC: AUTH-N32
 	it("AUTH-N32 roles API requires role.manage; cashier gets 403", async () => {
 		await insertUser("rbac-cashier", "role-cashier", "cashier");

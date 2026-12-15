@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { handleScheduled } from "./cron";
@@ -79,32 +79,44 @@ app.post("/api/auth/sign-in/email", loginGuard);
 // Better Auth handler (/api/auth/*)
 app.on(["POST", "GET"], "/api/auth/*", async (c) => {
 	// Bootstrap (#129): only the very first sign-up (empty user table) is public
-	// and becomes super_admin; afterwards registration is closed.
-	// ponytail: two concurrent first sign-ups can both pass the count check;
-	// add a DB guard only if bootstrap ever runs on a shared instance.
+	// and becomes super_admin; afterwards registration is closed. The claim is a
+	// single insert-if-absent against `settings`, so concurrent first sign-ups
+	// race on one statement and exactly one wins.
+	// ponytail: a crash after claiming but before sign-up leaves registration
+	// closed on an empty DB; recover by creating the first admin with
+	// api/scripts/create-admin.mjs.
 	const isSignUp =
 		c.req.method === "POST" && c.req.path === "/api/auth/sign-up/email";
+	let bootstrapClaimed = false;
 	if (isSignUp) {
-		const [row] = await createDb(c.env.DB)
-			.select({ value: sql<number>`count(*)` })
-			.from(schema.user);
-		if ((row?.value ?? 0) > 0) {
+		const claim = await c.env.DB.prepare(
+			"INSERT OR IGNORE INTO settings (key, value, updated_at) SELECT 'bootstrap_claimed', '1', datetime('now') WHERE NOT EXISTS (SELECT 1 FROM user)",
+		).run();
+		bootstrapClaimed = claim.meta.changes === 1;
+		if (!bootstrapClaimed) {
 			return fail(c, "Registration is closed", 403);
 		}
 	}
 
 	const auth = createAuth(c.env);
 	const res = await auth.handler(c.req.raw);
-	if (isSignUp && res.ok) {
-		const body: { user?: { id?: string } } | null = await res
-			.clone()
-			.json<{ user?: { id?: string } }>()
-			.catch(() => null);
-		if (body?.user?.id) {
-			await createDb(c.env.DB)
-				.update(schema.user)
-				.set({ role: "super_admin", roleId: "role-super-admin" })
-				.where(eq(schema.user.id, body.user.id));
+	if (isSignUp && bootstrapClaimed) {
+		if (res.ok) {
+			const body: { user?: { id?: string } } | null = await res
+				.clone()
+				.json<{ user?: { id?: string } }>()
+				.catch(() => null);
+			if (body?.user?.id) {
+				await createDb(c.env.DB)
+					.update(schema.user)
+					.set({ role: "super_admin", roleId: "role-super-admin" })
+					.where(eq(schema.user.id, body.user.id));
+			}
+		} else {
+			// Sign-up rejected (e.g. validation): release the claim so bootstrap can retry.
+			await c.env.DB.prepare(
+				"DELETE FROM settings WHERE key = 'bootstrap_claimed'",
+			).run();
 		}
 	}
 	if (c.req.path === "/api/auth/sign-in/email" && res.ok) {

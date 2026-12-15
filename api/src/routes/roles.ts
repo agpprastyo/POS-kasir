@@ -12,7 +12,11 @@ import * as z from "zod";
 import { createDb, schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
-import { requireAuth, requirePermission } from "../middleware/auth";
+import {
+	holdsAllPermissions,
+	requireAuth,
+	requirePermission,
+} from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 export const roleRoutes = new Hono<AppEnv>();
@@ -27,6 +31,13 @@ const toRole = (r: RoleRow): Role => ({
 	permissions: r.permissions as Permission[],
 	isSystem: r.isSystem,
 });
+
+const isFkConflict = (e: unknown) => {
+	const src = e instanceof Error && e.cause ? e.cause : e;
+	return /FOREIGN KEY constraint failed/.test(
+		src instanceof Error ? src.message : String(src),
+	);
+};
 
 // Drizzle wraps D1 errors and puts bound params in `message`; match the driver error in `cause` only.
 const isNameConflict = (e: unknown) => {
@@ -54,6 +65,15 @@ roleRoutes.post("/", requirePermission("role.manage"), async (c) => {
 	if (name === SUPER_ADMIN_ROLE) {
 		return fail(c, "Role name is reserved", 400);
 	}
+	// Anti-escalation: cannot mint a role holding permissions the actor lacks.
+	if (!holdsAllPermissions(c.get("user"), perms)) {
+		return fail(
+			c,
+			"Forbidden: cannot create a role with permissions you do not hold",
+			403,
+		);
+	}
+	const uniquePerms = [...new Set(perms)];
 
 	const db = createDb(c.env.DB);
 	const id = crypto.randomUUID();
@@ -61,7 +81,7 @@ roleRoutes.post("/", requirePermission("role.manage"), async (c) => {
 		await db.insert(schema.roles).values({
 			id,
 			name,
-			permissions: [...new Set(perms)],
+			permissions: uniquePerms,
 			isSystem: false,
 		});
 	} catch (e) {
@@ -73,12 +93,12 @@ roleRoutes.post("/", requirePermission("role.manage"), async (c) => {
 		action: "CREATE",
 		entity: "ROLE",
 		entityId: id,
-		details: { name, permissions: perms },
+		details: { name, permissions: uniquePerms },
 	});
 	return created(c, {
 		id,
 		name,
-		permissions: perms,
+		permissions: uniquePerms,
 		isSystem: false,
 	} satisfies Role);
 });
@@ -102,6 +122,17 @@ roleRoutes.put("/:id", requirePermission("role.manage"), async (c) => {
 	}
 	if (changes.name === SUPER_ADMIN_ROLE) {
 		return fail(c, "Role name is reserved", 400);
+	}
+	// Anti-escalation: cannot widen a role with permissions the actor lacks.
+	if (
+		changes.permissions &&
+		!holdsAllPermissions(c.get("user"), changes.permissions)
+	) {
+		return fail(
+			c,
+			"Forbidden: cannot grant a role permissions you do not hold",
+			403,
+		);
 	}
 
 	try {
@@ -159,7 +190,13 @@ roleRoutes.delete("/:id", requirePermission("role.manage"), async (c) => {
 		.limit(1);
 	if (assigned) return fail(c, "Role is in use", 409);
 
-	await db.delete(schema.roles).where(eq(schema.roles.id, id));
+	try {
+		await db.delete(schema.roles).where(eq(schema.roles.id, id));
+	} catch (e) {
+		// a user was assigned the role between the check above and the delete
+		if (isFkConflict(e)) return fail(c, "Role is in use", 409);
+		throw e;
+	}
 	logActivity(c, { action: "DELETE", entity: "ROLE", entityId: id });
 	return ok(c, null, "Role deleted");
 });

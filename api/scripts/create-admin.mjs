@@ -25,6 +25,10 @@ const name = getArg("--name", process.env.ADMIN_NAME ?? "Admin");
 const isRemote = args.includes("--remote");
 const promote = args.includes("--promote");
 const demote = args.includes("--demote");
+if (promote && demote) {
+	console.error("--promote and --demote are mutually exclusive");
+	process.exit(1);
+}
 const envName = getArg("--env", undefined);
 const dbNames = {
 	staging: "pos-kasir-db-staging",
@@ -65,7 +69,7 @@ if (promote || demote) {
 
 const targetFlag = isRemote ? "--remote" : "--local";
 try {
-	execFileSync(
+	const out = execFileSync(
 		"npx",
 		[
 			"wrangler",
@@ -77,11 +81,21 @@ try {
 			"--command",
 			sql,
 		],
-		{
-			stdio: "inherit",
-		},
+		{ encoding: "utf8" },
 	);
-} catch {
+	console.log(out.trim());
+	if (promote || demote) {
+		// wrangler prints per-statement JSON with meta.changes; 0 = email matched no row.
+		const changes = [...out.matchAll(/"changes"\s*:\s*(\d+)/g)].map((m) =>
+			Number(m[1]),
+		);
+		if (changes.length > 0 && changes.every((c) => c === 0)) {
+			console.error(`No user found with email ${email}; nothing was changed.`);
+			process.exit(1);
+		}
+	}
+} catch (e) {
+	if (e?.stdout) console.log(String(e.stdout).trim());
 	console.error(
 		"Failed. If the email already exists, use --promote; if role-super-admin is missing, run the D1 migrations first.",
 	);

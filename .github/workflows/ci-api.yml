@@ -26,6 +26,7 @@ on:
       - "scripts/check-drizzle-migrations.sh"
       - "scripts/check-schema-gates.sh"
       - "scripts/schema-gates-baseline.txt"
+      - "scripts/check-migration-0007-fk.py"
       - ".github/workflows/ci-api.yml"
   pull_request:
     branches:
@@ -45,6 +46,7 @@ on:
       - "scripts/check-drizzle-migrations.sh"
       - "scripts/check-schema-gates.sh"
       - "scripts/schema-gates-baseline.txt"
+      - "scripts/check-migration-0007-fk.py"
       - ".github/workflows/ci-api.yml"
 
 jobs:
@@ -67,6 +69,8 @@ jobs:
         run: |
           sh scripts/check-schema-gates.sh --self-test
           sh scripts/check-schema-gates.sh
+      - name: Migration 0007 applies with foreign_keys ON and pre-0007 data
+        run: python3 scripts/check-migration-0007-fk.py
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

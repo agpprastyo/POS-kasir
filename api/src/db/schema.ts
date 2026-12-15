@@ -31,6 +31,9 @@ export const roles = sqliteTable("roles", {
 // Better Auth core tables (with POS role & active status)
 // ponytail: `role` (name) is the legacy column kept in sync with `roleId` for the
 // stage-1 web client; drop it in stage 2 (#357) once web reads permissions.
+// Migration 0007 creates `role_id` without the FK below (D1 remote keeps
+// foreign_keys ON, where ADD COLUMN ... REFERENCES with a non-NULL default is
+// rejected); the app enforces role existence instead (see 0007_rbac.sql).
 export const user = sqliteTable("user", {
 	id: text("id").primaryKey(),
 	name: text("name").notNull(),

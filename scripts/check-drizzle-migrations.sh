@@ -7,6 +7,12 @@
 #   -- ci:allow-destructive <reason>
 # comment anywhere in the SQL file. DROP TRIGGER/INDEX/VIEW are not flagged:
 # they are recreate patterns with no data loss (see 0002_*.sql).
+#
+# Table rebuilds (PRAGMA foreign_keys / DROP TABLE + RENAME) break on D1 remote, where
+# foreign_keys is always ON and cannot be turned off in a migration (#376 0007_rbac, #394).
+# A migration that does this needs a
+#   -- ci:fk-safe <reason>
+# comment explaining why it is safe with FKs enforced (the reason is mandatory).
 # ponytail: DELETE...WHERE spanning multiple lines false-positives; use the marker.
 cd "$(dirname "$0")/.." || exit 1
 fail=0
@@ -37,6 +43,25 @@ for f in api/drizzle/*.sql; do
 		-e 'delete[[:space:]]+from' \
 	| grep -ivE 'delete[[:space:]]+from[^;]*where[[:space:]]'; then
 		echo "destructive statement in $f; add '-- ci:allow-destructive <reason>' only if intentional" >&2
+		fail=1
+	fi
+done
+
+# 3) Table rebuilds need a reasoned -- ci:fk-safe marker.
+for f in api/drizzle/*.sql; do
+	[ -e "$f" ] || continue
+	body=$(sed 's/^[[:space:]]*--.*$//' "$f")
+	hit=""
+	echo "$body" | grep -qiE 'pragma[[:space:]]+(defer_)?foreign_keys' && hit="PRAGMA foreign_keys"
+	if echo "$body" | grep -qiE 'drop[[:space:]]+table' \
+		&& echo "$body" | grep -qiE 'rename[[:space:]]+(to|table)|alter[[:space:]]+table[^;]*rename[[:space:]]'; then
+		hit="${hit:+$hit, }DROP TABLE + RENAME"
+	fi
+	[ -n "$hit" ] || continue
+	if grep -qE -e '--[[:space:]]*ci:fk-safe[[:space:]]+[^[:space:]]' "$f"; then
+		echo "ci:fk-safe marker in $f ($hit); FK safety reviewed?"
+	else
+		echo "table rebuild ($hit) in $f; add '-- ci:fk-safe <reason>' only if safe with foreign_keys ON" >&2
 		fail=1
 	fi
 done

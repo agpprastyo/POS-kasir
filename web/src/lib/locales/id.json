@@ -498,31 +498,7 @@
 			"print_failed_check": "Pencetakan gagal. Periksa koneksi printer."
 		},
 		"backup": {
-			"title": "Backup Database",
-			"description": "Backup D1 terjadwal disimpan di R2 sebagai file terenkripsi .sql.gz.enc (dekripsi sebelum restore, lihat docs/backup-restore.md). Harian setiap hari, mingguan hari Minggu, bulanan tanggal 1 (UTC).",
-			"run_now": "Backup sekarang",
-			"running": "Membuat backup...",
-			"run_success": "Backup dibuat",
-			"run_failed": "Gagal membuat backup",
-			"date": "Tanggal",
-			"kind": "Jenis",
-			"size": "Ukuran",
-			"actions": "Aksi",
-			"download": "Unduh",
-			"download_failed": "Gagal mengunduh backup",
-			"empty": "Belum ada backup. Backup terjadwal muncul di sini otomatis.",
-			"kind_daily": "Harian",
-			"kind_weekly": "Mingguan",
-			"kind_monthly": "Bulanan",
-			"retention_title": "Retensi",
-			"retention_help": "Jumlah backup tiap jenis yang disimpan. 0 = tidak pernah dihapus.",
-			"retention_daily": "Harian disimpan",
-			"retention_weekly": "Mingguan disimpan",
-			"retention_monthly": "Bulanan disimpan",
-			"retention_save": "Simpan retensi",
-			"retention_saved": "Retensi backup diperbarui",
-			"retention_failed": "Gagal menyimpan retensi",
-			"retention_invalid": "Retensi harus bilangan bulat 0 sampai 365"
+			"run_now": "Backup sekarang"
 		}
 	},
 	"users": {
@@ -914,8 +890,7 @@
 			"USER": "Pengguna",
 			"CUSTOMER": "Pelanggan",
 			"SETTINGS": "Pengaturan",
-			"SHIFT": "Shift",
-			"BACKUP": "Backup"
+			"SHIFT": "Shift"
 		}
 	},
 	"category": {

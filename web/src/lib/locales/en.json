@@ -498,31 +498,7 @@
 			"print_failed_check": "Printing failed. Please check printer connection."
 		},
 		"backup": {
-			"title": "Database Backups",
-			"description": "Scheduled D1 backups stored in R2 as encrypted .sql.gz.enc files (decrypt before restoring, see docs/backup-restore.md). Daily every day, weekly on Sundays, monthly on the 1st (UTC).",
-			"run_now": "Back up now",
-			"running": "Backing up...",
-			"run_success": "Backup created",
-			"run_failed": "Failed to create backup",
-			"date": "Date",
-			"kind": "Type",
-			"size": "Size",
-			"actions": "Actions",
-			"download": "Download",
-			"download_failed": "Failed to download backup",
-			"empty": "No backups yet. Scheduled backups appear here automatically.",
-			"kind_daily": "Daily",
-			"kind_weekly": "Weekly",
-			"kind_monthly": "Monthly",
-			"retention_title": "Retention",
-			"retention_help": "How many backups of each type are kept. 0 means never delete.",
-			"retention_daily": "Daily kept",
-			"retention_weekly": "Weekly kept",
-			"retention_monthly": "Monthly kept",
-			"retention_save": "Save retention",
-			"retention_saved": "Backup retention updated",
-			"retention_failed": "Failed to save retention",
-			"retention_invalid": "Retention must be whole numbers from 0 to 365"
+			"run_now": "Back up now"
 		}
 	},
 	"users": {
@@ -919,8 +895,7 @@
 			"USER": "User",
 			"CUSTOMER": "Customer",
 			"SETTINGS": "Settings",
-			"SHIFT": "Shift",
-			"BACKUP": "Backup"
+			"SHIFT": "Shift"
 		}
 	},
 	"category": {

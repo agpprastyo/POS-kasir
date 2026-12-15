@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
-import { AxiosError } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HttpError } from "../http";
 
 const m = vi.hoisted(() => ({
 	productsGet: vi.fn(),
@@ -49,8 +49,7 @@ import {
 const envelope = (data: unknown) => ({
 	data: { success: true, message: "ok", data },
 });
-const notFound = () =>
-	new AxiosError("404", "ERR", undefined, undefined, { status: 404 } as never);
+const notFound = () => new HttpError("404", { status: 404 } as never);
 // biome-ignore lint/suspicious/noExplicitAny: test helper accepts any queryOptions
 const fetchQ = (o: any): Promise<any> => new QueryClient().fetchQuery(o);
 
@@ -116,9 +115,7 @@ describe("query layer reads Worker responses", () => {
 		).toBe(2);
 
 		m.productsGet.mockRejectedValueOnce(
-			new AxiosError("500", "ERR", undefined, undefined, {
-				status: 500,
-			} as never),
+			new HttpError("500", { status: 500 } as never),
 		);
 		await expect(
 			fetchQ(dashboardSummaryQueryOptions("2026-01-01", "2026-01-31")),

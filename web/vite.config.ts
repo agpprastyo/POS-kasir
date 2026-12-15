@@ -13,7 +13,6 @@ const FRAMEWORK = new Set([
 	"react",
 	"react-dom",
 	"scheduler",
-	"axios",
 	"i18next",
 	"react-i18next",
 	"use-sync-external-store",
@@ -41,6 +40,39 @@ function eagerSet(api: Api) {
 function loginSet(api: Api) {
 	login ??= reach(api, (m) => /\/login\.tsx\?tsr-split/.test(m));
 	return login;
+}
+
+// Dead code in the web bundle (#383): zod JSON-schema export, TanStack devtools event client
+// (devtools are dev-only), normalize-wheel's browser sniffing (react-easy-crop reads only pixelY).
+// ponytail: build-only stubs keyed on exact module paths; drop one when its dependency version
+// changes shape (the build fails loudly on a missing export) or when upstream tree-shakes it.
+const STUBS: [RegExp, string][] = [
+	[
+		/\/zod\/v4\/core\/json-schema-processors\.js$/,
+		"const f=()=>{throw new Error('toJSONSchema is not bundled')};export const toJSONSchema=f,allProcessors={},stringProcessor=f,numberProcessor=f;",
+	],
+	[
+		/\/zod\/v4\/core\/to-json-schema\.js$/,
+		"const f=()=>{throw new Error('toJSONSchema is not bundled')};export const initializeContext=f,handleUnrepresentable=f,processSchema=f,process=f,extractDefs=f,finalize=f,createToJSONSchemaMethod=()=>f,createStandardJSONSchemaMethod=()=>f;",
+	],
+	[
+		/\/@tanstack\/devtools-event-client\/dist\/esm\/(index|plugin)\.js$/,
+		"export class EventClient{on(){return()=>{}}emit(){}}",
+	],
+	[
+		/\/normalize-wheel\/(index|src\/normalizeWheel)\.js$/,
+		"export default function(e){var sX=0,sY=0,pX=0,pY=0;if('detail'in e)sY=e.detail;if('wheelDelta'in e)sY=-e.wheelDelta/120;if('wheelDeltaY'in e)sY=-e.wheelDeltaY/120;if('wheelDeltaX'in e)sX=-e.wheelDeltaX/120;if('axis'in e&&e.axis===e.HORIZONTAL_AXIS){sX=sY;sY=0}pX=sX*10;pY=sY*10;if('deltaY'in e)pY=e.deltaY;if('deltaX'in e)pX=e.deltaX;if((pX||pY)&&e.deltaMode){if(e.deltaMode==1){pX*=40;pY*=40}else{pX*=800;pY*=800}}if(pX&&!sX)sX=pX<1?-1:1;if(pY&&!sY)sY=pY<1?-1:1;return{spinX:sX,spinY:sY,pixelX:pX,pixelY:pY}}",
+	],
+];
+function slimDeps(): Plugin {
+	return {
+		name: "slim-deps",
+		apply: "build",
+		enforce: "pre",
+		load(id) {
+			return STUBS.find(([re]) => re.test(id))?.[1];
+		},
+	};
 }
 
 // Emits /sw.js with the precache list. Heavy lazy chunks (charts, reports) and non-woff2 fonts stay
@@ -103,6 +135,7 @@ const config = defineConfig({
 		tailwindcss(),
 		viteReact(),
 		offlineShell(),
+		slimDeps(),
 	],
 	build: {
 		minify: "terser",

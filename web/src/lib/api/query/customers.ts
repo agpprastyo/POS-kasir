@@ -10,7 +10,6 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import type { AxiosError } from "axios";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
@@ -21,6 +20,7 @@ import {
 	toCustomerList,
 	unwrap,
 } from "../adapters";
+import type { HttpError } from "../http";
 
 /** Pelanggan seperti yang dibaca komponen (hasil `toCustomer` dari baris `Customer` shared). */
 export type Customer = CustomerView;
@@ -34,7 +34,7 @@ export type CustomersListParams = {
 
 // --- QUERY: Get All Customers (/api/v1/customers) ---
 export const customersListQueryOptions = (params?: CustomersListParams) =>
-	queryOptions<CustomerListResponse, AxiosError<ErrorEnvelope>>({
+	queryOptions<CustomerListResponse, HttpError<ErrorEnvelope>>({
 		queryKey: ["customers", "list", params],
 		retryOnMount: false,
 		queryFn: async () => {
@@ -60,7 +60,7 @@ export const useCustomersListQuery = (params?: CustomersListParams) => {
 
 // --- QUERY: Get Customer By ID (/api/v1/customers/{id}) ---
 export const customerDetailQueryOptions = (id: string) =>
-	queryOptions<Customer, AxiosError<ErrorEnvelope>>({
+	queryOptions<Customer, HttpError<ErrorEnvelope>>({
 		queryKey: ["customers", "detail", id],
 		queryFn: async () => {
 			const res = await customersApi.customersIdGet(id);
@@ -97,7 +97,7 @@ export const useCreateCustomerMutation = () => {
 				await qc.invalidateQueries({ queryKey: ["customers", "list"] });
 				toast.success(t("customers.messages.create_success"));
 			},
-			onError: (error: AxiosError<ErrorEnvelope>) => {
+			onError: (error: HttpError<ErrorEnvelope>) => {
 				const msg = error.response?.data?.message || "Unknown error";
 				toast.error(t("customers.messages.create_failed", { message: msg }));
 			},
@@ -135,7 +135,7 @@ export const useUpdateCustomerMutation = () => {
 				});
 				toast.success(t("customers.messages.update_success"));
 			},
-			onError: (error: AxiosError<ErrorEnvelope>) => {
+			onError: (error: HttpError<ErrorEnvelope>) => {
 				const msg = error.response?.data?.message || "Unknown error";
 				toast.error(t("customers.messages.update_failed", { message: msg }));
 			},
@@ -161,7 +161,7 @@ export const useDeleteCustomerMutation = () => {
 				await qc.invalidateQueries({ queryKey: ["customers", "list"] });
 				toast.success(t("customers.messages.delete_success"));
 			},
-			onError: (error: AxiosError<ErrorEnvelope>) => {
+			onError: (error: HttpError<ErrorEnvelope>) => {
 				const msg = error.response?.data?.message || "Unknown error";
 				toast.error(t("customers.messages.delete_failed", { message: msg }));
 			},

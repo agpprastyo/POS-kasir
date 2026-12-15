@@ -11,7 +11,6 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import type { AxiosError } from "axios";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
@@ -24,6 +23,7 @@ import {
 	toOrderDetail,
 	unwrap,
 } from "../adapters";
+import type { HttpError } from "../http";
 
 export type { Promotion, PromotionCreate, PromotionUpdate };
 
@@ -38,7 +38,7 @@ export type PromotionsListParams = {
 };
 
 export const promotionsListQueryOptions = (params?: PromotionsListParams) =>
-	queryOptions<PagedPromotionResponse, AxiosError<ErrorEnvelope>>({
+	queryOptions<PagedPromotionResponse, HttpError<ErrorEnvelope>>({
 		queryKey: ["promotions", "list", params],
 		queryFn: async () => {
 			const res = await axiosInstance.get("/promotions");
@@ -68,7 +68,7 @@ export const useApplyPromotionMutation = () => {
 	const qc = useQueryClient();
 	return useMutation<
 		OrderDetail,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{ id: string; promotionId: string | null }
 	>({
 		mutationKey: ["orders", "apply-promotion"],
@@ -97,7 +97,7 @@ export const useCreatePromotionMutation = () => {
 
 	const mutation = useMutation<
 		Promotion,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		PromotionCreate
 	>({
 		mutationKey: ["promotions", "create"],
@@ -128,7 +128,7 @@ export const useUpdatePromotionMutation = () => {
 
 	const mutation = useMutation<
 		Promotion,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{ id: string; body: PromotionUpdate }
 	>({
 		mutationKey: ["promotions", "update"],
@@ -162,7 +162,7 @@ export const useDeletePromotionMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		string
 	>({
 		mutationKey: ["promotions", "delete"],

@@ -561,10 +561,44 @@ describe("activity log: order, payment, cash and login rows", () => {
 		expect(await logRows(id, "CANCEL")).toHaveLength(1);
 	});
 
-	// Gap: POST /shifts/cash-transaction never calls logActivity (#405).
-	it.todo(
-		"LOG-P15 cash-in / cash-out write one CREATE row, none for an invalid payload (#405)",
-	);
+	it("LOG-P15 cash-in / cash-out write one CREATE row, none for an invalid payload or no open shift", async () => {
+		const start = await call("POST", "/shifts/start", cashier, {
+			startingCash: 1000,
+		});
+		const id = (await start.json<{ data: { id: string } }>()).data.id;
+		const cash = (body: unknown) =>
+			call("POST", "/shifts/cash-transaction", cashier, body);
+		const tx = { shiftId: id, amount: 500, type: "in", category: "float" };
+		const where = "entity_id = ? AND action_type = 'CREATE'";
+
+		expect((await cash({ ...tx, amount: -1 })).status).toBe(400);
+		expect((await cash({ ...tx, shiftId: "nope" })).status).toBe(404);
+		await settle();
+		expect(await rows(where, id)).toHaveLength(1); // shift start only
+
+		expect((await cash(tx)).status).toBe(201);
+		expect(
+			(await cash({ ...tx, type: "out", description: "secret" })).status,
+		).toBe(201);
+		await settle();
+		const r = await rows(`${where} AND details LIKE '%category%'`, id);
+		expect(r).toHaveLength(2);
+		expect(r[0]).toMatchObject({ entity_type: "SHIFT" });
+		expect(JSON.parse(r[0]?.details ?? "")).toEqual({
+			shiftId: id,
+			type: "in",
+			amount: 500,
+			category: "float",
+		});
+		expect(JSON.stringify(r)).not.toContain("secret");
+
+		expect((await call("POST", "/shifts/end", cashier, {})).status).toBe(200);
+		expect((await cash(tx)).status).toBe(404);
+		await settle();
+		expect(
+			await rows(`${where} AND details LIKE '%category%'`, id),
+		).toHaveLength(2);
+	});
 
 	it("LOG-P16 successful login writes one LOGIN_SUCCESS row without credentials", async () => {
 		await seedUser("alp-login", "cashier");

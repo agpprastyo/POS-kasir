@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { hashPassword } from "better-auth/crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -123,19 +123,17 @@ describe("POST /orders/:id/apply-promotion", () => {
 			.prepare("UPDATE orders SET status = ? WHERE id = ?")
 			.bind(status, id)
 			.run();
-	const logCount = async (entityId: string) => {
-		for (let i = 0; i < 50; i++) {
+	const logCount = (entityId: string) =>
+		vi.waitFor(async () => {
 			const row = await db()
 				.prepare(
 					"SELECT COUNT(*) AS n FROM activity_logs WHERE entity_id = ? AND action_type = 'UPDATE'",
 				)
 				.bind(entityId)
 				.first<{ n: number }>();
-			if (row?.n) return row.n;
-			await new Promise((r) => setTimeout(r, 20));
-		}
-		return 0;
-	};
+			if (!row?.n) throw new Error("activity log not written yet");
+			return row.n;
+		});
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
@@ -181,14 +179,18 @@ describe("POST /orders/:id/apply-promotion", () => {
 			value: 50,
 			max: 12000,
 		});
-		const o = await data(await apply(order.id, promo, admin));
+		const res = await apply(order.id, promo, admin);
+		expect(res.status).toBe(200);
+		const o = await data(res);
 		expect(o).toMatchObject({ discountAmount: 12000, netTotal: 88000 });
 	});
 
 	it("fixed larger than gross: net is 0, never negative", async () => {
 		const order = await makeOrder([8000]);
 		const promo = await makePromo({ type: "fixed", value: 50000 });
-		const o = await data(await apply(order.id, promo));
+		const res = await apply(order.id, promo);
+		expect(res.status).toBe(200);
+		const o = await data(res);
 		expect(o).toMatchObject({ discountAmount: 8000, netTotal: 0 });
 		expect(o.items[0]).toMatchObject({ discountAmount: 8000, netSubtotal: 0 });
 	});
@@ -196,7 +198,9 @@ describe("POST /orders/:id/apply-promotion", () => {
 	it("fixed smaller than gross", async () => {
 		const order = await makeOrder([30000]);
 		const promo = await makePromo({ type: "fixed", value: 5000 });
-		const o = await data(await apply(order.id, promo));
+		const res = await apply(order.id, promo);
+		expect(res.status).toBe(200);
+		const o = await data(res);
 		expect(o).toMatchObject({ discountAmount: 5000, netTotal: 25000 });
 	});
 
@@ -320,8 +324,12 @@ describe("POST /orders/:id/apply-promotion", () => {
 	it("promotionId null removes the promotion and resets the discount", async () => {
 		const order = await makeOrder([20000]);
 		const promo = await makePromo({ type: "fixed", value: 5000 });
-		expect((await data(await apply(order.id, promo))).netTotal).toBe(15000);
-		const o = await data(await apply(order.id, null));
+		const first = await apply(order.id, promo);
+		expect(first.status).toBe(200);
+		expect((await data(first)).netTotal).toBe(15000);
+		const res = await apply(order.id, null);
+		expect(res.status).toBe(200);
+		const o = await data(res);
 		expect(o).toMatchObject({
 			discountAmount: 0,
 			netTotal: 20000,

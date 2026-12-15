@@ -182,5 +182,18 @@ shiftRoutes.post("/cash-transaction", async (c) => {
 		})
 		.returning();
 
+	if (tx) {
+		logActivity(c, {
+			action: "CREATE",
+			entity: "SHIFT",
+			entityId: shift.id,
+			details: {
+				shiftId: shift.id,
+				type: tx.type,
+				amount: tx.amount,
+				category: tx.category,
+			},
+		});
+	}
 	return created(c, tx, "Cash transaction recorded");
 });

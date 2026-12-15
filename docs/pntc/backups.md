@@ -1,0 +1,18 @@
+# PNTC: Scheduled D1 Backups (API)
+
+Covers scheduled and manual D1 backups to R2 (#132): dump content, encryption with `BACKUP_PASSPHRASE`, cron isolation and failure reporting, download, RBAC. Automated in `api/test/backup.test.ts` and `api/test/assets.test.ts`. Operator guide: [backup-restore.md](../backup-restore.md).
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| BKP-P01 | Positive | Dump content and schema version | `createBackup` with `BACKUP_PASSPHRASE` set, decrypt + gunzip the R2 object | Every table has its `CREATE TABLE` and `INSERT`s (quotes escaped, `settings` ciphertext untouched); first line is a one-line block comment `schema-version: <last migration>` before `PRAGMA defer_foreign_keys=true;`; no `BEGIN`/`COMMIT`; `d1_migrations` rows included |
+| BKP-P02 | Positive | Live credentials excluded | Rows in `session` (bearer token) and `verification`, then back up | Both tables keep `CREATE TABLE`, no `INSERT` for them, token values absent from the file |
+| BKP-P03 | Positive | Keyset paging | Dump with batch size 2 over 5+ rows incl. multi-line text and an empty table | Each row exactly once, ascending by `rowid`; no `OFFSET`; newlines emitted as `char(10)` so every statement is one line; empty table yields no `INSERT` |
+| BKP-P04 | Positive | Restore as documented | Drop every table, run the whole dump unmodified via `D1Database.exec` | Row counts equal the original (except `session`/`verification` = 0); special characters intact; `d1_migrations` restored |
+| BKP-P05 | Positive | Admin lists, runs and downloads | As `admin`: `GET /backups`, `POST /backups/run`, `GET /backups/daily/<date>/download` | `200`/`201`; download is `application/octet-stream`, `cache-control: no-store`, `nosniff`, body starts with `LKB1` (encrypted, not gzip) |
+| BKP-P06 | Positive | Retention settings | `GET`/`PUT /settings/backup` as `admin` | Defaults `7/4/12`, `PUT` persists; manager `403`; invalid or fractional values `400` |
+| BKP-P07 | Positive | Encrypt/decrypt roundtrip | `encryptBackup` then `decryptBackup` with the same passphrase | Plaintext recovered; header `LKB1`, >= 600000 total PBKDF2 iterations; fresh salt and IV on every file; plaintext not visible in the output |
+| BKP-N01 | Negative | Statement stays on one line | `sqlLiteral("a\nb\r'c")` | `'a' \|\| char(10) \|\| 'b' \|\| char(13) \|\| '''c'` |
+| BKP-N02 | Negative | Missing or short `BACKUP_PASSPHRASE` | `createBackup` with the secret unset, or shorter than 16 chars | Rejects with `BACKUP_PASSPHRASE ...`; nothing written to R2 (no plaintext fallback); the passphrase is never echoed |
+| BKP-N03 | Negative | One kind fails | Sunday the 1st, R2 `put` throws for `daily` | `weekly` and `monthly` still written; `activity_logs` row `CREATE`/`BACKUP`, `userId` null, `details.status = "failed"`, message without secrets |
+| BKP-N04 | Negative | Cron step throws before backup would have run | `handleScheduled` with the idempotency cleanup failing | Today's `daily` backup is still written, then the handler throws so the cron run shows failed |
+| BKP-N05 | Negative | Wrong passphrase / tampering | Decrypt with another passphrase; flip a header byte; flip a body byte; feed non-backup bytes | `Decryption failed: wrong passphrase or corrupted file` (header/body/passphrase) or `bad header` (not a backup) |

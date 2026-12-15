@@ -98,6 +98,8 @@ miscRoutes.get("/api/v1/ws", requireAuth, async (c) => {
 
 const serveAsset = async (c: Context<AppEnv>) => {
 	const key = c.req.path.replace(/^(\/api\/v1)?\/assets\//, "");
+	// backups/ shares this bucket but is only served by the authenticated /backups routes.
+	if (key.startsWith("backups/")) return fail(c, "Asset not found", 404);
 	const obj = await getAsset(c.env.R2, key);
 	if (!obj) return fail(c, "Asset not found", 404);
 

@@ -356,7 +356,8 @@
 			"category": "Kategori",
 			"payment_methods": "Metode Pembayaran",
 			"branding": "Branding",
-			"printer": "Printer"
+			"printer": "Printer",
+			"backup": "Backup"
 		},
 		"cancellation": {
 			"title": "Alasan Pembatalan",
@@ -495,6 +496,9 @@
 			"unknown_device": "Perangkat tidak dikenal",
 			"auto_print_desc": "Cetak struk otomatis setelah pembayaran",
 			"print_failed_check": "Pencetakan gagal. Periksa koneksi printer."
+		},
+		"backup": {
+			"run_now": "Backup sekarang"
 		}
 	},
 	"users": {

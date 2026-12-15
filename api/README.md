@@ -39,6 +39,8 @@ Salin `database_id` (D1) dan `id` (KV) yang muncul ke dalam file `wrangler.jsonc
 npx wrangler secret put BETTER_AUTH_SECRET
 # Opsional, jika ingin mengaktifkan Midtrans Snap:
 # npx wrangler secret put MIDTRANS_SERVER_KEY
+# Wajib untuk backup D1 terjadwal ke R2 (dienkripsi; tanpa ini backup gagal):
+# npx wrangler secret put BACKUP_PASSPHRASE
 ```
 
 ### 4. Deploy ke Cloudflare

@@ -18,6 +18,13 @@
 - [ ] `404` returned for non-existent resource IDs (see #362)
 - [ ] `Idempotency-Key` replay with mismatched payload rejected (`requestHash` mismatch, see #366)
 
+### Data in shared storage
+<!-- Mandatory for PRs that write or export data to R2/storage (see #375) -->
+- [ ] No existing public route (e.g. `/assets/*`, `/api/v1/assets/*` in `api/src/routes/misc.ts`) can serve the new keys
+- [ ] Test proves `404`/`401` for the new keys via the old public route
+- [ ] Data encrypted at rest
+- [ ] Who can read it and retention period documented
+
 ### Verdict
 - [ ] **Approve** — Ready to merge
 - [ ] **Request Changes** — Requires fixes for the Blocker/Major items above

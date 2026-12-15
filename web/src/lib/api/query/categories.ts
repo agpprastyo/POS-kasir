@@ -6,12 +6,12 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import type { AxiosError } from "axios";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { categoriesApi } from "../../api/client";
 import { asArray, type CategoryView, toCategory, unwrap } from "../adapters";
+import type { HttpError } from "../http";
 
 /** Kategori seperti yang dibaca komponen (hasil `toCategory` dari baris `Category` shared). */
 export type Category = CategoryView;
@@ -23,7 +23,7 @@ export type CategoriesListParams = {
 
 // --- QUERY: Get All Categories ---
 export const categoriesListQueryOptions = (params?: CategoriesListParams) =>
-	queryOptions<Category[], AxiosError<ErrorEnvelope>>({
+	queryOptions<Category[], HttpError<ErrorEnvelope>>({
 		queryKey: ["categories", "list", params],
 		queryFn: async () => {
 			const { withCatalogCache } = await import("@/offline/catalog-cache");
@@ -52,7 +52,7 @@ export const useCategoriesListQuery = (params?: CategoriesListParams) => {
 
 // --- QUERY: Get Category By ID ---
 export const categoryDetailQueryOptions = (id: number) =>
-	queryOptions<Category, AxiosError<ErrorEnvelope>>({
+	queryOptions<Category, HttpError<ErrorEnvelope>>({
 		queryKey: ["categories", "detail", id],
 		queryFn: async () => {
 			const res = await categoriesApi.categoriesIdGet(id);
@@ -79,7 +79,7 @@ export const useCreateCategoryMutation = () => {
 
 	const mutation = useMutation<
 		Category,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		CategoryCreate
 	>({
 		mutationKey: ["categories", "create"],
@@ -109,7 +109,7 @@ export const useUpdateCategoryMutation = () => {
 
 	const mutation = useMutation<
 		Category,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{ id: number; body: CategoryCreate }
 	>({
 		mutationKey: ["categories", "update"],
@@ -140,7 +140,7 @@ export const useDeleteCategoryMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		number
 	>({
 		mutationKey: ["categories", "delete"],

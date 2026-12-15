@@ -1,43 +1,29 @@
-import axios, { type AxiosRequestConfig } from "axios";
+import { type Cfg, createHttp } from "./http";
 
 const BASE_PATH = import.meta.env.VITE_API_BASE || "/api/v1";
 const AUTH_BASE_PATH = import.meta.env.VITE_AUTH_BASE || "/api/auth";
 
-export const axiosInstance = axios.create({
-	baseURL: BASE_PATH,
-	withCredentials: true,
+// biome-ignore lint/suspicious/noExplicitAny: response bodies are untyped, like axios' default
+export const axiosInstance = createHttp<any>(BASE_PATH, (error) => {
+	if (
+		error.response?.status === 401 &&
+		!window.location.pathname.includes("/login") &&
+		!error.config.url?.includes("/sign-in")
+	) {
+		const pathSegments = window.location.pathname.split("/").filter(Boolean);
+		const locale =
+			pathSegments.length > 0 && pathSegments[0].length === 2
+				? pathSegments[0]
+				: "id";
+		window.location.href = `/${locale}/login`;
+	}
 });
 
-export const authAxiosInstance = axios.create({
-	baseURL: AUTH_BASE_PATH,
-	withCredentials: true,
-});
-
-axiosInstance.interceptors.response.use(
-	(response) => response,
-	async (error) => {
-		const originalRequest = error.config;
-
-		if (
-			error.response?.status === 401 &&
-			!window.location.pathname.includes("/login") &&
-			!originalRequest?.url?.includes("/sign-in")
-		) {
-			const pathSegments = window.location.pathname.split("/").filter(Boolean);
-			const locale =
-				pathSegments.length > 0 && pathSegments[0].length === 2
-					? pathSegments[0]
-					: "id";
-			window.location.href = `/${locale}/login`;
-		}
-
-		return Promise.reject(error);
-	},
-);
+// biome-ignore lint/suspicious/noExplicitAny: response bodies are untyped, like axios' default
+export const authAxiosInstance = createHttp<any>(AUTH_BASE_PATH);
 
 const e = encodeURIComponent;
 const ax = axiosInstance;
-type Cfg = AxiosRequestConfig;
 
 export const usersApi = {
 	usersGet: () => ax.get("/users"),

@@ -47,8 +47,8 @@ Aturan: baseline lebih baik dari target -> batas = baseline + 10% (dibulatkan); 
 
 | Metrik | Landing | Web | Alasan |
 |---|---|---|---|
-| JS awal | 85,4 KB | 186 KB | Landing: 77,59 x 1,1. Web: 185,01 KB setelah #179 tahap 3 (zod keluar dari chunk awal); batas = baseline + ~1 KB. |
-| JS total | 85,4 KB | 446,5 KB | Landing: baseline x 1,1. Web: 442,81 KB setelah #179 tahap 3; batas = baseline + ~3,7 KB (batas tidak pernah naik). |
+| JS awal | 85,4 KB | 173,5 KB | Landing: 77,59 x 1,1. Web: 172,49 KB setelah #383; batas = baseline + ~1 KB. |
+| JS total | 85,4 KB | 426,1 KB | Landing: baseline x 1,1. Web: 425,10 KB setelah #383; batas = baseline + ~1 KB (batas tidak pernah naik). |
 | CSS | 5,3 KB | 26 KB | baseline x 1,1 (dibulatkan ke atas). |
 | Performa | >= 95 | >= 78 | Landing: target. Web: **di bawah target 85** pada runner CI (0,80 s/d 0,85); sementara 78. |
 | LCP | <= 1500 ms | <= 4200 ms | Landing: target (CI 1,39 s). Web: **jauh di atas target 2500**; sementara di atas run CI terburuk (4,03 s). |
@@ -108,6 +108,27 @@ Refs #179. JS awal turun karena `zod` keluar dari chunk awal: validator `validat
 Total hanya turun sedikit karena `zod` pindah ke chunk `app`, bukan hilang. Dicoba dan dibuang: opsi terser tambahan (`ecma`/`module`/`unsafe_*`, hasil identik), `cn()` tanpa `tailwind-merge` (-8,3 KB tetapi override kelas Tailwind bergantung urutan stylesheet, bukan urutan kelas; risiko regresi visual).
 
 Sisa #179: TBT <= 200 ms, LCP <= 2,5 s, performa >= 85 di runner CI, dan batas Lighthouse = target (perlu run CI). Kandidat berikutnya: `tailwind-merge`, `sonner`, `date-fns` di chunk `app`.
+
+## Optimasi bundle web (#383)
+
+Refs #383. Memberi ruang untuk tahap offline tanpa mengubah perilaku. Titik awal: master 17fe0e5 (JS awal 185,64 KB, JS total 445,37 KB).
+
+- `axios` diganti klien `fetch` minimal `web/src/lib/api/http.ts` (get/post/put/patch/delete, `params`, `headers`, `FormData`, `credentials: "include"`, `response.{status,data,headers}`, `HttpError` dengan `response`, interceptor 401 -> `/{locale}/login` tetap). Error jaringan = `HttpError` tanpa `response` (dipakai `isNetworkError`). `vendor-framework` turun 97,43 -> 83,86 KB. Tidak ada timeout, abort, progres upload, retry, atau cookie XSRF; dipakai nol tempat. Dependensi `axios` dihapus.
+- `slimDeps` (`vite.config.ts`, build saja) mengganti modul mati: ekspor JSON schema zod (`toJSONSchema` tidak dipakai; ~7 KB gzip di chunk `app`), `@tanstack/devtools-event-client` (devtools hanya dev), dan `normalize-wheel` (UA sniffing; react-easy-crop hanya membaca `pixelY`, logikanya disalin utuh).
+
+| Chunk (gzip KB) | Sebelum | Sesudah |
+|---|---|---|
+| `vendor-framework` | 97,43 | 83,86 |
+| `index` | 88,54 | 88,93 |
+| `app` | 149,51 | 142,39 |
+| `charts` | 102,93 | 102,93 |
+| `route-reports` | 4,48 | 4,49 |
+| `login` | 1,73 | 1,73 |
+| `offline` | 1,00 | 0,99 |
+| **JS awal** | 185,64 | 172,49 |
+| **JS total** | 445,37 | 425,10 |
+
+Batas baru: JS awal 173,5 (lama 186), JS total 426,1 (lama 446,5). Dicoba dan dibuang: `target` esnext (tidak ada beda), split locale JSON per bahasa (id/en masing-masing ~8,5 KB gzip, tetapi memuat bahasa aktif secara async mengubah render awal: bukan perubahan tanpa perilaku).
 
 ## Cara kerja
 

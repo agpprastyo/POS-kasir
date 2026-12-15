@@ -12,7 +12,6 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import type { AxiosError } from "axios";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
@@ -23,6 +22,7 @@ import {
 	toOrderList,
 	unwrap,
 } from "../adapters";
+import type { HttpError } from "../http";
 import type {
 	CancelOrderRequest,
 	MidtransPaymentResponse,
@@ -41,7 +41,7 @@ export const ordersListQueryOptions = (params?: OrdersListParams) =>
 	queryOptions<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<ErrorEnvelope>
+		HttpError<ErrorEnvelope>
 	>({
 		queryKey: ["orders", "list", params],
 		queryFn: async () => {
@@ -62,7 +62,7 @@ export const useOrdersListQuery = (params?: OrdersListParams) => {
 };
 
 export const orderDetailQueryOptions = (id: string) =>
-	queryOptions<OrderDetail, AxiosError<ErrorEnvelope>>({
+	queryOptions<OrderDetail, HttpError<ErrorEnvelope>>({
 		queryKey: ["orders", "detail", id],
 		queryFn: async () => {
 			const res = await ordersApi.ordersIdGet(id);
@@ -76,7 +76,7 @@ import type { UseQueryOptions } from "@tanstack/react-query";
 export const useOrderDetailQuery = (
 	id: string,
 	options?: Omit<
-		UseQueryOptions<OrderDetail, AxiosError<ErrorEnvelope>>,
+		UseQueryOptions<OrderDetail, HttpError<ErrorEnvelope>>,
 		"queryKey" | "queryFn"
 	>,
 ) => {
@@ -102,7 +102,7 @@ export const useCancelOrderMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{ id: string; body: CancelOrderRequest }
 	>({
 		mutationKey: ["orders", "cancel"],
@@ -136,7 +136,7 @@ export const useConfirmManualPaymentMutation = () => {
 
 	const mutation = useMutation<
 		OrderDetail,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{ id: string; body: PayManual; idempotencyKey?: string }
 	>({
 		mutationKey: ["orders", "complete-manual-payment"],
@@ -168,7 +168,7 @@ export const useInitiateMidtransPaymentMutation = () => {
 
 	const mutation = useMutation<
 		MidtransPaymentResponse,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{ id: string }
 	>({
 		mutationKey: ["orders", "process-payment"],
@@ -197,7 +197,7 @@ export const useUpdateOrderStatusMutation = () => {
 
 	const mutation = useMutation<
 		OrderDetail,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{ id: string; body: { status: OrderStatus } }
 	>({
 		mutationKey: ["orders", "update-status"],
@@ -227,7 +227,7 @@ export const useCreateOrderMutation = () => {
 
 	const mutation = useMutation<
 		OrderDetail,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{ body: OrderCreate; idempotencyKey: string }
 	>({
 		mutationKey: ["orders", "create"],
@@ -256,7 +256,7 @@ export const useUpdateOrderItemsMutation = () => {
 
 	const mutation = useMutation<
 		OrderDetail,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{ id: string; body: UpdateOrderItemRequest[] }
 	>({
 		mutationKey: ["orders", "update-items"],
@@ -286,7 +286,7 @@ export const usePrintInvoiceMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{ id: string }
 	>({
 		mutationKey: ["orders", "print"],
@@ -314,7 +314,7 @@ export const useRefundOrderMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{ id: string; body: RefundOrderRequest }
 	>({
 		mutationKey: ["orders", "refund"],

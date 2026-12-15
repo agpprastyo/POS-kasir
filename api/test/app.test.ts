@@ -578,7 +578,7 @@ describe("POS-Kasir Worker", () => {
 		expect(await count("SELECT COUNT(*) AS n FROM orders")).toBe(4);
 		expect(await stockOf()).toBe(12);
 
-		// ORD-N23 same key, different body: 422, no new order, no stock change
+		// ORD-N24 same key, different body: 422, no new order, no stock change
 		const mismatch = await post("/orders", "idem-par", {
 			type: "dine_in",
 			items: [{ productId: "prod-idem", quantity: 3 }],

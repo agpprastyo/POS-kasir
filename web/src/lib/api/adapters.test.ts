@@ -10,7 +10,6 @@ import type {
 	PromotionUsage,
 	ShiftSummary,
 } from "@pos-kasir/shared";
-import { AxiosError } from "axios";
 import { describe, expect, it } from "vitest";
 import {
 	emptyOn404,
@@ -40,6 +39,7 @@ import {
 	toUserList,
 	utc,
 } from "./adapters";
+import { HttpError } from "./http";
 
 const cats = [{ id: 1, name: "Drinks" }];
 const products = [
@@ -186,9 +186,7 @@ describe("worker adapters (negative)", () => {
 
 	it("emptyOn404 swallows 404 only", async () => {
 		const err = (status: number) =>
-			Promise.reject(
-				new AxiosError("x", "E", undefined, undefined, { status } as never),
-			);
+			Promise.reject(new HttpError("x", { status } as never));
 		expect(await emptyOn404(err(404), "empty")).toBe("empty");
 		await expect(emptyOn404(err(500), "empty")).rejects.toThrow();
 	});

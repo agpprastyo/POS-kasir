@@ -3,7 +3,7 @@ import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
 describe("POST /orders/:id/apply-promotion without a session", () => {
-	it("ORD-N24 answers 401", async () => {
+	it("ORD-N25 answers 401", async () => {
 		const res = await SELF.fetch(
 			"http://localhost:8787/api/v1/orders/any/apply-promotion",
 			{

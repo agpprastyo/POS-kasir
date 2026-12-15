@@ -11,7 +11,6 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import type { AxiosError } from "axios";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
@@ -25,6 +24,7 @@ import {
 	toStockHistory,
 	unwrap,
 } from "../adapters";
+import type { HttpError } from "../http";
 
 /** Produk seperti yang dibaca komponen (hasil `toProduct` dari baris `Product` shared). */
 export type Product = Partial<ProductView>;
@@ -44,7 +44,7 @@ export type ProductsListParams = {
 };
 
 export const productsListQueryOptions = (params?: ProductsListParams) =>
-	queryOptions<ProductListResponse, AxiosError<ErrorEnvelope>>({
+	queryOptions<ProductListResponse, HttpError<ErrorEnvelope>>({
 		queryKey: ["products", "list", params],
 		retryOnMount: false,
 		queryFn: async () => {
@@ -74,7 +74,7 @@ export const useProductsListQuery = (params?: ProductsListParams) => {
 };
 
 export const productDetailQueryOptions = (id: string) =>
-	queryOptions<Product, AxiosError<ErrorEnvelope>>({
+	queryOptions<Product, HttpError<ErrorEnvelope>>({
 		queryKey: ["products", "detail", id],
 		queryFn: async () => {
 			const [res, cats] = await Promise.all([
@@ -106,7 +106,7 @@ export const useCreateProductMutation = () => {
 
 	const mutation = useMutation<
 		Product,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		ProductCreate
 	>({
 		mutationKey: ["products", "create"],
@@ -136,7 +136,7 @@ export const useUpdateProductMutation = () => {
 
 	const mutation = useMutation<
 		Product,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{ id: string; body: ProductUpdate }
 	>({
 		mutationKey: ["products", "update"],
@@ -172,7 +172,7 @@ export const useDeleteProductMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		string
 	>({
 		mutationKey: ["products", "delete"],
@@ -202,7 +202,7 @@ export const useUploadProductImageMutation = () => {
 
 	const mutation = useMutation<
 		Product,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{ id: string; file: File }
 	>({
 		mutationKey: ["products", "upload-image"],
@@ -235,7 +235,7 @@ export const useCreateProductOptionMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		{
 			productId: string;
 			body: ProductOptionCreate;
@@ -271,7 +271,7 @@ export const trashProductsListQueryOptions = (
 	params?: ProductsListParams,
 	enabled: boolean = true,
 ) =>
-	queryOptions<ProductListResponse, AxiosError<ErrorEnvelope>>({
+	queryOptions<ProductListResponse, HttpError<ErrorEnvelope>>({
 		queryKey: ["products", "trash", params],
 		queryFn: async () => {
 			const [res, cats] = await Promise.all([
@@ -301,7 +301,7 @@ export const useRestoreProductMutation = () => {
 	const mutation = useMutation<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
 		any,
-		AxiosError<ErrorEnvelope>,
+		HttpError<ErrorEnvelope>,
 		string
 	>({
 		mutationKey: ["products", "restore"],
@@ -333,7 +333,7 @@ export const stockHistoryQueryOptions = (
 	productId: string,
 	params?: StockHistoryParams,
 ) =>
-	queryOptions<StockHistoryResponse, AxiosError<ErrorEnvelope>>({
+	queryOptions<StockHistoryResponse, HttpError<ErrorEnvelope>>({
 		queryKey: ["products", "stock-history", productId, params],
 		queryFn: async () => {
 			const res = await productsApi.productsIdStockHistoryGet(productId);

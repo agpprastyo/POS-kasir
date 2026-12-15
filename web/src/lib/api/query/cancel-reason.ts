@@ -5,13 +5,13 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import type { AxiosError } from "axios";
 import { toast } from "sonner";
 import { unwrap } from "@/lib/api/adapters";
 import { axiosInstance, cancellationReasonsApi } from "@/lib/api/client.ts";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
+import type { HttpError } from "../http";
 import type { CancellationReasonResponse } from "../types";
 
 /** Worker row (`cancellation_reasons`): flat camelCase. */
@@ -29,7 +29,7 @@ export type CancellationReasonInput = {
 
 // --- QUERY: List Cancellation Reasons (/api/v1/cancellation-reasons) ---
 export const cancellationReasonsListQueryOptions = () =>
-	queryOptions<CancellationReasonResponse[], AxiosError<ErrorEnvelope>>({
+	queryOptions<CancellationReasonResponse[], HttpError<ErrorEnvelope>>({
 		queryKey: ["cancellation-reasons", "list"],
 		queryFn: async () => {
 			const res = await cancellationReasonsApi.cancellationReasonsGet();
@@ -43,7 +43,7 @@ export const cancellationReasonsListQueryOptions = () =>
 
 // Settings list. `all` (admin only): active and inactive; otherwise active only.
 export const cancellationReasonsManageQueryOptions = (all: boolean) =>
-	queryOptions<CancellationReason[], AxiosError>({
+	queryOptions<CancellationReason[], HttpError>({
 		queryKey: ["cancellation-reasons", all ? "all" : "active"],
 		queryFn: async () =>
 			unwrap(
@@ -74,7 +74,7 @@ export const useCancellationReasonMutation = () => {
 	const isAllowed = canAccessApi("POST", "/cancellation-reasons");
 	const mutation = useMutation<
 		{ mode?: "soft" | "hard" } | null,
-		AxiosError,
+		HttpError,
 		Vars
 	>({
 		mutationFn: async (v) =>

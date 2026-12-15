@@ -98,11 +98,12 @@ describe("checkout with promotions and order cancellation (#367)", () => {
 		max?: number;
 		min?: number;
 		active?: boolean;
+		end?: string;
 	}) => {
 		const id = `cp-promo-${++n}`;
 		await db()
 			.prepare(
-				"INSERT INTO promotions (id, name, discount_type, discount_value, max_discount_amount, min_order_amount, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)",
+				"INSERT INTO promotions (id, name, discount_type, discount_value, max_discount_amount, min_order_amount, is_active, end_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
 			)
 			.bind(
 				id,
@@ -112,6 +113,7 @@ describe("checkout with promotions and order cancellation (#367)", () => {
 				p.max ?? null,
 				p.min ?? 0,
 				p.active === false ? 0 : 1,
+				p.end ?? null,
 			)
 			.run();
 		return id;
@@ -238,10 +240,24 @@ describe("checkout with promotions and order cancellation (#367)", () => {
 		expect(await orderRow(order.id)).toMatchObject({ discount_amount: 0 });
 	});
 
-	// #390: end_date is never checked, so an expired promotion is applied (200).
-	it.todo(
-		"expired promotion (end_date in the past) is rejected with 400 (#390)",
-	);
+	it("ORD-N21 expired promotion (end_date in the past) is rejected with 400 and the order stays undiscounted (#390)", async () => {
+		const pid = await seedProduct(40000, 5);
+		const order = await checkout([[pid, 1]]);
+		const res = await apply(
+			order.id,
+			await makePromo({
+				type: "fixed",
+				value: 1000,
+				end: new Date(Date.now() - 86_400_000).toISOString(),
+			}),
+		);
+		expect(res.status).toBe(400);
+		expect(await orderRow(order.id)).toMatchObject({
+			discount_amount: 0,
+			net_total: 40000,
+			applied_promotion_id: null,
+		});
+	});
 
 	it("ORD-P17 cancelling an open order restores stock and keeps the order totals", async () => {
 		const a = await seedProduct(10000, 10);
@@ -280,10 +296,35 @@ describe("checkout with promotions and order cancellation (#367)", () => {
 		expect(rows[0]).toMatchObject({ orderNumber: order.orderNumber });
 	});
 
-	// #389: cancel restores stock but writes no stock_history row.
-	it.todo(
-		"cancel records a stock_history row with change_amount = +quantity (#389)",
-	);
+	it("ORD-P17 cancel records a stock_history row per line with change_amount = +quantity (#389)", async () => {
+		const pid = await seedProduct(1000, 5);
+		const order = await checkout([[pid, 2]]);
+		expect(
+			(await req("POST", `/orders/${order.id}/cancel`, cashier, {})).status,
+		).toBe(200);
+		const { results } = await db()
+			.prepare(
+				"SELECT change_amount, previous_stock, new_stock, user_id, reason FROM stock_history WHERE product_id = ? ORDER BY rowid",
+			)
+			.bind(pid)
+			.all();
+		expect(results).toEqual([
+			{
+				change_amount: -2,
+				previous_stock: 5,
+				new_stock: 3,
+				user_id: "cp-csh",
+				reason: `Order ${order.orderNumber}`,
+			},
+			{
+				change_amount: 2,
+				previous_stock: 3,
+				new_stock: 5,
+				user_id: "cp-csh",
+				reason: `Cancel ${order.orderNumber}`,
+			},
+		]);
+	});
 
 	it("ORD-N22 cancelling twice answers 400 and restores stock only once", async () => {
 		const pid = await seedProduct(1000, 5);

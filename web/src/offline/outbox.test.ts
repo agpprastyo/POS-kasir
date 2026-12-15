@@ -1,0 +1,98 @@
+import "fake-indexeddb/auto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	type EnqueueInput,
+	enqueue,
+	list,
+	MAX_AGE_MS,
+	MAX_ENTRIES,
+	OutboxLimitError,
+	remove,
+	update,
+} from "./outbox";
+
+const input = (over: Partial<EnqueueInput> = {}): EnqueueInput => ({
+	localRef: "OFF-0001",
+	userId: "u1",
+	payload: {
+		type: "dine_in",
+		items: [{ productId: "p1", quantity: 2 }],
+		paymentMethodId: 1,
+		cashReceived: 50000,
+	},
+	snapshot: {
+		items: [{ name: "Kopi", quantity: 2, price: 20000 }],
+		expectedTotal: 40000,
+	},
+	...over,
+});
+
+beforeEach(async () => {
+	for (const e of await list()) await remove(e.clientOrderId);
+	vi.unstubAllGlobals();
+});
+
+describe("outbox", () => {
+	it("enqueues with generated ids and distinct keys, lists by createdAtClient", async () => {
+		const { entry } = await enqueue(
+			input({ createdAtClient: "2026-12-15T02:00:00.000Z" }),
+		);
+		await enqueue(input({ createdAtClient: "2026-12-15T01:00:00.000Z" }));
+		expect(entry.keys.create).not.toBe(entry.keys.pay);
+		expect(entry.state).toBe("pending");
+		const all = await list();
+		expect(all.map((e) => e.createdAtClient)).toEqual([
+			"2026-12-15T01:00:00.000Z",
+			"2026-12-15T02:00:00.000Z",
+		]);
+	});
+
+	it("requests persistent storage only for the first entry", async () => {
+		const persist = vi.fn().mockResolvedValue(true);
+		vi.stubGlobal("navigator", { storage: { persist } });
+		expect((await enqueue(input())).persisted).toBe(true);
+		expect((await enqueue(input())).persisted).toBeUndefined();
+		expect(persist).toHaveBeenCalledTimes(1);
+	});
+
+	it("reports persisted=false when persist is unavailable", async () => {
+		vi.stubGlobal("navigator", {});
+		expect((await enqueue(input())).persisted).toBe(false);
+	});
+
+	it("rejects the 51st entry", async () => {
+		for (let i = 0; i < MAX_ENTRIES; i++) await enqueue(input());
+		await expect(enqueue(input())).rejects.toMatchObject({ reason: "full" });
+		expect(await list()).toHaveLength(MAX_ENTRIES);
+	});
+
+	it("rejects when the oldest entry is >= 23 h old", async () => {
+		const now = Date.now();
+		await enqueue(
+			input({ createdAtClient: new Date(now - MAX_AGE_MS).toISOString() }),
+			now,
+		);
+		await expect(enqueue(input(), now)).rejects.toBeInstanceOf(
+			OutboxLimitError,
+		);
+		expect(await list()).toHaveLength(1);
+	});
+
+	it("update applies atomically and can skip", async () => {
+		const { entry } = await enqueue(input());
+		expect(await update(entry.clientOrderId, () => undefined)).toBeUndefined();
+		const next = await update(entry.clientOrderId, (e) => ({
+			...e,
+			attempts: 3,
+		}));
+		expect(next?.attempts).toBe(3);
+		expect((await list())[0].attempts).toBe(3);
+		expect(await update("missing", (e) => e)).toBeUndefined();
+	});
+
+	it("remove deletes the entry", async () => {
+		const { entry } = await enqueue(input());
+		await remove(entry.clientOrderId);
+		expect(await list()).toEqual([]);
+	});
+});

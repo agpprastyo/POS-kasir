@@ -95,9 +95,19 @@ describe("POS-Kasir Worker", () => {
 		expect(res.status).toBe(401);
 	});
 
-	it("returns 426 on /api/v1/ws without websocket upgrade when authenticated or 401 without token", async () => {
+	it("returns 401 on /api/v1/ws without a session and 426 when authenticated without websocket upgrade", async () => {
 		const res = await SELF.fetch("http://example.com/api/v1/ws");
 		expect(res.status).toBe(401);
+		await seedUser({
+			id: "u-ws",
+			email: "ws@example.com",
+			password: "password123",
+			role: "cashier",
+		});
+		const authed = await SELF.fetch("http://localhost:8787/api/v1/ws", {
+			headers: { Cookie: await signIn("ws@example.com", "password123") },
+		});
+		expect(authed.status).toBe(426);
 	});
 
 	it("can call OrderSyncDO RPC broadcastOrderEvent", async () => {
@@ -125,17 +135,10 @@ describe("POS-Kasir Worker", () => {
 		// First user on an empty table bootstraps as super_admin.
 		expect((await signUp("owner@example.com", "Owner")).ok).toBe(true);
 		const res = await signUp("attacker@example.com", "Attacker");
-		expect(res.ok).toBe(false);
 		expect(res.status).toBe(403);
 	});
 
 	it("enforces role matrix and isActive on protected endpoints", async () => {
-		await seedUser({
-			id: "u-cashier",
-			email: "cashier@example.com",
-			password: "password123",
-			role: "cashier",
-		});
 		await seedUser({
 			id: "u-manager",
 			email: "manager@example.com",
@@ -575,6 +578,15 @@ describe("POS-Kasir Worker", () => {
 		expect(await count("SELECT COUNT(*) AS n FROM orders")).toBe(4);
 		expect(await stockOf()).toBe(12);
 
+		// ORD-N23 same key, different body: 422, no new order, no stock change
+		const mismatch = await post("/orders", "idem-par", {
+			type: "dine_in",
+			items: [{ productId: "prod-idem", quantity: 3 }],
+		});
+		expect(mismatch.status).toBe(422);
+		expect(await count("SELECT COUNT(*) AS n FROM orders")).toBe(4);
+		expect(await stockOf()).toBe(12);
+
 		// Different key creates a different order
 		const other = await post("/orders", "idem-other", order);
 		expect(other.status).toBe(201);
@@ -721,14 +733,14 @@ describe("POS-Kasir Worker", () => {
 		const product = (await res.json<{ data: { id: string } }>()).data;
 
 		// The insert runs in waitUntil, after the response: wait for it to land.
-		for (let i = 0; i < 50; i++) {
-			const row = await db
-				.prepare("SELECT id FROM activity_logs WHERE entity_id = ?")
-				.bind(product.id)
-				.first();
-			if (row) break;
-			await new Promise((r) => setTimeout(r, 20));
-		}
+		await vi.waitFor(async () =>
+			expect(
+				await db
+					.prepare("SELECT id FROM activity_logs WHERE entity_id = ?")
+					.bind(product.id)
+					.first(),
+			).not.toBeNull(),
+		);
 
 		const list = await SELF.fetch(
 			"http://localhost:8787/api/v1/activity-logs",

@@ -1,7 +1,13 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
-import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import {
+	applyD1Migrations,
+	createExecutionContext,
+	env,
+	waitOnExecutionContext,
+} from "cloudflare:test";
 import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import worker from "../src/index";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -10,6 +16,22 @@ const db = () => (env as TestEnv).DB;
 const BASE = "http://localhost:8787";
 const API = `${BASE}/api/v1`;
 const ORIGIN = "http://localhost:5173";
+
+// Requests go through worker.fetch with our own ExecutionContext, so `settle()`
+// awaits every pending ctx.waitUntil() (activity inserts) instead of sleeping.
+const pending: ExecutionContext[] = [];
+const fetchApp = (url: string, init?: RequestInit) => {
+	const ctx = createExecutionContext();
+	pending.push(ctx);
+	return worker.fetch(new Request(url, init), env as TestEnv, ctx);
+};
+const settle = async () => {
+	await Promise.all(pending.splice(0).map(waitOnExecutionContext));
+};
+
+beforeAll(async () => {
+	await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
+});
 
 async function seedUser(id: string, role: "cashier" | "manager" | "admin") {
 	const hash = await hashPassword("password123");
@@ -29,7 +51,7 @@ async function seedUser(id: string, role: "cashier" | "manager" | "admin") {
 }
 
 const signInRaw = (email: string, password: string, ip?: string) =>
-	SELF.fetch(`${BASE}/api/auth/sign-in/email`, {
+	fetchApp(`${BASE}/api/auth/sign-in/email`, {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
@@ -52,7 +74,7 @@ const call = (
 	body?: unknown,
 	extra: Record<string, string> = {},
 ) =>
-	SELF.fetch(`${API}${path}`, {
+	fetchApp(`${API}${path}`, {
 		method,
 		headers: {
 			Cookie: cookie,
@@ -79,27 +101,17 @@ const rows = async (where: string, ...args: unknown[]) =>
 			.all<Row>()
 	).results;
 
-// The insert runs in waitUntil after the response: wait for the first row, then settle.
+// Inserts run in waitUntil after the response: settle() awaits them, then read.
 async function logRows(entityId: string, action?: string) {
-	const where = action
-		? "entity_id = ? AND action_type = ?"
-		: "entity_id = ? AND action_type != 'LOGIN_SUCCESS'";
-	const args = action ? [entityId, action] : [entityId];
-	await vi.waitFor(async () =>
-		expect((await rows(where, ...args)).length).toBeGreaterThan(0),
-	);
-	await new Promise((r) => setTimeout(r, 60));
-	return rows(where, ...args);
-}
-const noRow = async (entityId: string, action?: string) => {
-	await new Promise((r) => setTimeout(r, 100));
+	await settle();
 	return rows(
 		action
 			? "entity_id = ? AND action_type = ?"
 			: "entity_id = ? AND action_type != 'LOGIN_SUCCESS'",
 		...(action ? [entityId, action] : [entityId]),
 	);
-};
+}
+const noRow = logRows;
 
 const png = () =>
 	new File([new Uint8Array([137, 80, 78, 71])], "x.png", { type: "image/png" });
@@ -122,7 +134,6 @@ describe("activity log coverage", () => {
 			.run();
 
 	beforeAll(async () => {
-		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
 		await db()
 			.prepare("INSERT INTO payment_methods (id, name) VALUES (1, 'Tunai')")
 			.run();
@@ -205,7 +216,7 @@ describe("activity log coverage", () => {
 			]
 				.map((b) => b.toString(16).padStart(2, "0"))
 				.join("");
-			return SELF.fetch(`${API}/orders/midtrans-notification`, {
+			return fetchApp(`${API}/orders/midtrans-notification`, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
@@ -287,16 +298,15 @@ describe("activity log coverage", () => {
 		).toBe(404);
 		expect(await noRow("p-none")).toHaveLength(0);
 
-		const up = await SELF.fetch(`${API}/products/p-rs/image`, {
+		const up = await fetchApp(`${API}/products/p-rs/image`, {
 			method: "POST",
 			headers: { Cookie: mgr, Origin: ORIGIN },
 			body: form("image"),
 		});
 		expect(up.status).toBe(200);
-		await vi.waitFor(async () =>
-			expect(await rows("entity_id = 'p-rs'")).toHaveLength(2),
-		);
-		const missing = await SELF.fetch(`${API}/products/p-none/image`, {
+		await settle();
+		expect(await rows("entity_id = 'p-rs'")).toHaveLength(2);
+		const missing = await fetchApp(`${API}/products/p-none/image`, {
 			method: "POST",
 			headers: { Cookie: mgr, Origin: ORIGIN },
 			body: form("image"),
@@ -306,7 +316,7 @@ describe("activity log coverage", () => {
 	});
 
 	it("logo upload writes one SETTINGS row; a bad file writes none", async () => {
-		const up = await SELF.fetch(`${API}/settings/branding/logo`, {
+		const up = await fetchApp(`${API}/settings/branding/logo`, {
 			method: "POST",
 			headers: { Cookie: admin, Origin: ORIGIN },
 			body: form("logo"),
@@ -318,7 +328,7 @@ describe("activity log coverage", () => {
 			action_type: "UPDATE",
 			entity_type: "SETTINGS",
 		});
-		const bad = await SELF.fetch(`${API}/settings/branding/logo`, {
+		const bad = await fetchApp(`${API}/settings/branding/logo`, {
 			method: "POST",
 			headers: { Cookie: admin, Origin: ORIGIN },
 			body: new FormData(),
@@ -348,9 +358,8 @@ describe("activity log coverage", () => {
 		expect(await noRow("branding", "UPDATE")).toHaveLength(1);
 		// logo removed
 		expect((await put("branding", { app_name: "A" })).status).toBe(200);
-		await vi.waitFor(async () =>
-			expect(await rows("entity_id = 'branding'")).toHaveLength(2),
-		);
+		await settle();
+		expect(await rows("entity_id = 'branding'")).toHaveLength(2);
 		const all = await rows("entity_id = 'branding' ORDER BY rowid");
 		expect(JSON.parse(all[1]?.details ?? "")).toEqual({
 			fields: ["app_logo"],
@@ -359,9 +368,8 @@ describe("activity log coverage", () => {
 		expect(all.map((r) => r.details).join()).not.toContain("secret-logo");
 		// no logo key touched: no `logo` detail
 		expect((await put("branding", { app_name: "B" })).status).toBe(200);
-		await vi.waitFor(async () =>
-			expect(await rows("entity_id = 'branding'")).toHaveLength(3),
-		);
+		await settle();
+		expect(await rows("entity_id = 'branding'")).toHaveLength(3);
 		const last = await rows(
 			"entity_id = 'branding' ORDER BY rowid DESC LIMIT 1",
 		);
@@ -399,9 +407,8 @@ describe("activity log coverage", () => {
 		expect(
 			(await call("POST", "/shifts/end", cashier, { endingCash: 900 })).status,
 		).toBe(200);
-		await vi.waitFor(async () =>
-			expect(await rows("entity_id = ?", id)).toHaveLength(2),
-		);
+		await settle();
+		expect(await rows("entity_id = ?", id)).toHaveLength(2);
 		const closed = await rows("entity_id = ? AND action_type = 'UPDATE'", id);
 		expect(closed).toHaveLength(1);
 		expect(JSON.parse(closed[0]?.details ?? "")).toMatchObject({
@@ -445,6 +452,148 @@ describe("activity log coverage", () => {
 	});
 });
 
+describe("activity log: order, payment, cash and login rows", () => {
+	let cashier = "";
+	let mgr = "";
+	let n = 0;
+	const post = (path: string, cookie: string, body?: unknown) =>
+		call("POST", path, cookie, body, { "Idempotency-Key": `alp-${++n}` });
+	const product = async (stock = 10) => {
+		const id = `alp-p-${++n}`;
+		await db()
+			.prepare(
+				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, 5000, 1000, ?)",
+			)
+			.bind(id, id, stock)
+			.run();
+		return id;
+	};
+	const newOrder = async (cookie = cashier) => {
+		const res = await post("/orders", cookie, {
+			items: [{ productId: await product(), quantity: 1 }],
+		});
+		expect(res.status).toBe(201);
+		return (await res.json<{ data: { id: string } }>()).data.id;
+	};
+
+	beforeAll(async () => {
+		await db()
+			.prepare(
+				"INSERT OR IGNORE INTO payment_methods (id, name) VALUES (1, 'Tunai')",
+			)
+			.run();
+		await seedUser("alp-cash", "cashier");
+		await seedUser("alp-mgr", "manager");
+		cashier = await signIn("alp-cash");
+		mgr = await signIn("alp-mgr");
+	});
+
+	it("LOG-P14 create order, cash payment and cancel each write one row", async () => {
+		const id = await newOrder();
+		const created = await logRows(id);
+		expect(created).toHaveLength(1);
+		expect(created[0]).toMatchObject({
+			user_id: "alp-cash",
+			action_type: "CREATE",
+			entity_type: "ORDER",
+		});
+		expect(JSON.parse(created[0]?.details ?? "")).toMatchObject({
+			netTotal: 5000,
+		});
+
+		const pay = await post(`/orders/${id}/pay/manual`, cashier, {
+			paymentMethodId: 1,
+			cashReceived: 5000,
+		});
+		expect(pay.status).toBe(200);
+		expect(await logRows(id, "PROCESS_PAYMENT")).toHaveLength(1);
+
+		const open = await newOrder();
+		expect((await post(`/orders/${open}/cancel`, cashier, {})).status).toBe(
+			200,
+		);
+		const cancelled = await logRows(open, "CANCEL");
+		expect(cancelled).toHaveLength(1);
+		expect(cancelled[0]).toMatchObject({ entity_type: "ORDER" });
+		expect(await logRows(open)).toHaveLength(2);
+	});
+
+	it("LOG-N11 rejected create, payment and cancel write no row", async () => {
+		const createRows = () =>
+			rows(
+				"action_type = 'CREATE' AND entity_type = 'ORDER' AND user_id = 'alp-cash'",
+			);
+		const createdBefore = (await createRows()).length;
+		const stock = await product(1);
+		const bad = await post("/orders", cashier, {
+			items: [{ productId: stock, quantity: 99 }],
+		});
+		expect(bad.status).toBe(409);
+		expect((await post("/orders", cashier, { items: [] })).status).toBe(400);
+		await settle();
+		expect(await createRows()).toHaveLength(createdBefore);
+
+		const id = await newOrder();
+		const before = (await logRows(id)).length;
+		// cash below the net total
+		expect(
+			(
+				await post(`/orders/${id}/pay/manual`, cashier, {
+					paymentMethodId: 1,
+					cashReceived: 1,
+				})
+			).status,
+		).toBe(400);
+		expect(await noRow(id, "PROCESS_PAYMENT")).toHaveLength(0);
+		expect((await post("/orders/alp-none/cancel", cashier, {})).status).toBe(
+			404,
+		);
+		expect(await noRow("alp-none")).toHaveLength(0);
+
+		// cashier cannot cancel a paid order
+		await post(`/orders/${id}/pay/manual`, cashier, { cashReceived: 5000 });
+		expect((await post(`/orders/${id}/cancel`, cashier, {})).status).toBe(403);
+		expect(await noRow(id, "CANCEL")).toHaveLength(0);
+		expect((await logRows(id)).length).toBe(before + 1);
+		// manager cancel works and cancelling twice logs once
+		expect((await post(`/orders/${id}/cancel`, mgr, {})).status).toBe(200);
+		expect((await post(`/orders/${id}/cancel`, mgr, {})).status).toBe(400);
+		expect(await logRows(id, "CANCEL")).toHaveLength(1);
+	});
+
+	// Gap: POST /shifts/cash-transaction never calls logActivity (#405).
+	it.todo(
+		"LOG-P15 cash-in / cash-out write one CREATE row, none for an invalid payload (#405)",
+	);
+
+	it("LOG-P16 successful login writes one LOGIN_SUCCESS row without credentials", async () => {
+		await seedUser("alp-login", "cashier");
+		const res = await signInRaw("alp-login@example.com", "password123");
+		expect(res.status).toBe(200);
+		const token = (await res.clone().json<{ token?: string }>()).token ?? "";
+		expect(token).not.toBe("");
+		const r = await logRows("alp-login", "LOGIN_SUCCESS");
+		expect(r).toHaveLength(1);
+		expect(r[0]).toMatchObject({
+			user_id: "alp-login",
+			entity_type: "USER",
+			details: null,
+		});
+		const dump = JSON.stringify(r);
+		expect(dump).not.toContain("password123");
+		expect(dump).not.toContain(token);
+		expect(dump).not.toContain("alp-login@example.com");
+	});
+
+	it("LOG-N12 failed login writes no LOGIN_SUCCESS row", async () => {
+		await seedUser("alp-bad", "cashier");
+		expect(
+			(await signInRaw("alp-bad@example.com", "wrong-password")).status,
+		).toBe(401);
+		expect(await noRow("alp-bad", "LOGIN_SUCCESS")).toHaveLength(0);
+	});
+});
+
 describe("GET /activity-logs paging and filters", () => {
 	let admin = "";
 	let mgr = "";
@@ -461,14 +610,13 @@ describe("GET /activity-logs paging and filters", () => {
 		limit: number;
 	};
 	const list = async (qs = "", cookie = admin) => {
-		const res = await SELF.fetch(`${API}/activity-logs${qs}`, {
+		const res = await fetchApp(`${API}/activity-logs${qs}`, {
 			headers: { Cookie: cookie },
 		});
 		return { res, body: (await res.json()) as Page };
 	};
 
 	beforeAll(async () => {
-		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
 		await seedUser("pg-admin", "admin");
 		await seedUser("pg-mgr", "manager");
 		await seedUser("pg-u1", "cashier");
@@ -558,7 +706,7 @@ describe("GET /activity-logs paging and filters", () => {
 		expect(range.body.total).toBe(10);
 		const day = await list("?from=2030-01-01&to=2030-01-01&limit=100");
 		expect(day.body.total).toBe(120);
-		const none = await list("?from=2031-01-01");
+		const none = await list("?from=2040-01-01");
 		expect(none.body.total).toBe(0);
 
 		const combo = await list(
@@ -618,7 +766,10 @@ describe("GET /activity-logs paging and filters", () => {
 		);
 		expect(both.body.total).toBe(1);
 		const blank = await list("?search=%20%20");
-		expect(blank.body.total).toBeGreaterThanOrEqual(125);
+		expect(blank.body.total).toBe((await list()).body.total);
+		await db()
+			.prepare("DELETE FROM activity_logs WHERE id LIKE 'srch-%'")
+			.run();
 	});
 
 	it.each([
@@ -641,13 +792,12 @@ describe("GET /activity-logs paging and filters", () => {
 
 	it("stays admin only", async () => {
 		expect((await list("", mgr)).res.status).toBe(403);
-		expect((await SELF.fetch(`${API}/activity-logs`)).status).toBe(401);
+		expect((await fetchApp(`${API}/activity-logs`)).status).toBe(401);
 	});
 });
 
 describe("failed logins", () => {
 	beforeAll(async () => {
-		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
 		await seedUser("fl-user", "cashier");
 	});
 
@@ -669,9 +819,8 @@ describe("failed logins", () => {
 		expect(known.status).toBe(401);
 		expect(await known.text()).toBe(await unknown.text());
 
-		await vi.waitFor(async () =>
-			expect((await failed()).length).toBe(before + 2),
-		);
+		await settle();
+		expect((await failed()).length).toBe(before + 2);
 		const [a, b] = (await failed()).slice(before);
 		for (const r of [a, b]) {
 			expect(r).toMatchObject({
@@ -699,9 +848,8 @@ describe("failed logins", () => {
 
 		// another IP counts on its own
 		await signInRaw("fl-user@example.com", "bad", "8.8.8.8");
-		await vi.waitFor(async () =>
-			expect((await failed()).length).toBe(before + 3),
-		);
+		await settle();
+		expect((await failed()).length).toBe(before + 3);
 		const c = (await failed()).at(-1);
 		expect(JSON.parse(c?.details ?? "")).toEqual({
 			ip: "8.8.8.8",
@@ -714,7 +862,7 @@ describe("failed logins", () => {
 		expect((await signInRaw("fl-user@example.com", "password123")).status).toBe(
 			200,
 		);
-		await new Promise((r) => setTimeout(r, 100));
+		await settle();
 		expect((await failed()).length).toBe(before);
 	});
 
@@ -726,10 +874,9 @@ describe("failed logins", () => {
 		try {
 			const res = await signInRaw("fl-user@example.com", "wrong");
 			expect(res.status).toBe(401);
-			await vi.waitFor(() =>
-				expect(errors).toHaveBeenCalledWith(
-					expect.stringContaining("activity_log_failed"),
-				),
+			await settle();
+			expect(errors).toHaveBeenCalledWith(
+				expect.stringContaining("activity_log_failed"),
 			);
 		} finally {
 			errors.mockRestore();

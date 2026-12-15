@@ -62,6 +62,10 @@ Refs #339. `.github/workflows/ci-api.yml` guards every migration in `api/drizzle
 - Destructive scan: `scripts/check-drizzle-migrations.sh` rejects new `DROP TABLE` / `DROP COLUMN` / `DELETE FROM` etc. and edits to already-applied migrations. A deliberate destructive migration needs a `-- ci:allow-destructive <reason>` comment in the SQL file.
 - Over-data test: `api/test/migration-over-data.test.ts` applies all migrations except the latest (per `api/drizzle/meta/_journal.json`), seeds representative rows (users, categories, products, orders + items, shifts, settings), applies the latest migration, and asserts the rows and key values survive with FK/NOT NULL constraints intact. It runs as part of the normal API vitest suite and automatically covers each new latest migration.
 
+## Oversized PRs (size/large)
+
+Refs #386. `.github/workflows/label-pr.yml` counts additions + deletions of each PR, excluding lockfiles (`bun.lock`, `package-lock.json`), `api/drizzle/meta/*`, generated files (`*.gen.ts`, `*.generated.*`) and `docs/`. Above 800 lines it adds the `size/large` label and posts one comment (updated on re-push, never duplicated) suggesting a split per domain (migration / api / web) into sub-issues. The label and comment are removed when the PR drops to 800 or fewer. It is a non-blocking signal: the step never fails the check.
+
 ## Post-deploy smoke tests (issue #198)
 
 The `Deploy to Cloudflare` workflow runs a Playwright smoke test after a deploy in the same environment (jobs `smoke-staging` / `smoke-production` in `.github/workflows/deploy-cloudflare.yml`, specs in `web/tests/smoke/`, config `web/playwright.smoke.config.ts`). Once enabled, a smoke failure turns the workflow run red and notifies like any failed run; traces/screenshots upload as the `smoke-*` artifact.

@@ -1,0 +1,16 @@
+# Baseline for scripts/check-schema-gates.sh (#373): pre-existing violations only.
+# Format: <kind>:<name>:<count>. May only shrink; delete a line when its violation is fixed.
+# Duplicate idx_products_deleted_at across tables (#359; schema fix tracked there / PR #376)
+dup-index-schema:idx_products_deleted_at:3 # #359 duplicate name on product_options/products/promotions
+dup-index-sql:idx_products_deleted_at:3 # #359 duplicate CREATE INDEX name in 0001_short_loki.sql
+# real monetary columns (#361; migrate to integer minor units there)
+real-money-schema:cost_price:1 # #361 products.cost_price is real()
+real-money-schema:cost_price_at_sale:1 # #361 order_items.cost_price_at_sale is real()
+real-money-sql:cost_price:1 # #361 products.cost_price is real()
+real-money-sql:cost_price_at_sale:1 # #361 order_items.cost_price_at_sale is real()
+# Pre-existing setTimeout( waits in tests (#363; new ones must use vi.waitFor)
+setTimeout:api/test/activity-log.test.ts:3 # #363 pre-existing setTimeout waits
+setTimeout:api/test/app.test.ts:1 # #363 pre-existing setTimeout wait
+setTimeout:api/test/apply-promotion.test.ts:1 # #363 pre-existing setTimeout wait
+setTimeout:api/test/idempotency.test.ts:1 # #363 pre-existing setTimeout wait
+setTimeout:api/test/promotions.test.ts:2 # #363 pre-existing setTimeout waits

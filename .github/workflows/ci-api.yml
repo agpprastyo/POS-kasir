@@ -24,6 +24,8 @@ on:
       - "landing/wrangler.jsonc"
       - "scripts/check-old-prod-hosts.sh"
       - "scripts/check-drizzle-migrations.sh"
+      - "scripts/check-schema-gates.sh"
+      - "scripts/schema-gates-baseline.txt"
       - ".github/workflows/ci-api.yml"
   pull_request:
     branches:
@@ -41,6 +43,8 @@ on:
       - "landing/wrangler.jsonc"
       - "scripts/check-old-prod-hosts.sh"
       - "scripts/check-drizzle-migrations.sh"
+      - "scripts/check-schema-gates.sh"
+      - "scripts/schema-gates-baseline.txt"
       - ".github/workflows/ci-api.yml"
 
 jobs:
@@ -58,6 +62,11 @@ jobs:
 
       - name: Check Drizzle migrations (destructive / edited applied)
         run: sh scripts/check-drizzle-migrations.sh "${{ github.event.pull_request.base.sha || github.event.before }}"
+
+      - name: Check schema gates (duplicate indexes, real monetary, test setTimeout)
+        run: |
+          sh scripts/check-schema-gates.sh --self-test
+          sh scripts/check-schema-gates.sh
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

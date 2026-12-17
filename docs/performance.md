@@ -139,11 +139,11 @@ Refs #411. Memberi ruang >= 5 KB gzip untuk offline checkout (#403, #404) tanpa 
 
 | Metrik (gzip KB) | Sebelum | Sesudah | Batas lama | Batas baru |
 |---|---|---|---|---|
-| JS awal | 172,52 | 163,31 | 173,5 | 168,5 |
-| JS total | 425,24 | 418,16 | 426,1 | 423,5 |
+| JS awal | 172,52 | 163,37 | 173,5 | 168,5 |
+| JS total | 425,24 | 419,08 | 426,1 | 424,1 |
 | CSS | 24,08 | 24,08 | 26 | 26 |
 
-Ruang: JS awal 5,19 KB, JS total 5,34 KB. Dicoba dan dibuang: `target` es2022 (tanpa beda), `date-fns`/`react-day-picker` di chunk `app` (route-only, tidak masuk JS awal).
+Ruang: JS awal 5,13 KB, JS total 5,02 KB (angka sesudah rebase ke master 6c53a12+). Dicoba dan dibuang: `target` es2022 (tanpa beda), `date-fns`/`react-day-picker` di chunk `app` (route-only, tidak masuk JS awal).
 
 ## Cara kerja
 

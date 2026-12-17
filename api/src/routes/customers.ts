@@ -12,6 +12,14 @@ import { created, fail, ok } from "../lib/response";
 import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
+// Drizzle wraps D1 errors and puts bound params in `message`; match the driver error in `cause` only.
+const isPhoneConflict = (e: unknown) => {
+	const src = e instanceof Error && e.cause ? e.cause : e;
+	return /UNIQUE constraint failed: customers\.phone/.test(
+		src instanceof Error ? src.message : String(src),
+	);
+};
+
 export const customerRoutes = new Hono<AppEnv>();
 
 customerRoutes.use("*", requireAuth);
@@ -29,10 +37,16 @@ customerRoutes.post("/", requirePermission("customer.write"), async (c) => {
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
-	const [inserted]: Customer[] = await db
-		.insert(schema.customers)
-		.values({ id: crypto.randomUUID(), ...parsed.data })
-		.returning();
+	let inserted: Customer | undefined;
+	try {
+		[inserted] = await db
+			.insert(schema.customers)
+			.values({ id: crypto.randomUUID(), ...parsed.data })
+			.returning();
+	} catch (e) {
+		if (isPhoneConflict(e)) return fail(c, "Phone already registered", 409);
+		throw e;
+	}
 	if (inserted) {
 		logActivity(c, {
 			action: "CREATE",
@@ -62,11 +76,17 @@ customerRoutes.put("/:id", requirePermission("customer.write"), async (c) => {
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
-	const [updated]: Customer[] = await db
-		.update(schema.customers)
-		.set({ ...parsed.data, updatedAt: new Date().toISOString() })
-		.where(eq(schema.customers.id, c.req.param("id")))
-		.returning();
+	let updated: Customer | undefined;
+	try {
+		[updated] = await db
+			.update(schema.customers)
+			.set({ ...parsed.data, updatedAt: new Date().toISOString() })
+			.where(eq(schema.customers.id, c.req.param("id")))
+			.returning();
+	} catch (e) {
+		if (isPhoneConflict(e)) return fail(c, "Phone already registered", 409);
+		throw e;
+	}
 	if (!updated) return fail(c, "Customer not found", 404);
 	logActivity(c, {
 		action: "UPDATE",

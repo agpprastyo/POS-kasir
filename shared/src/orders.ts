@@ -46,10 +46,10 @@ export const payManual = z.object({
 	cashReceived: z.number().int().nonnegative().optional(),
 });
 
-/** Body `POST /orders/:id/cancel`. Both fields optional; the route does not validate it. */
+/** Body `POST /orders/:id/cancel`. Both fields optional; the route also requires the reason to be active. */
 export const orderCancel = z.object({
-	cancellationReasonId: z.number().optional(),
-	cancellationNotes: z.string().optional(),
+	cancellationReasonId: z.number().int().positive().optional(),
+	cancellationNotes: z.string().max(500).optional(),
 });
 
 /** Body of the unauthenticated Midtrans webhook (`POST /orders/midtrans-notification`). */

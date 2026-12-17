@@ -53,3 +53,5 @@ Payment methods come from `GET /payment-methods`. Seed (`api/scripts/seed.sql`):
 | ORD-N25 | Negative | Apply promotion without session | `POST /orders/:id/apply-promotion` without `Cookie` | `401` |
 | ORD-P20 | Positive | Many categories on desktop | `/id/order` with 12 categories (strip narrower than the tabs) | Category strip shows a thin scrollbar; the last category can be scrolled into view and selected (E2E `order-category-tabs`) |
 | ORD-N26 | Negative | Few categories | `/id/order` with 2 categories | Strip does not overflow, no scrollbar |
+| ORD-P21 | Positive | Cancel with an active reason | `POST /orders/:id/cancel` with an active `cancellationReasonId` and `cancellationNotes` | `200`, reason and notes saved on the order, stock restored, one `stock_history` row per line |
+| ORD-N27 | Negative | Invalid cancel body | `POST /orders/:id/cancel` with an unknown, inactive, string or non-positive `cancellationReasonId`, or non-string / over-500-char `cancellationNotes` | `400`; order status and `products.stock` unchanged, no `stock_history` row |

@@ -288,3 +288,118 @@ describe("cancellation reasons CRUD", () => {
 		expect((await call("admin", "DELETE", "/99999")).status).toBe(404);
 	});
 });
+
+describe("POST /orders/:id/cancel validates the reason and notes (#421)", () => {
+	let cookie = "";
+	let n = 0;
+	const cancel = (id: string, body: unknown) =>
+		SELF.fetch(`${BASE}/api/v1/orders/${id}/cancel`, {
+			method: "POST",
+			headers: { Cookie: cookie, "Content-Type": "application/json" },
+			body: JSON.stringify(body),
+		});
+	const seedOrder = async () => {
+		const id = `cv-${++n}`;
+		await db()
+			.prepare(
+				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, 1000, 0, 5)",
+			)
+			.bind(id, id)
+			.run();
+		await db()
+			.prepare(
+				"INSERT INTO orders (id, order_number, status, net_total) VALUES (?, ?, 'open', 2000)",
+			)
+			.bind(id, id)
+			.run();
+		await db()
+			.prepare(
+				"INSERT INTO order_items (id, order_id, product_id, product_name, quantity, price_at_sale, subtotal, net_subtotal) VALUES (?, ?, ?, ?, 2, 1000, 2000, 2000)",
+			)
+			.bind(`${id}-i`, id, id, id)
+			.run();
+		return id;
+	};
+	const state = async (id: string) => ({
+		order: await db()
+			.prepare(
+				"SELECT status, cancellation_reason_id AS rid, cancellation_notes AS notes FROM orders WHERE id = ?",
+			)
+			.bind(id)
+			.first(),
+		stock: (
+			await db()
+				.prepare("SELECT stock FROM products WHERE id = ?")
+				.bind(id)
+				.first<{ stock: number }>()
+		)?.stock,
+		history: (
+			await db()
+				.prepare("SELECT count(*) AS c FROM stock_history WHERE product_id = ?")
+				.bind(id)
+				.first<{ c: number }>()
+		)?.c,
+	});
+	const reason = async (active: boolean) => {
+		const name = `cv-reason-${++n}`;
+		const r = await db()
+			.prepare(
+				"INSERT INTO cancellation_reasons (reason, is_active) VALUES (?, ?) RETURNING id",
+			)
+			.bind(name, active ? 1 : 0)
+			.first<{ id: number }>();
+		return r?.id ?? 0;
+	};
+
+	beforeAll(async () => {
+		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
+		cookie = await seedAndSignIn("cv-cash", "cashier");
+	});
+
+	// PNTC: ORD-P21
+	it("active reason and notes -> 200, saved, stock restored, stock_history row", async () => {
+		const id = await seedOrder();
+		const rid = await reason(true);
+		const res = await cancel(id, {
+			cancellationReasonId: rid,
+			cancellationNotes: "salah pesan",
+		});
+		expect(res.status).toBe(200);
+		expect(await state(id)).toEqual({
+			order: { status: "cancelled", rid, notes: "salah pesan" },
+			stock: 7,
+			history: 1,
+		});
+	});
+
+	// PNTC: ORD-N27
+	it.each([
+		["unknown id", () => ({ cancellationReasonId: 99999 })],
+		["string id", () => ({ cancellationReasonId: "abc" })],
+		["zero id", () => ({ cancellationReasonId: 0 })],
+		["fractional id", () => ({ cancellationReasonId: 1.5 })],
+		["numeric notes", () => ({ cancellationNotes: 123 })],
+		["too long notes", () => ({ cancellationNotes: "x".repeat(501) })],
+		["body is not an object", () => "nope"],
+	])("%s -> 400, status and stock unchanged", async (_n, body) => {
+		const id = await seedOrder();
+		expect((await cancel(id, body())).status).toBe(400);
+		expect(await state(id)).toEqual({
+			order: { status: "open", rid: null, notes: null },
+			stock: 5,
+			history: 0,
+		});
+	});
+
+	// PNTC: ORD-N27
+	it("inactive reason -> 400, status and stock unchanged", async () => {
+		const id = await seedOrder();
+		const res = await cancel(id, { cancellationReasonId: await reason(false) });
+		expect(res.status).toBe(400);
+		expect(await state(id)).toEqual({
+			order: { status: "open", rid: null, notes: null },
+			stock: 5,
+			history: 0,
+		});
+	});
+});

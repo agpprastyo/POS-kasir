@@ -19,6 +19,7 @@ const SEED = {
 
 let latestTag = "";
 let latestName = "";
+let fkEnforcedDuringMigration = 0;
 
 async function countWhere(sql: string, ...binds: unknown[]): Promise<number> {
 	const row = await db()
@@ -41,6 +42,12 @@ describe("latest migration over existing data (#339)", () => {
 		latestName = all[idx]?.name ?? "";
 
 		await applyD1Migrations(db(), all.slice(0, idx));
+		// Production D1 always enforces FKs: capture the pragma on the same
+		// connection that applies the latest migration over the seed below.
+		const pragma = await db()
+			.prepare("PRAGMA foreign_keys")
+			.first<{ foreign_keys: number }>();
+		fkEnforcedDuringMigration = pragma?.foreign_keys ?? 0;
 		await db().batch([
 			db()
 				.prepare("INSERT INTO payment_methods (id, name) VALUES (?, ?)")
@@ -82,6 +89,18 @@ describe("latest migration over existing data (#339)", () => {
 					"INSERT INTO shifts (id, user_id, starting_cash, status) VALUES (?, ?, ?, ?)",
 				)
 				.bind("w339-shift", "w339-cashier", 50000, "open"),
+			db()
+				.prepare(
+					"INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id) VALUES (?, ?, ?, ?, ?, ?)",
+				)
+				.bind(
+					"w339-session",
+					9999999999,
+					"w339-tok",
+					SEED.ts,
+					SEED.ts,
+					"w339-manager",
+				),
 			db()
 				.prepare("INSERT INTO settings (key, value) VALUES (?, ?)")
 				.bind("w339_store_name", "Toko W339"),
@@ -127,6 +146,15 @@ describe("latest migration over existing data (#339)", () => {
 			.all<{ name: string }>();
 		expect(rows.results.map((r) => r.name)).toContain(latestName);
 		expect(latestName).toContain(latestTag);
+	});
+
+	it("applied the latest migration with foreign_keys ON (as production D1) (#394)", async () => {
+		expect(fkEnforcedDuringMigration).toBe(1);
+		expect(
+			await countWhere(
+				"SELECT COUNT(*) AS n FROM session WHERE id = 'w339-session'",
+			),
+		).toBe(1);
 	});
 
 	it("keeps every seeded row after the latest migration", async () => {

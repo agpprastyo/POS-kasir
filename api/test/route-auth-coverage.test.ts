@@ -139,6 +139,11 @@ const REQUIRED: Record<string, Permission | "any"> = {
 	"POST /api/v1/settings/branding/logo": "settings.manage",
 	"GET /api/v1/settings/printer": "any",
 	"PUT /api/v1/settings/printer": "settings.manage",
+	"GET /api/v1/settings/backup": "settings.manage",
+	"PUT /api/v1/settings/backup": "settings.manage",
+	"GET /api/v1/backups": "settings.manage",
+	"POST /api/v1/backups/run": "settings.manage",
+	"GET /api/v1/backups/:kind/:date/download": "settings.manage",
 };
 
 const split = (key: string) => {

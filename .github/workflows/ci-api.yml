@@ -26,7 +26,6 @@ on:
       - "scripts/check-drizzle-migrations.sh"
       - "scripts/check-schema-gates.sh"
       - "scripts/schema-gates-baseline.txt"
-      - "scripts/check-migration-0007-fk.py"
       - ".github/workflows/ci-api.yml"
   pull_request:
     branches:
@@ -46,7 +45,6 @@ on:
       - "scripts/check-drizzle-migrations.sh"
       - "scripts/check-schema-gates.sh"
       - "scripts/schema-gates-baseline.txt"
-      - "scripts/check-migration-0007-fk.py"
       - ".github/workflows/ci-api.yml"
 
 jobs:
@@ -62,15 +60,13 @@ jobs:
       - name: No old prod hosts in wrangler config
         run: sh scripts/check-old-prod-hosts.sh
 
-      - name: Check Drizzle migrations (destructive / edited applied)
+      - name: Check Drizzle migrations (destructive / table rebuild / edited applied)
         run: sh scripts/check-drizzle-migrations.sh "${{ github.event.pull_request.base.sha || github.event.before }}"
 
       - name: Check schema gates (duplicate indexes, real monetary, test setTimeout)
         run: |
           sh scripts/check-schema-gates.sh --self-test
           sh scripts/check-schema-gates.sh
-      - name: Migration 0007 applies with foreign_keys ON and pre-0007 data
-        run: python3 scripts/check-migration-0007-fk.py
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

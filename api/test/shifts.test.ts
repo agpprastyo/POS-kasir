@@ -288,3 +288,104 @@ describe("POST /shifts/end sets expected_cash", () => {
 		await call("/shifts/end", mgr, { endingCash: 0 });
 	});
 });
+
+describe("POST /orders attaches the session user's own open shift (#414)", () => {
+	let a = "";
+	let b = "";
+	const call = (path: string, cookie: string, body?: unknown, key?: string) =>
+		SELF.fetch(`${API}${path}`, {
+			method: "POST",
+			headers: {
+				Cookie: cookie,
+				"Content-Type": "application/json",
+				Origin: "http://localhost:5173",
+				...(key ? { "Idempotency-Key": key } : {}),
+			},
+			body: JSON.stringify(body ?? {}),
+		});
+	// Returns the new order id after marking it a paid cash sale of 10000.
+	const cashOrder = async (cookie: string, key: string) => {
+		const res = await call(
+			"/orders",
+			cookie,
+			{ items: [{ productId: "p414", quantity: 1 }] },
+			key,
+		);
+		expect(res.status).toBe(201);
+		const id = ((await res.json()) as { data: { id: string } }).data.id;
+		await db()
+			.prepare(
+				"UPDATE orders SET status = 'paid', payment_method_id = 1 WHERE id = ?",
+			)
+			.bind(id)
+			.run();
+		return id;
+	};
+	const shiftOf = async (orderId: string) =>
+		(
+			await db()
+				.prepare("SELECT shift_id AS s FROM orders WHERE id = ?")
+				.bind(orderId)
+				.first<{ s: string | null }>()
+		)?.s;
+	const start = async (cookie: string) =>
+		(
+			(await (
+				await call("/shifts/start", cookie, { startingCash: 1000 })
+			).json()) as {
+				data: { id: string };
+			}
+		).data.id;
+	const end = async (cookie: string, shiftId: string) => {
+		expect((await call("/shifts/end", cookie, {})).status).toBe(200);
+		return (
+			await db()
+				.prepare("SELECT expected_cash AS e FROM shifts WHERE id = ?")
+				.bind(shiftId)
+				.first<{ e: number }>()
+		)?.e;
+	};
+
+	beforeAll(async () => {
+		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
+		await db()
+			.prepare(
+				"INSERT OR IGNORE INTO payment_methods (id, name) VALUES (1, 'Tunai')",
+			)
+			.run();
+		await db()
+			.prepare(
+				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('p414', 'Kopi', 10000, 4000, 100)",
+			)
+			.run();
+		a = await seedUser("cash-a", "cashier");
+		b = await seedUser("cash-b", "cashier");
+	});
+
+	it("SHF-P05 both cashiers have open shifts: B's cash order counts only in B's expected_cash", async () => {
+		const sa = await start(a);
+		const sb = await start(b);
+		const oa = await cashOrder(a, "k414-a1");
+		const ob = await cashOrder(b, "k414-b1");
+		expect(await shiftOf(oa)).toBe(sa);
+		expect(await shiftOf(ob)).toBe(sb);
+		expect(await end(a, sa)).toBe(1000 + 10000);
+		expect(await end(b, sb)).toBe(1000 + 10000);
+	});
+
+	it("SHF-N03 only A has a shift: B's order has shift_id NULL and A's expected_cash is unchanged", async () => {
+		const sa = await start(a);
+		const ob = await cashOrder(b, "k414-b2");
+		expect(await shiftOf(ob)).toBeNull();
+		expect(await end(a, sa)).toBe(1000);
+		// Idempotency-Key replay returns the stored response; B's order stays shift-less.
+		const again = await call(
+			"/orders",
+			b,
+			{ items: [{ productId: "p414", quantity: 1 }] },
+			"k414-b2",
+		);
+		expect(again.status).toBe(201);
+		expect(await shiftOf(ob)).toBeNull();
+	});
+});

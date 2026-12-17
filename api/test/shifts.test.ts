@@ -40,6 +40,11 @@ async function seedUser(id: string, role: "cashier" | "manager") {
 	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
 }
 
+// shifts start "now"; keep the range under the 366-day report cap (#415)
+const day = (d: number) =>
+	new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
+const AROUND_NOW = `startDate=${day(-1)}&endDate=${day(1)}`;
+
 describe("POST /shifts/end sets expected_cash", () => {
 	let mgr = "";
 	const call = (path: string, cookie: string, body?: unknown) =>
@@ -87,10 +92,9 @@ describe("POST /shifts/end sets expected_cash", () => {
 		expect(end.status).toBe(200);
 		expect(await expected(start.data.id)).toBe(100000);
 		const rep = (await (
-			await SELF.fetch(
-				`${API}/reports/shift-summary?startDate=2000-01-01&endDate=2100-01-01`,
-				{ headers: { Cookie: mgr } },
-			)
+			await SELF.fetch(`${API}/reports/shift-summary?${AROUND_NOW}`, {
+				headers: { Cookie: mgr },
+			})
 		).json()) as {
 			data: Array<{
 				shiftId: string;
@@ -162,10 +166,9 @@ describe("POST /shifts/end sets expected_cash", () => {
 			((await end.json()) as { data: { startingCash: number } }).data,
 		).toMatchObject({ startingCash: 100000, endingCash: 107000 });
 		const rep = (await (
-			await SELF.fetch(
-				`${API}/reports/shift-summary?startDate=2000-01-01&endDate=2100-01-01`,
-				{ headers: { Cookie: mgr } },
-			)
+			await SELF.fetch(`${API}/reports/shift-summary?${AROUND_NOW}`, {
+				headers: { Cookie: mgr },
+			})
 		).json()) as {
 			data: Array<{ shiftId: string }>;
 		};

@@ -736,6 +736,26 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 		).toBe(400);
 	});
 
+	// PNTC: RPT-P08 RPT-N08 (#415)
+	it("detail and profit-summary: 366-day range 200, over the cap 400 for admin and cashier", async () => {
+		const ok = "?startDate=2025-04-12&endDate=2026-04-12";
+		const over = "?startDate=2025-04-11&endDate=2026-04-12";
+		for (const [p, c] of [
+			["/profit-summary", mgr],
+			["/cashier-performance/csh2", mgr],
+			["/cashier-performance/csh2", cashier],
+		] as const) {
+			expect((await get(`${p}${ok}`, c)).status, p).toBe(200);
+			expect((await get(`${p}${over}`, c)).status, p).toBe(400);
+		}
+		const res = await get(
+			"/cashier-performance/csh2?startDate=1970-01-01&endDate=9999-12-31",
+			cashier,
+		);
+		expect(res.status).toBe(400);
+		expect(await res.text()).toContain("at most 366 days");
+	});
+
 	it("cashierPerformance schema: money is int, percents within 0-100 (#337)", () => {
 		const base = {
 			userId: "u1",

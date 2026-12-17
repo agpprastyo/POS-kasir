@@ -34,17 +34,15 @@ beforeEach(async () => {
 
 describe("outbox", () => {
 	it("enqueues with generated ids and distinct keys, lists by createdAtClient", async () => {
-		const { entry } = await enqueue(
-			input({ createdAtClient: "2026-12-15T02:00:00.000Z" }),
-		);
-		await enqueue(input({ createdAtClient: "2026-12-15T01:00:00.000Z" }));
+		const ago = (h: number) =>
+			new Date(Date.now() - h * 3600_000).toISOString();
+		const [t1, t2] = [ago(2), ago(1)];
+		const { entry } = await enqueue(input({ createdAtClient: t2 }));
+		await enqueue(input({ createdAtClient: t1 }));
 		expect(entry.keys.create).not.toBe(entry.keys.pay);
 		expect(entry.state).toBe("pending");
 		const all = await list();
-		expect(all.map((e) => e.createdAtClient)).toEqual([
-			"2026-12-15T01:00:00.000Z",
-			"2026-12-15T02:00:00.000Z",
-		]);
+		expect(all.map((e) => e.createdAtClient)).toEqual([t1, t2]);
 	});
 
 	it("requests persistent storage once, never blocks enqueue, keeps the answer", async () => {

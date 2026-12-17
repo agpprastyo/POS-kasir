@@ -12,6 +12,11 @@ import { getAsset } from "../lib/storage";
 import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
+const activityLogUsersQuery = z.object({
+	q: z.string().trim().max(100).default(""),
+	limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
 export const miscRoutes = new Hono<AppEnv>();
 
 miscRoutes.get("/api/v1/payment-methods", requireAuth, async (c) => {
@@ -85,6 +90,40 @@ miscRoutes.get(
 			limit,
 		};
 		return c.json(body);
+	},
+);
+
+// User picker for the activity-log filter: `activity_log.view` holders may lack `user.view`,
+// so this returns only id, name, email (no role, status or other columns).
+miscRoutes.get(
+	"/api/v1/activity-logs/users",
+	requireAuth,
+	requirePermission("activity_log.view"),
+	async (c) => {
+		const parsed = activityLogUsersQuery.safeParse(c.req.query());
+		if (!parsed.success)
+			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+		const { q, limit } = parsed.data;
+		const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+		const db = createDb(c.env.DB);
+		const rows = await db
+			.select({
+				id: schema.user.id,
+				name: schema.user.name,
+				email: schema.user.email,
+			})
+			.from(schema.user)
+			.where(
+				q
+					? or(
+							sql`${schema.user.name} like ${like} escape '\\'`,
+							sql`${schema.user.email} like ${like} escape '\\'`,
+						)
+					: undefined,
+			)
+			.orderBy(schema.user.name, schema.user.id)
+			.limit(limit);
+		return ok(c, rows);
 	},
 );
 

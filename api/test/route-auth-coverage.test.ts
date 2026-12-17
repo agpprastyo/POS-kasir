@@ -56,6 +56,7 @@ const DIRECT_ON_APP = [
 const REQUIRED: Record<string, Permission | "any"> = {
 	"GET /api/v1/payment-methods": "any",
 	"GET /api/v1/activity-logs": "activity_log.view",
+	"GET /api/v1/activity-logs/users": "activity_log.view",
 	"GET /api/v1/ws": "any",
 
 	"GET /api/v1/users": "user.view",

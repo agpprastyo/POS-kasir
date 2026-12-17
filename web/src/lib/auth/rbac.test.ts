@@ -29,6 +29,8 @@ describe("hasApiAccess mirrors Worker guards", () => {
 		["manager", "GET", "/users", true],
 		["manager", "POST", "/customers", true],
 		["manager", "GET", "/activity-logs", false],
+		["manager", "GET", "/activity-logs/users", false],
+		["admin", "GET", "/activity-logs/users", true],
 		["manager", "DELETE", "/products/{id}", false],
 		["admin", "GET", "/activity-logs", true],
 		["admin", "DELETE", "/products/{id}", true],

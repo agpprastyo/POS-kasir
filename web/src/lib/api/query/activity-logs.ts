@@ -107,3 +107,28 @@ export const useActivityLogsList = (search: ActivityLogsSearch) => {
 	});
 	return { ...query, isAllowed };
 };
+
+/** Row of `GET /activity-logs/users`: id, name, email only. */
+export type ActivityLogUser = { id: string; name: string; email: string };
+
+export const activityLogUsersQueryOptions = (q: string) =>
+	queryOptions({
+		queryKey: ["activity-logs", "users", q],
+		placeholderData: keepPreviousData,
+		staleTime: 30_000,
+		queryFn: async () =>
+			(
+				await axiosInstance.get<{ data: ActivityLogUser[] }>(
+					"/activity-logs/users",
+					{ params: { q: q || undefined, limit: 20 } },
+				)
+			).data.data,
+	});
+
+export const useActivityLogUsers = (q: string) => {
+	const { canAccessApi } = useRBAC();
+	return useQuery({
+		...activityLogUsersQueryOptions(q),
+		enabled: canAccessApi("GET", "/activity-logs/users"),
+	});
+};

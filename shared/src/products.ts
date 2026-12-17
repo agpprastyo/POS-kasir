@@ -22,7 +22,7 @@ export const productUpdate = productFields.partial();
 /** Body `POST /products/:product_id/options`. */
 export const productOptionCreate = z.object({
 	name: z.string().min(1),
-	additionalPrice: z.number().optional(),
+	additionalPrice: z.number().int().nonnegative().optional(),
 });
 
 /** Baris produk di respons `GET/POST/PATCH /products` (kolom tabel `products`). */

@@ -261,15 +261,33 @@ productRoutes.post(
 		const body = parsed.data;
 
 		const db = createDb(c.env.DB);
+		const [product] = await db
+			.select({ id: schema.products.id })
+			.from(schema.products)
+			.where(
+				and(
+					eq(schema.products.id, productId),
+					isNull(schema.products.deletedAt),
+				),
+			);
+		if (!product) return fail(c, "Product not found", 404);
+
+		const optionId = crypto.randomUUID();
 		const [inserted] = await db
 			.insert(schema.productOptions)
 			.values({
-				id: crypto.randomUUID(),
+				id: optionId,
 				productId,
 				name: body.name,
 				additionalPrice: body.additionalPrice ?? 0,
 			})
 			.returning();
+		logActivity(c, {
+			action: "CREATE",
+			entity: "PRODUCT",
+			entityId: productId,
+			details: { optionId, name: body.name },
+		});
 		return created(c, inserted);
 	},
 );

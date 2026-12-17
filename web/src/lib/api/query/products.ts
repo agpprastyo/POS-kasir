@@ -77,12 +77,16 @@ export const productDetailQueryOptions = (id: string) =>
 	queryOptions<Product, HttpError<ErrorEnvelope>>({
 		queryKey: ["products", "detail", id],
 		queryFn: async () => {
-			const [res, cats] = await Promise.all([
-				productsApi.productsIdGet(id),
-				categoriesApi.categoriesGet(),
-			]);
-			const { options, ...product } = unwrap(res);
-			return toProduct(product, asArray(unwrap(cats)), asArray(options));
+			// Cached per product so an offline sale can still pick its variant.
+			const { withCatalogCache } = await import("@/offline/catalog-cache");
+			return withCatalogCache(`product-${id}`, async () => {
+				const [res, cats] = await Promise.all([
+					productsApi.productsIdGet(id),
+					categoriesApi.categoriesGet(),
+				]);
+				const { options, ...product } = unwrap(res);
+				return toProduct(product, asArray(unwrap(cats)), asArray(options));
+			});
 		},
 		enabled: !!id,
 	});

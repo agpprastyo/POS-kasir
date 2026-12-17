@@ -98,6 +98,25 @@ async function write<T>(entry: Entry<T>): Promise<void> {
 	}
 }
 
+/** Lowers the cached stock after an offline sale (display only; the server stays the source of truth). */
+export async function adjustStock(
+	items: { productId: string; quantity: number }[],
+): Promise<void> {
+	const list = await read<{ products: { id: string; stock: number }[] }>(
+		"products",
+	);
+	for (const i of items) {
+		const p = list?.v.products.find((x) => x.id === i.productId);
+		if (p) p.stock = Math.max(0, p.stock - i.quantity);
+		const d = await read<{ stock?: number }>(`product-${i.productId}`);
+		if (d) {
+			d.v.stock = Math.max(0, (d.v.stock ?? 0) - i.quantity);
+			await write(d);
+		}
+	}
+	if (list) await write(list);
+}
+
 /** Drops every cached catalog entry (logout, docs/offline-mode.md security table). */
 export async function clearCatalogCache(): Promise<void> {
 	ages.clear();

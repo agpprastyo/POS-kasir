@@ -63,8 +63,6 @@
 			"description": "Sorry, the page you are looking for does not exist or has been moved.",
 			"go_home": "Go Back Home"
 		},
-		"email_placeholder": "m.scott@dundermifflin.com",
-		"password_placeholder": "••••••••",
 		"pick_date_range": "Pick a date range",
 		"apply": "Apply",
 		"searching": "Searching...",
@@ -80,9 +78,6 @@
 		"password": "Password",
 		"sign_in": "Sign in",
 		"signing_in": "Signing in...",
-		"dont_have_account": "Don't have an account?",
-		"register": "Register",
-		"forgot_password": "Forgot password?",
 		"login_failed": "Login failed. Please check your credentials.",
 		"turnstile_failed": "Verification failed. Reload the page and try again.",
 		"too_many_attempts": "Too many sign-in attempts. Please try again later.",
@@ -148,7 +143,6 @@
 		},
 		"actions_button": {
 			"pay": "Pay",
-			"complete": "Complete",
 			"cancel": "Cancel",
 			"refund": "Refund"
 		},
@@ -168,28 +162,7 @@
 			"warning": "This action will cancel the items and return them to stock.",
 			"reason_label": "Reason",
 			"reason_placeholder": "Select reason"
-		},
-		"payment_dialog": {
-			"title": "Complete Payment",
-			"description": "Process payment for Queue",
-			"total_amount": "Total Amount",
-			"select_method": "Select Payment Method",
-			"cash_received": "Cash Received",
-			"change_due": "Change Due",
-			"confirm": "Confirm Payment",
-			"money_insufficient": "Cash insufficient!",
-			"success": "Payment Successful! Change:"
-		},
-		"messages": {
-			"fetch_error": "Failed to fetch transactions",
-			"cancel_notes_required": "Cancel notes are required",
-			"order_finished": "Order finished",
-			"use_action_button": "Please use action buttons"
-		},
-		"loading": "Loading shift status...",
-		"open_register": "Open Register",
-		"open_shift_title": "Open Shift",
-		"register_open": "Register Open"
+		}
 	},
 	"dashboard": {
 		"title": "Dashboard Summary",
@@ -208,8 +181,6 @@
 			"cashier_performance": "Cashier Performance"
 		},
 		"stats": {
-			"from_last_month": "from last month",
-			"since_last_hour": "since last hour",
 			"today_sales": "Today's Sales",
 			"today_orders": "Today's Orders",
 			"active_today": "Active Today",
@@ -219,12 +190,8 @@
 		"total_orders": "Total Orders",
 		"active_cashiers": "Active Cashiers",
 		"total_products": "Total Products",
-		"active_users": "Active Users",
 		"sales": "Sales",
-		"active_now": "Active Now",
-		"brand_name": "LokaKas",
-		"secret_reports": "Secret Reports Page (Admin Only)",
-		"placeholder_content": "Other content can be placed here..."
+		"brand_name": "LokaKas"
 	},
 	"reports": {
 		"title": "Reports Analytics",
@@ -459,27 +426,18 @@
 			"test_print": "Test Print",
 			"update_success": "Printer settings updated successfully!",
 			"update_error": "Failed to update printer settings",
-			"save_failed": "Failed to save settings",
 			"print_success": "Receipt printed successfully",
 			"print_failed": "Failed to print receipt",
-			"ip_help": "Will be ignored if not network printer",
 			"connected": "Connected",
 			"connection_failed": "Connection failed",
 			"test_print_success": "Test print successful",
 			"test_print_error": "Test print failed",
-			"interface_type": "Interface Type",
-			"connected_to": "Connected to",
-			"not_connected": "Not Connected",
 			"reconnect": "Reconnect",
 			"connect": "Connect",
 			"fe_help": "Browser handles connection to the printer directly",
-			"printer_ip": "Printer IP / URL",
-			"fe_lan_help": "Input the LAN Printer IP. E.g: 192.168.1.200",
 			"print_method": "Printer Connection Mode",
 			"method_be": "Network Connection (LAN / Wi-Fi)",
 			"method_fe": "Bluetooth Connection",
-			"method_be_desc": "Printer is connected to the same network as the server (Recommended for fixed printers)",
-			"method_fe_desc": "Printer is connected directly to this device (Recommended for portable printers)",
 			"discovery_title": "Discover Network Printers",
 			"discovery_desc": "Search for available thermal printers in your local network (Port 9100).",
 			"scan_now": "Scan Local Network",
@@ -488,8 +446,6 @@
 			"discovery_failed": "Failed to discover printers",
 			"help_text": "Use socket://IP:PORT for network printers (e.g. 192.168.1.100:9100).",
 			"bluetooth": "Bluetooth",
-			"lan": "LAN / Network",
-			"lan_placeholder": "e.g. 192.168.1.200 or http://192.168.1.200:80/print",
 			"paper_58": "58mm",
 			"paper_80": "80mm",
 			"not_paired": "No printer paired",
@@ -867,7 +823,11 @@
 		"catalog_empty": "No catalog saved on this device yet. Connect to the internet and open the cashier page once",
 		"queue": "Not synced: {{count}}",
 		"retry": "Sync now",
-		"syncing": "Syncing..."
+		"syncing": "Syncing...",
+		"cash_only": "Offline: Cash only, no promotions.",
+		"unsynced": "not synced yet",
+		"limit": "Queue full or too old. Sync first.",
+		"not_persisted": "Storage is not permanent. Sync soon."
 	},
 	"errors": {
 		"unexpected_error": {

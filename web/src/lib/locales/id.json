@@ -7,8 +7,6 @@
 		"edit": "Ubah",
 		"actions": "Aksi",
 		"logout": "Keluar",
-		"email_placeholder": "m.scott@dundermifflin.com",
-		"password_placeholder": "••••••••",
 		"confirm": "Konfirmasi",
 		"yes": "Ya",
 		"no": "Tidak",
@@ -80,9 +78,6 @@
 		"password": "Kata Sandi",
 		"sign_in": "Masuk",
 		"signing_in": "Sedang masuk...",
-		"dont_have_account": "Belum punya akun?",
-		"register": "Daftar",
-		"forgot_password": "Lupa kata sandi?",
 		"login_failed": "Gagal masuk. Silakan periksa kredensial Anda.",
 		"turnstile_failed": "Verifikasi gagal. Muat ulang halaman lalu coba lagi.",
 		"too_many_attempts": "Terlalu banyak percobaan masuk. Silakan coba lagi nanti.",
@@ -118,10 +113,6 @@
 		"title": "Transaksi",
 		"subtitle": "Pantau pesanan dan kelola pembayaran.",
 		"filter_user": "Semua Kasir",
-		"loading": "Memuat status shift...",
-		"register_open": "Mesin Kasir Terbuka",
-		"open_register": "Buka Mesin Kasir",
-		"open_shift_title": "Buka Shift",
 		"tabs": {
 			"active": "Aktif",
 			"history": "Riwayat",
@@ -152,7 +143,6 @@
 		},
 		"actions_button": {
 			"pay": "Bayar",
-			"complete": "Selesai",
 			"cancel": "Batalkan",
 			"refund": "Refund"
 		},
@@ -172,23 +162,6 @@
 			"warning": "Tindakan ini akan membatalkan item dan mengembalikannya ke stok.",
 			"reason_label": "Alasan",
 			"reason_placeholder": "Pilih alasan"
-		},
-		"messages": {
-			"fetch_error": "Gagal mengambil transaksi",
-			"cancel_notes_required": "Catatan pembatalan harus diisi",
-			"order_finished": "Pesanan selesai",
-			"use_action_button": "Silakan gunakan tombol aksi"
-		},
-		"payment_dialog": {
-			"title": "Selesaikan Pembayaran",
-			"description": "Proses pembayaran untuk Antrian",
-			"total_amount": "Total Tagihan",
-			"select_method": "Pilih Metode Pembayaran",
-			"cash_received": "Uang Diterima",
-			"change_due": "Kembalian",
-			"confirm": "Konfirmasi Pembayaran",
-			"money_insufficient": "Uang tunai kurang!",
-			"success": "Pembayaran Berhasil! Kembalian:"
 		}
 	},
 	"dashboard": {
@@ -208,8 +181,6 @@
 			"cashier_performance": "Performa Kasir"
 		},
 		"stats": {
-			"from_last_month": "dari bulan lalu",
-			"since_last_hour": "sejak satu jam terakhir",
 			"today_sales": "Penjualan Hari Ini",
 			"today_orders": "Pesanan Hari Ini",
 			"active_today": "Aktif Hari Ini",
@@ -219,12 +190,8 @@
 		"total_orders": "Total Pesanan",
 		"active_cashiers": "Kasir Aktif",
 		"total_products": "Total Produk",
-		"active_users": "Pengguna Aktif",
 		"sales": "Penjualan",
-		"active_now": "Aktif Sekarang",
-		"brand_name": "LokaKas",
-		"secret_reports": "Halaman Laporan Rahasia (Khusus Admin)",
-		"placeholder_content": "Content lainnya bisa ditaruh di sini..."
+		"brand_name": "LokaKas"
 	},
 	"reports": {
 		"title": "Analitik Laporan",
@@ -457,29 +424,20 @@
 			"paper_width": "Lebar Kertas",
 			"auto_print": "Cetak Otomatis saat Bayar",
 			"test_print": "Tes Print",
-			"save_failed": "Gagal menyimpan pengaturan",
 			"print_success": "Struk berhasil dicetak",
 			"print_failed": "Gagal mencetak struk",
 			"update_success": "Pengaturan printer berhasil diperbarui!",
 			"update_error": "Gagal memperbarui pengaturan printer",
-			"ip_help": "Akan diabaikan jika bukan jaringan LAN",
 			"connected": "Terhubung",
 			"connection_failed": "Koneksi Gagal",
 			"test_print_success": "Tes print berhasil",
 			"test_print_error": "Tes print gagal",
-			"interface_type": "Tipe Antarmuka",
-			"connected_to": "Tersambung ke",
-			"not_connected": "Tidak Tersambung",
 			"reconnect": "Sambungkan Ulang",
 			"connect": "Sambungkan",
 			"fe_help": "Browser menangani langsung koneksi ke printer",
-			"printer_ip": "IP / URL Printer",
-			"fe_lan_help": "Masukkan IP Printer LAN. Cth: 192.168.1.200",
 			"print_method": "Cara Hubungkan Printer",
 			"method_be": "Koneksi Jaringan (LAN / Wi-Fi)",
 			"method_fe": "Koneksi Bluetooth",
-			"method_be_desc": "Printer terhubung ke jaringan yang sama dengan server (Disarankan untuk printer tetap)",
-			"method_fe_desc": "Printer terhubung langsung ke perangkat ini (Disarankan untuk printer portable)",
 			"discovery_title": "Cari Printer Jaringan",
 			"discovery_desc": "Cari printer thermal yang tersedia di jaringan lokal Anda (Port 9100).",
 			"scan_now": "Scan Jaringan Lokal",
@@ -488,8 +446,6 @@
 			"discovery_failed": "Gagal mencari printer",
 			"help_text": "Gunakan socket://IP:PORT untuk printer jaringan (misal 192.168.1.100:9100).",
 			"bluetooth": "Bluetooth",
-			"lan": "LAN / Jaringan",
-			"lan_placeholder": "misal 192.168.1.200 atau http://192.168.1.200:80/print",
 			"paper_58": "58mm",
 			"paper_80": "80mm",
 			"not_paired": "Belum ada printer terpasang",
@@ -862,7 +818,11 @@
 		"catalog_empty": "Belum ada katalog tersimpan di perangkat ini. Sambungkan internet lalu buka halaman kasir sekali",
 		"queue": "Belum tersinkron: {{count}}",
 		"retry": "Sinkronkan sekarang",
-		"syncing": "Menyinkronkan..."
+		"syncing": "Menyinkronkan...",
+		"cash_only": "Offline: hanya Tunai, tanpa promosi.",
+		"unsynced": "belum tersinkron",
+		"limit": "Antrean penuh atau terlalu lama. Sinkronkan dulu.",
+		"not_persisted": "Penyimpanan tidak permanen. Segera sinkronkan."
 	},
 	"errors": {
 		"unexpected_error": {

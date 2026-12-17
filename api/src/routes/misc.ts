@@ -96,10 +96,15 @@ miscRoutes.get("/api/v1/ws", requireAuth, async (c) => {
 	return stub.fetch(c.req.raw);
 });
 
+// Deny-by-default: the bucket also holds private keys (backups/ is served only by the
+// authenticated /backups routes). Every key prefix passed to uploadAsset must be listed here;
+// api/test/assets.test.ts fails when one is missing.
+export const PUBLIC_ASSET_PREFIXES = ["products/", "branding/"];
+
 const serveAsset = async (c: Context<AppEnv>) => {
 	const key = c.req.path.replace(/^(\/api\/v1)?\/assets\//, "");
-	// backups/ shares this bucket but is only served by the authenticated /backups routes.
-	if (key.startsWith("backups/")) return fail(c, "Asset not found", 404);
+	if (!PUBLIC_ASSET_PREFIXES.some((p) => key.startsWith(p)))
+		return fail(c, "Asset not found", 404);
 	const obj = await getAsset(c.env.R2, key);
 	if (!obj) return fail(c, "Asset not found", 404);
 

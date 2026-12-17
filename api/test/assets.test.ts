@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { miscRoutes } from "../src/routes/misc";
+import { miscRoutes, PUBLIC_ASSET_PREFIXES } from "../src/routes/misc";
 
 // Fake R2: real R2 under SELF breaks vitest-pool-workers isolated storage.
 const obj = {
@@ -7,10 +7,8 @@ const obj = {
 	httpEtag: '"e"',
 	writeHttpMetadata: (h: Headers) => h.set("content-type", "image/png"),
 };
-const r2 = {
-	get: async (k: string) =>
-		k === "branding/logo-1" || k.startsWith("backups/") ? obj : null,
-};
+// Serves every key except "branding/nope": only the route allowlist can produce a 404.
+const r2 = { get: async (k: string) => (k === "branding/nope" ? null : obj) };
 const get = (path: string) => miscRoutes.request(path, {}, { R2: r2 });
 
 describe("asset serving", () => {
@@ -48,6 +46,57 @@ describe("backups are never served as assets", () => {
 			const res = await get(p);
 			expect(res.status).toBe(404);
 			expect(res.headers.get("cache-control") ?? "").not.toContain("max-age");
+		}
+	});
+});
+
+describe("assets route is deny-by-default", () => {
+	// PNTC: ASSET-P02
+	it("ASSET-P02 serves every public prefix on both paths", async () => {
+		for (const prefix of PUBLIC_ASSET_PREFIXES) {
+			for (const base of ["/api/v1/assets/", "/assets/"]) {
+				expect((await get(`${base}${prefix}x`)).status).toBe(200);
+			}
+		}
+	});
+
+	// PNTC: ASSET-N03
+	it("ASSET-N03 non-allowlisted prefixes return 404 on both paths even when the object exists", async () => {
+		for (const key of [
+			"exports/x",
+			"random/x",
+			"x",
+			"../backups/x",
+			"Products/x",
+		]) {
+			for (const base of ["/api/v1/assets/", "/assets/"]) {
+				const res = await get(`${base}${key}`);
+				expect(res.status).toBe(404);
+				expect(res.headers.get("cache-control") ?? "").not.toContain("max-age");
+			}
+		}
+	});
+
+	// PNTC: ASSET-N04
+	it("ASSET-N04 every uploadAsset key prefix in api/src is in the allowlist", () => {
+		const srcs = import.meta.glob<string>("../src/**/*.ts", {
+			query: "?raw",
+			import: "default",
+			eager: true,
+		});
+		const callers = Object.entries(srcs).filter(
+			([f, src]) =>
+				!f.endsWith("/lib/storage.ts") && /\buploadAsset\(/.test(src),
+		);
+		expect(callers.length).toBeGreaterThan(0);
+		for (const [file, src] of callers) {
+			const prefixes = [...src.matchAll(/key\s*=\s*`([a-z0-9_-]+\/)/gi)].map(
+				(m) => m[1],
+			);
+			// No `key = \`prefix/...\`` literal: make the author declare the prefix explicitly.
+			expect(prefixes.length, file).toBeGreaterThan(0);
+			for (const p of prefixes)
+				expect(PUBLIC_ASSET_PREFIXES, file).toContain(p);
 		}
 	});
 });

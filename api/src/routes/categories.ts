@@ -11,6 +11,17 @@ import { created, fail, ok } from "../lib/response";
 import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
+const causeMessage = (e: unknown) => {
+	const src = e instanceof Error && e.cause ? e.cause : e;
+	return src instanceof Error ? src.message : String(src);
+};
+
+// Drizzle wraps D1 errors and puts bound params in `message`; match the driver error in `cause` only.
+const isNameConflict = (e: unknown) =>
+	/UNIQUE constraint failed: categories\.name/.test(causeMessage(e));
+const isFkConflict = (e: unknown) =>
+	/FOREIGN KEY constraint failed/.test(causeMessage(e));
+
 export const categoryRoutes = new Hono<AppEnv>();
 
 categoryRoutes.use("*", requireAuth);
@@ -34,13 +45,19 @@ categoryRoutes.post("/", requirePermission("category.write"), async (c) => {
 	if (!parsed.success) return fail(c, "Invalid category", 400);
 
 	const db = createDb(c.env.DB);
-	const [inserted]: Category[] = await db
-		.insert(schema.categories)
-		.values({
-			name: parsed.data.name,
-			description: parsed.data.description ?? null,
-		})
-		.returning();
+	let inserted: Category | undefined;
+	try {
+		[inserted] = await db
+			.insert(schema.categories)
+			.values({
+				name: parsed.data.name,
+				description: parsed.data.description ?? null,
+			})
+			.returning();
+	} catch (e) {
+		if (isNameConflict(e)) return fail(c, "Category already exists", 409);
+		throw e;
+	}
 	if (inserted) {
 		logActivity(c, {
 			action: "CREATE",
@@ -71,15 +88,21 @@ categoryRoutes.put("/:id", requirePermission("category.write"), async (c) => {
 	if (!parsed.success) return fail(c, "Invalid category", 400);
 
 	const db = createDb(c.env.DB);
-	const [updated]: Category[] = await db
-		.update(schema.categories)
-		.set({
-			name: parsed.data.name,
-			description: parsed.data.description,
-			updatedAt: new Date().toISOString(),
-		})
-		.where(eq(schema.categories.id, id))
-		.returning();
+	let updated: Category | undefined;
+	try {
+		[updated] = await db
+			.update(schema.categories)
+			.set({
+				name: parsed.data.name,
+				description: parsed.data.description,
+				updatedAt: new Date().toISOString(),
+			})
+			.where(eq(schema.categories.id, id))
+			.returning();
+	} catch (e) {
+		if (isNameConflict(e)) return fail(c, "Category already exists", 409);
+		throw e;
+	}
 
 	if (!updated) return fail(c, "Category not found", 404);
 	logActivity(c, {
@@ -97,10 +120,16 @@ categoryRoutes.delete(
 	async (c) => {
 		const id = Number(c.req.param("id"));
 		const db = createDb(c.env.DB);
-		const [deleted] = await db
-			.delete(schema.categories)
-			.where(eq(schema.categories.id, id))
-			.returning({ id: schema.categories.id });
+		let deleted: { id: number } | undefined;
+		try {
+			[deleted] = await db
+				.delete(schema.categories)
+				.where(eq(schema.categories.id, id))
+				.returning({ id: schema.categories.id });
+		} catch (e) {
+			if (isFkConflict(e)) return fail(c, "Category is in use", 409);
+			throw e;
+		}
 		if (!deleted) return fail(c, "Category not found", 404);
 		logActivity(c, { action: "DELETE", entity: "CATEGORY", entityId: id });
 		return ok(c, null, "Category deleted");

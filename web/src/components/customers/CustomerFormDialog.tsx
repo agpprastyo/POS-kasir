@@ -3,7 +3,6 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { PREFILL } from "@/components/common/DiscardGuard";
 import { FormSheet } from "@/components/common/FormSheet";
 import { customerFormSchema } from "@/components/customers/formSchema";
@@ -15,6 +14,7 @@ import {
 	useCreateCustomerMutation,
 	useUpdateCustomerMutation,
 } from "@/lib/api/query/customers.ts";
+import { toast } from "@/lib/toast";
 
 export function CustomerFormDialog({
 	open,

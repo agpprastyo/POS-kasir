@@ -8,10 +8,13 @@ import {
 	TriangleAlertIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useEffect } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { toasterMounted } from "@/lib/toast";
 
 const Toaster = ({ ...props }: ToasterProps) => {
 	const { theme = "system" } = useTheme();
+	useEffect(toasterMounted, []);
 
 	return (
 		<Sonner
@@ -43,3 +46,4 @@ const Toaster = ({ ...props }: ToasterProps) => {
 };
 
 export { Toaster };
+export default Toaster;

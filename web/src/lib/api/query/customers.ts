@@ -11,8 +11,8 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
+import { toast } from "@/lib/toast";
 import { axiosInstance, customersApi } from "../../api/client.ts";
 import {
 	type CustomerView,

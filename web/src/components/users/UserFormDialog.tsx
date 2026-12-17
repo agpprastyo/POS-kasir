@@ -10,7 +10,6 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { PREFILL } from "@/components/common/DiscardGuard";
 import { FormSheet } from "@/components/common/FormSheet";
 import { Button } from "@/components/ui/button.tsx";
@@ -29,6 +28,7 @@ import {
 	useCreateUserMutation,
 	useUpdateUserMutation,
 } from "@/lib/api/query/user.ts";
+import { toast } from "@/lib/toast";
 
 const errText = (err: unknown) =>
 	typeof err === "object" && err && "message" in err

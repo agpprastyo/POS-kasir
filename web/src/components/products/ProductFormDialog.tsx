@@ -2,7 +2,6 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { ImageIcon, Loader2, Plus, Trash } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { PREFILL } from "@/components/common/DiscardGuard";
 import { FormSheet } from "@/components/common/FormSheet.tsx";
 import { ImageCropperDialog } from "@/components/common/ImageCropperDialog.tsx";
@@ -22,6 +21,7 @@ import {
 	useUpdateProductMutation,
 	useUploadProductImageMutation,
 } from "@/lib/api/query/products";
+import { toast } from "@/lib/toast";
 import { formatNumber } from "@/lib/utils";
 
 interface VariantItem {

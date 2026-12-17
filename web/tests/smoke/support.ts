@@ -36,7 +36,9 @@ export async function loginViaUi(page: Page, role: Role) {
 }
 
 /** Sign in through the API (cookie kept in the browser context). Better Auth
- * rejects POSTs without an allowed Origin, hence the explicit header. */
+ * rejects POSTs without an allowed Origin, hence the explicit header. Staging
+ * has TURNSTILE_SECRET set to the Cloudflare always-pass test secret, so the
+ * dummy token passes loginGuard (docs/security.md); no token still gets 403. */
 export async function apiLogin(
 	request: APIRequestContext,
 	role: Role,
@@ -44,7 +46,10 @@ export async function apiLogin(
 ) {
 	const user = DEMO_USERS[role];
 	const res = await request.post("/api/auth/sign-in/email", {
-		headers: { Origin: origin },
+		headers: {
+			Origin: origin,
+			"cf-turnstile-response": "XXXX.DUMMY.TOKEN.XXXX",
+		},
 		data: { email: user.email, password: user.password },
 	});
 	expect(res.ok(), `API login as ${role} (HTTP ${res.status()})`).toBeTruthy();

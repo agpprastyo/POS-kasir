@@ -2,10 +2,10 @@ import {
 	type MidtransSnap,
 	midtransNotification,
 	type Order,
-	type OrderCancel,
 	type OrderItem,
 	type OrderStatus,
 	orderApplyPromotion,
+	orderCancel,
 	orderCreate,
 	orderUpdateStatus,
 	payManual,
@@ -800,9 +800,26 @@ orderRoutes.post("/:id/update-status", async (c) => {
 
 orderRoutes.post("/:id/cancel", async (c) => {
 	const id = c.req.param("id");
-	const body: OrderCancel = await c.req.json().catch(() => ({}));
+	const parsed = orderCancel.safeParse(await c.req.json().catch(() => ({})));
+	if (!parsed.success)
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+	const body = parsed.data;
 
 	const db = createDb(c.env.DB);
+	if (body.cancellationReasonId !== undefined) {
+		const [reason] = await db
+			.select({ id: schema.cancellationReasons.id })
+			.from(schema.cancellationReasons)
+			.where(
+				and(
+					eq(schema.cancellationReasons.id, body.cancellationReasonId),
+					eq(schema.cancellationReasons.isActive, true),
+				),
+			)
+			.limit(1);
+		if (!reason)
+			return fail(c, "Cancellation reason not found or inactive", 400);
+	}
 	const [existing] = await db
 		.select()
 		.from(schema.orders)

@@ -1,13 +1,10 @@
 # Baseline for scripts/check-schema-gates.sh (#373): pre-existing violations only.
 # Format: <kind>:<name>:<count>. May only shrink; delete a line when its violation is fixed.
-# Duplicate idx_products_deleted_at across tables (#359; schema fix tracked there / PR #376)
-dup-index-schema:idx_products_deleted_at:3 # #359 duplicate name on product_options/products/promotions
-dup-index-sql:idx_products_deleted_at:3 # #359 duplicate CREATE INDEX name in 0001_short_loki.sql
-# real monetary columns (#361; migrate to integer minor units there)
-real-money-schema:cost_price:1 # #361 products.cost_price is real()
-real-money-schema:cost_price_at_sale:1 # #361 order_items.cost_price_at_sale is real()
-real-money-sql:cost_price:1 # #361 products.cost_price is real()
-real-money-sql:cost_price_at_sale:1 # #361 order_items.cost_price_at_sale is real()
+# Applied migrations are immutable, so the SQL gates keep counting history (#359/#361 are fixed
+# in schema.ts and by 0008_indexes_cost_int.sql; schema-side entries are gone).
+dup-index-sql:idx_products_deleted_at:4 # 0001 x3 (immutable) + 0008 recreates the products one after DROP INDEX
+real-money-sql:cost_price:1 # 0000 (immutable); 0008 converts to integer
+real-money-sql:cost_price_at_sale:1 # 0000 (immutable); 0008 converts to integer
 # Pre-existing setTimeout( waits in tests (#363; new ones must use vi.waitFor)
 setTimeout:api/test/idempotency.test.ts:1 # #363 pre-existing setTimeout wait
 setTimeout:api/test/promotions.test.ts:2 # #363 pre-existing setTimeout waits

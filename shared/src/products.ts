@@ -6,7 +6,7 @@ export const productFields = z.object({
 	name: z.string().min(1),
 	categoryId: z.number().int().optional(),
 	price: z.number().int().nonnegative(),
-	costPrice: z.number().nonnegative(),
+	costPrice: z.number().int().nonnegative(),
 	stock: z.number().int().nonnegative(),
 });
 
@@ -32,7 +32,7 @@ export const product = z.object({
 	categoryId: z.number().int().nullable(),
 	imageUrl: z.string().nullable(),
 	price: z.number().int(),
-	costPrice: z.number(),
+	costPrice: z.number().int(),
 	stock: z.number().int(),
 	deletedAt: z.string().nullable(),
 	createdAt: z.string(),

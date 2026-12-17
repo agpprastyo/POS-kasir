@@ -79,6 +79,20 @@ describe("product validation", () => {
 		);
 	});
 
+	it("PROD-N15 POST /products with decimal costPrice: 400 (#361)", async () => {
+		await expect400(
+			await call("POST", "", { name: "X", price: 1000, costPrice: 2500.5 }),
+			"Validation error",
+		);
+	});
+
+	it("PROD-N15 PATCH /products/:id with decimal costPrice: 400 (#361)", async () => {
+		await expect400(
+			await call("PATCH", `/${productId}`, { costPrice: 0.1 }),
+			"Validation error",
+		);
+	});
+
 	it("PATCH /products/:id with wrong type: 400", async () => {
 		await expect400(
 			await call("PATCH", `/${productId}`, { price: "abc" }),

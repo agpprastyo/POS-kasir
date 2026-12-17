@@ -3,3 +3,5 @@
 interface ImportMetaEnv {
 	readonly VITE_DEMO_URL?: string;
 }
+
+declare const __APP_VERSION__: string | undefined;

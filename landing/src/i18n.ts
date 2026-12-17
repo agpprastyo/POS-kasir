@@ -2,6 +2,8 @@ export type Lang = "id" | "en";
 
 type Titled = { title: string; body: string };
 
+const VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev";
+
 export interface Dict {
 	htmlLang: string;
 	meta: { title: string; description: string };
@@ -71,7 +73,7 @@ const id: Dict = {
 	meta: {
 		title: "LokaKas — Kasir untuk UMKM di Cloudflare Workers",
 		description:
-			"LokaKas v0.1.0: sistem kasir untuk UMKM. Hono di Cloudflare Workers, D1, Better Auth, Durable Object untuk WebSocket, R2, dan Midtrans.",
+			"LokaKas: sistem kasir untuk UMKM. Hono di Cloudflare Workers, D1, Better Auth, Durable Object untuk WebSocket, R2, dan Midtrans.",
 	},
 	nav: {
 		tagline: "Cloudflare Workers · D1 · Web Bluetooth",
@@ -231,7 +233,7 @@ const id: Dict = {
 			},
 			{
 				q: "Seberapa matang?",
-				a: "Versi v0.1.0, tahap awal. Halaman ini tidak memuat angka performa karena belum ada yang diukur.",
+				a: "Sudah dipakai untuk alur kasir harian. Anggaran performa dan benchmark ada di repositori GitHub.",
 			},
 		],
 	},
@@ -242,7 +244,7 @@ const id: Dict = {
 		repo: "Lihat di GitHub",
 		selfHost: "Self-host",
 	},
-	footer: { version: "LokaKas v0.1.0" },
+	footer: { version: `LokaKas ${VERSION}` },
 };
 
 const en: Dict = {
@@ -250,7 +252,7 @@ const en: Dict = {
 	meta: {
 		title: "LokaKas — Point of sale for small shops on Cloudflare Workers",
 		description:
-			"LokaKas v0.1.0: a point of sale for small shops. Hono on Cloudflare Workers, D1, Better Auth, Durable Object for WebSocket, R2, and Midtrans.",
+			"LokaKas: a point of sale for small shops. Hono on Cloudflare Workers, D1, Better Auth, Durable Object for WebSocket, R2, and Midtrans.",
 	},
 	nav: {
 		tagline: "Cloudflare Workers · D1 · Web Bluetooth",
@@ -410,7 +412,7 @@ const en: Dict = {
 			},
 			{
 				q: "How mature is it?",
-				a: "Version v0.1.0, early stage. This page lists no performance numbers because none have been measured.",
+				a: "It covers the daily checkout flow. The performance budget and benchmarks are in the GitHub repository.",
 			},
 		],
 	},
@@ -421,7 +423,7 @@ const en: Dict = {
 		repo: "View on GitHub",
 		selfHost: "Self-host",
 	},
-	footer: { version: "LokaKas v0.1.0" },
+	footer: { version: `LokaKas ${VERSION}` },
 };
 
 export const dict: Record<Lang, Dict> = { id, en };

@@ -1,5 +1,5 @@
-import { BarChart3 } from "lucide-react";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { PageHeader } from "@/components/ui/page-header";
 
 interface ReportsHeaderProps {
 	dateRange: { start: string; end: string };
@@ -14,21 +14,10 @@ export function ReportsHeader({
 	t,
 }: ReportsHeaderProps) {
 	return (
-		<div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-			<div className="flex items-center gap-3">
-				<div className="h-10 w-10 rounded-sharp bg-primary/10 flex items-center justify-center">
-					<BarChart3 className="h-5 w-5 text-primary" />
-				</div>
-				<div>
-					<h1 className="text-2xl font-bold tracking-tight font-heading">
-						{t("reports.title")}
-					</h1>
-					<p className="text-sm text-muted-foreground">
-						{t("reports.subtitle")}
-					</p>
-				</div>
-			</div>
-			<div className="flex items-center gap-2">
+		<PageHeader
+			title={t("reports.title")}
+			subtitle={t("reports.subtitle")}
+			actions={
 				<div className="grid gap-1">
 					<label className="text-sm font-medium text-muted-foreground">
 						{t("reports.date_range")}
@@ -41,7 +30,7 @@ export function ReportsHeader({
 						}}
 					/>
 				</div>
-			</div>
-		</div>
+			}
+		/>
 	);
 }

@@ -30,7 +30,7 @@ test.describe("List pages refetch in place (#332)", () => {
 		await page.goto(URL1);
 		const body = page.locator("tbody tr");
 		await expect(body.first()).toContainText("ent-001");
-		const heading = page.getByRole("heading", { level: 2 }).first();
+		const heading = page.getByRole("heading", { level: 1 });
 		const search = page
 			.getByRole("searchbox")
 			.or(page.locator("input"))
@@ -90,7 +90,7 @@ test.describe("List pages refetch in place (#332)", () => {
 		await expect(page.locator("tbody tr").first()).toContainText("ent-001");
 		await page.getByRole("button", { name: /Selanjutnya/ }).click();
 		await expect(page.getByRole("alert")).toBeVisible();
-		await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 	});
 
 	test("LIST-N02 first load shows loading, never an empty screen, and a failed first load keeps the page", async ({
@@ -106,7 +106,7 @@ test.describe("List pages refetch in place (#332)", () => {
 			});
 		});
 		await page.goto(URL1);
-		await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 		await expect(page.getByRole("alert")).toBeVisible();
 	});
 });

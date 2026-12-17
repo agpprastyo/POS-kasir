@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { categoriesListQueryOptions } from "@/lib/api/query/categories";
 import {
@@ -96,12 +97,10 @@ export function ProductDetail({
 		return (
 			<div className="flex flex-col gap-4">
 				{back}
-				<h1 className="text-2xl font-bold tracking-tight font-heading">
-					{t("products.detail.not_found")}
-				</h1>
-				<p className="text-muted-foreground">
-					{t("products.detail.not_found_desc")}
-				</p>
+				<PageHeader
+					title={t("products.detail.not_found")}
+					subtitle={t("products.detail.not_found_desc")}
+				/>
 			</div>
 		);
 	}
@@ -112,11 +111,9 @@ export function ProductDetail({
 		<div className="flex flex-col gap-6">
 			{back}
 
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="min-w-0 flex-1">
-					<h1 className="text-2xl font-bold tracking-tight font-heading break-words">
-						{product.name}
-					</h1>
+			<PageHeader
+				title={product.name}
+				subtitle={
 					<div className="mt-1 flex flex-wrap gap-1">
 						{(product.categories ?? []).length > 0 ? (
 							// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -126,29 +123,31 @@ export function ProductDetail({
 								</Badge>
 							))
 						) : (
-							<span className="text-sm text-muted-foreground">
-								{t("products.card.uncategorized")}
-							</span>
+							<span>{t("products.card.uncategorized")}</span>
 						)}
 					</div>
-				</div>
-				<div className="flex flex-wrap gap-2">
-					{canEdit && (
-						<Button onClick={() => setIsEditOpen(true)}>
-							<Pencil className="mr-2 h-4 w-4" /> {t("products.actions.edit")}
-						</Button>
-					)}
-					{canDelete && (
-						<Button
-							variant="outline"
-							className="text-destructive"
-							onClick={() => setIsDeleteOpen(true)}
-						>
-							<Trash2 className="mr-2 h-4 w-4" /> {t("products.actions.delete")}
-						</Button>
-					)}
-				</div>
-			</div>
+				}
+				actions={
+					<>
+						{canEdit && (
+							<Button onClick={() => setIsEditOpen(true)}>
+								<Pencil className="mr-2 h-4 w-4" /> {t("products.actions.edit")}
+							</Button>
+						)}
+						{canDelete && (
+							<Button
+								variant="outline"
+								className="text-destructive"
+								onClick={() => setIsDeleteOpen(true)}
+							>
+								<Trash2 className="mr-2 h-4 w-4" />{" "}
+								{t("products.actions.delete")}
+							</Button>
+						)}
+					</>
+				}
+				className="items-start"
+			/>
 
 			<div className="flex flex-col gap-6 sm:flex-row">
 				<div className="flex aspect-square w-full max-w-48 shrink-0 items-center justify-center border bg-secondary/20">

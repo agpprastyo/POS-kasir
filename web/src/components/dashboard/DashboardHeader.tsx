@@ -1,5 +1,6 @@
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
 
 interface DashboardHeaderProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -19,17 +20,19 @@ export function DashboardHeader({
 }: DashboardHeaderProps) {
 	return (
 		<div className="flex flex-col justify-between gap-4 border border-hairline bg-panel p-4 sm:p-6 md:flex-row md:items-end md:p-8">
-			<div className="min-w-0">
-				<h1 className="break-words font-heading text-2xl font-bold tracking-tight md:text-3xl">
-					{t("auth.welcome_back", "Welcome back")}, {username}!
-				</h1>
-				<p className="mt-1 text-muted-foreground">
-					{t(
-						"dashboard.welcome_subtitle",
-						"Here is what is happening with your store today.",
-					)}
-				</p>
-			</div>
+			<PageHeader
+				className="min-w-0"
+				titleClassName="md:text-3xl"
+				title={
+					<>
+						{t("auth.welcome_back", "Welcome back")}, {username}!
+					</>
+				}
+				subtitle={t(
+					"dashboard.welcome_subtitle",
+					"Here is what is happening with your store today.",
+				)}
+			/>
 
 			<div className="grid w-full gap-1 md:w-[260px]">
 				<Label

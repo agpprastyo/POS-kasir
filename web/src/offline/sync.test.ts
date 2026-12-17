@@ -5,9 +5,9 @@ import * as outbox from "./outbox";
 import { type EnqueueInput, enqueue, list, remove, update } from "./outbox";
 import { BACKOFF_MS, LEASE_MS, MAX_ATTEMPTS, syncOutbox } from "./sync";
 
-const NOW = Date.parse("2026-12-15T03:00:00Z");
-const T1 = "2026-12-15T01:00:00.000Z";
-const T2 = "2026-12-15T02:00:00.000Z";
+const NOW = Date.now();
+const T1 = new Date(NOW - 2 * 3600_000).toISOString();
+const T2 = new Date(NOW - 3600_000).toISOString();
 
 const input = (
 	createdAtClient: string,
@@ -219,7 +219,7 @@ describe("conflicts", () => {
 	it("final 4xx => conflict and continues; 422 => invalid_data; other 409 is final", async () => {
 		await q(T1);
 		await q(T2);
-		const e3 = await q("2026-12-15T02:30:00.000Z");
+		const e3 = await q(new Date(NOW - 1800_000).toISOString());
 		let n = 0;
 		const srv = fakeServer({
 			before: (c) => {

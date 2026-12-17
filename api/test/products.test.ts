@@ -50,6 +50,15 @@ describe("product validation", () => {
 			headers: { Cookie: mgr, "Content-Type": "application/json" },
 			body: body === undefined ? undefined : JSON.stringify(body),
 		});
+	const optionRows = async (id: string) =>
+		(
+			await db()
+				.prepare(
+					"SELECT COUNT(*) AS n FROM product_options WHERE product_id = ?",
+				)
+				.bind(id)
+				.first<{ n: number }>()
+		)?.n;
 	const expect400 = async (res: Response, message: string) => {
 		expect(res.status).toBe(400);
 		const body = (await res.json()) as Fail;
@@ -187,6 +196,78 @@ describe("product validation", () => {
 			additionalPrice: 500,
 		});
 		expect(res.status).toBe(201);
+	});
+
+	it("PROD-N19 option for missing or trashed product: 404, nothing stored, no log row", async () => {
+		const trashed = (
+			(await (await call("POST", "", { name: "Gone", price: 1 })).json()) as {
+				data: { id: string };
+			}
+		).data.id;
+		await db()
+			.prepare("UPDATE products SET deleted_at = datetime('now') WHERE id = ?")
+			.bind(trashed)
+			.run();
+		for (const id of ["nope", trashed]) {
+			const res = await call("POST", `/${id}/options`, {
+				name: "L",
+				additionalPrice: 1,
+			});
+			expect(res.status).toBe(404);
+			expect(await optionRows(id)).toBe(0);
+		}
+		expect(
+			(
+				await db()
+					.prepare(
+						"SELECT id FROM activity_logs WHERE entity_id = 'nope' OR (entity_id = ? AND action_type = 'CREATE' AND details LIKE '%optionId%')",
+					)
+					.bind(trashed)
+					.all()
+			).results,
+		).toHaveLength(0);
+	});
+
+	it("PROD-N19 option additionalPrice negative or fractional: 400, nothing stored", async () => {
+		const before = await optionRows(productId);
+		for (const additionalPrice of [-1, -5000, 1.5]) {
+			await expect400(
+				await call("POST", `/${productId}/options`, {
+					name: "Bad",
+					additionalPrice,
+				}),
+				"Validation error",
+			);
+		}
+		expect(await optionRows(productId)).toBe(before);
+	});
+
+	it("PROD-N19 option price 0 and omitted accepted; one CREATE log row each", async () => {
+		const id = (
+			(await (await call("POST", "", { name: "Teh", price: 1 })).json()) as {
+				data: { id: string };
+			}
+		).data.id;
+		for (const body of [{ name: "Z", additionalPrice: 0 }, { name: "O" }]) {
+			const res = await call("POST", `/${id}/options`, body);
+			expect(res.status).toBe(201);
+			expect(
+				((await res.json()) as { data: { additionalPrice: number } }).data
+					.additionalPrice,
+			).toBe(0);
+		}
+		await vi.waitFor(async () =>
+			expect(
+				(
+					await db()
+						.prepare(
+							"SELECT id FROM activity_logs WHERE entity_id = ? AND action_type = 'CREATE' AND details LIKE '%optionId%'",
+						)
+						.bind(id)
+						.all()
+				).results,
+			).toHaveLength(2),
+		);
 	});
 });
 

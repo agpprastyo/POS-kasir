@@ -25,7 +25,7 @@ export async function handleScheduled(
 	};
 
 	// Backup first and isolated: a failing shift/idempotency step must not skip it, and vice versa.
-	// Harian selalu, mingguan Minggu, bulanan tanggal 1 (UTC, jam cron 03:00 UTC di wrangler.jsonc).
+	// Harian selalu, mingguan Minggu, bulanan tanggal 1 (UTC, jam cron 19:00 UTC = 02:00 WIB di wrangler.jsonc).
 	// ponytail: belum ada notifikasi (#133); kegagalan = activity log `BACKUP` + cron dilaporkan gagal.
 	await step("cron_backup", async () => {
 		const { made, failed } = await runScheduledBackups(env);

@@ -15,6 +15,9 @@ export const MAX_DUMP_BYTES = 100 * 1024 * 1024;
 /** Live credentials: schema only, no rows, in every dump. */
 const SCHEMA_ONLY_TABLES = new Set(["session", "verification"]);
 
+/** Dump passed `maxBytes`: logged with `reason: "too_large"` so the cause is clear in the activity log. */
+export class BackupTooLargeError extends Error {}
+
 export interface BackupEnv {
 	DB: D1Database;
 	R2: R2Bucket;
@@ -201,6 +204,7 @@ export async function createBackup(
 	const iter = dumpDatabase(env.DB)[Symbol.asyncIterator]();
 	const encoder = new TextEncoder();
 	let total = 0;
+	let tooLarge: BackupTooLargeError | undefined;
 	const source = new ReadableStream<Uint8Array>({
 		async pull(controller) {
 			const next = await iter.next();
@@ -208,15 +212,23 @@ export async function createBackup(
 			const chunk = encoder.encode(next.value);
 			total += chunk.byteLength;
 			if (total > maxBytes) {
-				throw new Error(`backup dump exceeds ${maxBytes} bytes; aborted`);
+				tooLarge = new BackupTooLargeError(
+					`backup dump exceeds ${maxBytes} bytes (limit MAX_DUMP_BYTES); aborted before upload, see docs/backup-restore.md`,
+				);
+				throw tooLarge;
 			}
 			controller.enqueue(chunk);
 		},
 	});
 	// ponytail: gzip dimaterialisasi (hasil terkompresi kecil); streaming langsung ke put menyisakan pull menggantung. Upgrade ke chunked AES-GCM bila gz > ~50 MB.
+	// The stream pipeline re-wraps errors, so rethrow the typed one captured in `pull`.
 	const gz = await new Response(
 		source.pipeThrough(new CompressionStream("gzip")),
-	).arrayBuffer();
+	)
+		.arrayBuffer()
+		.catch((e: unknown) => {
+			throw tooLarge ?? e;
+		});
 	const sealed = await encryptBackup(gz, env.BACKUP_PASSPHRASE);
 	const obj = await env.R2.put(key, sealed, {
 		httpMetadata: { contentType: "application/octet-stream" },
@@ -330,6 +342,7 @@ export async function logBackupFailure(
 				entityId: backupKey(kind, date),
 				details: JSON.stringify({
 					status: "failed",
+					...(err instanceof BackupTooLargeError && { reason: "too_large" }),
 					kind,
 					date,
 					error: safeErrorMessage(err),

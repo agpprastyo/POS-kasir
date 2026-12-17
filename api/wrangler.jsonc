@@ -61,11 +61,14 @@
 		}
 	],
 	"triggers": {
-		"crons": ["0 3 * * *"]
+		"crons": ["0 19 * * *"]
 	},
 	"env": {
 		"staging": {
 			"name": "pos-kasir-api-staging",
+			"triggers": {
+				"crons": ["0 19 * * *"]
+			},
 			"routes": [
 				{
 					"pattern": "staging-api-kasir.agprastyo.com",
@@ -124,6 +127,9 @@
 		},
 		"production": {
 			"name": "pos-kasir-api",
+			"triggers": {
+				"crons": ["0 19 * * *"]
+			},
 			"routes": [
 				{
 					"pattern": "api-lokakas.agprastyo.com",

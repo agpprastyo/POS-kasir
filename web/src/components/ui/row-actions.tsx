@@ -9,6 +9,12 @@ import {
 	DropdownMenuLabel,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export type RowAction = {
@@ -21,7 +27,7 @@ export type RowAction = {
 
 /**
  * Adaptive row actions. Needs an ancestor with the `@container` class (the table wrapper):
- * >= @2xl icon + label buttons, >= @sm icon-only buttons, narrower the `...` menu.
+ * >= @sm icon-only buttons with a tooltip, narrower the `...` menu.
  */
 export function RowActions({
 	actions,
@@ -38,22 +44,26 @@ export function RowActions({
 				data-slot="row-actions-inline"
 				className="hidden items-center justify-end gap-1 @sm:flex"
 			>
-				{actions.map(({ key, label, icon: Icon, onSelect, destructive }) => (
-					<Button
-						key={key}
-						variant="ghost"
-						aria-label={label}
-						title={label}
-						onClick={onSelect}
-						className={cn(
-							"size-11 p-0 @2xl:w-auto @2xl:px-3",
-							destructive && "text-destructive hover:text-destructive",
-						)}
-					>
-						<Icon className="size-4" />
-						<span className="hidden @2xl:inline">{label}</span>
-					</Button>
-				))}
+				<TooltipProvider>
+					{actions.map(({ key, label, icon: Icon, onSelect, destructive }) => (
+						<Tooltip key={key}>
+							<TooltipTrigger asChild>
+								<Button
+									variant="ghost"
+									aria-label={label}
+									onClick={onSelect}
+									className={cn(
+										"size-11 p-0",
+										destructive && "text-destructive hover:text-destructive",
+									)}
+								>
+									<Icon className="size-4" />
+								</Button>
+							</TooltipTrigger>
+							<TooltipContent>{label}</TooltipContent>
+						</Tooltip>
+					))}
+				</TooltipProvider>
 			</div>
 			<div data-slot="row-actions-menu" className="@sm:hidden">
 				<DropdownMenu>

@@ -93,7 +93,7 @@ test.describe("Category description (#223)", () => {
 
 // PNTC: PROD-P13, PROD-N10
 const WIDTHS = [
-	{ width: 1440, mode: "labeled" },
+	{ width: 1440, mode: "icon" },
 	{ width: 768, mode: "icon" },
 	{ width: 375, mode: "menu" },
 ] as const;
@@ -140,9 +140,8 @@ test.describe("Category row actions (#222)", () => {
 					const box = await b.boundingBox();
 					expect(box?.width).toBeGreaterThanOrEqual(44);
 					expect(box?.height).toBeGreaterThanOrEqual(44);
-					// icon-only keeps its name in aria-label; labeled shows it as text
-					if (mode === "labeled") await expect(b).toContainText(/\S/);
-					else await expect(b.locator("span")).toBeHidden();
+					// icon-only: name lives in aria-label, no visible text
+					await expect(b).toHaveText("");
 				}
 			}
 
@@ -157,6 +156,8 @@ test.describe("Category row actions (#222)", () => {
 			if (mode !== "menu") expect(overflow.table).toBeLessThanOrEqual(0);
 
 			if (mode !== "menu") {
+				await del.hover();
+				await expect(page.getByRole("tooltip")).toHaveText("Hapus Kategori");
 				await edit.click();
 				await expect(page.getByRole("dialog").locator("#name")).toHaveValue(
 					"Minuman",

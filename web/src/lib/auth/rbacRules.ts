@@ -4,6 +4,7 @@
 
 export const RBAC_RULES: Record<string, string[]> = {
 	"GET /activity-logs": ["admin"],
+	"GET /activity-logs/users": ["admin"],
 	// Backups use the `settings.manage` permission (built-in `admin` + super admin).
 	"GET /backups": ["admin"],
 	"GET /cancellation-reasons": ["admin", "manager", "cashier"],

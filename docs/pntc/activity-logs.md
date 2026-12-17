@@ -42,3 +42,8 @@ Covers activity log coverage, `GET /activity-logs` paging, filters and text sear
 | LOG-W10 | Negative | Search without match | `?search=zzz-none` | "Tidak ada hasil." row |
 | LOG-W07 | Negative | Empty result | No rows (or a filter that matches none) | "Tidak ada hasil." row; pager "Halaman 1 dari 1" |
 | LOG-W08 | Negative | Server `400` | `GET /activity-logs` answers `400 Validation error` | Exactly one error toast; no raw crash page |
+| LOG-P17 | Positive | User options for the filter | `GET /activity-logs/users?q=&limit=` as a custom role holding only `activity_log.view` (`GET /users` answers `403` for it) | `200`, rows hold only `id`, `name`, `email`; `q` matches name or email in any letter case, `%` and `_` match only themselves; `limit` caps rows (default 20, max 50) |
+| LOG-N13 | Negative | User options guarded | `GET /activity-logs/users` as `cashier`; without session; `limit=0`, `limit=51`, `q` of 101 characters | `403`; `401`; `400 Validation error` |
+| LOG-W11 | Positive | User combobox | Open the user filter, type part of a user name or email, pick the user | Options show name and email; request carries `userId`; URL has `user_id`; "Semua pengguna" row resets it; combobox shows the name after reload |
+| LOG-W12 | Positive | Clear filters button | Set any filter, click "Hapus Filter" inside the filter bar | URL back to `page=1&limit=10`, no filter; all filter controls reset |
+| LOG-W13 | Negative | No clear button by default | Open the page with no filters (a non-default `page` or `limit` alone does not count) | No "Hapus Filter" button in the header or the filter bar |

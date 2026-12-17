@@ -5,12 +5,14 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { handleScheduled } from "../src/cron";
 import {
 	type BackupEnv,
+	BackupTooLargeError,
 	backupDate,
 	backupKey,
 	backupKindsForDate,
 	createBackup,
 	dumpDatabase,
 	listBackups,
+	logBackupFailure,
 	parseBackupKey,
 	pruneBackups,
 	readBackupSettings,
@@ -82,8 +84,9 @@ const routeEnv = () =>
 		R2: fakeR2,
 		BACKUP_PASSPHRASE: PASS,
 	}) as unknown as Env;
+const pending: Promise<unknown>[] = [];
 const fakeCtx = {
-	waitUntil: () => {},
+	waitUntil: (p: Promise<unknown>) => void pending.push(p),
 	passThroughOnException: () => {},
 } as unknown as ExecutionContext;
 
@@ -523,6 +526,29 @@ describe("scheduled D1 backup to R2", () => {
 		).toBe(true);
 	});
 
+	// PNTC: BKP-N09
+	it("BKP-N09 dump over the size ceiling aborts before upload and logs reason too_large", async () => {
+		const before = fakeR2.store.size;
+		const err = await createBackup(
+			bkEnv(),
+			"daily",
+			new Date("2026-08-01T03:00:00Z"),
+			64,
+		).catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(BackupTooLargeError);
+		expect(fakeR2.store.size).toBe(before);
+		await logBackupFailure(db(), "daily", "2026-08-01", err);
+		const row = await db()
+			.prepare(
+				"SELECT details FROM activity_logs WHERE entity_id = 'backups/daily/2026-08-01.sql.gz.enc'",
+			)
+			.first<{ details: string }>();
+		expect(JSON.parse(row?.details ?? "{}")).toMatchObject({
+			status: "failed",
+			reason: "too_large",
+		});
+	});
+
 	it("BKP-P05 HTTP: admin lists, runs, and downloads; manager/cashier are forbidden; bad input rejected", async () => {
 		// Route langsung + fake R2 (SELF + R2 asli merusak isolated storage).
 		const req = (
@@ -571,6 +597,12 @@ describe("scheduled D1 backup to R2", () => {
 		expect((await req("POST", "/run", admin, { kind: "hourly" })).status).toBe(
 			400,
 		);
+		// PNTC: BKP-N08
+		for (const kind of ["weekly", "monthly"]) {
+			const before = fakeR2.store.size;
+			expect((await req("POST", "/run", admin, { kind })).status).toBe(400);
+			expect(fakeR2.store.size).toBe(before);
+		}
 
 		const dl = await req("GET", "/daily/2026-06-17/download", admin);
 		expect(dl.status).toBe(200);
@@ -582,6 +614,20 @@ describe("scheduled D1 backup to R2", () => {
 		expect(dl.headers.get("x-content-type-options")).toBe("nosniff");
 		const dlBytes = new Uint8Array(await dl.arrayBuffer());
 		expect(new TextDecoder().decode(dlBytes.subarray(0, 4))).toBe("LKB1");
+		// PNTC: BKP-P09
+		await Promise.all(pending);
+		const logged = await db()
+			.prepare(
+				"SELECT user_id, details FROM activity_logs WHERE action_type = 'DOWNLOAD' AND entity_type = 'BACKUP' AND entity_id = 'backups/daily/2026-06-17.sql.gz.enc'",
+			)
+			.all<{ user_id: string; details: string }>();
+		expect(logged.results).toHaveLength(1);
+		expect(logged.results[0]?.user_id).toBe("adm-bk");
+		expect(JSON.parse(logged.results[0]?.details ?? "{}")).toEqual({
+			key: "backups/daily/2026-06-17.sql.gz.enc",
+			actor: "adm-bk",
+		});
+		expect(logged.results[0]?.details).not.toContain(PASS);
 		// 2026-13-45 matches the shape but is not a date: 400, not a RangeError 500.
 		for (const bad of ["2026-13-45", "2026-02-30"])
 			expect((await req("GET", `/daily/${bad}/download`, admin)).status).toBe(

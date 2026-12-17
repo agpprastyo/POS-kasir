@@ -86,4 +86,59 @@ describe("customer validation", () => {
 		expect(rows.length).toBeGreaterThan(0);
 		for (const r of rows) customer.parse(r);
 	});
+
+	it("CUST-P01 distinct phones create; PUT keeping own phone: 200", async () => {
+		for (const phone of ["0811", "0822"]) {
+			const res = await call("POST", "", { name: "P", phone });
+			expect(res.status).toBe(201);
+		}
+		const res = await call("POST", "", { name: "Own", phone: "0833" });
+		const own = customer.parse(((await res.json()) as { data: unknown }).data);
+		const put = await call("PUT", `/${own.id}`, {
+			name: "Own2",
+			phone: "0833",
+		});
+		expect(put.status).toBe(200);
+	});
+
+	it("CUST-N01 duplicate phone on POST: 409, no row or activity added", async () => {
+		await call("POST", "", { name: "Dup", phone: "0899" });
+		const count = async (sql: string) =>
+			(await db().prepare(sql).first<{ n: number }>())?.n;
+		const rows = "SELECT count(*) n FROM customers";
+		const logs =
+			"SELECT count(*) n FROM activity_logs WHERE entity_type = 'CUSTOMER'";
+		const [r0, l0] = [await count(rows), await count(logs)];
+		const res = await call("POST", "", { name: "Dup2", phone: "0899" });
+		expect(res.status).toBe(409);
+		expect(await res.json()).toMatchObject({
+			success: false,
+			message: "Phone already registered",
+		});
+		expect(await count(rows)).toBe(r0);
+		expect(await count(logs)).toBe(l0);
+	});
+
+	it("CUST-N02 PUT to another customer's phone: 409, row unchanged", async () => {
+		await call("POST", "", { name: "Taken", phone: "0877" });
+		const res = await call("POST", "", { name: "Mover", phone: "0866" });
+		const mover = customer.parse(
+			((await res.json()) as { data: unknown }).data,
+		);
+		const put = await call("PUT", `/${mover.id}`, { phone: "0877" });
+		expect(put.status).toBe(409);
+		expect(await put.json()).toMatchObject({
+			message: "Phone already registered",
+		});
+		const after = await call("GET", `/${mover.id}`);
+		expect(
+			((await after.json()) as { data: { phone: string } }).data.phone,
+		).toBe("0866");
+	});
+
+	it("CUST-N03 PUT unknown id: 404", async () => {
+		const res = await call("PUT", "/nope", { name: "X" });
+		expect(res.status).toBe(404);
+		expect(await res.json()).toMatchObject({ message: "Customer not found" });
+	});
 });

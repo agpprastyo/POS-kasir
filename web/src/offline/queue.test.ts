@@ -35,6 +35,11 @@ const add = () =>
 const armed = new Map<number, { fn: () => void; ms: number }>();
 let seq = 1e6;
 const retryTimers = () => armed.size;
+// Delay is `retryAt - Date.now()`: allow a few ms of drift.
+const fallbackDelay = () => {
+	const ms = [...armed.values()][0].ms;
+	return ms <= FALLBACK_RETRY_MS && ms > FALLBACK_RETRY_MS - 1000;
+};
 /** Fires every captured timer (retry or session deadline) and lets the run settle. */
 const fire = async () => {
 	for (const [id, t] of [...armed]) {
@@ -130,7 +135,7 @@ describe("queue", () => {
 		await syncNow();
 		expect(await refreshCount()).toBe(1);
 		expect(retryTimers()).toBe(1);
-		expect([...armed.values()][0].ms).toBe(FALLBACK_RETRY_MS);
+		expect(fallbackDelay()).toBe(true);
 		await fire();
 		await vi.waitFor(() => expect(h.sync).toHaveBeenCalledTimes(2));
 	});
@@ -192,7 +197,7 @@ describe("queue", () => {
 		expect(await refreshCount()).toBe(1);
 		// Retry timer armed; the next trigger is a fresh run, not the dead promise.
 		expect(retryTimers()).toBe(1);
-		expect([...armed.values()][0].ms).toBe(FALLBACK_RETRY_MS);
+		expect(fallbackDelay()).toBe(true);
 		await fire();
 		await vi.waitFor(() => expect(h.sync).toHaveBeenCalledTimes(1));
 	});

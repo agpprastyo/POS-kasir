@@ -141,7 +141,7 @@ describe("category description", () => {
 				.first<{ n: number }>()
 		)?.n;
 
-	// PNTC: PROD-N16
+	// PNTC: PROD-N17
 	it("duplicate name on POST and PUT returns 409, rows and activity unchanged", async () => {
 		await call("POST", "", { name: "Dup" });
 		const other = await data(await call("POST", "", { name: "Dup2" }));
@@ -156,7 +156,7 @@ describe("category description", () => {
 		expect(await actions(other.id, "UPDATE")).toBe(0);
 	});
 
-	// PNTC: PROD-N17
+	// PNTC: PROD-N18
 	it("delete with products using it returns 409; unused deletes", async () => {
 		const used = await data(await call("POST", "", { name: "Used" }));
 		await db()

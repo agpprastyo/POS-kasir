@@ -93,6 +93,70 @@ describe("product validation", () => {
 		);
 	});
 
+	it("PROD-N16 unknown categoryId on POST: 400, no product row, no activity row (#420)", async () => {
+		const res = await call("POST", "", {
+			name: "Ghost-420",
+			price: 1,
+			categoryId: 99999,
+		});
+		expect(res.status).toBe(400);
+		expect(await res.json()).toMatchObject({
+			success: false,
+			message: "Category not found",
+		});
+		const count = (table: string, col: string) =>
+			db()
+				.prepare(
+					`SELECT count(*) AS n FROM ${table} WHERE ${col} LIKE '%Ghost-420%'`,
+				)
+				.first<{ n: number }>();
+		expect((await count("products", "name"))?.n).toBe(0);
+		expect((await count("activity_logs", "details"))?.n).toBe(0);
+	});
+
+	it("PROD-N16 unknown categoryId on PATCH: 400, product unchanged, no activity row (#420)", async () => {
+		const res = await call("PATCH", `/${productId}`, { categoryId: 99999 });
+		expect(res.status).toBe(400);
+		expect(await res.json()).toMatchObject({
+			success: false,
+			message: "Category not found",
+		});
+		const row = await db()
+			.prepare("SELECT category_id FROM products WHERE id = ?")
+			.bind(productId)
+			.first<{ category_id: number | null }>();
+		expect(row?.category_id).toBeNull();
+		const logs = await db()
+			.prepare(
+				"SELECT id FROM activity_logs WHERE entity_id = ? AND action_type = 'UPDATE'",
+			)
+			.bind(productId)
+			.all();
+		expect(logs.results).toHaveLength(0);
+	});
+
+	it("PROD-N16 non-positive categoryId: 400", async () => {
+		await expect400(
+			await call("POST", "", { name: "X", price: 1, categoryId: 0 }),
+			"Validation error",
+		);
+	});
+
+	it("PROD-P02 existing categoryId on POST and PATCH: 201 and 200 (#420)", async () => {
+		const cat = await db()
+			.prepare("INSERT INTO categories (name) VALUES ('Cat-420') RETURNING id")
+			.first<{ id: number }>();
+		const res = await call("POST", "", {
+			name: "Cat-prod",
+			price: 1,
+			categoryId: cat?.id,
+		});
+		expect(res.status).toBe(201);
+		const id = ((await res.json()) as { data: { id: string } }).data.id;
+		const patched = await call("PATCH", `/${id}`, { categoryId: cat?.id });
+		expect(patched.status).toBe(200);
+	});
+
 	it("PATCH /products/:id with wrong type: 400", async () => {
 		await expect400(
 			await call("PATCH", `/${productId}`, { price: "abc" }),

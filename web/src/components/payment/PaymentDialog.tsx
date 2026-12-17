@@ -1,7 +1,6 @@
 import { Banknote, Loader2, TicketPercent } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -48,6 +47,7 @@ import {
 } from "@/lib/api/query/promotions";
 import { usePrinterSettingsQuery } from "@/lib/api/query/settings";
 import { printerService } from "@/lib/printer";
+import { toast } from "@/lib/toast";
 import { formatNumber, formatRupiah } from "@/lib/utils";
 
 const NO_PROMOTION = "none";

@@ -4,8 +4,8 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { toast } from "sonner";
 import i18n from "@/lib/i18n";
+import { toast } from "@/lib/toast";
 import { authAxiosInstance } from "../../api/client.ts";
 import { HttpError } from "../http";
 import type {

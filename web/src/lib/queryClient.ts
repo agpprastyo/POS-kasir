@@ -1,8 +1,8 @@
 import { QueryCache } from "@tanstack/query-core";
 import { MutationCache, QueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { isForbiddenError, isNetworkError } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
+import { toast } from "@/lib/toast";
 
 // Fixed id so concurrent 403s collapse into one toast.
 export const FORBIDDEN_TOAST_ID = "forbidden";

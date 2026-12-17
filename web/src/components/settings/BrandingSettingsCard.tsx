@@ -1,7 +1,6 @@
 import { Loader2, Trash2, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -17,6 +16,7 @@ import {
 	useUpdateBrandingSettingsMutation,
 	useUpdateLogoMutation,
 } from "@/lib/api/query/settings";
+import { toast } from "@/lib/toast";
 
 export function BrandingSettingsCard() {
 	const { t } = useTranslation();

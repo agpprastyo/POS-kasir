@@ -43,7 +43,8 @@ function loginSet(api: Api) {
 }
 
 // Dead code in the web bundle (#383): zod JSON-schema export, TanStack devtools event client
-// (devtools are dev-only), normalize-wheel's browser sniffing (react-easy-crop reads only pixelY).
+// (devtools are dev-only), recharts' d3-scale namespace (only band/linear/point are reachable: no
+// `scale` prop is set), normalize-wheel's browser sniffing (react-easy-crop reads only pixelY).
 // ponytail: build-only stubs keyed on exact module paths; drop one when its dependency version
 // changes shape (the build fails loudly on a missing export) or when upstream tree-shakes it.
 const STUBS: [RegExp, string][] = [
@@ -62,6 +63,10 @@ const STUBS: [RegExp, string][] = [
 	[
 		/\/normalize-wheel\/(index|src\/normalizeWheel)\.js$/,
 		"export default function(e){var sX=0,sY=0,pX=0,pY=0;if('detail'in e)sY=e.detail;if('wheelDelta'in e)sY=-e.wheelDelta/120;if('wheelDeltaY'in e)sY=-e.wheelDeltaY/120;if('wheelDeltaX'in e)sX=-e.wheelDeltaX/120;if('axis'in e&&e.axis===e.HORIZONTAL_AXIS){sX=sY;sY=0}pX=sX*10;pY=sY*10;if('deltaY'in e)pY=e.deltaY;if('deltaX'in e)pX=e.deltaX;if((pX||pY)&&e.deltaMode){if(e.deltaMode==1){pX*=40;pY*=40}else{pX*=800;pY*=800}}if(pX&&!sX)sX=pX<1?-1:1;if(pY&&!sY)sY=pY<1?-1:1;return{spinX:sX,spinY:sY,pixelX:pX,pixelY:pY}}",
+	],
+	[
+		/\/victory-vendor\/es\/d3-scale\.js$/,
+		"export{scaleBand,scaleLinear,scalePoint}from'd3-scale';",
 	],
 ];
 function slimDeps(): Plugin {
@@ -159,6 +164,8 @@ const config = defineConfig({
 							? "vendor-framework"
 							: undefined;
 					if (eagerSet(api).has(id)) return "main";
+					if (/\/node_modules\/sonner\/|\/ui\/sonner\.tsx$/.test(id))
+						return "toast";
 					if (id.includes("/src/offline/")) return "offline";
 					if (loginSet(api).has(id)) return;
 					if (CHARTS.test(id)) return "charts";

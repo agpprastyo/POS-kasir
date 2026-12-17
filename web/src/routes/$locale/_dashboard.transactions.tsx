@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { NewPagination } from "@/components/pagination.tsx";
 import { PaymentDialog } from "@/components/payment/PaymentDialog";
 import { CancellationDialog } from "@/components/transactions/CancellationDialog";
@@ -23,6 +22,7 @@ import {
 import { useUsersListQuery } from "@/lib/api/query/user";
 import { guardRoute } from "@/lib/auth/route-guard";
 import { enumSearch, numSearch, strSearch } from "@/lib/searchParams";
+import { toast } from "@/lib/toast";
 
 const STATUSES = ["active", "paid", "cancelled", "all"] as const;
 

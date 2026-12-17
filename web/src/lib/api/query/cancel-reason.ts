@@ -5,12 +5,12 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { unwrap } from "@/lib/api/adapters";
 import { axiosInstance, cancellationReasonsApi } from "@/lib/api/client.ts";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
+import { toast } from "@/lib/toast";
 import type { HttpError } from "../http";
 import type { CancellationReasonResponse } from "../types";
 

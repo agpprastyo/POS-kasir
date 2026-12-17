@@ -130,6 +130,21 @@ Refs #383. Memberi ruang untuk tahap offline tanpa mengubah perilaku. Titik awal
 
 Batas baru: JS awal 173,5 (lama 186), JS total 426,1 (lama 446,5). Dicoba dan dibuang: `target` esnext (tidak ada beda), split locale JSON per bahasa (id/en masing-masing ~8,5 KB gzip, tetapi memuat bahasa aktif secara async mengubah render awal: bukan perubahan tanpa perilaku).
 
+## Optimasi bundle web (#411)
+
+Refs #411. Memberi ruang >= 5 KB gzip untuk offline checkout (#403, #404) tanpa mengubah perilaku. Titik awal: master 84d677a (JS awal 172,52 KB, JS total 425,24 KB).
+
+- `sonner` (~10 KB gzip) keluar dari chunk awal: semua pemanggil memakai `web/src/lib/toast.ts` (antrean sampai `Toaster` terpasang, lalu `import("sonner")`), `Toaster` di-lazy di `__root.tsx`, dan `manualChunks` menaruh keduanya di chunk `toast`. Toast pertama muncul setelah chunk `toast` termuat (sekali, setelah first paint).
+- `slimDeps` mengganti `victory-vendor/es/d3-scale.js` dengan ekspor `scaleBand`/`scaleLinear`/`scalePoint`: recharts memakai `import * as d3Scales` sehingga seluruh d3-scale ikut; tidak ada `scale` prop di grafik repo. Chunk `charts` 102,93 -> 95,22 KB.
+
+| Metrik (gzip KB) | Sebelum | Sesudah | Batas lama | Batas baru |
+|---|---|---|---|---|
+| JS awal | 172,52 | 163,37 | 173,5 | 168,5 |
+| JS total | 425,24 | 419,08 | 426,1 | 424,1 |
+| CSS | 24,08 | 24,08 | 26 | 26 |
+
+Ruang: JS awal 5,13 KB, JS total 5,02 KB (angka sesudah rebase ke master 6c53a12+). Dicoba dan dibuang: `target` es2022 (tanpa beda), `date-fns`/`react-day-picker` di chunk `app` (route-only, tidak masuk JS awal).
+
 ## Cara kerja
 
 - Bundle: `scripts/bundle-budget.mjs <web|landing>` membaca `<app>/dist` setelah build. "JS awal" = script + modulepreload di `index.html`; gzip level 9 via `node:zlib`. Exit 1 bila ada metrik melewati batas. Pada >= 97% batas (masih lolos) skrip mencetak `::warning::` (metrik, nilai/batas, persen) dan menambah ringkasan Job Summary; buka issue pemangkasan, batas tidak dilonggarkan. Cek mandiri: `node scripts/bundle-budget.mjs --self-test` (jalan di CI web).

@@ -26,7 +26,7 @@ const m = vi.hoisted(() => ({
 	},
 }));
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
 	toast: { error: m.toastError, success: m.toastSuccess },
 }));
 vi.mock("react-i18next", () => ({

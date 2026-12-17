@@ -12,9 +12,9 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
+import { toast } from "@/lib/toast";
 import { ordersApi, printerApi } from "../../api/client";
 import {
 	type OrderDetail,

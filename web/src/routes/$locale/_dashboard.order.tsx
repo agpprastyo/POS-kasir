@@ -3,7 +3,6 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ShoppingCart } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { CartContent, type CartItem } from "@/components/orders/CartContent";
 import { ProductGrid } from "@/components/orders/ProductGrid";
 import { ProductSearch } from "@/components/orders/ProductSearch";
@@ -29,6 +28,7 @@ import {
 import type { UiOrderType } from "@/lib/api/types";
 import { guardRoute } from "@/lib/auth/route-guard";
 import { strSearch } from "@/lib/searchParams";
+import { toast } from "@/lib/toast";
 import { formatDateTime } from "@/lib/utils";
 import { CATALOG_STALE_MS, useCatalogCachedAt } from "@/offline/catalog-cache";
 

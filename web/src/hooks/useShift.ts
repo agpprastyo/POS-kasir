@@ -8,8 +8,8 @@ import type {
 } from "@pos-kasir/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { axiosInstance } from "@/lib/api/client";
+import { toast } from "@/lib/toast";
 
 export const useGetCurrentShift = (options?: { enabled?: boolean }) => {
 	return useQuery({

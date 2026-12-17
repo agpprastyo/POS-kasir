@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { useEffect, useReducer, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -39,8 +38,8 @@ import {
 	useTestPrintMutation,
 	useUpdatePrinterSettingsMutation,
 } from "@/lib/api/query/settings";
-
 import { printerService } from "@/lib/printer";
+import { toast } from "@/lib/toast";
 
 interface PrinterSettingsState {
 	connection: string;

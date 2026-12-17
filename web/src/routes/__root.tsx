@@ -4,10 +4,10 @@ import { ThemeProvider } from "next-themes";
 import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { ThemeManager } from "@/components/ThemeManager.tsx";
-import { Toaster } from "@/components/ui/sonner.tsx";
 import { AuthProvider } from "@/context/AuthContext";
 import { ShiftProvider } from "@/context/ShiftContext";
 
+const Toaster = lazy(() => import("@/components/ui/sonner"));
 const DevToolsPanel = import.meta.env.DEV
 	? lazy(() => import("@/components/DevToolsPanel"))
 	: null;
@@ -36,7 +36,9 @@ function RootComponent() {
 					</Suspense>
 				)}
 			</ThemeProvider>
-			<Toaster />
+			<Suspense fallback={null}>
+				<Toaster />
+			</Suspense>
 		</>
 	);
 }

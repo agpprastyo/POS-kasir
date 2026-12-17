@@ -1,6 +1,6 @@
 # Backup & Restore D1
 
-Backup terjadwal D1 ke R2 dikerjakan cron harian Worker (`api/src/cron.ts`, jam 03:00 UTC):
+Backup terjadwal D1 ke R2 dikerjakan cron harian Worker (`api/src/cron.ts`, jam 19:00 UTC = 02:00 WIB, di `api/wrangler.jsonc` untuk staging dan production):
 
 | Jenis | Kapan (UTC) | Object R2 | Retensi default |
 |---|---|---|---|
@@ -13,7 +13,11 @@ Isi file: dump SQL seluruh tabel D1 (skema + `INSERT` per baris, satu statement 
 Retensi bisa diubah di Settings → tab Backup (admin); nilai `0` = tidak pernah dihapus.
 Di luar jadwal, admin bisa membuat backup harian sekarang (tombol **Backup sekarang**,
 menimpa file `daily` hari itu) dan mengunduh daftar backup dari halaman yang sama.
-Unduhan mengembalikan file terenkripsi apa adanya.
+`POST /backups/run` hanya menerima `daily` (atau tanpa `kind`); `weekly`/`monthly` dibalas `400`
+karena hanya dibuat cron (Minggu / tanggal 1) dan run manual akan menimpa file periode itu dengan
+snapshot hari lain. Unduhan mengembalikan file terenkripsi apa adanya dan mencatat activity log
+`DOWNLOAD` / `BACKUP` (`entityId` = kunci R2, `details` = `key` dan `actor` = ID pengguna; tanpa
+passphrase atau isi file).
 
 Endpoint `/backups/*` dan `/settings/backup` butuh permission `settings.manage` (role bawaan
 `admin` dan super admin); role lain mendapat `403`. Objek `backups/*` di bucket R2 yang sama
@@ -112,13 +116,25 @@ kosong dan membandingkan jumlah baris per tabel.
 
 Dump dibangun di Worker dan seluruh hasil gzip dimuat di memori sebelum dienkripsi.
 
-- Batas keras: dump SQL tidak terkompresi maksimal 100 MiB (`MAX_DUMP_BYTES`); lewat itu backup
-  dibatalkan dan dicatat gagal.
+- Batas CPU Workers (dokumentasi resmi Cloudflare,
+  [Workers limits](https://developers.cloudflare.com/workers/platform/limits/#cpu-time)): **Free
+  10 ms** per request dan per Cron Trigger; **Paid** default 30 detik, bisa dinaikkan sampai 5 menit
+  (`limits.cpu_ms`; [konfigurasi](https://developers.cloudflare.com/workers/wrangler/configuration/#limits)).
+  Memori 128 MB per isolate di kedua paket. Waktu menunggu D1/R2 tidak dihitung sebagai CPU.
+  Gzip, enkripsi PBKDF2 600000 iterasi, dan pembuatan SQL memakai CPU. Penilaian kami (bukan angka
+  Cloudflare): 10 ms tidak cukup untuk itu, jadi backup ini mengasumsikan Workers Paid.
+- Titik di mana dump berhenti muat belum diukur di D1 sungguhan: tidak ada angka ukuran DB yang
+  dijamin. Ukur dengan `wrangler tail` / Workers Logs (CPU time per invokasi cron) dan naikkan
+  `limits.cpu_ms` atau pindah ke Workflow/Queue/D1 export bila mendekati batas.
+- Batas keras (size guard): dump SQL tidak terkompresi maksimal 100 MiB (`MAX_DUMP_BYTES`). Dump
+  dihentikan di tengah jalan sebelum diunggah ke R2 dan dicatat di activity log (`CREATE`/`BACKUP`,
+  `details.status = "failed"`, `details.reason = "too_large"`, pesan menyebut batas), sehingga
+  kegagalan terlihat jelas dan tidak ada file setengah jadi.
 - Batas praktis: evaluasi ulang (enkripsi per-chunk, atau Workflow/Queue/D1 export) bila file
-  `.sql.gz.enc` melewati ~50 MB atau run cron mendekati batas CPU Worker (default 30 detik).
+  `.sql.gz.enc` melewati ~50 MB atau run cron mendekati batas CPU Worker.
   Paging memakai keyset (`rowid > ?`), jadi biaya linear terhadap jumlah baris, bukan kuadrat.
 - Dump bukan snapshot lintas tabel: D1 tidak punya transaksi multi-query, sehingga baris bisa
-  berubah antar tabel saat POS aktif (cron 03:00 UTC = jam sepi). Untuk titik waktu yang konsisten
+  berubah antar tabel saat POS aktif (cron 19:00 UTC = 02:00 WIB, di luar jam buka toko pada umumnya). Untuk titik waktu yang konsisten
   (mis. sebelum upgrade) pakai D1 Time Travel, lihat `docs/self-host.md`.
 - Tombol **Backup sekarang** (`POST /backups/run`) berjalan di dalam request; dua klik bersamaan
   menjalankan dua dump dan menulis dua baris activity log (file hari itu tertimpa, hasilnya sama).

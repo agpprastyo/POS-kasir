@@ -100,7 +100,7 @@ export const orderItem = z.object({
 	productName: z.string(),
 	quantity: z.number().int(),
 	priceAtSale: z.number().int(),
-	costPriceAtSale: z.number(),
+	costPriceAtSale: z.number().int(),
 	subtotal: z.number().int(),
 	discountAmount: z.number().int(),
 	netSubtotal: z.number().int(),

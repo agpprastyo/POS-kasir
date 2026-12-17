@@ -3,7 +3,6 @@ import {
 	index,
 	integer,
 	primaryKey,
-	real,
 	sqliteTable,
 	text,
 	uniqueIndex,
@@ -52,40 +51,48 @@ export const user = sqliteTable("user", {
 	updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });
 
-export const session = sqliteTable("session", {
-	id: text("id").primaryKey(),
-	expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
-	token: text("token").notNull().unique(),
-	createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-	updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
-	ipAddress: text("ip_address"),
-	userAgent: text("user_agent"),
-	userId: text("user_id")
-		.notNull()
-		.references(() => user.id, { onDelete: "cascade" }),
-});
+export const session = sqliteTable(
+	"session",
+	{
+		id: text("id").primaryKey(),
+		expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+		token: text("token").notNull().unique(),
+		createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+		updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+		ipAddress: text("ip_address"),
+		userAgent: text("user_agent"),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+	},
+	(table) => [index("idx_session_user_id").on(table.userId)],
+);
 
-export const account = sqliteTable("account", {
-	id: text("id").primaryKey(),
-	accountId: text("account_id").notNull(),
-	providerId: text("provider_id").notNull(),
-	userId: text("user_id")
-		.notNull()
-		.references(() => user.id, { onDelete: "cascade" }),
-	accessToken: text("access_token"),
-	refreshToken: text("refresh_token"),
-	idToken: text("id_token"),
-	accessTokenExpiresAt: integer("access_token_expires_at", {
-		mode: "timestamp_ms",
-	}),
-	refreshTokenExpiresAt: integer("refresh_token_expires_at", {
-		mode: "timestamp_ms",
-	}),
-	scope: text("scope"),
-	password: text("password"),
-	createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-	updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
-});
+export const account = sqliteTable(
+	"account",
+	{
+		id: text("id").primaryKey(),
+		accountId: text("account_id").notNull(),
+		providerId: text("provider_id").notNull(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+		accessToken: text("access_token"),
+		refreshToken: text("refresh_token"),
+		idToken: text("id_token"),
+		accessTokenExpiresAt: integer("access_token_expires_at", {
+			mode: "timestamp_ms",
+		}),
+		refreshTokenExpiresAt: integer("refresh_token_expires_at", {
+			mode: "timestamp_ms",
+		}),
+		scope: text("scope"),
+		password: text("password"),
+		createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+		updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+	},
+	(table) => [index("idx_account_user_id").on(table.userId)],
+);
 
 export const verification = sqliteTable("verification", {
 	id: text("id").primaryKey(),
@@ -112,7 +119,7 @@ export const products = sqliteTable(
 		categoryId: integer("category_id").references(() => categories.id),
 		imageUrl: text("image_url"),
 		price: integer("price").notNull(),
-		costPrice: real("cost_price").notNull().default(0),
+		costPrice: integer("cost_price").notNull().default(0),
 		stock: integer("stock").notNull().default(0),
 		deletedAt: text("deleted_at"),
 		createdAt: timestamp(),
@@ -135,7 +142,10 @@ export const productOptions = sqliteTable(
 		createdAt: timestamp(),
 		updatedAt: updatedTimestamp(),
 	},
-	(table) => [index("idx_products_deleted_at").on(table.deletedAt)],
+	(table) => [
+		index("idx_product_options_deleted_at").on(table.deletedAt),
+		index("idx_product_options_product_id").on(table.productId),
+	],
 );
 
 export const stockHistory = sqliteTable(
@@ -191,7 +201,7 @@ export const promotions = sqliteTable(
 		createdAt: timestamp(),
 		updatedAt: updatedTimestamp(),
 	},
-	(table) => [index("idx_products_deleted_at").on(table.deletedAt)],
+	(table) => [index("idx_promotions_deleted_at").on(table.deletedAt)],
 );
 
 export const customers = sqliteTable("customers", {
@@ -227,20 +237,24 @@ export const shifts = sqliteTable(
 	(table) => [index("idx_shifts_user_status").on(table.userId, table.status)],
 );
 
-export const cashTransactions = sqliteTable("cash_transactions", {
-	id: text("id").primaryKey(),
-	shiftId: text("shift_id")
-		.notNull()
-		.references(() => shifts.id),
-	userId: text("user_id")
-		.notNull()
-		.references(() => user.id),
-	amount: integer("amount").notNull(),
-	type: text("type", { enum: ["in", "out"] }).notNull(),
-	category: text("category").notNull(),
-	description: text("description"),
-	createdAt: timestamp(),
-});
+export const cashTransactions = sqliteTable(
+	"cash_transactions",
+	{
+		id: text("id").primaryKey(),
+		shiftId: text("shift_id")
+			.notNull()
+			.references(() => shifts.id),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id),
+		amount: integer("amount").notNull(),
+		type: text("type", { enum: ["in", "out"] }).notNull(),
+		category: text("category").notNull(),
+		description: text("description"),
+		createdAt: timestamp(),
+	},
+	(table) => [index("idx_cash_transactions_shift_id").on(table.shiftId)],
+);
 
 export const orders = sqliteTable(
 	"orders",
@@ -280,6 +294,7 @@ export const orders = sqliteTable(
 	},
 	(table) => [
 		index("idx_orders_status_created_at").on(table.status, table.createdAt),
+		index("idx_orders_shift_id").on(table.shiftId),
 		uniqueIndex("uq_orders_client_order_id")
 			.on(table.clientOrderId)
 			.where(sql`client_order_id IS NOT NULL`),
@@ -299,7 +314,7 @@ export const orderItems = sqliteTable(
 		productName: text("product_name").notNull(),
 		quantity: integer("quantity").notNull().default(1),
 		priceAtSale: integer("price_at_sale").notNull(),
-		costPriceAtSale: real("cost_price_at_sale").notNull().default(0),
+		costPriceAtSale: integer("cost_price_at_sale").notNull().default(0),
 		subtotal: integer("subtotal").notNull(),
 		discountAmount: integer("discount_amount").notNull().default(0),
 		netSubtotal: integer("net_subtotal").notNull(),
@@ -339,7 +354,10 @@ export const idempotencyKeys = sqliteTable(
 		claimToken: text("claim_token"),
 		requestHash: text("request_hash"),
 	},
-	(table) => [primaryKey({ columns: [table.userId, table.route, table.key] })],
+	(table) => [
+		primaryKey({ columns: [table.userId, table.route, table.key] }),
+		index("idx_idempotency_keys_created_at").on(table.createdAt),
+	],
 );
 
 export const settings = sqliteTable("settings", {
@@ -348,12 +366,19 @@ export const settings = sqliteTable("settings", {
 	updatedAt: updatedTimestamp(),
 });
 
-export const activityLogs = sqliteTable("activity_logs", {
-	id: text("id").primaryKey(),
-	userId: text("user_id").references(() => user.id),
-	actionType: text("action_type").notNull(),
-	entityType: text("entity_type").notNull(),
-	entityId: text("entity_id").notNull(),
-	details: text("details"),
-	createdAt: timestamp(),
-});
+export const activityLogs = sqliteTable(
+	"activity_logs",
+	{
+		id: text("id").primaryKey(),
+		userId: text("user_id").references(() => user.id),
+		actionType: text("action_type").notNull(),
+		entityType: text("entity_type").notNull(),
+		entityId: text("entity_id").notNull(),
+		details: text("details"),
+		createdAt: timestamp(),
+	},
+	(table) => [
+		index("idx_activity_logs_entity").on(table.entityType, table.entityId),
+		index("idx_activity_logs_created_at").on(table.createdAt),
+	],
+);

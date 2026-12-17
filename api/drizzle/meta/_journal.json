@@ -57,6 +57,13 @@
       "when": 1797149630144,
       "tag": "0007_rbac",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797314586289,
+      "tag": "0008_indexes_cost_int",
+      "breakpoints": true
     }
   ]
 }

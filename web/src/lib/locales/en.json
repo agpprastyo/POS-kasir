@@ -498,7 +498,34 @@
 			"print_failed_check": "Printing failed. Please check printer connection."
 		},
 		"backup": {
-			"run_now": "Back up now"
+			"run_now": "Back up now",
+			"description": "Encrypted database backups stored off-site.",
+			"last": "Last backup: {{when}}",
+			"running": "Backing up...",
+			"run_success": "Backup created",
+			"download": "Download",
+			"retention_title": "Retention",
+			"retention_hint": "How many backups to keep per type. Older ones are deleted automatically. 0 = never delete (retention disabled).",
+			"retention_saved": "Retention saved",
+			"range_error": "Enter a whole number from 0 to 365",
+			"keep_daily": "Keep daily",
+			"keep_weekly": "Keep weekly",
+			"keep_monthly": "Keep monthly",
+			"unit_days": "days",
+			"unit_weeks": "weeks",
+			"unit_months": "months",
+			"kind": {
+				"daily": "Daily",
+				"weekly": "Weekly",
+				"monthly": "Monthly"
+			},
+			"table": {
+				"date": "Date",
+				"kind": "Type",
+				"size": "Size",
+				"actions": "Actions",
+				"empty": "No backups yet."
+			}
 		}
 	},
 	"users": {

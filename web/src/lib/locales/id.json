@@ -498,7 +498,34 @@
 			"print_failed_check": "Pencetakan gagal. Periksa koneksi printer."
 		},
 		"backup": {
-			"run_now": "Backup sekarang"
+			"run_now": "Backup sekarang",
+			"description": "Backup database terenkripsi yang disimpan di luar server.",
+			"last": "Backup terakhir: {{when}}",
+			"running": "Membuat backup...",
+			"run_success": "Backup berhasil dibuat",
+			"download": "Unduh",
+			"retention_title": "Retensi",
+			"retention_hint": "Jumlah backup yang disimpan per jenis. Yang lebih lama dihapus otomatis. 0 = tidak pernah dihapus (retensi nonaktif).",
+			"retention_saved": "Retensi disimpan",
+			"range_error": "Isi bilangan bulat 0 sampai 365",
+			"keep_daily": "Simpan harian",
+			"keep_weekly": "Simpan mingguan",
+			"keep_monthly": "Simpan bulanan",
+			"unit_days": "hari",
+			"unit_weeks": "minggu",
+			"unit_months": "bulan",
+			"kind": {
+				"daily": "Harian",
+				"weekly": "Mingguan",
+				"monthly": "Bulanan"
+			},
+			"table": {
+				"date": "Tanggal",
+				"kind": "Jenis",
+				"size": "Ukuran",
+				"actions": "Aksi",
+				"empty": "Belum ada backup."
+			}
 		}
 	},
 	"users": {

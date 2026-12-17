@@ -1,3 +1,4 @@
+import type { Route } from "@playwright/test";
 import { mockApi } from "./support/mock-api";
 import { expect, type Page, test } from "./support/test";
 
@@ -47,6 +48,100 @@ async function catalogKeys(page: Page): Promise<string[]> {
 		return keys;
 	});
 }
+
+/** Writes one cash sale straight into the on-device outbox (what part 2b's checkout will enqueue). */
+async function seedOutbox(page: Page, clientOrderId: string) {
+	await page.evaluate(async (id) => {
+		const db: IDBDatabase = await new Promise((resolve, reject) => {
+			const r = indexedDB.open("pos-outbox", 1);
+			r.onupgradeneeded = () =>
+				r.result
+					.createObjectStore("outbox", { keyPath: "clientOrderId" })
+					.createIndex("by_created", "createdAtClient");
+			r.onsuccess = () => resolve(r.result);
+			r.onerror = () => reject(r.error);
+		});
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction("outbox", "readwrite");
+			tx.objectStore("outbox").put({
+				clientOrderId: id,
+				localRef: "OFF-0001",
+				userId: "u-cashier",
+				createdAtClient: new Date(Date.now() - 60_000).toISOString(),
+				payload: {
+					type: "dine_in",
+					items: [{ productId: "p-1", quantity: 1 }],
+					paymentMethodId: 1,
+					cashReceived: 20000,
+				},
+				snapshot: { items: [], expectedTotal: 15000 },
+				keys: { create: crypto.randomUUID(), pay: crypto.randomUUID() },
+				state: "pending",
+				attempts: 0,
+				nextAttemptAt: 0,
+			});
+			tx.oncomplete = () => resolve();
+			tx.onerror = () => reject(tx.error);
+		});
+		db.close();
+	}, clientOrderId);
+}
+
+test.describe("Offline sync queue", () => {
+	test("OFFL-P03 queued sale shows in the indicator and syncs once, also after reload", async ({
+		page,
+		context,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await seedOutbox(page, "11111111-1111-4111-8111-111111111111");
+
+		// Server unreachable: the connectivity probe fails, the entry stays queued.
+		let probes = 0;
+		const down = (route: Route) => {
+			probes++;
+			return route.abort("internetdisconnected");
+		};
+		await page.route("**/api/v1/payment-methods*", down);
+		await page.reload();
+		const count = page.locator("[data-queue-count]");
+		await expect(count).toHaveText("Belum tersinkron: 1");
+		expect(api.createOrderCalls).toBe(0);
+
+		// Offline: badge and count, no manual retry button.
+		await context.setOffline(true);
+		await expect(page.locator("[data-offline-indicator]")).toBeVisible();
+		await expect(page.locator("[data-queue-retry]")).toHaveCount(0);
+		await context.setOffline(false);
+		// The `online` trigger probes, fails, and leaves the entry queued.
+		await expect.poll(() => probes).toBeGreaterThan(0);
+		await expect(page.locator("[data-queue-retry]")).toBeEnabled();
+		expect(api.createOrderCalls).toBe(0);
+
+		await page.unroute("**/api/v1/payment-methods*", down);
+		// A retry timer may win the race with the button; either way one sync empties the queue.
+		await expect(async () => {
+			const retry = page.locator("[data-queue-retry]");
+			if (await retry.isEnabled()) await retry.click({ timeout: 2000 });
+			await expect(count).toHaveCount(0, { timeout: 2000 });
+		}).toPass();
+		expect(api.createOrderCalls).toBe(1);
+		expect(api.payManualBodies).toEqual([
+			{ paymentMethodId: 1, cashReceived: 20000 },
+		]);
+		const [order] = [...api.orders.values()];
+		expect(order.status).toBe("paid");
+		expect(order.clientOrderId).toBe("11111111-1111-4111-8111-111111111111");
+
+		// OFFL-N06: reload fires the app-load trigger again; nothing left to send.
+		await page.reload();
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await expect(count).toHaveCount(0);
+		expect(api.createOrderCalls).toBe(1);
+		expect(api.orders.size).toBe(1);
+	});
+});
 
 test.describe("Offline app shell", () => {
 	test("OFFL-P01 reload while offline still shows the app shell with the offline indicator", async ({

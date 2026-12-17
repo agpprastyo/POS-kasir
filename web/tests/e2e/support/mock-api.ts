@@ -83,6 +83,9 @@ const createOrderSchema = z
 					.strict(),
 			)
 			.min(1),
+		// Offline outbox sync (#318): same optional fields as `shared/src/orders.ts`.
+		clientCreatedAt: z.iso.datetime({ offset: true }).optional(),
+		clientOrderId: z.string().min(1).max(100).optional(),
 	})
 	.strict();
 const payManualSchema = z
@@ -784,6 +787,12 @@ export async function mockApi(
 					404,
 				);
 			}
+			const known = parsed.data.clientOrderId
+				? [...state.orders.values()].find(
+						(o) => o.clientOrderId === parsed.data.clientOrderId,
+					)
+				: undefined;
+			if (known) return json(route, { success: true, data: known }, 200);
 			let gross = 0;
 			const items = [];
 			for (const i of parsed.data.items) {
@@ -847,8 +856,8 @@ export async function mockApi(
 				changeDue: null,
 				cancellationReasonId: null,
 				cancellationNotes: null,
-				clientCreatedAt: null,
-				clientOrderId: null,
+				clientCreatedAt: parsed.data.clientCreatedAt ?? null,
+				clientOrderId: parsed.data.clientOrderId ?? null,
 				createdAt: "2026-12-11 01:00:00",
 				updatedAt: "2026-12-11 01:00:00",
 				items,

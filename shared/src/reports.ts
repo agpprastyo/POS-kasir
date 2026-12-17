@@ -1,12 +1,21 @@
 import { z } from "zod";
 
+/** Batas hari inklusif satu query report (series per hari dibangun sebesar rentang). */
+export const MAX_REPORT_DAYS = 366;
+
 /** Query semua `GET /reports/*` berbaris tanggal (hari toko Asia/Jakarta, inklusif). */
 export const reportDateRange = z
 	.object({
 		startDate: z.iso.date(),
 		endDate: z.iso.date(),
 	})
-	.refine((v) => v.startDate <= v.endDate, "startDate must be <= endDate");
+	.refine((v) => v.startDate <= v.endDate, "startDate must be <= endDate")
+	.refine(
+		(v) =>
+			(Date.parse(v.endDate) - Date.parse(v.startDate)) / 86_400_000 + 1 <=
+			MAX_REPORT_DAYS,
+		`date range must be at most ${MAX_REPORT_DAYS} days`,
+	);
 
 /** Data `GET /reports/dashboard-summary`. */
 export const dashboardSummary = z.object({

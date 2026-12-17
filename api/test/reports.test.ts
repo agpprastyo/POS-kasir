@@ -444,6 +444,38 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 		]);
 	});
 
+	// PNTC: RPT-P05 ORD-P15 (#422)
+	it("cashier-performance and cancellations: offline order on client_created_at day, no client_created_at on created_at day", async () => {
+		// offline: sold 05-05 Jakarta, synced 05-06 Jakarta; online: no client_created_at, 05-07
+		await order("o1", "paid", "2026-05-05 17:30:00", 4000, "csh2");
+		await order("o2", "cancelled", "2026-05-05 17:30:00", 1, "csh2", 1);
+		await order("o3", "paid", "2026-05-07 03:00:00", 8000, "csh2");
+		await order("o4", "cancelled", "2026-05-07 03:00:00", 1, "csh2", 1);
+		await db()
+			.prepare(
+				"UPDATE orders SET client_created_at = '2026-05-05 03:00:00' WHERE id IN ('o1', 'o2')",
+			)
+			.run();
+		const day = (d: string) => `?startDate=${d}&endDate=${d}`;
+		const perf = async (d: string) =>
+			(await rowsOf(await get(`/cashier-performance${day(d)}`))).map((r) => [
+				r.userId,
+				r.orderCount,
+				r.totalSales,
+				r.cancelledCount,
+			]);
+		expect(await perf("2026-05-05")).toEqual([["csh2", 1, 4000, 1]]);
+		expect(await perf("2026-05-06")).toEqual([]);
+		expect(await perf("2026-05-07")).toEqual([["csh2", 1, 8000, 1]]);
+		const cancels = async (d: string) =>
+			(await rowsOf(await get(`/cancellations${day(d)}`))).map(
+				(r) => r.cancelledOrders,
+			);
+		expect(await cancels("2026-05-05")).toEqual([1]);
+		expect(await cancels("2026-05-06")).toEqual([]);
+		expect(await cancels("2026-05-07")).toEqual([1]);
+	});
+
 	it.each(["/cashier-performance", "/cancellations"])(
 		"%s: empty range returns empty array",
 		async (p) => {

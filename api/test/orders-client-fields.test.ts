@@ -212,6 +212,38 @@ describe("POST /orders clientCreatedAt / clientOrderId", () => {
 			orderCount: 0,
 			totalRevenue: 0,
 		});
+		// cashier list, cashier detail and cancellations follow the same sale day (#422)
+		const rows = async (path: string, day: string) =>
+			(
+				(await (
+					await SELF.fetch(
+						`${API}/reports/${path}?startDate=${day}&endDate=${day}`,
+						{ headers: { Cookie: mgr } },
+					)
+				).json()) as { data: Array<{ userId: string; orderCount: number }> }
+			).data;
+		const detail = async (day: string) =>
+			(
+				(await (
+					await SELF.fetch(
+						`${API}/reports/cashier-performance/c1?startDate=${day}&endDate=${day}`,
+						{ headers: { Cookie: mgr } },
+					)
+				).json()) as { data: { daily: Array<{ orderCount: number }> } }
+			).data.daily.reduce((a, d) => a + d.orderCount, 0);
+		expect(await rows("cashier-performance", "2031-06-01")).toMatchObject([
+			{ userId: "c1", orderCount: 1 },
+		]);
+		expect(await rows("cashier-performance", "2031-06-02")).toEqual([]);
+		expect(await detail("2031-06-01")).toBe(1);
+		expect(await detail("2031-06-02")).toBe(0);
+		await db()
+			.prepare(
+				"UPDATE orders SET status='cancelled' WHERE client_order_id = 'off-6'",
+			)
+			.run();
+		expect(await rows("cancellations", "2031-06-01")).toHaveLength(1);
+		expect(await rows("cancellations", "2031-06-02")).toEqual([]);
 		// unpaid offline order is not counted
 		await db()
 			.prepare(

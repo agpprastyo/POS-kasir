@@ -11,6 +11,8 @@ Covers shift lifecycle, scheduled cron jobs, and sales/revenue reporting.
 | SHF-P03 | Positive | Shift start/end cash is stored | Cashier opens shift with `startingCash` 100000 (web: `POST /shifts/start {startingCash}`), one cash sale 7000, closes with `endingCash` 107000 (`POST /shifts/end {endingCash}`) | Shift keeps `startingCash` 100000 and `endingCash` 107000; `expectedCash` 107000, `cashDifference` 0; the close summary shows both values. Body schemas `shiftStart` / `shiftEnd` in `shared/src/shifts.ts`; no `password` field (#285): the login session authorises, a body with `password` is rejected 400 (`.strict()`) |
 | SHF-P04 | Positive | Close summary formats currency | Cashier closes shift (starting 100000, ending 107000) | Summary dialog shows `Rp 100.000`, `Rp 107.000` and the difference in the same id-ID rupiah format as the rest of the app, not raw numbers (#272) |
 | SHF-N01 | Negative | Open second active shift | Cashier attempts to open a new shift while one is already open | Rejected with `409 Conflict` / `400 Bad Request` |
+| SHF-P05 | Positive | Order lands on the creator's own shift | Cashiers A and B both have an open shift; B calls `POST /orders` (cash, paid) (#414) | B's order `shift_id` = B's shift, A's order = A's shift; each `POST /shifts/end` stores `expected_cash` = starting cash + only its own cash sale |
+| SHF-N03 | Negative | Order of a user without a shift never joins another user's shift | Only A has an open shift; B calls `POST /orders`, then replays the same `Idempotency-Key` (#414) | B's order `shift_id` is `NULL` (also after replay); A's `expected_cash` on `POST /shifts/end` is unchanged |
 
 ## Reports
 

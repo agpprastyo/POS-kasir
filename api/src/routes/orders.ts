@@ -324,7 +324,7 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 				orderNumber,
 				userId: user.id,
 				customerId: parsed.data.customerId,
-				shiftId: sql`(SELECT id FROM shifts WHERE status = 'open' LIMIT 1)`,
+				shiftId: sql`(SELECT id FROM shifts WHERE user_id = ${user.id} AND status = 'open' LIMIT 1)`,
 				type: parsed.data.type,
 				status: "open",
 				grossTotal,

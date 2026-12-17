@@ -859,7 +859,10 @@
 		"desc": "Halaman ini butuh koneksi. Sambungkan internet lalu coba lagi.",
 		"catalog_at": "Data per {{date}}",
 		"catalog_stale": "Data lama per {{date}}. Sambungkan internet untuk memperbarui",
-		"catalog_empty": "Belum ada katalog tersimpan di perangkat ini. Sambungkan internet lalu buka halaman kasir sekali"
+		"catalog_empty": "Belum ada katalog tersimpan di perangkat ini. Sambungkan internet lalu buka halaman kasir sekali",
+		"queue": "Belum tersinkron: {{count}}",
+		"retry": "Sinkronkan sekarang",
+		"syncing": "Menyinkronkan..."
 	},
 	"errors": {
 		"unexpected_error": {

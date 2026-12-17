@@ -35,6 +35,10 @@ export type SyncOptions = {
 	http?: Pick<Http, "get" | "post">;
 	now?: () => number;
 	timeoutMs?: number;
+	/** Manual retry: ignore backoff (`nextAttemptAt`); leases and other guards stay. */
+	force?: boolean;
+	/** Asked before every entry after the first; false (user switched) stops the run, a throw counts as offline (401: unauthorized). */
+	sessionStillValid?: () => Promise<boolean>;
 };
 
 // No 401 redirect (unlike axiosInstance): a dead session must keep the queue.
@@ -116,7 +120,7 @@ async function run(opts: SyncOptions): Promise<SyncResult> {
 		(e) =>
 			e.state !== "conflict" &&
 			e.userId === opts.userId &&
-			e.nextAttemptAt <= now(),
+			(opts.force || e.nextAttemptAt <= now()),
 	);
 	if (due.length) {
 		// navigator.onLine lies behind captive portals: probe with an existing GET
@@ -131,12 +135,23 @@ async function run(opts: SyncOptions): Promise<SyncResult> {
 		}
 	}
 
-	for (const queued of due) {
+	for (const [i, queued] of due.entries()) {
+		if (i > 0 && opts.sessionStillValid) {
+			try {
+				if (!(await opts.sessionStillValid())) {
+					result.stopped = "unauthorized";
+					break;
+				}
+			} catch (e) {
+				result.stopped = statusOf(e) === 401 ? "unauthorized" : "offline";
+				break;
+			}
+		}
 		const t = now();
 		const entry = await update(queued.clientOrderId, (e) =>
 			e.state === "conflict" ||
 			e.userId !== opts.userId ||
-			e.nextAttemptAt > t ||
+			(!opts.force && e.nextAttemptAt > t) ||
 			(e.state === "syncing" && (e.leaseUntil ?? 0) > t)
 				? undefined
 				: { ...e, state: "syncing", leaseUntil: t + LEASE_MS },

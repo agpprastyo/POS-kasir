@@ -1,18 +1,13 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
-import {
-	beforeEach,
-	describe,
-	expect,
-	it,
-	type MockInstance,
-	vi,
-} from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HttpError } from "../lib/api/http";
 import { enqueue, list, remove } from "./outbox";
 import {
 	FALLBACK_RETRY_MS,
 	MIN_RETRY_MS,
 	refreshCount,
+	SESSION_TIMEOUT_MS,
 	startQueue,
 	syncNow,
 } from "./queue";
@@ -37,16 +32,40 @@ const add = () =>
 		snapshot: { items: [], expectedTotal: 40000 },
 	});
 
-let timers: MockInstance<typeof setTimeout>;
+const armed = new Map<number, { fn: () => void; ms: number }>();
+let seq = 1e6;
+const retryTimers = () => armed.size;
+/** Fires every captured timer (retry or session deadline) and lets the run settle. */
+const fire = async () => {
+	for (const [id, t] of [...armed]) {
+		armed.delete(id);
+		t.fn();
+	}
+	await new Promise((r) => setImmediate(r));
+};
 
 beforeEach(async () => {
 	for (const e of await list()) await remove(e.clientOrderId);
 	await refreshCount();
 	h.get.mockReset().mockResolvedValue({ data: { user: { id: "u1" } } });
 	h.sync.mockReset().mockResolvedValue({ synced: 1, conflicts: 0 });
-	timers = vi
-		.spyOn(globalThis, "setTimeout")
-		.mockImplementation((() => 0) as never);
+	armed.clear();
+	// fake-indexeddb needs real short timers: capture only the >= 1 s ones this module arms.
+	const realSet = globalThis.setTimeout;
+	const realClear = globalThis.clearTimeout;
+	vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+		fn: () => void,
+		ms?: number,
+		...a: unknown[]
+	) => {
+		if ((ms ?? 0) < 1000) return realSet(fn, ms, ...a);
+		const id = ++seq;
+		armed.set(id, { fn, ms: ms as number });
+		return id;
+	}) as never);
+	vi.spyOn(globalThis, "clearTimeout").mockImplementation(((id: number) => {
+		if (!armed.delete(id)) realClear(id);
+	}) as never);
 	vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
 });
 
@@ -72,9 +91,11 @@ describe("queue", () => {
 			return { synced: 1, conflicts: 0 };
 		});
 		await syncNow();
-		expect(h.sync).toHaveBeenCalledWith({ userId: "u1" });
+		expect(h.sync).toHaveBeenCalledWith(
+			expect.objectContaining({ userId: "u1" }),
+		);
 		expect(await refreshCount()).toBe(0);
-		expect(timers).not.toHaveBeenCalled();
+		expect(retryTimers()).toBe(0);
 	});
 
 	// PNTC: OFFL-N06
@@ -95,10 +116,12 @@ describe("queue", () => {
 		});
 		await syncNow();
 		expect(await refreshCount()).toBe(1);
-		expect(timers).toHaveBeenCalledTimes(1);
-		const delay = timers.mock.calls[0][1] as number;
-		expect(delay).toBeGreaterThanOrEqual(MIN_RETRY_MS);
-		expect(delay).toBeLessThanOrEqual(5e3);
+		expect(retryTimers()).toBe(1);
+		const [{ ms }] = armed.values();
+		expect(ms).toBeGreaterThanOrEqual(MIN_RETRY_MS);
+		expect(ms).toBeLessThanOrEqual(5e3);
+		await fire();
+		await vi.waitFor(() => expect(h.sync).toHaveBeenCalledTimes(2));
 	});
 
 	it("keeps entries and retries after a failure", async () => {
@@ -106,7 +129,10 @@ describe("queue", () => {
 		h.sync.mockRejectedValue(new Error("boom"));
 		await syncNow();
 		expect(await refreshCount()).toBe(1);
-		expect(timers.mock.calls[0][1]).toBeLessThanOrEqual(FALLBACK_RETRY_MS);
+		expect(retryTimers()).toBe(1);
+		expect([...armed.values()][0].ms).toBe(FALLBACK_RETRY_MS);
+		await fire();
+		await vi.waitFor(() => expect(h.sync).toHaveBeenCalledTimes(2));
 	});
 
 	it("does not poll while offline", async () => {
@@ -114,7 +140,7 @@ describe("queue", () => {
 		vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
 		h.sync.mockResolvedValue({ synced: 0, conflicts: 0, stopped: "offline" });
 		await syncNow();
-		expect(timers).not.toHaveBeenCalled();
+		expect(retryTimers()).toBe(0);
 	});
 
 	it("stops without a retry timer on 401 or a dead session", async () => {
@@ -128,7 +154,7 @@ describe("queue", () => {
 		h.get.mockResolvedValue({ data: null });
 		await syncNow();
 		expect(h.sync).toHaveBeenCalledTimes(1);
-		expect(timers).not.toHaveBeenCalled();
+		expect(retryTimers()).toBe(0);
 		expect(await refreshCount()).toBe(1);
 	});
 
@@ -143,7 +169,68 @@ describe("queue", () => {
 		await vi.waitFor(() => expect(h.sync).toHaveBeenCalledTimes(3));
 		vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
 		document.dispatchEvent(new Event("visibilitychange"));
+		await new Promise((r) => setImmediate(r));
+		expect(h.sync).toHaveBeenCalledTimes(3);
+	});
+
+	it("a hung get-session times out, frees the run, retries with backoff", async () => {
+		await add();
+		h.get.mockImplementationOnce(
+			(_url: string, cfg: { signal: AbortSignal }) =>
+				new Promise((_, reject) =>
+					cfg.signal.addEventListener("abort", () =>
+						reject(new Error("aborted")),
+					),
+				),
+		);
+		const first = syncNow();
+		await vi.waitFor(() => expect(armed.size).toBe(1));
+		expect([...armed.values()][0].ms).toBe(SESSION_TIMEOUT_MS);
+		await fire();
+		await first;
+		expect(h.sync).not.toHaveBeenCalled();
+		expect(await refreshCount()).toBe(1);
+		// Retry timer armed; the next trigger is a fresh run, not the dead promise.
+		expect(retryTimers()).toBe(1);
+		expect([...armed.values()][0].ms).toBe(FALLBACK_RETRY_MS);
+		await fire();
+		await vi.waitFor(() => expect(h.sync).toHaveBeenCalledTimes(1));
+	});
+
+	it("get-session failure other than 401 keeps entries and retries", async () => {
+		await add();
+		h.get.mockRejectedValueOnce(new HttpError("Network Error"));
 		await syncNow();
-		expect(h.sync).toHaveBeenCalledTimes(4);
+		expect(retryTimers()).toBe(1);
+		expect(await refreshCount()).toBe(1);
+	});
+
+	it("get-session 401 arms no retry timer", async () => {
+		await add();
+		h.get.mockRejectedValue(
+			new HttpError("x", { status: 401, data: {}, headers: {} }),
+		);
+		await syncNow();
+		expect(retryTimers()).toBe(0);
+		expect(h.sync).not.toHaveBeenCalled();
+		expect(await refreshCount()).toBe(1);
+	});
+
+	it("manual retry forces an immediate attempt, still single-flight", async () => {
+		await add();
+		await Promise.all([syncNow(true), syncNow(true), syncNow()]);
+		expect(h.sync).toHaveBeenCalledTimes(1);
+		expect(h.sync.mock.calls[0][0]).toMatchObject({ force: true });
+		await syncNow();
+		expect(h.sync.mock.calls[1][0]).toMatchObject({ force: false });
+	});
+
+	it("rechecks the session user between entries", async () => {
+		await add();
+		await syncNow();
+		const { sessionStillValid } = h.sync.mock.calls[0][0];
+		expect(await sessionStillValid()).toBe(true);
+		h.get.mockResolvedValue({ data: { user: { id: "u2" } } });
+		expect(await sessionStillValid()).toBe(false);
 	});
 });

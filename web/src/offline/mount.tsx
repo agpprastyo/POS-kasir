@@ -36,7 +36,7 @@ function StatusIndicator() {
 					type="button"
 					data-queue-retry
 					disabled={syncing}
-					onClick={() => void syncNow()}
+					onClick={() => void syncNow(true)}
 					className="min-h-11 min-w-11 border px-3 font-semibold disabled:opacity-50"
 				>
 					{t(syncing ? "offline.syncing" : "offline.retry")}

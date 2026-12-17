@@ -197,6 +197,67 @@ describe("syncOutbox happy path and probe", () => {
 	});
 });
 
+describe("force and session re-check", () => {
+	it("force ignores backoff, default respects it", async () => {
+		const e = await q(T1);
+		await update(e.clientOrderId, (x) => ({ ...x, nextAttemptAt: NOW + 6e4 }));
+		const srv = fakeServer();
+		expect(await run(srv)).toMatchObject({ synced: 0 });
+		expect(srv.create()).toHaveLength(0);
+		const r = await syncOutbox({
+			userId: "u1",
+			http: srv,
+			now: () => NOW,
+			force: true,
+		});
+		expect(r.synced).toBe(1);
+		expect(srv.create()).toHaveLength(1);
+	});
+
+	it("force still skips a live lease", async () => {
+		const e = await q(T1);
+		await update(e.clientOrderId, (x) => ({
+			...x,
+			state: "syncing",
+			leaseUntil: NOW + 6e4,
+		}));
+		const srv = fakeServer();
+		await syncOutbox({ userId: "u1", http: srv, now: () => NOW, force: true });
+		expect(srv.calls.filter((c) => c.method === "POST")).toHaveLength(0);
+	});
+
+	it("stops before the next entry when the session user changed", async () => {
+		await q(T1);
+		await q(T2);
+		const srv = fakeServer();
+		const r = await syncOutbox({
+			userId: "u1",
+			http: srv,
+			now: () => NOW,
+			sessionStillValid: async () => false,
+		});
+		expect(r).toMatchObject({ synced: 1, stopped: "unauthorized" });
+		expect(srv.create()).toHaveLength(1);
+		expect(await list()).toHaveLength(1);
+	});
+
+	it("a failing session check stops as offline and keeps the entry", async () => {
+		await q(T1);
+		await q(T2);
+		const srv = fakeServer();
+		const r = await syncOutbox({
+			userId: "u1",
+			http: srv,
+			now: () => NOW,
+			sessionStillValid: async () => {
+				throw netErr();
+			},
+		});
+		expect(r).toMatchObject({ synced: 1, stopped: "offline" });
+		expect(await list()).toHaveLength(1);
+	});
+});
+
 describe("conflicts", () => {
 	it.each([45000, 35000])(
 		"server total %i != expected 40000: conflict, never pays, queue continues",

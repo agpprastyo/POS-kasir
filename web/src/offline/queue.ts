@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { authAxiosInstance } from "../lib/api/client";
+import type { HttpError } from "../lib/api/http";
 import { list } from "./outbox";
 import { syncOutbox } from "./sync";
 
@@ -13,6 +14,8 @@ export type QueueState = { count: number; syncing: boolean };
 /** Shortest and fallback delay before a retry when the processor gave no hint. */
 export const MIN_RETRY_MS = 2e3;
 export const FALLBACK_RETRY_MS = 15e3;
+/** get-session deadline: a blackholed network must not wedge `inflight` (sync.ts guards its own requests). */
+export const SESSION_TIMEOUT_MS = 10e3;
 
 let state: QueueState = { count: 0, syncing: false };
 const listeners = new Set<() => void>();
@@ -51,31 +54,49 @@ export async function refreshCount(): Promise<number> {
 let timer: ReturnType<typeof setTimeout> | undefined;
 let inflight: Promise<void> | undefined;
 
+/** Signed-in user id, or undefined without a session. Not axiosInstance: a dead session must not redirect, the queue stays. */
+async function sessionUserId(): Promise<string | undefined> {
+	const ctl = new AbortController();
+	const t = setTimeout(() => ctl.abort(), SESSION_TIMEOUT_MS);
+	try {
+		const res = await authAxiosInstance.get("/get-session", {
+			signal: ctl.signal,
+		});
+		return res.data?.user?.id as string | undefined;
+	} finally {
+		clearTimeout(t);
+	}
+}
+
 /**
  * Sends due entries of the signed-in user. One run per tab (concurrent calls
  * share it); the server idempotency keys stay the real duplicate guard.
- * Failures keep every entry and arm a retry timer.
+ * `force` (manual button) ignores backoff. Failures keep every entry and arm
+ * a retry timer; a dead session (401) does not.
  */
-export const syncNow = (): Promise<void> =>
-	(inflight ??= run().finally(() => {
+export const syncNow = (force = false): Promise<void> =>
+	(inflight ??= run(force).finally(() => {
 		inflight = undefined;
 	}));
 
-async function run(): Promise<void> {
+async function run(force: boolean): Promise<void> {
 	clearTimeout(timer);
 	if (!(await refreshCount())) return;
 	set({ syncing: true });
 	let retryAt: number | undefined;
 	try {
-		// Not axiosInstance: a dead session must not redirect, the queue stays.
-		const res = await authAxiosInstance.get("/get-session");
-		const userId = res.data?.user?.id as string | undefined;
+		const userId = await sessionUserId();
 		if (!userId) return;
-		const r = await syncOutbox({ userId });
+		const r = await syncOutbox({
+			userId,
+			force,
+			sessionStillValid: async () => (await sessionUserId()) === userId,
+		});
 		if (r.stopped === "unauthorized") return;
 		retryAt =
 			r.retryAt ?? (r.stopped ? Date.now() + FALLBACK_RETRY_MS : undefined);
-	} catch {
+	} catch (e) {
+		if ((e as HttpError).response?.status === 401) return;
 		retryAt = Date.now() + FALLBACK_RETRY_MS;
 	} finally {
 		set({ syncing: false });

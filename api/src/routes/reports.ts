@@ -70,7 +70,7 @@ const paidInRange = (start: string, end: string) =>
 // own row (the cashier case). The scope comes from the session user, never from the query.
 // Do not move this below `requirePermission("report.view")`.
 // ponytail: row shows paid sales/discount; cancel/refund % is of finalized orders (paid + cancelled
-// + refunded, by created_at). cashDifference sums closed shifts started in range, null if none;
+// + refunded, by orderTime). cashDifference sums closed shifts started in range, null if none;
 // a cashier with closed shifts but no finalized orders gets a zero-order row (#337), so the
 // cash difference is not lost.
 reportRoutes.get("/cashier-performance", async (c) => {
@@ -105,8 +105,8 @@ reportRoutes.get("/cashier-performance", async (c) => {
 		.where(
 			and(
 				inArray(o.status, ["paid", "cancelled", "refunded"]),
-				gte(o.createdAt, start),
-				lt(o.createdAt, end),
+				gte(orderTime, start),
+				lt(orderTime, end),
 				ownOnly ? eq(o.userId, me.id) : undefined,
 			),
 		)
@@ -419,7 +419,7 @@ reportRoutes.get("/payment-methods", async (c) => {
 	return ok(c, report);
 });
 
-// ponytail: orders have no cancelled_at; the range filters on created_at (like paid reports).
+// ponytail: orders have no cancelled_at; the range filters on orderTime (like paid reports).
 reportRoutes.get("/cancellations", async (c) => {
 	const parsed = reportDateRange.safeParse(c.req.query());
 	if (!parsed.success)
@@ -444,8 +444,8 @@ reportRoutes.get("/cancellations", async (c) => {
 		.where(
 			and(
 				eq(schema.orders.status, "cancelled"),
-				gte(schema.orders.createdAt, start),
-				lt(schema.orders.createdAt, end),
+				gte(orderTime, start),
+				lt(orderTime, end),
 			),
 		)
 		.groupBy(schema.orders.cancellationReasonId)

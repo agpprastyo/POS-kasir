@@ -1,5 +1,5 @@
-import type { Route } from "@playwright/test";
-import { mockApi } from "./support/mock-api";
+import type { BrowserContext, Route } from "@playwright/test";
+import { mockApi, USERS } from "./support/mock-api";
 import { expect, type Page, test } from "./support/test";
 
 /** Catalog GETs unreachable, as when the network is down (registered after mockApi so it wins). */
@@ -210,7 +210,7 @@ test.describe("Offline app shell", () => {
 		// The whole catalog (not just products) landed in the on-device cache.
 		await expect
 			.poll(async () => (await catalogKeys(page)).sort())
-			.toEqual(["customers", "payment-methods", "products"]);
+			.toEqual(["customers", "payment-methods", "product-p-1", "products"]);
 
 		await context.setOffline(true);
 		await abortCatalog(page);
@@ -296,4 +296,122 @@ test.describe("Offline app shell", () => {
 		expect(res.ok()).toBe(true);
 		expect(await res.text()).toMatch(/pos-shell-[0-9a-f]{10}/);
 	});
+});
+
+test.describe("Offline cash checkout", () => {
+	const kopi = (page: Page) =>
+		page.locator("div.cursor-pointer").filter({ hasText: "Kopi Susu" });
+
+	async function readyOffline(page: Page, context: BrowserContext) {
+		const api = await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await waitForShell(page);
+		await kopi(page).click();
+		await expect(page.getByText("1 item").first()).toBeVisible();
+		await expect
+			.poll(async () => (await catalogKeys(page)).sort())
+			.toEqual(["customers", "payment-methods", "product-p-1", "products"]);
+		await context.setOffline(true);
+		await expect(page.locator("[data-offline-indicator]")).toBeVisible();
+		return api;
+	}
+
+	test("OFFL-P04 offline cash checkout queues, shows the temp receipt, syncs once when online", async ({
+		page,
+		context,
+	}) => {
+		const api = await readyOffline(page, context);
+		await page.getByRole("button", { name: /^Bayar/ }).click();
+		const dialog = page.getByRole("dialog");
+		// Non-cash methods and promo are not offered offline.
+		await expect(dialog.getByText("Offline: hanya Tunai")).toBeVisible();
+		await expect(dialog.getByText("QRIS")).toHaveCount(0);
+		await expect(dialog.getByRole("combobox")).toHaveCount(0);
+		await dialog.getByPlaceholder("Masukkan jumlah").fill("20000");
+		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
+
+		const receipt = dialog.locator("[data-offline-receipt]");
+		await expect(receipt).toHaveAttribute(
+			"data-offline-receipt",
+			/^OFF-\d{4}$/,
+		);
+		await expect(receipt).toContainText("belum tersinkron");
+		await expect(page.locator("[data-queue-count]")).toHaveText(
+			"Belum tersinkron: 1",
+		);
+		await dialog.getByRole("button", { name: "Tutup" }).click();
+		await expect(page.getByText("Keranjang kosong").first()).toBeVisible();
+		expect(api.createOrderCalls).toBe(0);
+
+		await context.setOffline(false);
+		await expect(page.locator("[data-queue-count]")).toHaveCount(0);
+		expect(api.createOrderCalls).toBe(1);
+		expect(api.orders.size).toBe(1);
+		expect(api.payManualBodies).toEqual([
+			{ paymentMethodId: 1, cashReceived: 20000 },
+		]);
+		expect([...api.orders.values()][0].status).toBe("paid");
+	});
+
+	test("OFFL-N08 full queue refuses the sale with the sync-first message and keeps the cart", async ({
+		page,
+		context,
+	}) => {
+		await readyOffline(page, context);
+		await page.evaluate(async () => {
+			const db: IDBDatabase = await new Promise((res, rej) => {
+				const r = indexedDB.open("pos-outbox", 1);
+				r.onupgradeneeded = () =>
+					r.result
+						.createObjectStore("outbox", { keyPath: "clientOrderId" })
+						.createIndex("by_created", "createdAtClient");
+				r.onsuccess = () => res(r.result);
+				r.onerror = () => rej(r.error);
+			});
+			const tx = db.transaction("outbox", "readwrite");
+			for (let i = 0; i < 50; i++)
+				tx.objectStore("outbox").add({
+					clientOrderId: `fill-${i}`,
+					localRef: `OFF-${String(i).padStart(4, "0")}`,
+					userId: "someone-else",
+					createdAtClient: new Date().toISOString(),
+					payload: {
+						type: "dine_in",
+						items: [],
+						paymentMethodId: 1,
+						cashReceived: 0,
+					},
+					snapshot: { items: [], expectedTotal: 0 },
+					keys: { create: `c${i}`, pay: `p${i}` },
+					state: "pending",
+					attempts: 0,
+					nextAttemptAt: 0,
+				});
+			await new Promise((res) => {
+				tx.oncomplete = res;
+			});
+			db.close();
+		});
+		await page.getByRole("button", { name: /^Bayar/ }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByPlaceholder("Masukkan jumlah").fill("20000");
+		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
+		await expect(page.getByText(/Sinkronkan dulu/)).toBeVisible();
+		await expect(dialog.locator("[data-offline-receipt]")).toHaveCount(0);
+		await dialog.getByRole("button", { name: "Batal" }).click();
+		await expect(page.getByText("1 item").first()).toBeVisible();
+	});
+});
+
+test("OFFL-P05 login in the same session syncs the queued sale without a reload", async ({
+	page,
+}) => {
+	const api = await mockApi(page);
+	await page.goto("/id/login");
+	await seedOutbox(page, "22222222-2222-4222-8222-222222222222");
+	await page.locator("#email").fill(USERS.cashier.email);
+	await page.locator("#password").fill(USERS.cashier.password);
+	await page.getByRole("button", { name: "Masuk" }).click();
+	await expect.poll(() => api.createOrderCalls).toBe(1);
+	expect(api.orders.size).toBe(1);
 });

@@ -36,6 +36,7 @@ Covers product/category catalog, CRUD permissions, and atomic oversell preventio
 | PROD-N13 | Negative | DB update fails after the R2 upload (#362) | `image_url` update throws (or the product is deleted meanwhile) | Uploaded R2 object is deleted (no orphan); error propagates (`500`) or `404`; no activity row |
 | PROD-N14 | Negative | Image upload without a session (#362) | `POST /products/p-img/image` with no cookie | `401`; nothing stored in R2 |
 | PROD-N15 | Negative | Decimal cost price (#361) | `POST`/`PATCH /products` with `costPrice: 2500.5` | `400 Validation error`; nothing stored (the web input only accepts digits) |
+| PROD-N16 | Negative | Unknown or non-positive `categoryId` on product create/update (#420) | `POST /products` and `PATCH /products/:id` with `categoryId: 99999` (or `0`) | `400` (`Category not found`, or `Validation error` for `0`); no product row written or changed, no activity row. Categories are hard-deleted, so a deleted category is the same unknown id |
 
 ## Stock / Inventory (Atomic Oversell Prevention)
 

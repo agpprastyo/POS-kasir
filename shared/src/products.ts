@@ -4,7 +4,7 @@ import { z } from "zod";
 // Zod 4 `.partial()` tetap menerapkan `.default()`, jadi PATCH harus dari skema tanpa default.
 export const productFields = z.object({
 	name: z.string().min(1),
-	categoryId: z.number().int().optional(),
+	categoryId: z.number().int().positive().optional(),
 	price: z.number().int().nonnegative(),
 	costPrice: z.number().int().nonnegative(),
 	stock: z.number().int().nonnegative(),

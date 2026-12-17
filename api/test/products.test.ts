@@ -9,14 +9,14 @@ type TestEnv = Env & {
 const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
 
-async function seedManager(id: string) {
+async function seedManager(id: string, role = "manager") {
 	const hash = await hashPassword("password123");
 	const now = Date.now();
 	await db()
 		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, 'm', ?, 1, 'manager', 'role-manager', 1, ?, ?)",
+			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, 'm', ?, 1, ?, ?, 1, ?, ?)",
 		)
-		.bind(id, `${id}@example.com`, now, now)
+		.bind(id, `${id}@example.com`, role, `role-${role}`, now, now)
 		.run();
 	await db()
 		.prepare(
@@ -44,6 +44,7 @@ type Fail = { success: boolean; message: string; details?: unknown };
 describe("product validation", () => {
 	let mgr = "";
 	let productId = "";
+	let admin = "";
 	const call = (method: string, path: string, body?: unknown) =>
 		SELF.fetch(`${API}/products${path}`, {
 			method,
@@ -69,6 +70,7 @@ describe("product validation", () => {
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
 		mgr = await seedManager("mgr-prod");
+		admin = await seedManager("adm-prod", "admin");
 		const res = await call("POST", "", { name: "Kopi", price: 1000 });
 		expect(res.status).toBe(201);
 		productId = ((await res.json()) as { data: { id: string } }).data.id;
@@ -268,6 +270,82 @@ describe("product validation", () => {
 				).results,
 			).toHaveLength(2),
 		);
+	});
+
+	const seedTrashed = async (name: string, trashed: boolean) => {
+		const id = (
+			(await (
+				await call("POST", "", { name, price: 5, stock: 50 })
+			).json()) as {
+				data: { id: string };
+			}
+		).data.id;
+		if (trashed)
+			await db()
+				.prepare(
+					"UPDATE products SET deleted_at = datetime('now') WHERE id = ?",
+				)
+				.bind(id)
+				.run();
+		return id;
+	};
+	const restore = (id: string) =>
+		SELF.fetch(`${API}/products/trash/${id}/restore`, {
+			method: "POST",
+			headers: { Cookie: admin },
+		});
+	const rowOf = (id: string) =>
+		db()
+			.prepare(
+				"SELECT name, price, stock, deleted_at FROM products WHERE id = ?",
+			)
+			.bind(id)
+			.first();
+	const updateLogs = async (id: string) =>
+		(
+			await db()
+				.prepare(
+					"SELECT id FROM activity_logs WHERE entity_id = ? AND action_type = 'UPDATE'",
+				)
+				.bind(id)
+				.all()
+		).results;
+
+	it("PROD-N20 PATCH on trashed product: 404, row unchanged, no history or log", async () => {
+		const id = await seedTrashed("Trashed-416", true);
+		const before = await rowOf(id);
+		for (const body of [{ name: "edited", price: 9 }, { stock: 7 }]) {
+			const res = await call("PATCH", `/${id}`, body);
+			expect(res.status).toBe(404);
+			expect(await res.json()).toMatchObject({ message: "Product not found" });
+		}
+		expect(await rowOf(id)).toEqual(before);
+		expect(
+			(
+				await db()
+					.prepare("SELECT id FROM stock_history WHERE product_id = ?")
+					.bind(id)
+					.all()
+			).results,
+		).toHaveLength(0);
+		expect(await updateLogs(id)).toHaveLength(0);
+	});
+
+	it("PROD-N21 restore of a live product: 404, row unchanged, no log", async () => {
+		const id = await seedTrashed("Live-416", false);
+		const before = await rowOf(id);
+		const res = await restore(id);
+		expect(res.status).toBe(404);
+		expect(await rowOf(id)).toEqual(before);
+		expect(await updateLogs(id)).toHaveLength(0);
+	});
+
+	it("PROD-P16 restore of a trashed product: 200, deleted_at NULL, one activity row", async () => {
+		const id = await seedTrashed("Restore-416", true);
+		const res = await restore(id);
+		expect(res.status).toBe(200);
+		expect((await rowOf(id))?.deleted_at).toBeNull();
+		await vi.waitFor(async () => expect(await updateLogs(id)).toHaveLength(1));
 	});
 });
 

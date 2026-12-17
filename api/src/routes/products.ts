@@ -119,7 +119,7 @@ productRoutes.patch("/:id", requirePermission("product.write"), async (c) => {
 	const update = db
 		.update(schema.products)
 		.set({ ...parsed.data, updatedAt: new Date().toISOString() })
-		.where(eq(schema.products.id, id))
+		.where(and(eq(schema.products.id, id), isNull(schema.products.deletedAt)))
 		.returning();
 	const newStock = parsed.data.stock;
 	let updated: Product | undefined;
@@ -130,7 +130,7 @@ productRoutes.patch("/:id", requirePermission("product.write"), async (c) => {
 		const history = db
 			.insert(schema.stockHistory)
 			.select(
-				sql`SELECT ${crypto.randomUUID()}, id, ${c.get("user").id}, ${newStock} - stock, stock, ${newStock}, 'Manual adjustment', datetime('now') FROM products WHERE id = ${id} AND stock != ${newStock}`,
+				sql`SELECT ${crypto.randomUUID()}, id, ${c.get("user").id}, ${newStock} - stock, stock, ${newStock}, 'Manual adjustment', datetime('now') FROM products WHERE id = ${id} AND deleted_at IS NULL AND stock != ${newStock}`,
 			);
 		[, [updated]] = await db.batch([history, update]);
 	}
@@ -167,7 +167,9 @@ productRoutes.post(
 		const [restored]: Product[] = await db
 			.update(schema.products)
 			.set({ deletedAt: null, updatedAt: new Date().toISOString() })
-			.where(eq(schema.products.id, id))
+			.where(
+				and(eq(schema.products.id, id), isNotNull(schema.products.deletedAt)),
+			)
 			.returning();
 		if (!restored) return fail(c, "Product not found", 404);
 		logActivity(c, {

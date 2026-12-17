@@ -25,6 +25,11 @@
 - [ ] Data encrypted at rest
 - [ ] Who can read it and retention period documented
 
+### Landing
+<!-- Mandatory for PRs with user-facing changes -->
+- [ ] `landing/src/i18n.ts` (en + id) updated, or `Landing: n/a` with reason stated in the PR
+- [ ] Landing claims match the app (no feature claimed that does not exist)
+
 ### Verdict
 - [ ] **Approve** — Ready to merge
 - [ ] **Request Changes** — Requires fixes for the Blocker/Major items above

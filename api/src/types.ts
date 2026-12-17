@@ -21,6 +21,8 @@ export interface WorkerEnv extends Env {
 	MIDTRANS_SERVER_KEY?: string;
 	MIDTRANS_IS_PRODUCTION?: string;
 	TURNSTILE_SECRET?: string;
+	/** Encrypts every D1 backup (#132). Missing = backups fail closed. */
+	BACKUP_PASSPHRASE?: string;
 }
 
 export interface AppEnv {

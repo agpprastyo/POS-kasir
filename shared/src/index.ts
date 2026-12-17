@@ -17,6 +17,7 @@ export const errorEnvelope = z.object({
 export type ErrorEnvelope = z.infer<typeof errorEnvelope>;
 
 export * from "./activityLogs";
+export * from "./backups";
 export * from "./categories";
 export * from "./customers";
 export * from "./orders";

@@ -356,7 +356,8 @@
 			"category": "Category",
 			"payment_methods": "Payment Methods",
 			"branding": "Branding",
-			"printer": "Printer"
+			"printer": "Printer",
+			"backup": "Backups"
 		},
 		"cancellation": {
 			"title": "Cancellation Reasons",
@@ -495,6 +496,9 @@
 			"unknown_device": "Unknown Device",
 			"auto_print_desc": "Print receipt automatically after payment",
 			"print_failed_check": "Printing failed. Please check printer connection."
+		},
+		"backup": {
+			"run_now": "Back up now"
 		}
 	},
 	"users": {

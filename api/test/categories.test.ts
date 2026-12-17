@@ -75,8 +75,9 @@ describe("category description", () => {
 	});
 
 	it("create without or with empty description stores null", async () => {
-		expect((await data(await call("POST", "", { name: "A" }))).description)
-			.toBeNull;
+		expect(
+			(await data(await call("POST", "", { name: "A" }))).description,
+		).toBeNull();
 		const a = await data(await call("POST", "", { name: "B" }));
 		expect(a.description).toBeNull();
 		const b = await data(
@@ -126,5 +127,50 @@ describe("category description", () => {
 			.prepare("INSERT INTO categories (id, name) VALUES (9101, 'Lama')")
 			.run();
 		expect((await data(await call("GET", "/9101"))).description).toBeNull();
+	});
+
+	const message = async (res: Response) =>
+		((await res.json()) as { message: string }).message;
+	const actions = async (id: number, action: string) =>
+		(
+			await db()
+				.prepare(
+					"SELECT COUNT(*) AS n FROM activity_logs WHERE entity_type = 'CATEGORY' AND entity_id = ? AND action_type = ?",
+				)
+				.bind(String(id), action)
+				.first<{ n: number }>()
+		)?.n;
+
+	// PNTC: PROD-N17
+	it("duplicate name on POST and PUT returns 409, rows and activity unchanged", async () => {
+		await call("POST", "", { name: "Dup" });
+		const other = await data(await call("POST", "", { name: "Dup2" }));
+		const post = await call("POST", "", { name: "Dup" });
+		expect(post.status).toBe(409);
+		expect(await message(post)).toBe("Category already exists");
+		const put = await call("PUT", `/${other.id}`, { name: "Dup" });
+		expect(put.status).toBe(409);
+		expect((await data(await call("GET", `/${other.id}`))).name).toBe("Dup2");
+		const list = (await (await call("GET", "")).json()) as { data: Cat[] };
+		expect(list.data.filter((x) => x.name === "Dup")).toHaveLength(1);
+		expect(await actions(other.id, "UPDATE")).toBe(0);
+	});
+
+	// PNTC: PROD-N18
+	it("delete with products using it returns 409; unused deletes", async () => {
+		const used = await data(await call("POST", "", { name: "Used" }));
+		await db()
+			.prepare(
+				"INSERT INTO products (id, name, price, stock, category_id) VALUES ('p-cat-used', 'P', 1000, 1, ?)",
+			)
+			.bind(used.id)
+			.run();
+		const res = await call("DELETE", `/${used.id}`);
+		expect(res.status).toBe(409);
+		expect(await message(res)).toBe("Category is in use");
+		expect((await call("GET", `/${used.id}`)).status).toBe(200);
+		expect(await actions(used.id, "DELETE")).toBe(0);
+		const free = await data(await call("POST", "", { name: "Free" }));
+		expect((await call("DELETE", `/${free.id}`)).status).toBe(200);
 	});
 });

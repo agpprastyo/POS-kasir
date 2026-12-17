@@ -37,6 +37,8 @@ Covers product/category catalog, CRUD permissions, and atomic oversell preventio
 | PROD-N14 | Negative | Image upload without a session (#362) | `POST /products/p-img/image` with no cookie | `401`; nothing stored in R2 |
 | PROD-N15 | Negative | Decimal cost price (#361) | `POST`/`PATCH /products` with `costPrice: 2500.5` | `400 Validation error`; nothing stored (the web input only accepts digits) |
 | PROD-N16 | Negative | Unknown or non-positive `categoryId` on product create/update (#420) | `POST /products` and `PATCH /products/:id` with `categoryId: 99999` (or `0`) | `400` (`Category not found`, or `Validation error` for `0`); no product row written or changed, no activity row. Categories are hard-deleted, so a deleted category is the same unknown id |
+| PROD-N17 | Negative | Duplicate category name (#418) | `POST /categories` with an existing name, or `PUT /categories/:id` renaming to another category's name | `409 Category already exists` (not `500`); no row created or renamed; no activity row (API Vitest `categories.test.ts`) |
+| PROD-N18 | Negative | Delete a category that products use (#418) | `DELETE /categories/:id` while a product has that `categoryId` | `409 Category is in use` (not `500`); category and product unchanged; no `DELETE` activity row; an unused category still deletes with `200` (API Vitest `categories.test.ts`) |
 
 ## Stock / Inventory (Atomic Oversell Prevention)
 

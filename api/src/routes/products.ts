@@ -19,6 +19,15 @@ import type { AppEnv } from "../types";
 
 export const productRoutes = new Hono<AppEnv>();
 
+async function categoryExists(db: ReturnType<typeof createDb>, id: number) {
+	const [row] = await db
+		.select({ id: schema.categories.id })
+		.from(schema.categories)
+		.where(eq(schema.categories.id, id))
+		.limit(1);
+	return !!row;
+}
+
 productRoutes.use("*", requireAuth);
 
 productRoutes.get("/", async (c) => {
@@ -46,6 +55,9 @@ productRoutes.post("/", requirePermission("product.write"), async (c) => {
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
+	const { categoryId } = parsed.data;
+	if (categoryId !== undefined && !(await categoryExists(db, categoryId)))
+		return fail(c, "Category not found", 400);
 	const id = crypto.randomUUID();
 	const [inserted]: Product[] = await db
 		.insert(schema.products)
@@ -101,6 +113,9 @@ productRoutes.patch("/:id", requirePermission("product.write"), async (c) => {
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const db = createDb(c.env.DB);
+	const { categoryId } = parsed.data;
+	if (categoryId !== undefined && !(await categoryExists(db, categoryId)))
+		return fail(c, "Category not found", 400);
 	const update = db
 		.update(schema.products)
 		.set({ ...parsed.data, updatedAt: new Date().toISOString() })

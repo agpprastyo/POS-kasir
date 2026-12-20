@@ -5,6 +5,7 @@ export const activityAction = z.enum([
 	"UPDATE",
 	"DELETE",
 	"CANCEL",
+	"DOWNLOAD",
 	"PROCESS_PAYMENT",
 	"LOGIN_SUCCESS",
 	"LOGIN_FAILED",

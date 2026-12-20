@@ -34,6 +34,10 @@ backupRoutes.post("/run", async (c) => {
 	);
 	if (!parsed.success) return fail(c, "Invalid backup payload", 400);
 	const kind: BackupKind = parsed.data.kind ?? "daily";
+	// ponytail: weekly/monthly are cron-only (Sunday / 1st); a manual one would overwrite that period's file with an arbitrary-day snapshot.
+	if (kind !== "daily") {
+		return fail(c, "Manual backup supports only the daily kind", 400);
+	}
 	let info: Awaited<ReturnType<typeof runBackupNow>>;
 	try {
 		info = await runBackupNow(c.env, kind);
@@ -65,6 +69,13 @@ backupRoutes.get("/:kind/:date/download", async (c) => {
 		"content-disposition",
 		`attachment; filename="${kind.data}-${date}.sql.gz.enc"`,
 	);
+	// ponytail: best-effort audit (logActivity never throws, insert runs in waitUntil); a failed insert does not block the download. Fail closed here if a hard audit guarantee is needed.
+	logActivity(c, {
+		action: "DOWNLOAD",
+		entity: "BACKUP",
+		entityId: key,
+		details: { key, actor: c.get("user")?.id },
+	});
 	headers.set("content-length", String(obj.size));
 	headers.set("cache-control", "no-store");
 	headers.set("x-content-type-options", "nosniff");

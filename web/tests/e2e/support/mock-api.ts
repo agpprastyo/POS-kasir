@@ -28,7 +28,15 @@ export const USERS: Record<
 };
 
 export const PRODUCTS = [
-	{ id: "p-1", name: "Kopi Susu", price: 15000, stock: 10, categories: [] },
+	{
+		id: "p-1",
+		name: "Kopi Susu",
+		price: 15000,
+		stock: 10,
+		categories: [],
+		barcode: "8991001",
+		sku: "KOPI-01",
+	},
 	{ id: "p-2", name: "Teh Manis", price: 8000, stock: 10, categories: [] },
 	{ id: "p-3", name: "Roti Bakar", price: 12000, stock: 0, categories: [] },
 ];
@@ -47,9 +55,14 @@ export const PAYMENT_METHODS = [
 ];
 
 // Worker API shape (`api/src/routes/products.ts`): flat camelCase rows.
-type MockProduct = Omit<(typeof PRODUCTS)[number], "categories"> & {
+type MockProduct = Omit<
+	(typeof PRODUCTS)[number],
+	"categories" | "barcode" | "sku"
+> & {
 	categoryId?: number | null;
 	costPrice?: number;
+	barcode?: string | null;
+	sku?: string | null;
 };
 const workerProduct = (p: MockProduct) => ({
 	id: p.id,
@@ -59,8 +72,8 @@ const workerProduct = (p: MockProduct) => ({
 	categoryId: p.categoryId ?? null,
 	costPrice: p.costPrice ?? 0,
 	imageUrl: null,
-	barcode: null,
-	sku: null,
+	barcode: p.barcode ?? null,
+	sku: p.sku ?? null,
 	deletedAt: null,
 	// Shared `product` schema fields (contract-checked by mock-contract.spec).
 	createdAt: "2026-12-11 01:00:00",
@@ -100,6 +113,13 @@ const payManualSchema = z
 const applyPromotionSchema = z
 	.object({ promotionId: z.string().min(1).nullable() })
 	.strict();
+const productCode = z
+	.string()
+	.trim()
+	.max(64)
+	.nullable()
+	.transform((v) => v || null)
+	.optional();
 const productSchema = z
 	.object({
 		name: z.string().min(1),
@@ -107,8 +127,21 @@ const productSchema = z
 		price: z.number().int().nonnegative(),
 		costPrice: z.number().nonnegative().default(0),
 		stock: z.number().int().nonnegative().default(0),
+		// Mirrors `productCode` in `shared/src/products.ts`: trimmed, max 64, empty means none.
+		barcode: productCode,
+		sku: productCode,
 	})
 	.strict();
+const DUP = { barcode: "Barcode already exists", sku: "SKU already exists" };
+// Mirrors `duplicateCode` in `api/src/routes/products.ts` (unique barcode/sku, trashed included).
+const duplicateCode = (
+	products: MockProduct[],
+	body: { barcode?: string | null; sku?: string | null },
+	selfId?: string,
+) =>
+	(["barcode", "sku"] as const).find((k) =>
+		products.some((p) => p.id !== selfId && body[k] && p[k] === body[k]),
+	);
 
 // Mirrors `shiftStart` / `shiftEnd` in `shared/src/shifts.ts`; `.strict()` rejects snake_case like the Worker.
 const shiftStartSchema = z
@@ -690,6 +723,8 @@ export async function mockApi(
 			state.productBodies.push({ method, body });
 			const parsed = productSchema.safeParse(body);
 			if (!parsed.success) return validationError(route, parsed.error);
+			const dup = duplicateCode(state.products, parsed.data);
+			if (dup) return json(route, { success: false, message: DUP[dup] }, 409);
 			const product = { id: `p-${state.products.length + 1}`, ...parsed.data };
 			state.products.push(product);
 			return json(route, { success: true, data: workerProduct(product) }, 201);
@@ -750,6 +785,8 @@ export async function mockApi(
 			if (!parsed.success) return validationError(route, parsed.error);
 			const found = state.products.find((p) => p.id === productId);
 			if (!found) return json(route, { message: "Product not found" }, 404);
+			const dup = duplicateCode(state.products, parsed.data, productId);
+			if (dup) return json(route, { success: false, message: DUP[dup] }, 409);
 			const previous = found.stock;
 			Object.assign(found, parsed.data);
 			if (parsed.data.stock !== undefined && parsed.data.stock !== previous) {

@@ -553,7 +553,7 @@
 			"grid": "Grid View"
 		},
 		"filters": {
-			"search_placeholder": "Search products...",
+			"search_placeholder": "Search name, barcode or SKU...",
 			"category": "Category",
 			"category_all": "All Categories"
 		},
@@ -562,6 +562,8 @@
 			"name": "Name",
 			"category": "Category",
 			"price": "Price",
+			"barcode": "Barcode",
+			"sku": "SKU",
 			"stock": "Stock",
 			"actions": "Actions",
 			"empty": "No products found.",
@@ -606,7 +608,9 @@
 			"error_name_required": "Product name is required",
 			"error_delete_variant": "Cannot delete existing variants (API limitation)",
 			"variant_readonly": "Saved variants cannot be edited (the API has no option update route). Only new variants are saved.",
-			"cost_price": "Cost Price"
+			"cost_price": "Cost Price",
+			"barcode": "Barcode",
+			"sku": "SKU"
 		},
 		"messages": {
 			"create_success": "Product created successfully",

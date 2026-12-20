@@ -46,6 +46,12 @@ export function ProductTable({
 						<TableHead className="hidden md:table-cell">
 							{t("products.table.category")}
 						</TableHead>
+						<TableHead className="hidden lg:table-cell">
+							{t("products.table.barcode")}
+						</TableHead>
+						<TableHead className="hidden lg:table-cell">
+							{t("products.table.sku")}
+						</TableHead>
 						<TableHead>{t("products.table.price")}</TableHead>
 						<TableHead>{t("products.table.stock")}</TableHead>
 						{isTrash && (
@@ -59,7 +65,7 @@ export function ProductTable({
 					{products.length === 0 ? (
 						<TableRow>
 							<TableCell
-								colSpan={isTrash ? 6 : 5}
+								colSpan={isTrash ? 8 : 7}
 								className="h-24 text-center text-muted-foreground"
 							>
 								{emptyMessage}
@@ -130,6 +136,12 @@ export function ProductTable({
 											</Badge>
 										)) || "-"}
 									</div>
+								</TableCell>
+								<TableCell className="hidden lg:table-cell text-muted-foreground">
+									{product.barcode || "-"}
+								</TableCell>
+								<TableCell className="hidden lg:table-cell text-muted-foreground">
+									{product.sku || "-"}
 								</TableCell>
 								<TableCell className={isTrash ? "text-muted-foreground" : ""}>
 									{formatRupiah(product.price || 0)}

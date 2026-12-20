@@ -139,6 +139,8 @@ export function toProduct(
 		stock: p.stock,
 		cost_price: p.costPrice,
 		image_url: p.imageUrl ?? undefined,
+		barcode: p.barcode ?? undefined,
+		sku: p.sku ?? undefined,
 		deleted_at: utc(p.deletedAt),
 		created_at: utc(p.createdAt),
 		updated_at: utc(p.updatedAt),
@@ -168,7 +170,7 @@ export function toProductList(
 ) {
 	const filtered = (asArray(data) as ProductRow[]).filter(
 		(p) =>
-			matches(params?.search, p.name) &&
+			matches(params?.search, p.name, p.barcode, p.sku) &&
 			(!params?.category || p.categoryId === params.category),
 	);
 	const { items, pagination } = paginate(filtered, params);
@@ -436,19 +438,32 @@ export const toPayManualPayload = (
 ): PayManual => ({ paymentMethodId, cashReceived });
 
 /** Shared `productCreate` body (also used, partial, by PATCH). */
-export const toProductPayload = (v: {
-	name: string;
-	categoryIds: number[];
-	price: number;
-	costPrice: number;
-	stock: number;
-}): ProductCreate => ({
-	name: v.name,
-	categoryId: v.categoryIds[0],
-	price: Number(v.price),
-	costPrice: Number(v.costPrice),
-	stock: Number(v.stock),
-});
+export const toProductPayload = (
+	v: {
+		name: string;
+		categoryIds: number[];
+		price: number;
+		costPrice: number;
+		stock: number;
+		barcode?: string | null;
+		sku?: string | null;
+	},
+	// Edit: the saved codes. Create: omit. A code is sent only when it changed (`null` clears it).
+	prev?: { barcode?: string | null; sku?: string | null },
+): ProductCreate => {
+	const payload: ProductCreate = {
+		name: v.name,
+		categoryId: v.categoryIds[0],
+		price: Number(v.price),
+		costPrice: Number(v.costPrice),
+		stock: Number(v.stock),
+	};
+	for (const k of ["barcode", "sku"] as const) {
+		const next = v[k]?.trim() || null;
+		if (prev ? next !== (prev[k] || null) : next) payload[k] = next;
+	}
+	return payload;
+};
 
 export type CustomerView = ReturnType<typeof toCustomer>;
 

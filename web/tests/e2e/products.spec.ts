@@ -37,6 +37,101 @@ test.describe("Products", () => {
 		});
 	});
 
+	// PNTC: PROD-P21
+	test("barcode and sku: sent trimmed on create, omitted when empty, shown in the table (#527)", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/product");
+		await page.getByRole("tab", { name: "Tampilan List" }).click();
+		const kopi = page.getByRole("row", { name: /Kopi Susu/ });
+		await expect(kopi).toContainText("8991001");
+		await expect(kopi).toContainText("KOPI-01");
+
+		await page.getByRole("button", { name: /Tambah Produk/ }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.locator("#name").fill("Es Jeruk");
+		await dialog.getByLabel("Minuman").click();
+		await dialog.locator("#price").fill("6000");
+		await dialog.locator("#barcode").fill("  899200  ");
+		await dialog.getByRole("button", { name: "Simpan Produk" }).click();
+		await expect(dialog).toBeHidden();
+		expect(api.productBodies[0].body).toMatchObject({ barcode: "899200" });
+		expect(api.productBodies[0].body).not.toHaveProperty("sku");
+		await expect(page.getByRole("row", { name: /Es Jeruk/ })).toContainText(
+			"899200",
+		);
+	});
+
+	// PNTC: PROD-P21
+	test("clearing the barcode on edit sends null", async ({ page }) => {
+		const api = await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/product/p-1");
+		await page.getByRole("button", { name: "Edit Produk" }).click();
+		const dialog = page.getByRole("dialog");
+		await expect(dialog.locator("#barcode")).toHaveValue("8991001");
+		await expect(dialog.locator("#sku")).toHaveValue("KOPI-01");
+		await dialog.getByLabel("Minuman").click();
+		await dialog.locator("#barcode").fill("");
+		await dialog.getByRole("button", { name: "Simpan Produk" }).click();
+		await expect(dialog).toBeHidden();
+		expect(api.productBodies[0].body).toMatchObject({ barcode: null });
+		expect(api.productBodies[0].body).not.toHaveProperty("sku");
+	});
+
+	// PNTC: PROD-P22
+	test("search finds a product by barcode or sku (#527)", async ({ page }) => {
+		await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/product");
+		await page.getByRole("tab", { name: "Tampilan List" }).click();
+		const search = page.getByPlaceholder(/Cari nama, barcode/);
+		await search.fill("kopi-01");
+		await expect(page.getByRole("row", { name: /Kopi Susu/ })).toBeVisible();
+		await expect(page.getByRole("row", { name: /Teh Manis/ })).toHaveCount(0);
+		await search.fill("8991001");
+		await expect(page.getByRole("row", { name: /Kopi Susu/ })).toBeVisible();
+	});
+
+	// PNTC: PROD-N25
+	test("duplicate barcode shows the server message on the field (#527)", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/product");
+		await page.getByRole("button", { name: /Tambah Produk/ }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.locator("#name").fill("Kopi Kembar");
+		await dialog.getByLabel("Minuman").click();
+		await dialog.locator("#price").fill("1000");
+		await dialog.locator("#barcode").fill("8991001");
+		await dialog.getByRole("button", { name: "Simpan Produk" }).click();
+		await expect(
+			dialog.getByText("Barcode already exists", { exact: true }),
+		).toBeVisible();
+		await expect(dialog).toBeVisible();
+		await expect(dialog.locator("#barcode")).toHaveValue("8991001");
+		expect(api.productBodies).toHaveLength(1);
+
+		await dialog.locator("#barcode").fill("8991002");
+		await expect(dialog.getByText("Barcode already exists")).toHaveCount(0);
+		await dialog.locator("#sku").fill("KOPI-01");
+		await dialog.locator("#barcode").fill("");
+		await dialog.getByRole("button", { name: "Simpan Produk" }).click();
+		await expect(
+			dialog.getByText("SKU already exists", { exact: true }),
+		).toBeVisible();
+	});
+
+	// PNTC: PROD-N26
+	test("barcode input is capped at 64 characters (#527)", async ({ page }) => {
+		await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/product");
+		await page.getByRole("button", { name: /Tambah Produk/ }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.locator("#barcode").pressSequentially("9".repeat(65));
+		await expect(dialog.locator("#barcode")).toHaveValue("9".repeat(64));
+	});
+
 	test("create without category cannot be submitted", async ({ page }) => {
 		const api = await mockApi(page, { signedInAs: "admin" });
 		await page.goto("/id/product");

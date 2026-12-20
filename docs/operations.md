@@ -91,6 +91,18 @@ Staging sits behind Cloudflare Access, so the job needs a service token:
 
 Until `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` exist, `smoke-staging` is skipped with a `::warning::` (the run stays green). Likewise `smoke-production` is skipped with a warning while the `E2E_ADMIN_PASSWORD` secret is empty (set it on the `production` environment to enable). With the secrets present, a smoke failure fails the run.
 
+### Bot Fight Mode toggle (#453)
+
+Zone `agprastyo.com` (Free plan) has Bot Fight Mode (BFM) ON. It challenges GitHub runner IPs (Azure, dynamic) on `/api/auth/*`, so smoke login failed. BFM cannot be skipped by WAF custom rules or Page Rules on Free, and runner IPs cannot be allowlisted, so each smoke job switches BFM OFF around the Playwright step and restores ON afterwards (`scripts/cf-botfight.sh`, Cloudflare `GET`/`PUT /zones/{zone}/bot_management`, field `fight_mode`).
+
+- Steps: `Bot Fight Mode OFF` (before Playwright) and `Bot Fight Mode restore ON` (`if: always()`, so it runs after failure or cancel). The script reads the state first; if BFM is already OFF at start (a previous run died before restore) it logs a `::warning::`, re-enables it, then turns it OFF for this run. Every change is read back and fails the step if it did not stick.
+- Race: `smoke-staging` and `smoke-production` share the zone, so both jobs use `concurrency: group: cf-bfm-toggle` (`cancel-in-progress: false`); one job's restore cannot re-enable BFM during the other's run. Ceiling: GitHub keeps one pending job per group, so a third queued run replaces the pending one.
+- Exposure: BFM is OFF for the duration of the smoke step (a few minutes per deploy). Custom WAF rules and rate limiting (`scripts/cf-rate-limit.sh`) stay active.
+- Token setup (one time): Cloudflare dashboard > My Profile > API Tokens > Create custom token `lokakas-smoke-botfight`, permission `Zone > Bot Management > Edit` (fallback `Zone > Zone Settings > Edit`), zone resources `Include > Specific zone > agprastyo.com` only, TTL >= 1 year. Store as repo secret `CF_BOTFIGHT_TOKEN` (Settings > Secrets and variables > Actions). The token can only change this zone's bot settings. Never print it; Actions masks it in logs. Renew before expiry.
+- No secret: the toggle is skipped with a `::warning::` and smoke runs as before (it may be challenged).
+- Manual restore (a run died and BFM is stuck OFF): Cloudflare dashboard > `agprastyo.com` > Security > Bots > Bot Fight Mode ON, or `curl -X PUT -H "Authorization: Bearer $CF_BOTFIGHT_TOKEN" -H "Content-Type: application/json" -d '{"fight_mode":true}' https://api.cloudflare.com/client/v4/zones/b06d4dc6bf7469045844473aef494926/bot_management`; check with `GET` on the same URL (`.result.fight_mode` is `true`). The next smoke run also self-heals it.
+- Disable the feature: delete the secret `CF_BOTFIGHT_TOKEN` (smoke then runs with BFM ON, and may fail on challenges).
+
 ### Run locally
 
 ```sh

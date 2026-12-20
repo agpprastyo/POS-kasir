@@ -242,6 +242,9 @@ jobs:
     if: ${{ !cancelled() && needs.determine-env.outputs.environment == 'staging' && (needs.deploy-api.result == 'success' || needs.deploy-web.result == 'success' || needs.deploy-landing.result == 'success') }}
     runs-on: ubuntu-latest
     environment: staging
+    concurrency:
+      group: cf-bfm-toggle
+      cancel-in-progress: false
     steps:
       - name: Check Cloudflare Access service token
         id: gate
@@ -277,6 +280,13 @@ jobs:
         working-directory: ./web
         run: bunx playwright install --with-deps chromium
 
+      - name: Bot Fight Mode OFF (#453)
+        id: bfm
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          CF_BOTFIGHT_TOKEN: ${{ secrets.CF_BOTFIGHT_TOKEN }}
+        run: bash scripts/cf-botfight.sh off
+
       - name: Smoke E2E (staging, full flow)
         if: steps.gate.outputs.enabled == 'true'
         working-directory: ./web
@@ -288,6 +298,12 @@ jobs:
           E2E_MANAGER_PASSWORD: ${{ secrets.E2E_MANAGER_PASSWORD }}
           E2E_CASHIER_PASSWORD: ${{ secrets.E2E_CASHIER_PASSWORD }}
         run: bunx playwright test --config playwright.smoke.config.ts tests/smoke/staging.spec.ts
+
+      - name: Bot Fight Mode restore ON (#453)
+        if: always() && steps.bfm.outputs.enabled == 'true'
+        env:
+          CF_BOTFIGHT_TOKEN: ${{ secrets.CF_BOTFIGHT_TOKEN }}
+        run: bash scripts/cf-botfight.sh on
 
       - name: Upload smoke artifacts
         if: failure() && steps.gate.outputs.enabled == 'true'
@@ -305,6 +321,9 @@ jobs:
     if: ${{ !cancelled() && needs.determine-env.outputs.environment == 'production' && (needs.deploy-api.result == 'success' || needs.deploy-web.result == 'success' || needs.deploy-landing.result == 'success') }}
     runs-on: ubuntu-latest
     environment: production
+    concurrency:
+      group: cf-bfm-toggle
+      cancel-in-progress: false
     steps:
       - name: Check smoke credentials
         id: gate
@@ -339,6 +358,13 @@ jobs:
         working-directory: ./web
         run: bunx playwright install --with-deps chromium
 
+      - name: Bot Fight Mode OFF (#453)
+        id: bfm
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          CF_BOTFIGHT_TOKEN: ${{ secrets.CF_BOTFIGHT_TOKEN }}
+        run: bash scripts/cf-botfight.sh off
+
       - name: Smoke (production, read-only)
         if: steps.gate.outputs.enabled == 'true'
         working-directory: ./web
@@ -346,6 +372,12 @@ jobs:
           SMOKE_BASE_URL: https://app-lokakas.agprastyo.com
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
         run: bunx playwright test --config playwright.smoke.config.ts tests/smoke/prod.spec.ts
+
+      - name: Bot Fight Mode restore ON (#453)
+        if: always() && steps.bfm.outputs.enabled == 'true'
+        env:
+          CF_BOTFIGHT_TOKEN: ${{ secrets.CF_BOTFIGHT_TOKEN }}
+        run: bash scripts/cf-botfight.sh on
 
       - name: Upload smoke artifacts
         if: failure() && steps.gate.outputs.enabled == 'true'

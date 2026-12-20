@@ -1,10 +1,7 @@
-import { ChevronLeft, ChevronRight, ChevronsUpDown } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { useState } from "react";
+import { ActivityLogDrawer } from "@/components/activity-logs/ActivityLogDrawer";
 import { Button } from "@/components/ui/button";
-import {
-	Collapsible,
-	CollapsibleContent,
-	CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import {
 	Table,
 	TableBody,
@@ -32,6 +29,7 @@ export function ActivityLogsTable({
 	totalPages,
 	onPageChange,
 }: ActivityLogsTableProps) {
+	const [selectedId, setSelectedId] = useState<string>();
 	return (
 		<div className="space-y-4">
 			<div className="rounded-sharp border">
@@ -47,7 +45,11 @@ export function ActivityLogsTable({
 					</TableHeader>
 					<TableBody>
 						{logs?.map((log: ActivityLogRow) => (
-							<TableRow key={log.id}>
+							<TableRow
+								key={log.id}
+								className="cursor-pointer"
+								onClick={() => setSelectedId(log.id)}
+							>
 								<TableCell>{formatDateTime(log.createdAt)}</TableCell>
 								<TableCell>
 									<div className="font-medium">{log.userName}</div>
@@ -68,30 +70,26 @@ export function ActivityLogsTable({
 									</div>
 								</TableCell>
 								<TableCell>
-									<Collapsible>
-										<div className="flex items-center gap-2">
-											<CollapsibleTrigger asChild>
-												<Button
-													variant="ghost"
-													size="sm"
-													className="size-11 p-0"
-												>
-													<ChevronsUpDown className="h-4 w-4" />
-													<span className="sr-only">
-														{t("activity_logs.table.toggle")}
-													</span>
-												</Button>
-											</CollapsibleTrigger>
-											<span className="text-sm text-muted-foreground truncate max-w-[200px]">
-												{JSON.stringify(log.details)}
+									<div className="flex items-center gap-2">
+										<Button
+											variant="ghost"
+											size="sm"
+											className="size-11 p-0"
+											data-log-trigger={log.id}
+											onClick={(e) => {
+												e.stopPropagation();
+												setSelectedId(log.id);
+											}}
+										>
+											<Eye className="h-4 w-4" />
+											<span className="sr-only">
+												{t("activity_logs.table.view")}
 											</span>
-										</div>
-										<CollapsibleContent>
-											<pre className="mt-2 w-[300px] overflow-auto rounded-sharp bg-muted p-2 text-sm">
-												{JSON.stringify(log.details, null, 2)}
-											</pre>
-										</CollapsibleContent>
-									</Collapsible>
+										</Button>
+										<span className="text-sm text-muted-foreground truncate max-w-[200px]">
+											{JSON.stringify(log.details)}
+										</span>
+									</div>
 								</TableCell>
 							</TableRow>
 						))}
@@ -134,6 +132,11 @@ export function ActivityLogsTable({
 					</Button>
 				</div>
 			)}
+
+			<ActivityLogDrawer
+				log={logs?.find((l) => l.id === selectedId)}
+				onClose={() => setSelectedId(undefined)}
+			/>
 		</div>
 	);
 }

@@ -821,8 +821,16 @@
 		"table": {
 			"details": "Details",
 			"id_prefix": "ID:",
-			"toggle": "Toggle",
+			"view": "View details",
 			"empty": "No activity logs found."
+		},
+		"drawer": {
+			"title": "Log details",
+			"entity_id": "Entity ID",
+			"no_details": "No extra details",
+			"copy": "Copy JSON",
+			"copied": "Details copied",
+			"copy_failed": "Could not copy details"
 		},
 		"columns": {
 			"date": "Date",

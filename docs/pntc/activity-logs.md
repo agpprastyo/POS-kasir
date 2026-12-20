@@ -47,3 +47,8 @@ Covers activity log coverage, `GET /activity-logs` paging, filters and text sear
 | LOG-W11 | Positive | User combobox | Open the user filter, type part of a user name or email, pick the user | Options show name and email; request carries `userId`; URL has `user_id`; "Semua pengguna" row resets it; combobox shows the name after reload |
 | LOG-W12 | Positive | Clear filters button | Set any filter, click "Hapus Filter" inside the filter bar | URL back to `page=1&limit=10`, no filter; all filter controls reset |
 | LOG-W13 | Negative | No clear button by default | Open the page with no filters (a non-default `page` or `limit` alone does not count) | No "Hapus Filter" button in the header or the filter bar |
+| LOG-W14 | Positive | Details drawer | Click the details button of a row, then press Esc | Right-side drawer shows time (local and relative), user name and email, action and entity badges, entity id and `details` as a key/value list (nested values collapsed, HTML shown as text); Esc closes and focus returns to that row's details button |
+| LOG-W15 | Positive | Row click | Click anywhere on a row | Same drawer opens |
+| LOG-W16 | Positive | Copy raw JSON | Click "Salin JSON" in the drawer | Raw `details` JSON lands on the clipboard, success toast |
+| LOG-N15 | Negative | Null details | Open a row with `details` null; or `{}` | "Tidak ada detail tambahan"; no copy button |
+| LOG-N14 | Negative | Malformed details | Open a row whose `details` is `{not json` | Malformed text shown as stored in a block, no crash, page still usable |

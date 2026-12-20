@@ -113,22 +113,14 @@ const STUBS: [RegExp, string][] = [
 		/\/react-day-picker\/dist\/esm\/selection\/use(Multi|Single)\.js$/,
 		"export function useMulti(){};export function useSingle(){}",
 	],
-	// Week numbers (showWeekNumber) and month/year dropdowns (captionLayout) are never enabled.
-	[
-		/\/date-fns\/getWeek\.js$/,
-		"export const getWeek=()=>{throw new Error('date-fns week/dropdown helper is not bundled')};",
-	],
-	[
-		/\/date-fns\/getISOWeek\.js$/,
-		"export const getISOWeek=()=>{throw new Error('date-fns week/dropdown helper is not bundled')};",
-	],
+	// Month/year dropdowns (captionLayout) are never enabled.
 	[
 		/\/date-fns\/eachYearOfInterval\.js$/,
-		"export const eachYearOfInterval=()=>{throw new Error('date-fns week/dropdown helper is not bundled')};",
+		"export const eachYearOfInterval=()=>{throw new Error('date-fns dropdown helper is not bundled')};",
 	],
 	[
 		/\/date-fns\/eachMonthOfInterval\.js$/,
-		"export const eachMonthOfInterval=()=>{throw new Error('date-fns week/dropdown helper is not bundled')};",
+		"export const eachMonthOfInterval=()=>{throw new Error('date-fns dropdown helper is not bundled')};",
 	],
 	// recharts only reaches es-toolkit/compat get/sortBy/uniqBy/range/isPlainObject/throttle (throttle
 	// only for ResponsiveContainer `debounce` > 0, never set). Small stand-ins skip the lodash-compat
@@ -179,7 +171,7 @@ const STUBS: [RegExp, string][] = [
 // called (shared/src + web/src use email/regex/trim/min/max and z.iso only; guarded by
 // src/lib/zod-formats.test.ts), so drop their methods and let rollup shake the classes.
 const ZOD_FORMATS =
-	/^ {4}(?:url|jwt|emoji|guid|uuid|uuidv[467]|nanoid|cuid2?|ulid|base64(?:url)?|xid|ksuid|ipv[46]|cidrv[46]|e164|datetime|date|time|duration)\(params\) \{\n {8}return this\.check\([^\n]*\);\n {4}\},\n/gm;
+	/^ {4}(?:url|jwt|emoji|guid|uuid|uuidv[467]|nanoid|cuid2?|ulid|base64(?:url)?|xid|ksuid|ipv[46]|cidrv[46]|e164|datetime|date|time|duration|lowercase|uppercase)\(params\) \{\n {8}return this\.check\([^\n]*\);\n {4}\},\n/gm;
 function slimDeps(): Plugin {
 	return {
 		name: "slim-deps",

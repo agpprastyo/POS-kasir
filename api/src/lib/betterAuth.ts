@@ -26,7 +26,7 @@ export function createAuth(env: WorkerEnv) {
 		basePath: "/api/auth",
 		trustedOrigins,
 		// Native clients: sign-in answers with `set-auth-token`; `Authorization: Bearer <token>` is then resolved to the same session as the cookie.
-		plugins: [bearer()],
+		plugins: [bearer({ requireSignature: true })],
 		...(isHttps
 			? {
 					advanced: {

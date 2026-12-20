@@ -159,8 +159,9 @@ Bot Fight Mode (BFM, Free plan) challenges GitHub runner IPs, and WAF custom rul
 
 Native clients (LokaKas Android) sign in with `POST /api/auth/sign-in/email` (same `loginGuard`: rate limit and Turnstile) and read the session token from the response header `set-auth-token`. Later calls send `Authorization: Bearer <token>`. The Better Auth `bearer()` plugin (`api/src/lib/betterAuth.ts`) turns that header into the session cookie before `getSession`, so `requireAuth`, the active check and `requirePermission` run unchanged for bearer and cookie sessions alike. Missing, malformed, tampered, expired or signed-out (revoked) tokens answer `401`.
 
-- `set-auth-token` is only added to responses that set a session cookie (sign-in, sign-up); it is never sent on failed sign-in or on later calls. The token is the signed session cookie value: store it in secure storage and never log it.
+- `bearer({ requireSignature: true })`: only the signed token from `set-auth-token` is accepted. The raw session token stored in the DB (and returned by `list-sessions`) is rejected with `401`; without the option the plugin signs a bare token itself and would accept it.
+- `set-auth-token` is only added to responses that set a session cookie: sign-in, sign-up, and a `get-session` that refreshes a session older than 1 day (same token value again). Never on failed sign-in or ordinary calls. The token is the signed session cookie value: store it in secure storage and never log it.
 - Cookie auth for the web is unchanged.
-- CORS is unchanged: `Authorization` was already in `allowHeaders`. Native clients send no `Origin`, so CORS does not apply to them; a browser reading `set-auth-token` cross-origin would need `exposeHeaders` (the plugin adds `Access-Control-Expose-Headers` itself on the sign-in response).
+- CORS is unchanged: `Authorization` was already in `allowHeaders`. Native clients send no `Origin`, so CORS does not apply to them; the Hono `cors` middleware overwrites the plugin's `Access-Control-Expose-Headers` (response carries only `Retry-After`), so a browser cannot read `set-auth-token` cross-origin; add it to `exposeHeaders` in `api/src/index.ts` if a browser client ever needs it.
 
-Tests: `api/test/bearer-auth.test.ts`, PNTC `AUTH-P23`, `AUTH-P24`, `AUTH-N40`..`AUTH-N44`.
+Tests: `api/test/bearer-auth.test.ts`, PNTC `AUTH-P23`, `AUTH-P24`, `AUTH-N40`..`AUTH-N46`.

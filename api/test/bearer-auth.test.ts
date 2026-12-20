@@ -191,6 +191,53 @@ describe("bearer auth (#507)", () => {
 		expect(turnstile.headers.get("set-auth-token")).toBeNull();
 	});
 
+	// PNTC: AUTH-N45
+	it("AUTH-N45 raw unsigned DB session token is rejected; signed set-auth-token value works", async () => {
+		await seedUser("b-raw", "cashier");
+		const signed = await signInBearer("b-raw@example.com");
+		const row = await db()
+			.prepare("SELECT token FROM session WHERE user_id = 'b-raw'")
+			.first<{ token: string }>();
+		const raw = row?.token as string;
+		expect(raw).toBeTruthy();
+		expect(raw).not.toContain(".");
+		expect(signed).not.toBe(raw);
+		expect((await get("/api/v1/products", `Bearer ${raw}`)).status).toBe(401);
+		expect((await get("/api/v1/products", `Bearer ${signed}`)).status).toBe(
+			200,
+		);
+	});
+
+	// PNTC: AUTH-N46
+	it("AUTH-N46 set-auth-token is sent on sign-in but not exposed cross-origin; get-session with bearer keeps the token", async () => {
+		await seedUser("b-hdr", "cashier");
+		const res = await signIn("b-hdr@example.com");
+		const token = res.headers.get("set-auth-token") as string;
+		expect(token).toBeTruthy();
+		// Hono cors overwrites the plugin's Access-Control-Expose-Headers: browsers cannot read the token (native clients are not subject to CORS).
+		expect(res.headers.get("access-control-expose-headers")).toBe(
+			"Retry-After",
+		);
+
+		const session = await SELF.fetch(`${BASE}/api/auth/get-session`, {
+			headers: { Authorization: `Bearer ${token}` },
+		});
+		expect(session.status).toBe(200);
+		expect(session.headers.get("set-auth-token")).toBeNull();
+
+		// Session older than updateAge (1 of 7 days) is refreshed by get-session: the cookie is re-set, so the header comes back with the same token.
+		await db()
+			.prepare("UPDATE session SET expires_at = ? WHERE user_id = 'b-hdr'")
+			.bind(Date.now() + 5 * 86_400_000)
+			.run();
+		const refreshed = await SELF.fetch(`${BASE}/api/auth/get-session`, {
+			headers: { Authorization: `Bearer ${token}` },
+		});
+		expect(refreshed.status).toBe(200);
+		expect(refreshed.headers.get("set-auth-token")).toBe(token);
+		expect((await get("/api/v1/products", `Bearer ${token}`)).status).toBe(200);
+	});
+
 	// PNTC: AUTH-N44
 	it("AUTH-N44 CORS preflight still allows Authorization with credentials", async () => {
 		const res = await SELF.fetch(`${BASE}/api/v1/products`, {

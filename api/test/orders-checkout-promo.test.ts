@@ -114,6 +114,11 @@ describe("checkout with promotions and order cancellation (#367)", () => {
 			)
 			.run();
 		cashier = await seedAndSignIn("cp-csh", "cashier");
+		await db()
+			.prepare(
+				"INSERT INTO shifts (id, user_id, status) VALUES ('cp-shift', 'cp-csh', 'open')",
+			)
+			.run();
 		admin = await seedAndSignIn("cp-adm", "admin");
 	});
 

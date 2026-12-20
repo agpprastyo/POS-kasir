@@ -18,7 +18,7 @@ export const shiftRoutes = new Hono<AppEnv>();
 
 shiftRoutes.use("*", requireAuth);
 
-const CASH_METHOD_ID = 1;
+export const CASH_METHOD_ID = 1;
 
 // Drizzle wraps D1 errors and puts bound params in `message`; match the driver error in `cause` only.
 export const isOpenShiftConflict = (e: unknown) => {

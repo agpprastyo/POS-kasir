@@ -108,6 +108,11 @@ describe("POST /orders/:id/apply-promotion", () => {
 			)
 			.run();
 		cashier = await seedAndSignIn("ap-csh", "cashier");
+		await db()
+			.prepare(
+				"INSERT INTO shifts (id, user_id, status) VALUES ('ap-shift', 'ap-csh', 'open')",
+			)
+			.run();
 		admin = await seedAndSignIn("ap-adm", "admin");
 	});
 

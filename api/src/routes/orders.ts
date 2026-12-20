@@ -22,6 +22,7 @@ import { created, fail, ok } from "../lib/response";
 import { hasPermission, requireAuth } from "../middleware/auth";
 import { requireIdempotency } from "../middleware/idempotency";
 import type { AppEnv } from "../types";
+import { CASH_METHOD_ID } from "./shifts";
 
 export const orderRoutes = new Hono<AppEnv>();
 
@@ -609,15 +610,19 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 
 	const db = createDb(c.env.DB);
 	const now = new Date().toISOString();
+	const methodId = parsed.data.paymentMethodId ?? 1;
+	// Payer's own open shift, else the creation shift if still open, else NULL.
+	const payShift = sql`coalesce((SELECT id FROM shifts WHERE user_id = ${c.get("user").id} AND status = 'open'), ${keepOpenShift})`;
+	// Cash needs a drawer (#489): same guarded UPDATE, so it cannot race /shifts/end.
+	const needsShift = methodId === CASH_METHOD_ID;
 	// Happy path is one guarded UPDATE (status, cash >= total, change computed in SQL).
 	// Only when it matches nothing do we read the order to pick the exact error.
 	const [updated] = await db
 		.update(schema.orders)
 		.set({
 			status: "paid",
-			paymentMethodId: parsed.data.paymentMethodId ?? 1,
-			// Payer's own open shift, else the creation shift if still open, else NULL.
-			shiftId: sql`coalesce((SELECT id FROM shifts WHERE user_id = ${c.get("user").id} AND status = 'open'), ${keepOpenShift})`,
+			paymentMethodId: methodId,
+			shiftId: payShift,
 			cashReceived: sql`coalesce(${parsed.data.cashReceived ?? null}, ${schema.orders.netTotal})`,
 			changeDue: sql`coalesce(${parsed.data.cashReceived ?? null}, ${schema.orders.netTotal}) - ${schema.orders.netTotal}`,
 			updatedAt: now,
@@ -627,6 +632,7 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 				eq(schema.orders.id, id),
 				inArray(schema.orders.status, ["open", "in_progress", "ready"]),
 				sql`coalesce(${parsed.data.cashReceived ?? null}, ${schema.orders.netTotal}) >= ${schema.orders.netTotal}`,
+				needsShift ? sql`${payShift} IS NOT NULL` : undefined,
 			),
 		)
 		.returning();
@@ -647,6 +653,17 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 		}
 		if ((parsed.data.cashReceived ?? order.netTotal) < order.netTotal) {
 			return fail(c, "Cash received is less than net total", 400);
+		}
+		if (needsShift) {
+			const [row] = await db
+				.select({ shift: payShift })
+				.from(schema.orders)
+				.where(eq(schema.orders.id, id));
+			if (!row?.shift) {
+				return fail(c, "Open a shift before accepting cash payment", 409, {
+					code: "SHIFT_REQUIRED",
+				});
+			}
 		}
 		return fail(c, "Order payment conflict", 409);
 	}

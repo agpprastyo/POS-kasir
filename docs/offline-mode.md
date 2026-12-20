@@ -245,7 +245,7 @@ berat (`charts`, `route-reports`) tetap di luar precache.
 | Risiko | Mitigasi (keputusan pemilik) |
 |---|---|
 | Perangkat bersama/dicuri: antrean berisi penjualan dan jumlah tunai | Simpan minimum (ID produk, qty, total, tunai, `customerId`; tanpa nama/telepon). Tanpa enkripsi tahap ini, ditegaskan lagi di K5 |
-| Sesi | Cookie `httpOnly` tidak disalin ke IndexedDB. Tidak ada login offline: kasir harus sudah login sebelum jaringan putus. Antrean menyimpan `userId`; hanya user itu yang menyinkronkan |
+| Sesi | Cookie `httpOnly` tidak disalin ke IndexedDB. Tidak ada login offline: kasir harus sudah login sebelum jaringan putus. Muat ulang offline (#498): pengguna sesi terakhir dan status shift disimpan di cache katalog (`session`, `shift-current`) dan dipakai hanya saat jaringan tidak terjangkau; jawaban server (tanpa user/401) menghapus cache, logout juga. Antrean menyimpan `userId`; hanya user itu yang menyinkronkan |
 | Logout dengan antrean berisi | Diblokir (tahap 3) hanya oleh entri user yang sedang login berstatus `pending`/`syncing` (yang akan dikirim sinkron), bukan sekadar konfirmasi: tujuan agar penjualan offline tidak yatim. Entri `conflict` dan milik user lain tidak memblokir (tidak bisa dikirim, tunggu layar konflik #319): tetap utuh di IndexedDB, hanya muncul peringatan |
 | Cache katalog membocorkan data | Daftar putih GET katalog saja. Logout dengan antrean kosong menghapus cache katalog dan outbox kosong |
 | Replay/manipulasi antrean oleh user | Server hitung ulang harga, cek stok, cek peran, cek kepemilikan `clientOrderId`. Antrean hanya mengirim item dan tunai |

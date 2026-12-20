@@ -36,16 +36,28 @@ export const meQueryOptions = () =>
 	queryOptions<UserProfile, HttpError<ApiErrorResponse>>({
 		queryKey: ["auth", "me"],
 		queryFn: async () => {
-			const res = await authAxiosInstance.get("/get-session");
-			const user = res.data?.user;
-			if (!user) {
-				throw new HttpError("Unauthorized", {
-					status: 401,
-					headers: {},
-					data: { error: "Unauthorized" },
+			const { withCatalogCache, clearCatalogCache } = await import(
+				"@/offline/catalog-cache"
+			);
+			try {
+				// Network failure serves the last session user from the device (#498); a server answer never does.
+				return await withCatalogCache("session", async () => {
+					const res = await authAxiosInstance.get("/get-session");
+					const user = res.data?.user;
+					if (!user) {
+						throw new HttpError("Unauthorized", {
+							status: 401,
+							headers: {},
+							data: { error: "Unauthorized" },
+						});
+					}
+					return mapBetterAuthUser(user);
 				});
+				// biome-ignore lint/suspicious/noExplicitAny: legacy any
+			} catch (error: any) {
+				if (error?.response?.status === 401) await clearCatalogCache();
+				throw error;
 			}
-			return mapBetterAuthUser(user);
 		},
 		retry: false,
 		staleTime: 1000 * 60 * 5,

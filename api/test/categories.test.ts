@@ -9,14 +9,14 @@ type TestEnv = Env & {
 const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
 
-async function seedManager(id: string) {
+async function seedManager(id: string, role = "manager") {
 	const hash = await hashPassword("password123");
 	const now = Date.now();
 	await db()
 		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, 'm', ?, 1, 'manager', 'role-manager', 1, ?, ?)",
+			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, 'm', ?, 1, ?, ?, 1, ?, ?)",
 		)
-		.bind(id, `${id}@example.com`, now, now)
+		.bind(id, `${id}@example.com`, role, `role-${role}`, now, now)
 		.run();
 	await db()
 		.prepare(
@@ -43,6 +43,7 @@ type Cat = { id: number; name: string; description: string | null };
 
 describe("category description", () => {
 	let mgr = "";
+	let cashier = "";
 	const call = (method: string, path: string, body?: unknown) =>
 		SELF.fetch(`${API}/categories${path}`, {
 			method,
@@ -55,6 +56,7 @@ describe("category description", () => {
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
 		mgr = await seedManager("mgr-cat");
+		cashier = await seedManager("cash-cat", "cashier");
 	});
 
 	it("creates with description (trimmed) and returns it on GET", async () => {
@@ -75,8 +77,10 @@ describe("category description", () => {
 	});
 
 	it("create without or with empty description stores null", async () => {
+		const first = await data(await call("POST", "", { name: "A" }));
+		expect(first.description).toBeNull();
 		expect(
-			(await data(await call("POST", "", { name: "A" }))).description,
+			(await data(await call("GET", `/${first.id}`))).description,
 		).toBeNull();
 		const a = await data(await call("POST", "", { name: "B" }));
 		expect(a.description).toBeNull();
@@ -172,5 +176,37 @@ describe("category description", () => {
 		expect(await actions(used.id, "DELETE")).toBe(0);
 		const free = await data(await call("POST", "", { name: "Free" }));
 		expect((await call("DELETE", `/${free.id}`)).status).toBe(200);
+	});
+
+	// PNTC: PROD-N22
+	it("unknown id: 404 on GET/PUT/DELETE; cashier 403 and anonymous 401 on writes", async () => {
+		for (const [method, body] of [
+			["GET", undefined],
+			["PUT", { name: "X" }],
+			["DELETE", undefined],
+		] as const) {
+			const res = await call(method, "/99999", body);
+			expect(res.status).toBe(404);
+			expect(await message(res)).toBe("Category not found");
+		}
+		const { id } = await data(await call("POST", "", { name: "Guarded" }));
+		const writes = [
+			["POST", "", { name: "Nope" }],
+			["PUT", `/${id}`, { name: "Nope" }],
+			["DELETE", `/${id}`, undefined],
+		] as const;
+		for (const [method, path, body] of writes) {
+			const init = (cookie: string) => ({
+				method,
+				headers: { Cookie: cookie, "Content-Type": "application/json" },
+				body: body && JSON.stringify(body),
+			});
+			const url = `${API}/categories${path}`;
+			expect((await SELF.fetch(url, init(cashier))).status).toBe(403);
+			expect((await SELF.fetch(url, init(""))).status).toBe(401);
+		}
+		expect((await data(await call("GET", `/${id}`))).name).toBe("Guarded");
+		expect(await actions(id, "UPDATE")).toBe(0);
+		expect(await actions(id, "DELETE")).toBe(0);
 	});
 });

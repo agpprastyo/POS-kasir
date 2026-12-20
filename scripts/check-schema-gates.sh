@@ -6,6 +6,7 @@
 #   real-money-schema:<col>:<count>   real("<col>") for a monetary column in schema.ts (#361)
 #   real-money-sql:<col>:<count>      `<col>` real in migrations (#361)
 #   setTimeout:<path>:<count>         setTimeout( calls in api/test (#363; use vi.waitFor)
+#   bare-matcher:<path>:<count>       `.toBeNull;` style matcher never called, in api/test (#423)
 # Usage: scripts/check-schema-gates.sh [--self-test]
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 MONETARY='price|cost|amount|total|cash'
@@ -42,6 +43,11 @@ if [ "$1" = "--self-test" ]; then
 	clean
 	echo 'setTimeout(r, 1);' >"$testf"
 	run && { echo "self-test: setTimeout in tests not rejected" >&2; exit 1; }
+	clean
+	printf '%s\n' 'expect(x)' '	.toBeNull;' >"$testf"
+	run && { echo "self-test: bare matcher in tests not rejected" >&2; exit 1; }
+	printf '%s\n' 'expect(x).toBeNull();' 'expect(x).not.toBe(1);' >"$testf"
+	run || { echo "self-test: called matcher rejected" >&2; exit 1; }
 	clean
 	printf '%s\n' 'index("idx_dup").on(t.a),' 'index("idx_dup").on(t.b),' 'costPrice: real("cost_price"),' >"$schema"
 	echo 'setTimeout(r, 1);' >"$testf"
@@ -82,6 +88,9 @@ trap 'rm -rf "$tmp"' EXIT
 		while IFS= read -r f; do
 			n=$(grep -o 'setTimeout(' "$f" | wc -l | tr -d ' ')
 			[ "$n" -gt 0 ] && echo "setTimeout:$f:$n"
+			# `.toBeNull;` without () asserts nothing.
+			n=$(grep -cE '\.to[A-Z][A-Za-z]*[[:space:]]*;?[[:space:]]*$' "$f")
+			[ "$n" -gt 0 ] && echo "bare-matcher:$f:$n"
 		done
 } | sort -u >"$tmp/actual"
 

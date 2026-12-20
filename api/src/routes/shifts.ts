@@ -20,6 +20,14 @@ shiftRoutes.use("*", requireAuth);
 
 const CASH_METHOD_ID = 1;
 
+// Drizzle wraps D1 errors and puts bound params in `message`; match the driver error in `cause` only.
+export const isOpenShiftConflict = (e: unknown) => {
+	const src = e instanceof Error && e.cause ? e.cause : e;
+	return /UNIQUE constraint failed: shifts\.user_id/.test(
+		src instanceof Error ? src.message : String(src),
+	);
+};
+
 // ponytail: cash sale = paid order with payment method 1 (seeded "Tunai", the manual-pay
 // default); there is no is_cash flag. Add one if payment methods become configurable.
 // Orders join a shift when paid (see orders.ts), so this is final once the shift closes.
@@ -58,15 +66,23 @@ shiftRoutes.post("/start", async (c) => {
 		.limit(1);
 	if (existing) return fail(c, "You already have an open shift", 400);
 
-	const [shift]: Shift[] = await db
-		.insert(schema.shifts)
-		.values({
-			id: crypto.randomUUID(),
-			userId: user.id,
-			startingCash: body.startingCash,
-			status: "open",
-		})
-		.returning();
+	let shift: Shift | undefined;
+	try {
+		[shift] = await db
+			.insert(schema.shifts)
+			.values({
+				id: crypto.randomUUID(),
+				userId: user.id,
+				startingCash: body.startingCash,
+				status: "open",
+			})
+			.returning();
+	} catch (e) {
+		// Concurrent start passed the check above; the partial unique index decides (#493).
+		if (isOpenShiftConflict(e))
+			return fail(c, "You already have an open shift", 400);
+		throw e;
+	}
 	if (shift) {
 		logActivity(c, {
 			action: "CREATE",

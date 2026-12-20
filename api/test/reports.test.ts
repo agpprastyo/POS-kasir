@@ -1102,7 +1102,7 @@ describe("GET /reports/promotions and /reports/shift-summary", () => {
 				"INSERT INTO promotions (id, name, discount_type, discount_value) VALUES ('pr1', 'Diskon 10%', 'percentage', 10), ('pr2', 'Potongan 5rb', 'fixed', 5000)",
 			)
 			.run();
-		// shifts: s1 closed with difference, s2 open (NULL cash fields), s3 outside the day
+		// shifts: s1 closed with difference, s2 open (NULL cash fields), s3 outside the day (own user: one open shift per user, #493)
 		await shift(
 			"s1",
 			"mgr4",
@@ -1113,7 +1113,7 @@ describe("GET /reports/promotions and /reports/shift-summary", () => {
 			240000,
 		);
 		await shift("s2", "csh4", "2026-05-10 10:00:00", null, 50000, null, null);
-		await shift("s3", "csh4", "2026-05-10 17:00:00", null, 1, null, null);
+		await shift("s3", "mgr4", "2026-05-10 17:00:00", null, 1, null, null);
 		// 2026-05-10 in Jakarta; pr1 used twice, pr2 once, one order with no promo
 		await order("o1", "paid", "2026-05-10 03:00:00", 9000, 1000, "pr1", "s1");
 		await order("o2", "paid", "2026-05-10 04:00:00", 18000, 2000, "pr1", "s1");

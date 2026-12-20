@@ -64,6 +64,13 @@
       "when": 1797314586289,
       "tag": "0008_indexes_cost_int",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797758409446,
+      "tag": "0009_shifts_one_open_per_user",
+      "breakpoints": true
     }
   ]
 }

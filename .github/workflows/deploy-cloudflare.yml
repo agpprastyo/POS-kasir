@@ -233,19 +233,18 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler deploy --env ${{ needs.determine-env.outputs.environment }}
 
-  # Post-deploy smoke (#198). Runs only when at least one deploy job in this
+  # Post-deploy smoke (#198). Runs on the owner's self-hosted runner (#491): its IP is allowed in
+  # Cloudflare (IP Access Rule) so Bot Fight Mode stays ON. Never use this label in a pull_request job.
+  # Runs only when at least one deploy job in this
   # environment succeeded; a failure turns the workflow run red. Staging is the
   # full flow (E2E- data); production is read-only (web/tests/smoke/prod.spec.ts).
   smoke-staging:
     name: Smoke E2E (staging)
     needs: [determine-env, deploy-api, deploy-web, deploy-landing]
     if: ${{ !cancelled() && needs.determine-env.outputs.environment == 'staging' && (needs.deploy-api.result == 'success' || needs.deploy-web.result == 'success' || needs.deploy-landing.result == 'success') }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, lokakas-smoke]
     environment: staging
     timeout-minutes: 15
-    concurrency:
-      group: cf-bfm-toggle
-      cancel-in-progress: false
     steps:
       - name: Check Cloudflare Access service token
         id: gate
@@ -265,6 +264,15 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Allow runner IP in Cloudflare (#491)
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          CF_ZONE_ID: b06d4dc6bf7469045844473aef494926
+        run: |
+          # CF_API_TOKEN_FILE comes from the runner's .env (docs/operations.md), never from GitHub secrets.
+          bash scripts/cf-ip-allow.sh --apply
 
       - name: Set up Bun
         if: steps.gate.outputs.enabled == 'true'
@@ -279,19 +287,7 @@ jobs:
       - name: Install Playwright Browsers
         if: steps.gate.outputs.enabled == 'true'
         working-directory: ./web
-        run: bunx playwright install --with-deps chromium
-
-      - name: Bot Fight Mode OFF (#453)
-        id: bfm
-        if: steps.gate.outputs.enabled == 'true'
-        env:
-          CF_BOTFIGHT_TOKEN: ${{ secrets.CF_BOTFIGHT_TOKEN }}
-        run: |
-          if [ -f scripts/cf-botfight.sh ]; then
-            bash scripts/cf-botfight.sh off
-          else
-            echo "::warning::scripts/cf-botfight.sh missing at this ref (old ref/rollback); Bot Fight Mode toggle skipped."
-          fi
+        run: bunx playwright install chromium
 
       - name: Smoke E2E (staging, full flow)
         if: steps.gate.outputs.enabled == 'true'
@@ -304,12 +300,6 @@ jobs:
           E2E_MANAGER_PASSWORD: ${{ secrets.E2E_MANAGER_PASSWORD }}
           E2E_CASHIER_PASSWORD: ${{ secrets.E2E_CASHIER_PASSWORD }}
         run: bunx playwright test --config playwright.smoke.config.ts tests/smoke/staging.spec.ts
-
-      - name: Bot Fight Mode restore ON (#453)
-        if: always() && steps.bfm.outputs.enabled == 'true'
-        env:
-          CF_BOTFIGHT_TOKEN: ${{ secrets.CF_BOTFIGHT_TOKEN }}
-        run: bash scripts/cf-botfight.sh on
 
       - name: Upload smoke artifacts
         if: failure() && steps.gate.outputs.enabled == 'true'
@@ -325,12 +315,9 @@ jobs:
     name: Smoke (production, read-only)
     needs: [determine-env, deploy-api, deploy-web, deploy-landing]
     if: ${{ !cancelled() && needs.determine-env.outputs.environment == 'production' && (needs.deploy-api.result == 'success' || needs.deploy-web.result == 'success' || needs.deploy-landing.result == 'success') }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, lokakas-smoke]
     environment: production
     timeout-minutes: 15
-    concurrency:
-      group: cf-bfm-toggle
-      cancel-in-progress: false
     steps:
       - name: Check smoke credentials
         id: gate
@@ -349,6 +336,15 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Allow runner IP in Cloudflare (#491)
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          CF_ZONE_ID: b06d4dc6bf7469045844473aef494926
+        run: |
+          # CF_API_TOKEN_FILE comes from the runner's .env (docs/operations.md), never from GitHub secrets.
+          bash scripts/cf-ip-allow.sh --apply
 
       - name: Set up Bun
         if: steps.gate.outputs.enabled == 'true'
@@ -363,19 +359,7 @@ jobs:
       - name: Install Playwright Browsers
         if: steps.gate.outputs.enabled == 'true'
         working-directory: ./web
-        run: bunx playwright install --with-deps chromium
-
-      - name: Bot Fight Mode OFF (#453)
-        id: bfm
-        if: steps.gate.outputs.enabled == 'true'
-        env:
-          CF_BOTFIGHT_TOKEN: ${{ secrets.CF_BOTFIGHT_TOKEN }}
-        run: |
-          if [ -f scripts/cf-botfight.sh ]; then
-            bash scripts/cf-botfight.sh off
-          else
-            echo "::warning::scripts/cf-botfight.sh missing at this ref (old ref/rollback); Bot Fight Mode toggle skipped."
-          fi
+        run: bunx playwright install chromium
 
       - name: Smoke (production, read-only)
         if: steps.gate.outputs.enabled == 'true'
@@ -384,12 +368,6 @@ jobs:
           SMOKE_BASE_URL: https://app-lokakas.agprastyo.com
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
         run: bunx playwright test --config playwright.smoke.config.ts tests/smoke/prod.spec.ts
-
-      - name: Bot Fight Mode restore ON (#453)
-        if: always() && steps.bfm.outputs.enabled == 'true'
-        env:
-          CF_BOTFIGHT_TOKEN: ${{ secrets.CF_BOTFIGHT_TOKEN }}
-        run: bash scripts/cf-botfight.sh on
 
       - name: Upload smoke artifacts
         if: failure() && steps.gate.outputs.enabled == 'true'

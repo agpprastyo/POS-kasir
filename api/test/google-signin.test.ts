@@ -2,6 +2,11 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
+import {
+	BLOCKED_AUTH_PATHS,
+	BLOCKED_AUTH_PREFIX,
+	createAuth,
+} from "../src/lib/betterAuth";
 import { seedUser } from "./helpers/seed";
 
 type TestEnv = Env & {
@@ -183,6 +188,12 @@ describe("google id-token sign-in (#520)", () => {
 				"SELECT count(*) AS n FROM activity_logs WHERE user_id = 'g-ok' AND action_type = 'LOGIN_SUCCESS'",
 			),
 		).toBe(2);
+		// PNTC: AUTH-N67 the raw Google ID token (email, name, sub) is never kept in D1, on link or on later sign-ins
+		expect(
+			await count(
+				"SELECT count(*) AS n FROM account WHERE user_id = 'g-ok' AND provider_id = 'google' AND (id_token IS NOT NULL OR access_token IS NOT NULL OR refresh_token IS NOT NULL)",
+			),
+		).toBe(0);
 	});
 
 	// PNTC: AUTH-P28
@@ -350,7 +361,7 @@ describe("google id-token sign-in (#520)", () => {
 				{},
 				body,
 			);
-			expect([401, 403]).toContain(res.status);
+			expect(res.status).toBe(401);
 			expect(res.headers.get("set-auth-token")).toBeNull();
 		}
 		expect(await users()).toBe(before.u);
@@ -365,6 +376,12 @@ describe("google id-token sign-in (#520)", () => {
 		const res = await signInGoogle(await idToken(verified("g-off1")));
 		expect(res.status).toBe(403);
 		expect(res.headers.get("set-auth-token")).toBeNull();
+		// 403 on the social route leaves an audit row, like 401
+		expect(
+			await count(
+				"SELECT count(*) AS n FROM activity_logs WHERE action_type = 'LOGIN_FAILED' AND json_extract(details, '$.ip') = '9.9.9.9'",
+			),
+		).toBeGreaterThanOrEqual(1);
 		expect(await sessions("g-off1")).toBe(0);
 		expect(await googleAccounts("g-off1")).toBe(0);
 
@@ -419,7 +436,7 @@ describe("google id-token sign-in (#520)", () => {
 		const res = await signInGoogle(
 			await idToken({ ...verified("g-lk1"), email_verified: false }),
 		);
-		expect([401, 403]).toContain(res.status);
+		expect(res.status).toBe(401);
 		expect(res.headers.get("set-auth-token")).toBeNull();
 		expect(await googleAccounts("g-lk1")).toBe(0);
 		expect(await sessions("g-lk1")).toBe(0);
@@ -429,7 +446,7 @@ describe("google id-token sign-in (#520)", () => {
 			.prepare("UPDATE user SET email_verified = 0 WHERE id = 'g-lk2'")
 			.run();
 		const res2 = await signInGoogle(await idToken(verified("g-lk2")));
-		expect([401, 403]).toContain(res2.status);
+		expect(res2.status).toBe(401);
 		expect(res2.headers.get("set-auth-token")).toBeNull();
 		expect(await googleAccounts("g-lk2")).toBe(0);
 		expect(await sessions("g-lk2")).toBe(0);
@@ -448,5 +465,118 @@ describe("google id-token sign-in (#520)", () => {
 		expect(res.headers.get("set-auth-token")).toBeNull();
 		expect(res.status).toBe(403);
 		expect(await googleAccounts("g-sub")).toBe(1);
+	});
+
+	// PNTC: AUTH-N65
+	it("AUTH-N65 account/social plugin routes are 404 with and without a session", async () => {
+		mockFetch();
+		await seedUser("g-blk", "cashier");
+		const first = await signInGoogle(await idToken(verified("g-blk")));
+		const bearer = first.headers.get("set-auth-token") as string;
+		expect(bearer).toBeTruthy();
+		const accountsBefore = await googleAccounts("g-blk");
+		const routes: [string, string][] = [
+			["POST", "/link-social"],
+			["POST", "/unlink-account"],
+			["POST", "/get-access-token"],
+			["POST", "/refresh-token"],
+			["GET", "/account-info"],
+			["GET", "/callback/google"],
+			["POST", "/callback/google"],
+		];
+		expect(
+			routes
+				.filter(([, p]) => !p.startsWith(BLOCKED_AUTH_PREFIX))
+				.map(([, p]) => p),
+		).toEqual(BLOCKED_AUTH_PATHS);
+		for (const [method, path] of routes) {
+			for (const auth of [undefined, `Bearer ${bearer}`]) {
+				const res = await worker.fetch(
+					new Request(`${BASE}/api/auth${path}`, {
+						method,
+						headers: {
+							"Content-Type": "application/json",
+							...(auth ? { Authorization: auth } : {}),
+						},
+						body:
+							method === "POST"
+								? JSON.stringify({
+										provider: "google",
+										providerId: "google",
+										idToken: { token: await idToken(verified("g-blk")) },
+									})
+								: undefined,
+						redirect: "manual",
+					}),
+					{ ...env, GOOGLE_CLIENT_ID: CLIENT_ID } as never,
+					ctx,
+				);
+				expect(
+					res.status,
+					`${method} ${path} ${auth ? "session" : "anon"}`,
+				).toBe(404);
+			}
+		}
+		expect(await googleAccounts("g-blk")).toBe(accountsBefore);
+		// sign-in itself is still served
+		expect((await signInGoogle(await idToken(verified("g-blk")))).status).toBe(
+			200,
+		);
+	});
+
+	// PNTC: AUTH-N66
+	it("AUTH-N66 every Better Auth route is classified; a library bump adding a route fails here", () => {
+		// Routes served as is (email flow, session) plus the single social entry point.
+		const SERVED = new Map<string, string>([
+			["/sign-in/social", "POST"],
+			["/get-session", "GET,POST"],
+			["/sign-out", "POST"],
+			["/sign-up/email", "POST"],
+			["/sign-in/email", "POST"],
+			["/reset-password", "POST"],
+			["/verify-password", "POST"],
+			["/verify-email", "GET"],
+			["/send-verification-email", "POST"],
+			["/change-email", "POST"],
+			["/change-password", "POST"],
+			["/update-session", "POST"],
+			["/update-user", "POST"],
+			["/delete-user", "POST"],
+			["/request-password-reset", "POST"],
+			["/reset-password/:token", "GET"],
+			["/list-sessions", "GET"],
+			["/revoke-session", "POST"],
+			["/revoke-sessions", "POST"],
+			["/revoke-other-sessions", "POST"],
+			["/list-accounts", "GET"],
+			["/delete-user/callback", "GET"],
+			["/ok", "GET"],
+			["/error", "GET"],
+		]);
+		const BLOCKED = new Map<string, string>([
+			...BLOCKED_AUTH_PATHS.map((p) => [p, "POST,GET"] as [string, string]),
+			["/callback/:id", "GET,POST"],
+		]);
+		const api = createAuth({ ...env, GOOGLE_CLIENT_ID: CLIENT_ID } as never)
+			.api as unknown as Record<
+			string,
+			{ path?: string; options?: { method?: string | string[] } }
+		>;
+		// `setPassword` has no HTTP path (server-side only).
+		const seen = Object.entries(api)
+			.filter(([, e]) => e.path)
+			.map(([, e]) => e.path as string)
+			.sort();
+		const classified = [...SERVED.keys(), ...BLOCKED.keys()].sort();
+		expect(seen).toEqual(classified);
+		for (const p of BLOCKED_AUTH_PATHS) expect(SERVED.has(p), p).toBe(false);
+		// the same routes exist with the provider off, nothing extra appears
+		const off = createAuth(env as never).api as unknown as typeof api;
+		expect(
+			Object.values(off)
+				.filter((e) => e.path)
+				.map((e) => e.path as string)
+				.sort(),
+		).toEqual(classified);
 	});
 });

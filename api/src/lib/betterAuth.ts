@@ -5,6 +5,17 @@ import { and, eq } from "drizzle-orm";
 import { createDb, schema } from "../db";
 import type { WorkerEnv } from "../types";
 
+// Better Auth routes that stay unreachable behind /api/auth (index.ts answers 404). Once a social provider exists they would let a
+// signed-in user link/unlink/refresh provider accounts, and /link-social skips `validateUserInfo`. "/callback/*" is the redirect flow we never use.
+export const BLOCKED_AUTH_PATHS = [
+	"/link-social",
+	"/unlink-account",
+	"/get-access-token",
+	"/refresh-token",
+	"/account-info",
+];
+export const BLOCKED_AUTH_PREFIX = "/callback/";
+
 export function createAuth(env: WorkerEnv) {
 	const db = createDb(env.DB);
 	const trustedOrigins = env.CORS_ORIGIN
@@ -42,6 +53,22 @@ export function createAuth(env: WorkerEnv) {
 					// Link only when Google says email_verified (no trustedProviders) and the local email is verified (library default, pinned).
 					account: {
 						accountLinking: { enabled: true, requireLocalEmailVerified: true },
+						// Do not rewrite id_token/access_token on every sign-in (see databaseHooks below for the first write).
+						updateAccountOnSignIn: false,
+					},
+					// The raw Google ID token carries email/name/sub and is useless after 1 h: never keep it in D1 or its backups.
+					databaseHooks: {
+						account: {
+							create: {
+								before: async () => ({
+									data: {
+										idToken: null,
+										accessToken: null,
+										refreshToken: null,
+									},
+								}),
+							},
+						},
 					},
 				}
 			: {}),
@@ -61,7 +88,7 @@ export function createAuth(env: WorkerEnv) {
 			enabled: true,
 		},
 		user: {
-			// Runs for every Google sign-in and link (the only OAuth provider), before any session or account row is written.
+			// Runs on POST /sign-in/social (the only social route index.ts lets through; /link-social is blocked because it skips this hook), before any session or account row is written.
 			validateUserInfo: async ({ user, source }) => {
 				if (source.oauth?.providerId !== "google") return;
 				const verified = source.oauth.profile?.email_verified;

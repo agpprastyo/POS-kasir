@@ -5,7 +5,11 @@ import { handleScheduled } from "./cron";
 import { createDb, schema } from "./db";
 import { OrderSyncDO } from "./durable-objects/OrderSyncDO";
 import { logActivity, logLoginFailed } from "./lib/activity";
-import { createAuth } from "./lib/betterAuth";
+import {
+	BLOCKED_AUTH_PATHS,
+	BLOCKED_AUTH_PREFIX,
+	createAuth,
+} from "./lib/betterAuth";
 import { fail } from "./lib/response";
 import { loginGuard, loginRateLimit } from "./middleware/loginGuard";
 import { rateLimit } from "./middleware/rateLimit";
@@ -72,6 +76,15 @@ app.onError((err, c) => {
 		}),
 	);
 	return fail(c, "Internal server error", 500);
+});
+
+// Explicit denylist of Better Auth account/social routes (api/test/google-signin.test.ts fails on any route not classified).
+app.use("/api/auth/*", async (c, next) => {
+	const sub = c.req.path.slice("/api/auth".length);
+	if (BLOCKED_AUTH_PATHS.includes(sub) || sub.startsWith(BLOCKED_AUTH_PREFIX)) {
+		return fail(c, "Not found", 404);
+	}
+	await next();
 });
 
 // Rate limit + Turnstile for login only; falls through to the Better Auth handler below.
@@ -164,8 +177,13 @@ app.on(["POST", "GET"], "/api/auth/*", async (c) => {
 			});
 		}
 	}
-	// Better Auth answers 401 for wrong password and unknown email alike (social: bad token or unknown user).
-	if (c.req.method === "POST" && isSignIn && res.status === 401) {
+	// Better Auth answers 401 for wrong password and unknown email alike (social: bad token or unknown user; 403 = unverified, inactive or second Google subject).
+	const isSocial = c.req.path === "/api/auth/sign-in/social";
+	if (
+		c.req.method === "POST" &&
+		isSignIn &&
+		(res.status === 401 || (isSocial && res.status === 403))
+	) {
 		logLoginFailed(c);
 	}
 	return res;

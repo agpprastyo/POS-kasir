@@ -10,7 +10,7 @@ Inventaris resource Cloudflare/GitHub repo asli (bahasa Inggris): [infrastructur
 
 | Jalur | Urutan klik |
 | --- | --- |
-| Instalasi pertama | Fork → buat resource Cloudflare → ubah `wrangler.jsonc` → pasang GitHub Secrets → *Actions → Deploy to Cloudflare → Run workflow* → pasang secret Worker → terminal sekali (admin + seed) |
+| Instalasi pertama | Fork → buat API Token → terminal sekali: `npm run setup` (resource, ID, migrasi, secret Worker) → commit `wrangler.jsonc` → pasang GitHub Secrets → *Actions → Deploy to Cloudflare → Run workflow* → terminal sekali (admin + seed) |
 | Upgrade | Baca Upgrade notes → *Actions → Backup D1 → Run workflow* (unduh artifact) → **Sync fork → Update branch** → *Actions → Deploy to Cloudflare → Run workflow* → cek login dan satu order uji |
 | Backup saja | *Actions → Backup D1 → Run workflow* → unduh artifact dari run tersebut (bagian 4) |
 
@@ -24,17 +24,22 @@ Inventaris resource Cloudflare/GitHub repo asli (bahasa Inggris): [infrastructur
 ## 2. Instalasi pertama
 
 1. **Fork** repository `agpprastyo/POS-kasir` ke akun GitHub Anda.
-2. **Siapkan Cloudflare** (dash.cloudflare.com), semua nama harus persis seperti di bawah karena dipakai workflow dan `api/wrangler.jsonc`:
-   - D1 database `pos-kasir-db-prod` (*Storage & Databases → D1*). Salin **Database ID**.
-   - KV namespace, nama bebas. Salin **ID** namespace.
-   - R2 bucket `pos-kasir-assets-prod`.
-   - **API Token** (*My Profile → API Tokens → Create Token*, template *Edit Cloudflare Workers*, tambah izin D1, KV, R2). Catat juga **Account ID**.
-3. **Ubah konfigurasi di fork Anda** (edit lewat tombol pensil di GitHub, commit ke `master` fork). Ini satu-satunya perubahan kode, hanya nilai milik Anda. Nilai di repo asli adalah milik pemilik repo dan tidak jalan di akun Anda:
+2. **Buat API Token** (dash.cloudflare.com → *My Profile → API Tokens → Create Token*, template *Edit Cloudflare Workers*, tambah izin D1, KV, R2). Catat juga **Account ID**. D1, KV, dan R2 tidak dibuat lewat dashboard: dibuat oleh skrip di langkah 3.
+3. **Bootstrap resource** (terminal, sekali; aman diulang). Skrip membuat D1 `pos-kasir-db-prod`, KV `pos-kasir-kv-prod`, dan R2 `pos-kasir-assets-prod` (dilewati bila sudah ada), menulis ID-nya ke `env.production` di `api/wrangler.jsonc`, menerapkan migrasi D1 remote, lalu menanyakan secret Worker (langkah 6) lewat prompt `wrangler` interaktif. Nilai secret tidak pernah dibaca, dicetak, atau disimpan oleh skrip.
+
+   ```sh
+   git clone https://github.com/<akun-anda>/POS-kasir.git && cd POS-kasir
+   bun install
+   cd api
+   npx wrangler login   # atau export CLOUDFLARE_API_TOKEN dan CLOUDFLARE_ACCOUNT_ID
+   npm run setup -- --env production --dry-run   # lihat rencana, tanpa memanggil Cloudflare
+   npm run setup -- --env production
+   ```
+
+   Biarkan awalan default `pos-kasir`: workflow deploy memakai nama itu. `--name <awalan>` (huruf kecil, angka, `-`) hanya bila Anda juga mengubah nama di `.github/workflows/deploy-cloudflare.yml`. Commit perubahan `api/wrangler.jsonc` ke `master` fork (ID bukan rahasia). Lalu **ubah sisa konfigurasi di fork Anda** (edit lewat tombol pensil di GitHub, commit ke `master` fork). Hanya nilai milik Anda; nilai di repo asli adalah milik pemilik repo dan tidak jalan di akun Anda:
 
    | File | Bagian `env.production` | Ganti dengan |
    | --- | --- | --- |
-   | `api/wrangler.jsonc` | `d1_databases[0].database_id` | Database ID D1 Anda |
-   | `api/wrangler.jsonc` | `kv_namespaces[0].id` | ID KV Anda |
    | `api/wrangler.jsonc` | `vars.CORS_ORIGIN` | Origin web Anda persis tanpa `/` di akhir, mis. `https://lokakas.tokoanda.com` (lebih dari satu origin: pisahkan koma; kosong atau `*` ditolak API dengan `500`) |
    | `api/wrangler.jsonc` | `routes` | Domain custom API Anda, atau hapus blok `routes` untuk memakai alamat `*.workers.dev` |
    | `web/wrangler.jsonc`, `landing/wrangler.jsonc` | `routes` | Domain custom Anda, atau hapus blok `routes` |
@@ -54,7 +59,7 @@ Inventaris resource Cloudflare/GitHub repo asli (bahasa Inggris): [infrastructur
 5. **Jalankan deploy**: *Actions → Deploy to Cloudflare → Run workflow*, `environment` = `production`, kolom `ref` kosongkan. Workflow menjalankan migrasi D1 (`pos-kasir-db-prod`), lalu men-deploy API, web, dan landing. Jika Actions belum aktif di fork, klik tombol aktifkan di tab Actions.
 
    **Run pertama di akun baru bisa gagal di job `Deploy Web`**: web memakai service binding ke Worker `pos-kasir-api`, dan job web berjalan paralel dengan job API sehingga Worker API belum ada. Tunggu job API selesai hijau, lalu klik **Re-run failed jobs**. Run berikutnya tidak punya masalah ini.
-6. **Secret Worker API** (tersimpan di Cloudflare, bukan GitHub). Buka *Workers & Pages → `pos-kasir-api` → Settings → Variables and Secrets*, tambahkan tipe **Secret**:
+6. **Secret Worker API** (tersimpan di Cloudflare, bukan GitHub). `npm run setup` (langkah 3) sudah menanyakan `BETTER_AUTH_SECRET` dan `BACKUP_PASSPHRASE` (dan Midtrans bila Anda pilih); lewati bila sudah. Untuk secret lain atau lewat dashboard, buka *Workers & Pages → `pos-kasir-api` → Settings → Variables and Secrets*, tambahkan tipe **Secret**:
 
    | Nama | Wajib | Fungsi |
    | --- | --- | --- |
@@ -65,13 +70,9 @@ Inventaris resource Cloudflare/GitHub repo asli (bahasa Inggris): [infrastructur
    | `BACKUP_PASSPHRASE` | ya, untuk backup terjadwal | Mengenkripsi setiap backup D1 di R2 (AES-256-GCM). Isi string acak panjang, minimal 16 karakter (mis. `openssl rand -base64 32`). Tanpa ini backup gagal (tidak ada fallback plaintext). Simpan juga di password manager: hilang = backup tidak bisa dibuka. Lihat [backup-restore.md](backup-restore.md) |
 
    Secret bertahan melewati deploy berikutnya. Jangan menaruh nilai rahasia di `wrangler.jsonc`.
-7. **Buat akun admin** (terminal, sekali saja):
+7. **Buat akun admin** (terminal, sekali saja, di folder `api` dari langkah 3):
 
    ```sh
-   git clone https://github.com/<akun-anda>/POS-kasir.git && cd POS-kasir
-   bun install
-   cd api
-   npx wrangler login
    npm run create-admin -- --email admin@tokoanda.com --password '<kata-sandi>' --name "Admin" --remote --env production
    ```
 

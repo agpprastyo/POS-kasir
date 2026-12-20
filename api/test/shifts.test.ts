@@ -1,45 +1,15 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { cashTransaction, shift as shiftRow } from "@pos-kasir/shared";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { closeStaleShifts } from "../src/cron";
+import { seedAndSignIn, seedProduct } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
 const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
-
-async function seedUser(id: string, role: "cashier" | "manager") {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ('role-' || ?), 1, ?, ?)",
-		)
-		.bind(id, role, `${id}@example.com`, role, role, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({
-			email: `${id}@example.com`,
-			password: "password123",
-		}),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
 
 // shifts start "now"; keep the range under the 366-day report cap (#415)
 const day = (d: number) =>
@@ -82,7 +52,7 @@ describe("POST /shifts/end sets expected_cash", () => {
 				"INSERT INTO payment_methods (id, name) VALUES (1, 'Tunai'), (2, 'QRIS')",
 			)
 			.run();
-		mgr = await seedUser("mgr-sh", "manager");
+		mgr = await seedAndSignIn("mgr-sh", "manager");
 	});
 
 	it("shift without sales: expected = starting cash, difference reads ending - expected", async () => {
@@ -324,8 +294,8 @@ describe("shift guards (#424)", () => {
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		a = await seedUser("cash-n1-a", "cashier");
-		b = await seedUser("cash-n1-b", "cashier");
+		a = await seedAndSignIn("cash-n1-a", "cashier");
+		b = await seedAndSignIn("cash-n1-b", "cashier");
 	});
 
 	it("SHF-N01 second start while a shift is open is rejected 400 and leaves exactly one open row", async () => {
@@ -420,19 +390,20 @@ describe("POST /orders attaches the session user's own open shift (#414)", () =>
 				"INSERT OR IGNORE INTO payment_methods (id, name) VALUES (1, 'Tunai')",
 			)
 			.run();
-		await db()
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('p414', 'Kopi', 10000, 4000, 100)",
-			)
-			.run();
+		await seedProduct("p414", {
+			name: "Kopi",
+			price: 10000,
+			costPrice: 4000,
+			stock: 100,
+		});
 		await db()
 			.prepare(
 				"INSERT OR IGNORE INTO payment_methods (id, name) VALUES (2, 'QRIS')",
 			)
 			.run();
-		a = await seedUser("cash-a", "cashier");
-		b = await seedUser("cash-b", "cashier");
-		mgr429 = await seedUser("mgr-429", "manager");
+		a = await seedAndSignIn("cash-a", "cashier");
+		b = await seedAndSignIn("cash-b", "cashier");
+		mgr429 = await seedAndSignIn("mgr-429", "manager");
 	});
 
 	it("SHF-P05 both cashiers have open shifts: B's cash order counts only in B's expected_cash", async () => {

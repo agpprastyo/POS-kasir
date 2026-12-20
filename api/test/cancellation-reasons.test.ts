@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { seedAndSignIn, seedProduct } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -9,39 +9,6 @@ type TestEnv = Env & {
 const db = () => (env as TestEnv).DB;
 const BASE = "http://localhost:8787";
 const API = `${BASE}/api/v1/cancellation-reasons`;
-
-async function seedAndSignIn(
-	id: string,
-	role: "cashier" | "manager" | "admin",
-) {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ('role-' || ?), 1, ?, ?)",
-		)
-		.bind(id, id, `${id}@example.com`, role, role, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-	const res = await SELF.fetch(`${BASE}/api/auth/sign-in/email`, {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({
-			email: `${id}@example.com`,
-			password: "password123",
-		}),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
 
 type Reason = {
 	id: number;
@@ -89,9 +56,15 @@ describe("cancellation reasons CRUD", () => {
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		cookies.admin = await seedAndSignIn("cr-admin", "admin");
-		cookies.manager = await seedAndSignIn("cr-mgr", "manager");
-		cookies.cashier = await seedAndSignIn("cr-cash", "cashier");
+		cookies.admin = await seedAndSignIn("cr-admin", "admin", {
+			name: "cr-admin",
+		});
+		cookies.manager = await seedAndSignIn("cr-mgr", "manager", {
+			name: "cr-mgr",
+		});
+		cookies.cashier = await seedAndSignIn("cr-cash", "cashier", {
+			name: "cr-cash",
+		});
 	});
 
 	// PNTC: CANR-N01
@@ -300,12 +273,7 @@ describe("POST /orders/:id/cancel validates the reason and notes (#421)", () => 
 		});
 	const seedOrder = async () => {
 		const id = `cv-${++n}`;
-		await db()
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, 1000, 0, 5)",
-			)
-			.bind(id, id)
-			.run();
+		await seedProduct(id, { stock: 5 });
 		await db()
 			.prepare(
 				"INSERT INTO orders (id, order_number, status, net_total) VALUES (?, ?, 'open', 2000)",
@@ -353,7 +321,7 @@ describe("POST /orders/:id/cancel validates the reason and notes (#421)", () => 
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		cookie = await seedAndSignIn("cv-cash", "cashier");
+		cookie = await seedAndSignIn("cv-cash", "cashier", { name: "cv-cash" });
 	});
 
 	// PNTC: ORD-P21

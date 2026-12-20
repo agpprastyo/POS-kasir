@@ -2,9 +2,9 @@
 /// <reference types="vite/client" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { builtinRolePermissions, type Permission } from "@pos-kasir/shared";
-import { hashPassword } from "better-auth/crypto";
 import { describe, expect, it } from "vitest";
 import indexSrc from "../src/index.ts?raw";
+import { seedAndSignIn } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -204,32 +204,9 @@ describe("route auth coverage (#393)", () => {
 		async () => {
 			const db = (env as TestEnv).DB;
 			await applyD1Migrations(db, (env as TestEnv).TEST_MIGRATIONS);
-			const now = Date.now();
-			await db
-				.prepare(
-					"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES ('rac-cashier', 'c', 'rac-cashier@example.com', 1, 'cashier', 'role-cashier', 1, ?, ?)",
-				)
-				.bind(now, now)
-				.run();
-			await db
-				.prepare(
-					"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES ('acc-rac', 'rac-cashier', 'credential', 'rac-cashier', ?, ?, ?)",
-				)
-				.bind(await hashPassword("password123"), now, now)
-				.run();
-			const login = await SELF.fetch(`${ORIGIN}/api/auth/sign-in/email`, {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					Origin: "http://localhost:5173",
-				},
-				body: JSON.stringify({
-					email: "rac-cashier@example.com",
-					password: "password123",
-				}),
+			const cookie = await seedAndSignIn("rac-cashier", "cashier", {
+				name: "c",
 			});
-			expect(login.status).toBe(200);
-			const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
 			expect(cookie).not.toBe("");
 
 			const cashierPerms = builtinRolePermissions.cashier ?? [];

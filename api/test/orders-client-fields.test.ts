@@ -1,43 +1,13 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { seedAndSignIn, seedProduct } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
 const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
-
-async function seedUser(id: string, role: "cashier" | "manager") {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ('role-' || ?), 1, ?, ?)",
-		)
-		.bind(id, role, `${id}@example.com`, role, role, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({
-			email: `${id}@example.com`,
-			password: "password123",
-		}),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
 
 let n = 0;
 const stock = async () =>
@@ -75,14 +45,15 @@ describe("POST /orders clientCreatedAt / clientOrderId", () => {
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		cashier = await seedUser("c1", "cashier");
-		cashier2 = await seedUser("c2", "cashier");
-		mgr = await seedUser("m1", "manager");
-		await db()
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('p1', 'Kopi', 10000, 4000, 100)",
-			)
-			.run();
+		cashier = await seedAndSignIn("c1", "cashier");
+		cashier2 = await seedAndSignIn("c2", "cashier");
+		mgr = await seedAndSignIn("m1", "manager");
+		await seedProduct("p1", {
+			name: "Kopi",
+			price: 10000,
+			costPrice: 4000,
+			stock: 100,
+		});
 	});
 
 	it("ORD-N20 old client without the fields: 201, columns NULL", async () => {

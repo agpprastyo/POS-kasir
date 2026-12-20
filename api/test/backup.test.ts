@@ -1,6 +1,5 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleScheduled } from "../src/cron";
 import {
@@ -22,6 +21,7 @@ import {
 } from "../src/lib/backup";
 import { decryptBackup, encryptBackup } from "../src/lib/backupCrypto";
 import { backupRoutes } from "../src/routes/backups";
+import { seedAndSignIn, seedProduct } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -89,36 +89,6 @@ const fakeCtx = {
 	waitUntil: (p: Promise<unknown>) => void pending.push(p),
 	passThroughOnException: () => {},
 } as unknown as ExecutionContext;
-
-async function seedUser(id: string, role: "admin" | "manager" | "cashier") {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ('role-' || ?), 1, ?, ?)",
-		)
-		.bind(id, role, `${id}@example.com`, role, role, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({
-			email: `${id}@example.com`,
-			password: "password123",
-		}),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
 
 async function gunzip(obj: R2ObjectBody, pass = PASS): Promise<string> {
 	const sealed = new Uint8Array(await new Response(obj.body).arrayBuffer());
@@ -265,15 +235,15 @@ describe("scheduled D1 backup to R2", () => {
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		admin = await seedUser("adm-bk", "admin");
-		mgr = await seedUser("mgr-bk", "manager");
-		cashier = await seedUser("csh-bk", "cashier");
-		await db()
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('bk-prod', ?, 15000, 5000, 3)",
-			)
-			.bind('O\'Brien "Special"')
-			.run();
+		admin = await seedAndSignIn("adm-bk", "admin");
+		mgr = await seedAndSignIn("mgr-bk", "manager");
+		cashier = await seedAndSignIn("csh-bk", "cashier");
+		await seedProduct("bk-prod", {
+			name: 'O\'Brien "Special"',
+			price: 15000,
+			costPrice: 5000,
+			stock: 3,
+		});
 		await db()
 			.prepare("INSERT INTO settings (key, value) VALUES ('midtrans', ?)")
 			.bind(JSON.stringify({ serverKeyEnc: "aesgcm:v1:ciphertext-only" }))
@@ -351,12 +321,12 @@ describe("scheduled D1 backup to R2", () => {
 	// PNTC: BKP-P03
 	it("BKP-P03 keyset paging with a tiny batch emits each row once, in order, incl. empty tables", async () => {
 		for (let i = 1; i <= 5; i++)
-			await db()
-				.prepare(
-					"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, 1, 1, 1)",
-				)
-				.bind(`page-${i}`, `multi\nline ${i}`)
-				.run();
+			await seedProduct(`page-${i}`, {
+				name: `multi\nline ${i}`,
+				price: 1,
+				costPrice: 1,
+				stock: 1,
+			});
 		let sql = "";
 		for await (const chunk of dumpDatabase(db(), 2)) sql += chunk;
 		const inserts = sql

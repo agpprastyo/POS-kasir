@@ -1,44 +1,14 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { user, userToggle } from "@pos-kasir/shared";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { seedAndSignIn, seedUser } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
 const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
-
-async function seedUser(id: string, role: "manager" | "admin" | "cashier") {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			`INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, 'm', ?, 1, '${role}', 'role-${role}', 1, ?, ?)`,
-		)
-		.bind(id, `${id}@example.com`, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({
-			email: `${id}@example.com`,
-			password: "password123",
-		}),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
 
 describe("user responses and guards", () => {
 	let adm = "";
@@ -74,8 +44,8 @@ describe("user responses and guards", () => {
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		adm = await seedUser("adm-usr", "admin");
-		mgr = await seedUser("mgr-usr", "manager");
+		adm = await seedAndSignIn("adm-usr", "admin", { name: "m" });
+		mgr = await seedAndSignIn("mgr-usr", "manager", { name: "m" });
 	});
 
 	it("GET /users and /users/:id match the shared schema, no secrets", async () => {
@@ -121,13 +91,7 @@ describe("user responses and guards", () => {
 	});
 
 	it("POST /users/:id/toggle-status data matches the shared schema", async () => {
-		const now = Date.now();
-		await db()
-			.prepare(
-				"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES ('u-t', 't', 't@example.com', 1, 'cashier', 'role-cashier', 1, ?, ?)",
-			)
-			.bind(now, now)
-			.run();
+		await seedUser("u-t", "cashier", { name: "t", email: "t@example.com" });
 		const res = await call("POST", "/u-t/toggle-status");
 		expect(res.status).toBe(200);
 		expect(

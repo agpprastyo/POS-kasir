@@ -1,8 +1,8 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { permissions, role } from "@pos-kasir/shared";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { seedUser, signInCookie } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -11,45 +11,18 @@ const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
 const AUTH = "http://localhost:8787/api/auth";
 
-async function signIn(email: string, password = "password123") {
-	const res = await SELF.fetch(`${AUTH}/sign-in/email`, {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({ email, password }),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
-
-async function insertUser(id: string, roleId: string, roleName: string) {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, 'm', ?, 1, ?, ?, 1, ?, ?)",
-		)
-		.bind(id, `${id}@example.com`, roleName, roleId, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-}
-
 // Storage is isolated per test in this pool, so seed the super admin in-test.
 async function ensureSuper() {
 	const existing = await db()
 		.prepare("SELECT id FROM user WHERE id = 'rbac-super'")
 		.first();
 	if (!existing) {
-		await insertUser("rbac-super", "role-super-admin", "super_admin");
+		await seedUser("rbac-super", "super_admin", {
+			name: "m",
+			roleId: "role-super-admin",
+		});
 	}
-	return signIn("rbac-super@example.com");
+	return signInCookie("rbac-super@example.com");
 }
 
 const call = (method: string, path: string, cookie: string, body?: unknown) =>
@@ -109,7 +82,7 @@ describe("custom RBAC (#129 stage 1)", () => {
 			message: "Registration is closed",
 		});
 
-		const cookie = await signIn("owner@example.com");
+		const cookie = await signInCookie("owner@example.com");
 		const roles = (await data(await call("GET", "/roles", cookie))) as {
 			name: string;
 			isSystem: boolean;
@@ -188,7 +161,7 @@ describe("custom RBAC (#129 stage 1)", () => {
 			roleId: mgrRoleId,
 		});
 		expect(create.status).toBe(201);
-		const mgrCookie = await signIn("mgr2@example.com");
+		const mgrCookie = await signInCookie("mgr2@example.com");
 
 		const grant = await call("POST", "/users", mgrCookie, {
 			name: "Sneaky",
@@ -226,7 +199,7 @@ describe("custom RBAC (#129 stage 1)", () => {
 				roleId,
 			});
 			expect(res.status).toBe(201);
-			return signIn(email);
+			return signInCookie(email);
 		};
 
 		const emptyCookie = await mkUser(
@@ -367,7 +340,7 @@ describe("custom RBAC (#129 stage 1)", () => {
 		]);
 		const mgrRoleId = await mkRole("user-mgr", ["user.manage", "user.view"]);
 		await mkUser("mgr3@example.com", mgrRoleId);
-		const mgrCookie = await signIn("mgr3@example.com");
+		const mgrCookie = await signInCookie("mgr3@example.com");
 
 		// POST: role.manage is beyond the actor's permissions
 		expect(
@@ -406,7 +379,7 @@ describe("custom RBAC (#129 stage 1)", () => {
 		// PUT /roles: a role.manage holder cannot widen a role past own permissions
 		const limitedRoleId = await mkRole("limited", ["role.manage", "user.view"]);
 		await mkUser("limited@example.com", limitedRoleId);
-		const limitedCookie = await signIn("limited@example.com");
+		const limitedCookie = await signInCookie("limited@example.com");
 		expect(
 			(
 				await call("PUT", `/roles/${limitedRoleId}`, limitedCookie, {
@@ -426,8 +399,8 @@ describe("custom RBAC (#129 stage 1)", () => {
 	// PNTC: AUTH-N34
 	it("AUTH-N34 non-super user.manage cannot edit a super admin profile", async () => {
 		const superCookie = await ensureSuper();
-		await insertUser("rbac-admin2", "role-admin", "admin");
-		const adminCookie = await signIn("rbac-admin2@example.com");
+		await seedUser("rbac-admin2", "admin", { name: "m", roleId: "role-admin" });
+		const adminCookie = await signInCookie("rbac-admin2@example.com");
 
 		expect(
 			(
@@ -454,8 +427,11 @@ describe("custom RBAC (#129 stage 1)", () => {
 
 	// PNTC: AUTH-N32
 	it("AUTH-N32 roles API requires role.manage; cashier gets 403", async () => {
-		await insertUser("rbac-cashier", "role-cashier", "cashier");
-		const cashierCookie = await signIn("rbac-cashier@example.com");
+		await seedUser("rbac-cashier", "cashier", {
+			name: "m",
+			roleId: "role-cashier",
+		});
+		const cashierCookie = await signInCookie("rbac-cashier@example.com");
 		expect((await call("GET", "/roles", cashierCookie)).status).toBe(403);
 		expect(
 			(await call("GET", "/roles/permissions", cashierCookie)).status,

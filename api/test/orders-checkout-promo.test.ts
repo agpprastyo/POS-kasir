@@ -1,43 +1,13 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { seedProduct as insertProduct, seedAndSignIn } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
 const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
-
-async function seedUser(id: string, role: "cashier" | "manager" | "admin") {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ('role-' || ?), 1, ?, ?)",
-		)
-		.bind(id, role, `${id}@example.com`, role, role, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({
-			email: `${id}@example.com`,
-			password: "password123",
-		}),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
 
 type Order = {
 	id: string;
@@ -70,12 +40,7 @@ describe("checkout with promotions and order cancellation (#367)", () => {
 
 	const seedProduct = async (price: number, stock: number) => {
 		const id = `cp-p-${++n}`;
-		await db()
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, 0, ?)",
-			)
-			.bind(id, id, price, stock)
-			.run();
+		await insertProduct(id, { price, stock });
 		return id;
 	};
 	const stockOf = async (id: string) =>
@@ -148,8 +113,8 @@ describe("checkout with promotions and order cancellation (#367)", () => {
 				"INSERT OR IGNORE INTO payment_methods (id, name) VALUES (1, 'Tunai')",
 			)
 			.run();
-		cashier = await seedUser("cp-csh", "cashier");
-		admin = await seedUser("cp-adm", "admin");
+		cashier = await seedAndSignIn("cp-csh", "cashier");
+		admin = await seedAndSignIn("cp-adm", "admin");
 	});
 
 	it("ORD-P16 checkout, capped percentage promotion above the minimum, pay: totals persisted, stock deducted, change from net", async () => {

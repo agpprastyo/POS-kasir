@@ -1,43 +1,13 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { seedAndSignIn, seedProduct } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
 const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
-
-async function seedManager(id: string, role = "manager") {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, 'm', ?, 1, ?, ?, 1, ?, ?)",
-		)
-		.bind(id, `${id}@example.com`, role, `role-${role}`, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({
-			email: `${id}@example.com`,
-			password: "password123",
-		}),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
 
 type Fail = { success: boolean; message: string; details?: unknown };
 
@@ -69,8 +39,8 @@ describe("product validation", () => {
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		mgr = await seedManager("mgr-prod");
-		admin = await seedManager("adm-prod", "admin");
+		mgr = await seedAndSignIn("mgr-prod", "manager", { name: "m" });
+		admin = await seedAndSignIn("adm-prod", "admin", { name: "m" });
 		const res = await call("POST", "", { name: "Kopi", price: 1000 });
 		expect(res.status).toBe(201);
 		productId = ((await res.json()) as { data: { id: string } }).data.id;
@@ -380,17 +350,20 @@ describe("product image upload", () => {
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		mgr = await seedManager("mgr-img");
-		await db()
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('p-img', 'A', 100, 50, 1)",
-			)
-			.run();
-		await db()
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock, deleted_at) VALUES ('p-img-del', 'B', 100, 50, 1, datetime('now'))",
-			)
-			.run();
+		mgr = await seedAndSignIn("mgr-img", "manager", { name: "m" });
+		await seedProduct("p-img", {
+			name: "A",
+			price: 100,
+			costPrice: 50,
+			stock: 1,
+		});
+		await seedProduct("p-img-del", {
+			name: "B",
+			price: 100,
+			costPrice: 50,
+			stock: 1,
+			deleted: true,
+		});
 	});
 
 	it("PROD-P14 uploads to R2, sets image_url, writes one log row", async () => {
@@ -428,11 +401,12 @@ describe("product image upload", () => {
 				"CREATE TRIGGER img_fail BEFORE UPDATE OF image_url ON products WHEN NEW.id = 'p-img-fail' BEGIN SELECT RAISE(ABORT, 'boom'); END",
 			)
 			.run();
-		await db()
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('p-img-fail', 'C', 100, 50, 1)",
-			)
-			.run();
+		await seedProduct("p-img-fail", {
+			name: "C",
+			price: 100,
+			costPrice: 50,
+			stock: 1,
+		});
 		const res = await upload("p-img-fail");
 		expect(res.status).toBe(500);
 		expect(await r2Keys("p-img-fail")).toHaveLength(0);

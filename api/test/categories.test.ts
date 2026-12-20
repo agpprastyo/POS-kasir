@@ -1,43 +1,13 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { seedAndSignIn, seedProduct } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
 const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
-
-async function seedManager(id: string, role = "manager") {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, 'm', ?, 1, ?, ?, 1, ?, ?)",
-		)
-		.bind(id, `${id}@example.com`, role, `role-${role}`, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({
-			email: `${id}@example.com`,
-			password: "password123",
-		}),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
 
 type Cat = { id: number; name: string; description: string | null };
 
@@ -55,8 +25,8 @@ describe("category description", () => {
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		mgr = await seedManager("mgr-cat");
-		cashier = await seedManager("cash-cat", "cashier");
+		mgr = await seedAndSignIn("mgr-cat", "manager", { name: "m" });
+		cashier = await seedAndSignIn("cash-cat", "cashier", { name: "m" });
 	});
 
 	it("creates with description (trimmed) and returns it on GET", async () => {
@@ -163,12 +133,11 @@ describe("category description", () => {
 	// PNTC: PROD-N18
 	it("delete with products using it returns 409; unused deletes", async () => {
 		const used = await data(await call("POST", "", { name: "Used" }));
-		await db()
-			.prepare(
-				"INSERT INTO products (id, name, price, stock, category_id) VALUES ('p-cat-used', 'P', 1000, 1, ?)",
-			)
-			.bind(used.id)
-			.run();
+		await seedProduct("p-cat-used", {
+			name: "P",
+			stock: 1,
+			categoryId: used.id,
+		});
 		const res = await call("DELETE", `/${used.id}`);
 		expect(res.status).toBe(409);
 		expect(await message(res)).toBe("Category is in use");

@@ -439,6 +439,11 @@ describe("product barcode, sku and pagination (#526)", () => {
 		return { res, data: ((await res.json()) as { data: P }).data };
 	};
 	const names = (rows: P[]) => rows.map((r) => r.name);
+	const trash = (id: string) =>
+		db()
+			.prepare("UPDATE products SET deleted_at = datetime('now') WHERE id = ?")
+			.bind(id)
+			.run();
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
@@ -647,6 +652,12 @@ describe("product barcode, sku and pagination (#526)", () => {
 			"?limit=abc",
 			"?barcode=",
 			"?barcode=%20",
+			"?search=",
+			"?search=%20",
+			`?search=${"x".repeat(101)}`,
+			"?category_id=0",
+			"?category_id=abc",
+			"?category_id=1.5",
 		]) {
 			const res = await call("GET", q);
 			expect(res.status, q).toBe(400);
@@ -660,5 +671,98 @@ describe("product barcode, sku and pagination (#526)", () => {
 			(await db().prepare("SELECT id FROM products WHERE name = 'Bad'").all())
 				.results,
 		).toHaveLength(0);
+	});
+	// PNTC: PROD-P23
+	it("PROD-P23 paged list filters by search and category_id; total follows the filters", async () => {
+		const { results } = await db()
+			.prepare("INSERT INTO categories (name) VALUES ('Cat-534') RETURNING id")
+			.run<{ id: number }>();
+		const catId = results[0]?.id as number;
+		await make({ name: "Flt Teh Manis", categoryId: catId, sku: "FLT-SKU" });
+		await make({ name: "Flt Kopi", categoryId: catId, barcode: "FLT-BAR" });
+		await make({ name: "Flt 50%_off" });
+		await make({ name: "Flt 50xxoff" });
+		const { data: gone } = await make({ name: "Flt Teh Gone" });
+		await trash(gone.id);
+		type Page = { data: P[]; total: number; page: number; limit: number };
+		const get = async (q: string) =>
+			(await (await call("GET", `?${q}`)).json()) as Page;
+
+		const teh = await get("page=1&limit=20&search=TEH%20MAN");
+		expect(names(teh.data)).toEqual(["Flt Teh Manis"]);
+		expect(teh.total).toBe(1);
+		expect(names((await get("page=1&search=flt-sku")).data)).toEqual([
+			"Flt Teh Manis",
+		]);
+		expect(names((await get("page=1&search=flt-bar")).data)).toEqual([
+			"Flt Kopi",
+		]);
+		const cat = await get(`page=1&limit=1&category_id=${catId}`);
+		expect(cat.data).toHaveLength(1);
+		expect(cat.total).toBe(2);
+		const both = await get(`page=1&category_id=${catId}&search=kopi`);
+		expect(names(both.data)).toEqual(["Flt Kopi"]);
+		expect(both.total).toBe(1);
+		const wild = await get("page=1&search=50%25_off");
+		expect(names(wild.data)).toEqual(["Flt 50%_off"]);
+		expect(wild.total).toBe(1);
+		const none = await get("limit=5&search=zzz-nothing");
+		expect(none).toMatchObject({ data: [], total: 0, page: 1, limit: 5 });
+		const legacy = (await (await call("GET", "?search=Flt%20Kopi")).json()) as {
+			data: P[];
+		};
+		expect(names(legacy.data)).toEqual(["Flt Kopi"]);
+	});
+
+	// PNTC: PROD-N27
+	it("PROD-N27 duplicate code held by a trashed product: 409 message says so", async () => {
+		const { data: t } = await make({
+			name: "Trash-Holder",
+			barcode: "TRSH-B",
+			sku: "TRSH-S",
+		});
+		const { data: live } = await make({ name: "Trash-Live" });
+		await trash(t.id);
+		for (const [body, label] of [
+			[{ barcode: "TRSH-B" }, "Barcode"],
+			[{ sku: "TRSH-S" }, "SKU"],
+		] as const) {
+			for (const res of [
+				await call("POST", "", { name: "Trash-New", price: 1, ...body }),
+				await call("PATCH", `/${live.id}`, body),
+			]) {
+				expect(res.status).toBe(409);
+				const json = (await res.json()) as Fail;
+				expect(json.success).toBe(false);
+				expect(json.message).toMatch(
+					new RegExp(`^${label} already exists \\(held by a trashed product`),
+				);
+			}
+		}
+	});
+
+	// PNTC: PROD-N28
+	it("PROD-N28 PATCH with stock change plus duplicate code: 409, stock unchanged, no stock_history row", async () => {
+		await make({ name: "Atom-A", barcode: "ATOM-B", sku: "ATOM-S" });
+		const { data: b } = await make({ name: "Atom-B", stock: 5 });
+		for (const body of [{ barcode: "ATOM-B" }, { sku: "ATOM-S" }]) {
+			const res = await call("PATCH", `/${b.id}`, { stock: 9, ...body });
+			expect(res.status).toBe(409);
+		}
+		const row = await db()
+			.prepare("SELECT stock, barcode, sku FROM products WHERE id = ?")
+			.bind(b.id)
+			.first();
+		expect(row).toEqual({ stock: 5, barcode: null, sku: null });
+		expect(
+			(
+				await db()
+					.prepare(
+						"SELECT count(*) AS n FROM stock_history WHERE product_id = ?",
+					)
+					.bind(b.id)
+					.first<{ n: number }>()
+			)?.n,
+		).toBe(0);
 	});
 });

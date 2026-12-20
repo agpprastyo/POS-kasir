@@ -9,7 +9,7 @@ import {
 	productUpdate,
 	type StockHistory,
 } from "@pos-kasir/shared";
-import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { createDb, schema } from "../db";
@@ -35,15 +35,28 @@ const causeMessage = (e: unknown) => {
 	const src = e instanceof Error && e.cause ? e.cause : e;
 	return src instanceof Error ? src.message : String(src);
 };
-const codeConflict = (e: unknown) => {
+const codeConflict = async (
+	db: ReturnType<typeof createDb>,
+	e: unknown,
+	codes: { barcode?: string | null; sku?: string | null },
+) => {
 	const m = /UNIQUE constraint failed: products\.(barcode|sku)/.exec(
 		causeMessage(e),
 	);
-	return m
-		? m[1] === "sku"
-			? "SKU already exists"
-			: "Barcode already exists"
-		: null;
+	if (!m) return null;
+	const field = m[1] === "sku" ? "sku" : "barcode";
+	const label = field === "sku" ? "SKU" : "Barcode";
+	const value = codes[field];
+	const [holder] = value
+		? await db
+				.select({ deletedAt: schema.products.deletedAt })
+				.from(schema.products)
+				.where(eq(schema.products[field], value))
+				.limit(1)
+		: [];
+	return holder?.deletedAt
+		? `${label} already exists (held by a trashed product; restore it to free the code)`
+		: `${label} already exists`;
 };
 
 productRoutes.use("*", requireAuth);
@@ -52,11 +65,25 @@ productRoutes.get("/", async (c) => {
 	const parsed = productsQuery.safeParse(c.req.query());
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
-	const { barcode } = parsed.data;
+	const { barcode, search, category_id: categoryId } = parsed.data;
 	const db = createDb(c.env.DB);
+	// ponytail: LIKE '%x%' scans the table; fine for a small catalog, add FTS when it grows.
+	const like = search ? `%${search.replace(/[\\%_]/g, "\\$&")}%` : "";
 	const where = and(
 		isNull(schema.products.deletedAt),
 		barcode ? eq(schema.products.barcode, barcode) : undefined,
+		categoryId !== undefined
+			? eq(schema.products.categoryId, categoryId)
+			: undefined,
+		search
+			? or(
+					...[
+						schema.products.name,
+						schema.products.barcode,
+						schema.products.sku,
+					].map((col) => sql`${col} like ${like} escape '\\'`),
+				)
+			: undefined,
 	);
 	// Neither page nor limit: legacy answer (every active product, bare array).
 	if (parsed.data.page === undefined && parsed.data.limit === undefined) {
@@ -129,7 +156,7 @@ productRoutes.post("/", requirePermission("product.write"), async (c) => {
 			})
 			.returning();
 	} catch (e) {
-		const conflict = codeConflict(e);
+		const conflict = await codeConflict(db, e, parsed.data);
 		if (conflict) return fail(c, conflict, 409);
 		throw e;
 	}
@@ -199,7 +226,7 @@ productRoutes.patch("/:id", requirePermission("product.write"), async (c) => {
 			[, [updated]] = await db.batch([history, update]);
 		}
 	} catch (e) {
-		const conflict = codeConflict(e);
+		const conflict = await codeConflict(db, e, parsed.data);
 		if (conflict) return fail(c, conflict, 409);
 		throw e;
 	}

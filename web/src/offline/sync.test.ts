@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Cfg, HttpError } from "../lib/api/http";
 import * as outbox from "./outbox";
 import { type EnqueueInput, enqueue, list, remove, update } from "./outbox";
-import { BACKOFF_MS, LEASE_MS, MAX_ATTEMPTS, syncOutbox } from "./sync";
+import {
+	BACKOFF_MS,
+	LEASE_MS,
+	MAX_ATTEMPTS,
+	REQUEST_TIMEOUT_MS,
+	syncOutbox,
+} from "./sync";
 
 const NOW = Date.now();
 const T1 = new Date(NOW - 2 * 3600_000).toISOString();
@@ -66,12 +72,9 @@ function fakeServer(
 			return o ? ok(o) : httpErr(404, "Order not found");
 		}
 		const body = JSON.stringify(c.body);
-		const hit =
-			c.key &&
-			keys.get(`${c.url.replace(/\/[^/]+\/pay/, "/:id/pay")}|${c.key}`);
 		const slot = `${c.url.replace(/\/[^/]+\/pay/, "/:id/pay")}|${c.key}`;
-		const prev = keys.get(slot);
-		if (hit && prev)
+		const prev = c.key ? keys.get(slot) : undefined;
+		if (prev)
 			return prev.body === body
 				? prev.reply
 				: httpErr(422, "Idempotency-Key reuse");
@@ -324,6 +327,10 @@ describe("conflicts", () => {
 });
 
 describe("retry and backoff", () => {
+	it("3 sequential requests fit inside one lease", () => {
+		expect(REQUEST_TIMEOUT_MS * 3).toBeLessThan(LEASE_MS);
+	});
+
 	it("network error follows the backoff schedule, keys unchanged", async () => {
 		const e = await q(T1);
 		const srv = fakeServer({
@@ -368,6 +375,28 @@ describe("retry and backoff", () => {
 			state: "conflict",
 			conflict: { reason: "server_error" },
 		});
+	});
+
+	it("5xx on pay: entry with serverOrderId is never capped into a conflict", async () => {
+		const e = await q(T1);
+		const srv = fakeServer({
+			before: (c) => (c.url.endsWith("/pay/manual") ? httpErr(503) : undefined),
+		});
+		let t = NOW;
+		for (let i = 0; i < MAX_ATTEMPTS + 2; i++) {
+			const r = await syncOutbox({ userId: "u1", http: srv, now: () => t });
+			expect(r.conflicts).toBe(0);
+			t = (await list())[0].nextAttemptAt;
+		}
+		expect((await list())[0]).toMatchObject({
+			state: "pending",
+			serverOrderId: "srv-1",
+			attempts: MAX_ATTEMPTS + 2,
+		});
+		expect(srv.create()).toHaveLength(1);
+		srv.before = undefined;
+		expect(await run(srv, t)).toMatchObject({ synced: 1 });
+		expect(srv.pay().at(-1)?.key).toBe(e.keys.pay);
 	});
 
 	it.each([408, 429])("%i is retryable", async (status) => {

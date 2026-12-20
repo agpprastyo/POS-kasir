@@ -8,13 +8,10 @@
 		"actions": "Aksi",
 		"logout": "Keluar",
 		"confirm": "Konfirmasi",
-		"yes": "Ya",
 		"no": "Tidak",
 		"no_data": "Tidak ada data tersedia",
 		"other": "Lainnya",
 		"save_changes": "Simpan Perubahan",
-		"start_date": "Tanggal Mulai",
-		"end_date": "Tanggal Akhir",
 		"sold": "terjual",
 		"rev": "pend",
 		"no_results": "Tidak ada hasil.",
@@ -165,7 +162,6 @@
 		}
 	},
 	"dashboard": {
-		"title": "Ringkasan Dashboard",
 		"welcome_subtitle": "Berikut ini ringkasan toko Anda hari ini.",
 		"toggle_nav": "Buka menu navigasi",
 		"widgets": {
@@ -175,10 +171,8 @@
 			"view_reports": "Lihat Laporan Lengkap",
 			"sales_trend": "Tren Penjualan (30 Hari Terakhir)",
 			"top_products": "Produk Terlaris",
-			"quantity": "Jumlah",
 			"revenue": "Pendapatan",
-			"payment_distribution": "Metode Pembayaran",
-			"cashier_performance": "Performa Kasir"
+			"payment_distribution": "Metode Pembayaran"
 		},
 		"stats": {
 			"today_sales": "Penjualan Hari Ini",
@@ -259,8 +253,6 @@
 			"products_desc": "Analisis margin keuntungan per produk.",
 			"profit": "Keuntungan"
 		},
-		"start_date": "Tanggal Mulai",
-		"end_date": "Tanggal Akhir",
 		"low_stock": {
 			"title": "Produk Stok Menipis",
 			"description": "Produk dengan stok di bawah batas minimum."
@@ -337,8 +329,7 @@
 				"empty": "Tidak ada alasan pembatalan ditemukan."
 			},
 			"status": {
-				"active": "Aktif",
-				"inactive": "Tidak Aktif"
+				"active": "Aktif"
 			},
 			"form": {
 				"title_add": "Alasan Pembatalan Baru",
@@ -349,8 +340,6 @@
 			"delete_warning": "Jika sudah dipakai pesanan, alasan dinonaktifkan dan riwayat pesanan tetap utuh.",
 			"created": "Alasan pembatalan ditambahkan",
 			"updated": "Alasan pembatalan diperbarui",
-			"deleted_hard": "Alasan pembatalan dihapus",
-			"deleted_soft": "Alasan pembatalan dipakai pesanan, jadi dinonaktifkan",
 			"save_failed": "Gagal menyimpan alasan pembatalan"
 		},
 		"category": {
@@ -397,8 +386,6 @@
 			"app_name": "Nama Aplikasi",
 			"logo": "Logo Aplikasi",
 			"footer_text": "Teks Footer",
-			"theme_color": "Warna Tema (Mode Terang)",
-			"theme_color_dark": "Warna Tema (Mode Gelap)",
 			"update_success": "Pengaturan branding berhasil diperbarui!",
 			"update_error": "Gagal memperbarui branding",
 			"uploading": "Mengunggah logo...",
@@ -410,11 +397,7 @@
 			"logo_help": "Ukuran disarankan: 512x512px. Maks 5MB. Nilai diperbarui segera setelah unggah.",
 			"app_name_placeholder": "LokaKas",
 			"footer_placeholder": "© 2024 LokaKas",
-			"logo_alt": "Logo Aplikasi",
-			"color_placeholder": "#000000",
-			"color_dark_placeholder": "#ffffff",
-			"save_error": "Gagal menyimpan pengaturan",
-			"save_success": "Pengaturan berhasil disimpan"
+			"logo_alt": "Logo Aplikasi"
 		},
 		"printer": {
 			"title": "Pengaturan Printer",
@@ -465,11 +448,6 @@
 			"retention_saved": "Retensi disimpan",
 			"range_error": "Isi bilangan bulat 0 sampai 365",
 			"keep_daily": "Simpan harian",
-			"keep_weekly": "Simpan mingguan",
-			"keep_monthly": "Simpan bulanan",
-			"unit_days": "hari",
-			"unit_weeks": "minggu",
-			"unit_months": "bulan",
 			"kind": {
 				"daily": "Harian",
 				"weekly": "Mingguan",
@@ -550,11 +528,7 @@
 			"delete_failed": "Gagal menghapus pengguna: {{message}}",
 			"update_status_success": "Status pengguna berhasil diubah",
 			"update_status_failed": "Gagal mengubah status: {{message}}"
-		},
-		"loading": "Memuat status shift...",
-		"open_register": "Buka Mesin Kasir",
-		"open_shift_title": "Buka Shift",
-		"register_open": "Mesin Kasir Terbuka"
+		}
 	},
 	"products": {
 		"title": "Produk",
@@ -605,7 +579,6 @@
 			"change_image": "Ganti Gambar",
 			"name": "Nama",
 			"category": "Kategori",
-			"select_category": "Pilih Kategori",
 			"price": "Harga",
 			"stock": "Stok",
 			"variants": "Varian Produk",
@@ -621,8 +594,6 @@
 			"error_name_required": "Nama produk wajib diisi",
 			"error_delete_variant": "Tidak dapat menghapus varian yang sudah ada (Batasan API)",
 			"variant_readonly": "Varian yang sudah tersimpan tidak dapat diubah (API belum mendukung edit varian). Hanya varian baru yang disimpan.",
-			"tab_details": "Detail",
-			"tab_history": "Riwayat",
 			"cost_price": "Harga Modal"
 		},
 		"messages": {
@@ -636,10 +607,6 @@
 			"upload_image_error": "Gagal upload gambar",
 			"create_variant_success": "Varian produk berhasil dibuat",
 			"create_variant_error": "Gagal membuat varian",
-			"update_variant_success": "Varian berhasil diperbarui",
-			"update_variant_error": "Gagal update varian",
-			"upload_variant_image_success": "Gambar varian berhasil diupload",
-			"upload_variant_image_error": "Gagal upload gambar varian",
 			"restore_success": "Produk berhasil dipulihkan",
 			"restore_error": "Gagal memulihkan produk"
 		},
@@ -741,15 +708,11 @@
 		"refund_success": "Order berhasil direfund",
 		"select_customer": "Pilih Pelanggan",
 		"walk_in": "Umum/Walk-in",
-		"static_qris": "QRIS Statis",
 		"errors": {
-			"invalid_cart": "Status keranjang tidak valid",
 			"stock_empty": "Stok produk habis",
 			"load_failed": "Gagal memuat info produk",
 			"insufficient_stock": "Stok tidak mencukupi",
-			"create_failed": "Gagal membuat pesanan",
 			"cash_insufficient": "Uang tunai kurang!",
-			"payment_failed": "Pembayaran gagal",
 			"select_payment": "Pilih metode pembayaran",
 			"apply_promotion": "Gagal menerapkan promosi"
 		},
@@ -764,17 +727,13 @@
 		"payment_dialog": {
 			"title": "Metode Pembayaran",
 			"desc": "Pilih cara pembayaran pelanggan. Total:",
-			"process_via": "Proses pembayaran via",
 			"pay": "Bayar Pesanan",
 			"cash_received": "Uang Diterima",
 			"enter_amount": "Masukkan jumlah",
 			"change": "Kembalian",
 			"cancel": "Batal",
-			"pay_later": "Bayar Nanti",
-			"complete": "Selesaikan Pembayaran",
 			"midtrans_auto_confirm": "Pembayaran terkonfirmasi otomatis dari Midtrans/Server",
 			"cancelled_by_user": "Dibatalkan oleh pengguna dari layar pembayaran",
-			"scan_qr_static": "Scan QRIS Static (Placeholder)",
 			"confirm_payment": "Konfirmasi Pembayaran",
 			"scan_qr_dynamic": "Scan QRIS untuk membayar",
 			"generate_qris_failed": "Gagal mendapatkan kode QRIS dari Midtrans",
@@ -787,8 +746,7 @@
 			"promotion_min": "min. {{amount}}",
 			"manual_confirm_hint": "Konfirmasi setelah pembayaran {{method}} diterima untuk total pesanan.",
 			"cancel_order_btn": "Batalkan Pesanan",
-			"close": "Tutup",
-			"payment_complete": "Pembayaran selesai"
+			"close": "Tutup"
 		},
 		"variant_dialog": {
 			"title": "Pilih Varian",
@@ -806,7 +764,6 @@
 		"manual_payment_success": "Pembayaran manual berhasil dikonfirmasi",
 		"payment_processed": "Pembayaran diproses",
 		"status_updated": "Status order diperbarui",
-		"create_success": "Order berhasil dibuat",
 		"item_updated": "Item order berhasil diperbarui",
 		"printing_invoice": "Mencetak struk..."
 	},
@@ -849,8 +806,7 @@
 			"all_users": "Semua Pengguna",
 			"user_search": "Cari nama atau email...",
 			"no_users": "Pengguna tidak ditemukan.",
-			"user_label": "Filter pengguna",
-			"date_range": "Pilih rentang tanggal"
+			"user_label": "Filter pengguna"
 		},
 		"table": {
 			"empty": "Tidak ada log aktivitas ditemukan.",

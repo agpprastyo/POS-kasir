@@ -8,13 +8,10 @@
 		"actions": "Actions",
 		"logout": "Logout",
 		"confirm": "Confirm",
-		"yes": "Yes",
 		"no": "No",
 		"no_data": "No data available",
 		"other": "Other",
 		"save_changes": "Save Changes",
-		"start_date": "Start Date",
-		"end_date": "End Date",
 		"sold": "sold",
 		"rev": "rev",
 		"no_results": "No results found.",
@@ -165,7 +162,6 @@
 		}
 	},
 	"dashboard": {
-		"title": "Dashboard Summary",
 		"welcome_subtitle": "Here's what's happening with your store today.",
 		"toggle_nav": "Toggle navigation menu",
 		"widgets": {
@@ -175,10 +171,8 @@
 			"view_reports": "View Full Reports",
 			"sales_trend": "Sales Trend (Last 30 Days)",
 			"top_products": "Top Products",
-			"quantity": "Quantity",
 			"revenue": "Revenue",
-			"payment_distribution": "Payment Methods",
-			"cashier_performance": "Cashier Performance"
+			"payment_distribution": "Payment Methods"
 		},
 		"stats": {
 			"today_sales": "Today's Sales",
@@ -259,8 +253,6 @@
 			"products_desc": "Profit margin analysis per product.",
 			"profit": "Profit"
 		},
-		"start_date": "Start Date",
-		"end_date": "End Date",
 		"low_stock": {
 			"title": "Low Stock Products",
 			"description": "Products with stock below minimum threshold."
@@ -337,8 +329,7 @@
 				"empty": "No cancellation reasons found."
 			},
 			"status": {
-				"active": "Active",
-				"inactive": "Inactive"
+				"active": "Active"
 			},
 			"form": {
 				"title_add": "New Cancellation Reason",
@@ -349,8 +340,6 @@
 			"delete_warning": "If orders already use it, it is deactivated instead and order history stays intact.",
 			"created": "Cancellation reason added",
 			"updated": "Cancellation reason updated",
-			"deleted_hard": "Cancellation reason deleted",
-			"deleted_soft": "Cancellation reason is used by orders, so it was deactivated",
 			"save_failed": "Failed to save cancellation reason"
 		},
 		"category": {
@@ -397,10 +386,6 @@
 			"app_name": "Application Name",
 			"logo": "Application Logo",
 			"footer_text": "Footer Text",
-			"theme_color": "Theme Color (Light Mode)",
-			"theme_color_dark": "Theme Color (Dark Mode)",
-			"save_success": "Settings saved successfully",
-			"save_error": "Failed to save settings",
 			"update_success": "Branding settings updated successfully!",
 			"update_error": "Failed to update branding",
 			"uploading": "Uploading logo...",
@@ -412,9 +397,7 @@
 			"logo_help": "Recommended size: 512x512px. Max 5MB. Values are updated immediately upon upload.",
 			"app_name_placeholder": "LokaKas",
 			"footer_placeholder": "© 2024 LokaKas",
-			"logo_alt": "App Logo",
-			"color_placeholder": "#000000",
-			"color_dark_placeholder": "#ffffff"
+			"logo_alt": "App Logo"
 		},
 		"printer": {
 			"title": "Printer Settings",
@@ -465,11 +448,6 @@
 			"retention_saved": "Retention saved",
 			"range_error": "Enter a whole number from 0 to 365",
 			"keep_daily": "Keep daily",
-			"keep_weekly": "Keep weekly",
-			"keep_monthly": "Keep monthly",
-			"unit_days": "days",
-			"unit_weeks": "weeks",
-			"unit_months": "months",
 			"kind": {
 				"daily": "Daily",
 				"weekly": "Weekly",
@@ -485,10 +463,6 @@
 		}
 	},
 	"users": {
-		"loading": "Loading shift status...",
-		"register_open": "Register Open",
-		"open_register": "Open Register",
-		"open_shift_title": "Open Shift",
 		"title": "Users",
 		"description": "Manage user access and roles.",
 		"add_button": "Add User",
@@ -610,7 +584,6 @@
 			"change_image": "Change Image",
 			"name": "Name",
 			"category": "Category",
-			"select_category": "Select Category",
 			"price": "Price",
 			"stock": "Stock",
 			"variants": "Product Variants",
@@ -626,8 +599,6 @@
 			"error_name_required": "Product name is required",
 			"error_delete_variant": "Cannot delete existing variants (API limitation)",
 			"variant_readonly": "Saved variants cannot be edited (the API has no option update route). Only new variants are saved.",
-			"tab_details": "Details",
-			"tab_history": "History",
 			"cost_price": "Cost Price"
 		},
 		"messages": {
@@ -641,10 +612,6 @@
 			"upload_image_error": "Failed to upload image",
 			"create_variant_success": "Product variant created successfully",
 			"create_variant_error": "Failed to create variant",
-			"update_variant_success": "Variant updated successfully",
-			"update_variant_error": "Failed to update variant",
-			"upload_variant_image_success": "Variant image uploaded successfully",
-			"upload_variant_image_error": "Failed to upload variant image",
 			"restore_success": "Product restored successfully",
 			"restore_error": "Failed to restore product"
 		},
@@ -746,15 +713,11 @@
 		"refund_success": "Order refunded successfully",
 		"select_customer": "Select Customer",
 		"walk_in": "Walk-in",
-		"static_qris": "Static QRIS",
 		"errors": {
-			"invalid_cart": "Invalid cart state",
 			"stock_empty": "Product out of stock",
 			"load_failed": "Failed to load product info",
 			"insufficient_stock": "Insufficient stock",
-			"create_failed": "Failed to create order",
 			"cash_insufficient": "Cash insufficient!",
-			"payment_failed": "Payment failed",
 			"select_payment": "Please select a payment method",
 			"apply_promotion": "Failed to apply promotion"
 		},
@@ -769,18 +732,13 @@
 		"payment_dialog": {
 			"title": "Payment Method",
 			"desc": "Select how the customer is paying. Total:",
-			"process_via": "Process payment via",
 			"pay": "Pay Order",
 			"cash_received": "Cash Received",
 			"enter_amount": "Enter amount",
 			"change": "Change",
 			"cancel": "Cancel",
-			"pay_later": "Pay Later",
-			"payment_complete": "Payment complete",
-			"complete": "Complete Payment",
 			"midtrans_auto_confirm": "Payment automatically confirmed by Midtrans/Server",
 			"cancelled_by_user": "Cancelled by user from payment screen",
-			"scan_qr_static": "Scan Static QRIS (Placeholder)",
 			"confirm_payment": "Confirm Payment",
 			"scan_qr_dynamic": "Scan QRIS to pay",
 			"generate_qris_failed": "Failed to generate QRIS code from Midtrans",
@@ -811,7 +769,6 @@
 		"manual_payment_success": "Manual payment confirmed successfully",
 		"payment_processed": "Payment processed",
 		"status_updated": "Order status updated",
-		"create_success": "Order created successfully",
 		"item_updated": "Order item updated successfully",
 		"printing_invoice": "Printing invoice..."
 	},
@@ -854,8 +811,7 @@
 			"all_users": "All Users",
 			"user_search": "Search name or email...",
 			"no_users": "No users found.",
-			"user_label": "Filter by user",
-			"date_range": "Pick a date range"
+			"user_label": "Filter by user"
 		},
 		"table": {
 			"details": "Details",

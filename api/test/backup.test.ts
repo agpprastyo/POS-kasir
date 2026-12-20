@@ -267,7 +267,7 @@ describe("scheduled D1 backup to R2", () => {
 		cashier = await seedUser("csh-bk", "cashier");
 		await db()
 			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('bk-prod', ?, 15000, 5000.5, 3)",
+				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('bk-prod', ?, 15000, 5000, 3)",
 			)
 			.bind('O\'Brien "Special"')
 			.run();

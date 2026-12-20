@@ -2,9 +2,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../http";
 
-const m = vi.hoisted(() => ({ get: vi.fn() }));
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock("../../api/client.ts", () => ({
-	authAxiosInstance: { get: m.get, post: vi.fn() },
+	authAxiosInstance: { get: m.get, post: m.post },
+}));
+let mutation: { mutationFn?: () => Promise<unknown> } = {};
+vi.mock("@tanstack/react-query", async (orig) => ({
+	...(await orig<typeof import("@tanstack/react-query")>()),
+	useMutation: (o: typeof mutation) => {
+		mutation = o;
+		return {};
+	},
+	useQueryClient: () => ({}),
 }));
 vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
@@ -29,6 +38,10 @@ function installFakeIdb() {
 				put: (v: { key: string }) => {
 					store.set(v.key, v);
 					return req(v.key);
+				},
+				delete: (k: string) => {
+					store.delete(k);
+					return req(undefined);
 				},
 				clear: () => {
 					store.clear();
@@ -59,18 +72,24 @@ const answer = (status: number) =>
 async function setup() {
 	vi.resetModules();
 	const store = installFakeIdb();
-	const { meQueryOptions } = await import("./auth");
+	const { meQueryOptions, flushPendingSignOut, useLogoutMutation } =
+		await import("./auth");
+	// biome-ignore lint/correctness/useHookAtTopLevel: the mocked useMutation only captures the options
+	useLogoutMutation();
+	const logout = () => mutation.mutationFn?.() as Promise<unknown>;
 	const run = () => meQueryOptions().queryFn?.({} as never);
 	// Signed in once online: the session lands in the device cache.
 	m.get.mockResolvedValue({ data: session });
 	const user = await run();
 	await vi.waitFor(() => expect(store.has("session")).toBe(true));
-	return { run, store, user };
+	return { run, store, user, logout, flush: flushPendingSignOut };
 }
 
 afterEach(() => {
 	vi.unstubAllGlobals();
 	m.get.mockReset();
+	m.post.mockReset();
+	localStorage.clear();
 });
 
 describe("meQueryOptions session cache (issue 498)", () => {
@@ -107,11 +126,51 @@ describe("meQueryOptions session cache (issue 498)", () => {
 		}
 	});
 
-	it("PNTC: OFFL-N18 a session stored longer than the 24 h limit is not served offline", async () => {
+	it("PNTC: OFFL-N18 a session stored longer than the 24 h limit is not served offline and is deleted", async () => {
 		const { run, store } = await setup();
 		const entry = store.get("session") as { at: number };
 		entry.at = Date.now() - 25 * 60 * 60 * 1000;
 		down();
 		await expect(run()).rejects.toBeInstanceOf(HttpError);
+		await vi.waitFor(() => expect(store.has("session")).toBe(false));
+	});
+
+	it("PNTC: OFFL-N20 a failed sign-out leaves a marker; get-session is not asked or served until /sign-out lands", async () => {
+		const { run, store, logout, flush } = await setup();
+		m.post.mockRejectedValue(new HttpError("Network Error"));
+		await expect(logout()).rejects.toBeInstanceOf(HttpError);
+		expect(localStorage.getItem("pendingSignOut")).toBe("1");
+
+		// Still offline: the cached session must not be served as a signed-in user.
+		m.get.mockReset();
+		await expect(run()).rejects.toMatchObject({ response: { status: 401 } });
+		expect(m.get).not.toHaveBeenCalled();
+		expect(store.size).toBe(0);
+
+		// Online again: one /sign-out, marker gone, then get-session decides.
+		m.post.mockReset();
+		m.post.mockResolvedValue({ data: { success: true } });
+		m.get.mockResolvedValue({ data: null });
+		await expect(run()).rejects.toMatchObject({ response: { status: 401 } });
+		expect(m.post).toHaveBeenCalledTimes(1);
+		expect(localStorage.getItem("pendingSignOut")).toBeNull();
+		expect(await flush()).toBe(true);
+		expect(m.post).toHaveBeenCalledTimes(1);
+	});
+
+	it("PNTC: OFFL-N20 the online event retries /sign-out; a 401 answer also clears the marker", async () => {
+		const { flush } = await setup();
+		localStorage.setItem("pendingSignOut", "1");
+		m.post.mockRejectedValue(new HttpError("Network Error"));
+		await expect(flush()).resolves.toBe(false);
+		expect(localStorage.getItem("pendingSignOut")).toBe("1");
+
+		m.post.mockRejectedValue(
+			new HttpError("x", { status: 401, data: {}, headers: {} }),
+		);
+		dispatchEvent(new Event("online"));
+		await vi.waitFor(() =>
+			expect(localStorage.getItem("pendingSignOut")).toBeNull(),
+		);
 	});
 });

@@ -785,11 +785,43 @@ test.describe("Offline reload of the cashier page (#498)", () => {
 		await expect(page.locator("#email")).toBeVisible();
 		await expect.poll(async () => await catalogKeys(page)).toEqual([]);
 		await page.goto("/id/order");
-		await expect(
-			page
-				.getByRole("paragraph")
-				.filter({ hasText: "Halaman ini butuh koneksi" }),
-		).toBeVisible();
+		// Signed out here: the guard sends the visitor to login, never to the cached dashboard.
+		await expect(page).toHaveURL(/\/id\/login/);
+		await expect(page.locator("#email")).toBeVisible();
 		await expect(page.getByText("Kopi Susu")).toHaveCount(0);
+	});
+
+	test("OFFL-N20 sign-out left pending by an offline logout is sent once online and /login stays on login", async ({
+		page,
+		context,
+	}) => {
+		const api = await mockApi(page);
+		await page.goto("/id/login");
+		await page.locator("#email").fill(USERS.cashier.email);
+		await page.locator("#password").fill(USERS.cashier.password);
+		await page.getByRole("button", { name: "Masuk" }).click();
+		await expect(page).not.toHaveURL(/login/);
+		await page.goto("/id/order");
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await waitForShell(page);
+
+		await context.setOffline(true);
+		const down = (route: Route) => route.abort("internetdisconnected");
+		await page.route("**/api/**", down);
+		await page
+			.getByRole("button", { name: /logout|keluar/i })
+			.first()
+			.click();
+		await expect(page).toHaveURL(/\/id\/login/);
+		expect(api.signOutCalls).toBe(0);
+
+		await page.unroute("**/api/**", down);
+		await context.setOffline(false);
+		// The `online` event ends the server session once.
+		await expect.poll(() => api.signOutCalls).toBe(1);
+		await page.goto("/id/login");
+		await expect(page.locator("#email")).toBeVisible();
+		await expect(page).toHaveURL(/\/id\/login/);
+		expect(api.signOutCalls).toBe(1);
 	});
 });

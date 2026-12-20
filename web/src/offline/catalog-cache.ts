@@ -148,8 +148,12 @@ export async function withCatalogCache<T>(
 	} catch (e) {
 		if ((e as { response?: unknown } | null)?.response) throw e;
 		const hit = await read<T>(key);
-		if (!hit || (maxAgeMs !== undefined && Date.now() - hit.at > maxAgeMs))
+		if (!hit) throw e;
+		if (maxAgeMs !== undefined && Date.now() - hit.at > maxAgeMs) {
+			// Expired copy (may hold a user): drop it instead of keeping it on the device.
+			void request("readwrite", (s) => s.delete(key)).catch(() => {});
 			throw e;
+		}
 		setAge(key, hit.at);
 		return hit.v;
 	}

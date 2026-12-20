@@ -1,5 +1,6 @@
 import { RouterProvider } from "@tanstack/react-router";
 import ReactDOM from "react-dom/client";
+import i18n, { loadLocale } from "./lib/i18n";
 import { createRouter } from "./router";
 
 import "@fontsource/ibm-plex-sans/latin-400.css";
@@ -18,6 +19,8 @@ if ("serviceWorker" in navigator) {
 	addEventListener("load", () => import("./offline/mount"), { once: true });
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-	<RouterProvider router={router} />,
+loadLocale(i18n.language).then(() =>
+	ReactDOM.createRoot(document.getElementById("root")!).render(
+		<RouterProvider router={router} />,
+	),
 );

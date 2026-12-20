@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	clearIfEmpty,
 	type EnqueueInput,
 	enqueue,
 	list,
@@ -8,6 +9,7 @@ import {
 	MAX_ENTRIES,
 	OutboxLimitError,
 	remove,
+	unsynced,
 	update,
 } from "./outbox";
 
@@ -122,5 +124,19 @@ describe("outbox", () => {
 		const { entry } = await enqueue(input());
 		await remove(entry.clientOrderId);
 		expect(await list()).toEqual([]);
+	});
+
+	// PNTC: OFFL-N09 OFFL-N10 OFFL-P06
+	it("clearIfEmpty reports the count and keeps every entry; unsynced counts all states and users", async () => {
+		expect(await clearIfEmpty()).toBe(0);
+		expect(await unsynced()).toBe(0);
+		const { entry } = await enqueue(input({ userId: "other" }));
+		await update(entry.clientOrderId, (e) => ({ ...e, state: "conflict" }));
+		await enqueue(input());
+		expect(await unsynced()).toBe(2);
+		expect(await clearIfEmpty()).toBe(2);
+		expect((await list()).length).toBe(2);
+		for (const e of await list()) await remove(e.clientOrderId);
+		expect(await clearIfEmpty()).toBe(0);
 	});
 });

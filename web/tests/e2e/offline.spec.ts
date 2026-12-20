@@ -415,3 +415,156 @@ test("OFFL-P05 login in the same session syncs the queued sale without a reload"
 	await expect.poll(() => api.createOrderCalls).toBe(1);
 	expect(api.orders.size).toBe(1);
 });
+
+test.describe("Offline guards", () => {
+	const kopi = (page: Page) =>
+		page.locator("div.cursor-pointer").filter({ hasText: "Kopi Susu" });
+	const logout = (page: Page) =>
+		page
+			.getByRole("button", { name: /logout|keluar/i })
+			.first()
+			.click();
+	const outboxCount = (page: Page) =>
+		page.evaluate(
+			() =>
+				new Promise<number>((resolve, reject) => {
+					const r = indexedDB.open("pos-outbox", 1);
+					r.onerror = () => reject(r.error);
+					r.onsuccess = () => {
+						const q = r.result
+							.transaction("outbox", "readonly")
+							.objectStore("outbox")
+							.count();
+						q.onsuccess = () => {
+							r.result.close();
+							resolve(q.result);
+						};
+					};
+				}),
+		);
+
+	test("OFFL-N09 OFFL-P06 offline sale blocks logout, syncs once online, then logout clears catalog cache and outbox", async ({
+		page,
+		context,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await waitForShell(page);
+		await kopi(page).click();
+		await expect
+			.poll(async () => (await catalogKeys(page)).sort())
+			.toEqual(["customers", "payment-methods", "product-p-1", "products"]);
+		await context.setOffline(true);
+		await expect(page.locator("[data-offline-indicator]")).toBeVisible();
+		await page.getByRole("button", { name: /^Bayar/ }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByPlaceholder("Masukkan jumlah").fill("20000");
+		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
+		await expect(dialog.locator("[data-offline-receipt]")).toBeVisible();
+		await dialog.getByRole("button", { name: "Tutup" }).click();
+
+		await logout(page);
+		await expect(
+			page.getByText("penjualan belum tersinkron di perangkat ini"),
+		).toBeVisible();
+		await expect(page).not.toHaveURL(/login/);
+		expect(await outboxCount(page)).toBe(1);
+		expect(api.createOrderCalls).toBe(0);
+
+		await context.setOffline(false);
+		await expect(page.locator("[data-queue-count]")).toHaveCount(0);
+		expect(api.createOrderCalls).toBe(1);
+		expect(api.orders.size).toBe(1);
+		expect([...api.orders.values()][0].status).toBe("paid");
+
+		await logout(page);
+		await expect(page).toHaveURL(/\/id\/login$/);
+		expect(await outboxCount(page)).toBe(0);
+		expect(await catalogKeys(page)).toEqual([]);
+	});
+
+	test("OFFL-N10 closing the register is blocked while a sale is unsynced", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await seedOutbox(page, "22222222-2222-4222-8222-222222222222");
+		await page
+			.getByRole("button", { name: /Mesin Kasir Terbuka|Register Open/ })
+			.click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("Uang Aktual").fill("100000");
+		await dialog.getByRole("button", { name: "Tutup Mesin Kasir" }).click();
+		await expect(
+			page.getByText("Sinkronkan dulu sebelum menutup mesin kasir"),
+		).toBeVisible();
+		expect(api.shiftCalls).toEqual([]);
+		await expect(dialog.getByText("Shift Berakhir")).toHaveCount(0);
+		await expect(dialog).toBeVisible();
+	});
+
+	test("OFFL-N11 a 401 with queued sales asks for a re-login instead of redirecting", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await seedOutbox(page, "33333333-3333-4333-8333-333333333333");
+		await page.route("**/api/v1/payment-methods*", (route) =>
+			route.fulfill({
+				status: 401,
+				contentType: "application/json",
+				body: JSON.stringify({ message: "Unauthorized" }),
+			}),
+		);
+		await page.reload();
+		await expect(page.getByText("Sesi berakhir.")).toBeVisible();
+		await expect(page).toHaveURL(/\/id\/order$/);
+		await expect(page.locator("[data-queue-count]")).toHaveText(
+			"Belum tersinkron: 1",
+		);
+		expect(api.createOrderCalls).toBe(0);
+		expect(await outboxCount(page)).toBe(1);
+	});
+
+	test("OFFL-N12 online checkout that cannot reach the server falls back to the queue and creates one order", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await kopi(page).click();
+		await expect(page.getByText("1 item").first()).toBeVisible();
+		const sent: string[] = [];
+		const down = (route: Route) => {
+			if (route.request().method() !== "POST") return route.fallback();
+			sent.push(route.request().postDataJSON().clientOrderId);
+			return route.abort("internetdisconnected");
+		};
+		await page.route("**/api/v1/orders", down);
+		await page.getByRole("button", { name: /^Bayar/ }).click();
+
+		const dialog = page.getByRole("dialog");
+		await expect(dialog.getByText("Offline: hanya Tunai")).toBeVisible();
+		await dialog.getByPlaceholder("Masukkan jumlah").fill("20000");
+		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
+		await expect(dialog.locator("[data-offline-receipt]")).toBeVisible();
+		await dialog.getByRole("button", { name: "Tutup" }).click();
+		expect(api.createOrderCalls).toBe(0);
+		// The failed online attempt and the queue's own first sync try carry one clientOrderId.
+		expect(new Set(sent).size).toBe(1);
+
+		await page.unroute("**/api/v1/orders", down);
+		await expect(async () => {
+			const retry = page.locator("[data-queue-retry]");
+			if (await retry.isEnabled()) await retry.click({ timeout: 2000 });
+			await expect(page.locator("[data-queue-count]")).toHaveCount(0, {
+				timeout: 2000,
+			});
+		}).toPass();
+		expect(api.orders.size).toBe(1);
+		const [order] = [...api.orders.values()];
+		expect(order.status).toBe("paid");
+		expect(order.clientOrderId).toBe(sent[0]);
+	});
+});

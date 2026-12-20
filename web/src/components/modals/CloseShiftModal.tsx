@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useShiftContext } from "@/context/ShiftContext";
 import { useEndShift } from "@/hooks/useShift";
+import { toast } from "@/lib/toast";
 import { formatRupiah } from "@/lib/utils";
 
 const endShiftSchema = z.object({
@@ -38,6 +39,13 @@ export const CloseShiftModal: React.FC = () => {
 			onChange: endShiftSchema,
 		},
 		onSubmit: async ({ value }) => {
+			// Queued offline sales would land on no (or another) shift: sync first (#404).
+			const { unsynced } = await import("@/offline/outbox");
+			const queued = await unsynced();
+			if (queued)
+				return toast.error(t("offline.shift_blocked", { count: queued }), {
+					id: "shift-blocked",
+				});
 			endShift(
 				{ endingCash: value.actualCashEnd },
 				{

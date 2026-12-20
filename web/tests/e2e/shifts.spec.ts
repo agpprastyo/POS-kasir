@@ -30,6 +30,8 @@ test.describe("Shift cash contract (#261)", () => {
 		dialog = page.getByRole("dialog");
 		await dialog.getByLabel("Uang Aktual").fill("107000");
 		await dialog.getByRole("button", { name: "Tutup Mesin Kasir" }).click();
+		// The close guard reads the outbox first, so the request follows a beat later.
+		await expect.poll(() => api.shiftCalls.length).toBe(2);
 		expect(api.shiftCalls[1]).toEqual({
 			path: "/shifts/end",
 			body: { endingCash: 107000 },

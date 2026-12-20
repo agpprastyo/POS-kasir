@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
-import { authAxiosInstance } from "../lib/api/client";
+import { authAxiosInstance, loginPath } from "../lib/api/client";
 import type { HttpError } from "../lib/api/http";
+import i18n from "../lib/i18n";
+import { toast } from "../lib/toast";
 import { list } from "./outbox";
 import { syncOutbox } from "./sync";
 
@@ -51,6 +53,27 @@ export async function refreshCount(): Promise<number> {
 	return count;
 }
 
+/**
+ * Session died (401) while sales are queued: keep the page and the queue, ask
+ * for a re-login instead of redirecting. False = nothing queued, the
+ * caller may redirect as before.
+ */
+export async function promptRelogin(): Promise<boolean> {
+	const count = await refreshCount();
+	if (!count) return false;
+	toast.error(i18n.t("offline.relogin", { count }), {
+		id: "relogin",
+		duration: 15e3,
+		action: {
+			label: i18n.t("auth.sign_in"),
+			onClick: () => {
+				location.href = loginPath();
+			},
+		},
+	});
+	return true;
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 let inflight: Promise<void> | undefined;
 
@@ -92,11 +115,12 @@ async function run(force: boolean): Promise<void> {
 			force,
 			sessionStillValid: async () => (await sessionUserId()) === userId,
 		});
-		if (r.stopped === "unauthorized") return;
+		if (r.stopped === "unauthorized") return void (await promptRelogin());
 		retryAt =
 			r.retryAt ?? (r.stopped ? Date.now() + FALLBACK_RETRY_MS : undefined);
 	} catch (e) {
-		if ((e as HttpError).response?.status === 401) return;
+		if ((e as HttpError).response?.status === 401)
+			return void (await promptRelogin());
 		retryAt = Date.now() + FALLBACK_RETRY_MS;
 	} finally {
 		set({ syncing: false });

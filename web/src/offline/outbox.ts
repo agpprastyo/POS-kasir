@@ -208,3 +208,21 @@ export const remove = (clientOrderId: string): Promise<void> =>
 	run("readwrite", async (s) => {
 		await wrap(s.delete(clientOrderId));
 	});
+
+/**
+ * Unsynced sales (any state, any user), for the shift-close guard. Storage
+ * that cannot be opened counts as empty, like `refreshCount`.
+ */
+export const unsynced = (): Promise<number> =>
+	run("readonly", (s) => wrap(s.count())).catch(() => 0);
+
+/**
+ * Logout guard in one transaction: an empty outbox is cleared and 0 returned;
+ * otherwise nothing is touched and the entry count is returned.
+ */
+export const clearIfEmpty = (): Promise<number> =>
+	run("readwrite", async (s) => {
+		const n = await wrap(s.count());
+		if (!n) await wrap(s.clear());
+		return n;
+	}).catch(() => 0);

@@ -18,6 +18,7 @@ import { useNavigationMenu } from "@/hooks/useNavigationMenu";
 import { useSidebarWidth } from "@/hooks/useSidebarWidth";
 import { meQueryOptions } from "@/lib/api/query/auth";
 import { useBrandingSettingsQuery } from "@/lib/api/query/settings";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { ordersQueryKeyForEvent } from "@/lib/ws-events";
 
@@ -68,6 +69,15 @@ function DashboardLayout() {
 		setIsLoggingOut(true);
 
 		try {
+			// Queued offline sales block logout; an empty outbox is wiped here (#404).
+			const { clearIfEmpty } = await import("@/offline/outbox");
+			const queued = await clearIfEmpty();
+			if (queued) {
+				toast.error(t("offline.logout_blocked", { count: queued }), {
+					id: "logout-blocked",
+				});
+				return;
+			}
 			await auth.logout();
 			await router.navigate({
 				to: "/$locale/login",

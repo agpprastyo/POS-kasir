@@ -233,17 +233,23 @@ function OrderPage() {
 		}
 		checkoutInFlight.current = true;
 
-		const orderData = toCreateOrderPayload(
-			cart,
-			selectedOrderType,
-			selectedCustomerId,
-		);
 		checkoutKey.current ??= crypto.randomUUID();
+		// Same id as the key: if the answer is lost and the sale falls back to the queue
+		// (same clientOrderId), the server returns the order it already made (#404).
+		const orderData = {
+			...toCreateOrderPayload(cart, selectedOrderType, selectedCustomerId),
+			clientOrderId: checkoutKey.current,
+		};
 
 		// The mutation's onError already toasts the API message (e.g. 409 Insufficient stock).
 		toast.promise(
 			createOrderMutation
 				.mutateAsync({ body: orderData, idempotencyKey: checkoutKey.current })
+				.catch((e) => {
+					// Wi-Fi without internet / API down while navigator.onLine is true: queue it.
+					if (isNetworkError(e)) setIsOfflineOpen(true);
+					throw e;
+				})
 				.finally(() => {
 					checkoutInFlight.current = false;
 				}),
@@ -387,6 +393,7 @@ function OrderPage() {
 						cart={cart}
 						orderType={selectedOrderType}
 						customerId={selectedCustomerId}
+						clientOrderId={checkoutKey.current ?? undefined}
 						onQueued={() => {
 							setCart([]);
 							setSelectedCustomerId(null);

@@ -784,7 +784,10 @@
 		"cash_only": "Offline: hanya Tunai, tanpa promosi.",
 		"unsynced": "belum tersinkron",
 		"limit": "Antrean penuh atau terlalu lama. Sinkronkan dulu.",
-		"not_persisted": "Penyimpanan tidak permanen. Segera sinkronkan."
+		"not_persisted": "Penyimpanan tidak permanen. Segera sinkronkan.",
+		"logout_blocked": "Ada {{count}} penjualan belum tersinkron di perangkat ini. Sinkronkan dulu sebelum keluar.",
+		"shift_blocked": "Ada {{count}} penjualan belum tersinkron. Sinkronkan dulu sebelum menutup mesin kasir.",
+		"relogin": "Sesi berakhir. {{count}} penjualan masih mengantre di perangkat ini. Masuk lagi sebagai pengguna yang sama untuk menyinkronkan."
 	},
 	"errors": {
 		"unexpected_error": {

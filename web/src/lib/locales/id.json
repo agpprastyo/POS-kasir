@@ -476,6 +476,7 @@
 		"role_filter": "Peran",
 		"role_all": "Semua Peran",
 		"roles": {
+			"super_admin": "Super Admin",
 			"admin": "Admin",
 			"manager": "Manajer",
 			"cashier": "Kasir"

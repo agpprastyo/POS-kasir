@@ -4,6 +4,15 @@ import type { Context } from "hono";
 import { createDb, schema } from "../db";
 import type { AppEnv } from "../types";
 
+/** Permissions gained / lost between two role versions, for audit `details`. */
+export const diffPermissions = (
+	before: readonly string[],
+	after: readonly string[],
+) => ({
+	added: after.filter((p) => !before.includes(p)),
+	removed: before.filter((p) => !after.includes(p)),
+});
+
 /**
  * Records one activity row after the response is sent. Never throws: a failed
  * insert is logged and must not fail or slow the request. `details` must hold

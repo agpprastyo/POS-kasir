@@ -476,6 +476,7 @@
 		"role_filter": "Role",
 		"role_all": "All Roles",
 		"roles": {
+			"super_admin": "Super Admin",
 			"admin": "Admin",
 			"manager": "Manager",
 			"cashier": "Cashier"

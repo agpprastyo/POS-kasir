@@ -107,11 +107,24 @@ app.on(["POST", "GET"], "/api/auth/*", async (c) => {
 				.clone()
 				.json<{ user?: { id?: string } }>()
 				.catch(() => null);
-			if (body?.user?.id) {
-				await createDb(c.env.DB)
-					.update(schema.user)
-					.set({ role: "super_admin", roleId: "role-super-admin" })
-					.where(eq(schema.user.id, body.user.id));
+			const userId = body?.user?.id;
+			if (userId) {
+				try {
+					await createDb(c.env.DB)
+						.update(schema.user)
+						.set({ role: "super_admin", roleId: "role-super-admin" })
+						.where(eq(schema.user.id, userId));
+				} catch (e) {
+					// Promotion failed: drop the unpromoted first user (account/session cascade) and
+					// release the claim in one batch, so bootstrap can be retried.
+					await c.env.DB.batch([
+						c.env.DB.prepare("DELETE FROM user WHERE id = ?").bind(userId),
+						c.env.DB.prepare(
+							"DELETE FROM settings WHERE key = 'bootstrap_claimed'",
+						),
+					]);
+					throw e;
+				}
 			}
 		} else {
 			// Sign-up rejected (e.g. validation): release the claim so bootstrap can retry.

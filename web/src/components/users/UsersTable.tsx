@@ -63,7 +63,7 @@ export function UsersTable({ users, t, renderActions }: UsersTableProps) {
 								</TableCell>
 								<TableCell>
 									<Badge variant="outline" className="capitalize">
-										{t(`users.roles.${user.role}`)}
+										{t(`users.roles.${user.role}`, { defaultValue: user.role })}
 									</Badge>
 								</TableCell>
 								<TableCell>

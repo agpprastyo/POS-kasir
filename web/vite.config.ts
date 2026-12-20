@@ -106,6 +106,10 @@ const STUBS: [RegExp, string][] = [
 		"export function createNoonOverrides(){throw new Error('noonSafe is not bundled')}",
 	],
 	[
+		/\/react-day-picker\/dist\/esm\/utils\/convertMatchersToTimeZone\.js$/,
+		"export const convertMatchersToTimeZone=m=>m;",
+	],
+	[
 		/\/react-day-picker\/dist\/esm\/selection\/use(Multi|Single)\.js$/,
 		"export function useMulti(){};export function useSingle(){}",
 	],
@@ -153,6 +157,19 @@ const STUBS: [RegExp, string][] = [
 		/\/es-toolkit\/compat\/throttle\.js$/,
 		"export default function throttle(f,ms){var t,a;return function(){a=arguments;t||(t=setTimeout(()=>{t=0;f.apply(this,a)},ms))}}",
 	],
+	// Only Bar/Pie charts render (no Line/Area/Scatter): recharts' Curve imports every d3 curve, none run.
+	[
+		/\/d3-shape\/src\/curve\/(basis|basisClosed|basisOpen|monotone|natural|step)\.js$/,
+		"const f=()=>{throw new Error('d3 curves are not bundled')};export default f;export const point=f,Basis=f,monotoneX=f,monotoneY=f,stepBefore=f,stepAfter=f;",
+	],
+	[
+		/\/d3-shape\/src\/(area|curve\/linearClosed|offset\/(wiggle|silhouette|expand))\.js$/,
+		"export default ()=>{throw new Error('d3 area/stack offsets are not bundled')};",
+	],
+	[
+		/\/d3-shape\/src\/curve\/bump\.js$/,
+		"const f=()=>{throw new Error('d3 curves are not bundled')};export const bumpX=f,bumpY=f,bumpRadial=f;",
+	],
 	[
 		/\/d3-format\/src\/index\.js$/,
 		"const f=()=>{throw new Error('d3-format is not bundled')};export const format=f,formatPrefix=f,formatSpecifier=f,precisionFixed=f,precisionPrefix=f,precisionRound=f;",
@@ -162,7 +179,7 @@ const STUBS: [RegExp, string][] = [
 // called (shared/src + web/src use email/regex/trim/min/max and z.iso only; guarded by
 // src/lib/zod-formats.test.ts), so drop their methods and let rollup shake the classes.
 const ZOD_FORMATS =
-	/^ {4}(?:url|jwt|emoji|guid|uuid|uuidv[467]|nanoid|cuid2?|ulid|base64(?:url)?|xid|ksuid|ipv[46]|cidrv[46]|e164)\(params\) \{\n {8}return this\.check\([^\n]*\);\n {4}\},\n/gm;
+	/^ {4}(?:url|jwt|emoji|guid|uuid|uuidv[467]|nanoid|cuid2?|ulid|base64(?:url)?|xid|ksuid|ipv[46]|cidrv[46]|e164|datetime|date|time|duration)\(params\) \{\n {8}return this\.check\([^\n]*\);\n {4}\},\n/gm;
 function slimDeps(): Plugin {
 	return {
 		name: "slim-deps",

@@ -5,44 +5,14 @@ import {
 	logoUpload,
 	printerSettings,
 } from "@pos-kasir/shared";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { seedAndSignIn } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
 const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
-
-async function seedUser(id: string, role: "admin" | "manager") {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ('role-' || ?), 1, ?, ?)",
-		)
-		.bind(id, role, `${id}@example.com`, role, role, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({
-			email: `${id}@example.com`,
-			password: "password123",
-		}),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
 
 describe("settings bodies follow the shared schemas", () => {
 	let admin = "";
@@ -62,8 +32,8 @@ describe("settings bodies follow the shared schemas", () => {
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		admin = await seedUser("adm-st", "admin");
-		mgr = await seedUser("mgr-st", "manager");
+		admin = await seedAndSignIn("adm-st", "admin");
+		mgr = await seedAndSignIn("mgr-st", "manager");
 	});
 
 	it("branding: PUT stores the body as is (unknown keys kept), GET returns it", async () => {

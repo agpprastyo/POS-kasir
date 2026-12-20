@@ -1,43 +1,13 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { seedAndSignIn, seedProduct } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
 const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
-
-async function seedManager(id: string) {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, 'manager', 'role-manager', 1, ?, ?)",
-		)
-		.bind(id, id, `${id}@example.com`, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({
-			email: `${id}@example.com`,
-			password: "password123",
-		}),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
 
 describe("PATCH /products/:id stock_history", () => {
 	let cookie = "";
@@ -56,20 +26,15 @@ describe("PATCH /products/:id stock_history", () => {
 				.bind(id)
 				.all()
 		).results;
-	const seedProduct = (id: string, stock: number) =>
-		db()
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, 1000, 500, ?)",
-			)
-			.bind(id, id, stock)
-			.run();
+	const seedStock = (id: string, stock: number) =>
+		seedProduct(id, { costPrice: 500, stock });
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		cookie = await seedManager("mgr-stk");
-		await seedProduct("p-a", 17);
-		await seedProduct("p-b", 17);
-		await seedProduct("p-c", 17);
+		cookie = await seedAndSignIn("mgr-stk", "manager");
+		await seedStock("p-a", 17);
+		await seedStock("p-b", 17);
+		await seedStock("p-c", 17);
 	});
 
 	it("new stock writes exactly one row", async () => {
@@ -105,7 +70,7 @@ describe("PATCH /products/:id stock_history", () => {
 	});
 
 	it("PROD-N20 trashed product returns 404, writes no row, keeps stock", async () => {
-		await seedProduct("p-t", 17);
+		await seedStock("p-t", 17);
 		await db()
 			.prepare(
 				"UPDATE products SET deleted_at = datetime('now') WHERE id = 'p-t'",
@@ -123,7 +88,7 @@ describe("PATCH /products/:id stock_history", () => {
 	});
 
 	it("manual row created_at matches default format and sorts with default rows", async () => {
-		await seedProduct("p-d", 5);
+		await seedStock("p-d", 5);
 		expect((await patch("p-d", { stock: 9 })).status).toBe(200);
 		await db()
 			.prepare(

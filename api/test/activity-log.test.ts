@@ -5,9 +5,9 @@ import {
 	env,
 	waitOnExecutionContext,
 } from "cloudflare:test";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
+import { seedProduct, seedUser } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -32,23 +32,6 @@ const settle = async () => {
 beforeAll(async () => {
 	await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
 });
-
-async function seedUser(id: string, role: "cashier" | "manager" | "admin") {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ('role-' || ?), 1, ?, ?)",
-		)
-		.bind(id, id, `${id}@example.com`, role, role, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-}
 
 const signInRaw = (email: string, password: string, ip?: string) =>
 	fetchApp(`${BASE}/api/auth/sign-in/email`, {
@@ -137,9 +120,9 @@ describe("activity log coverage", () => {
 		await db()
 			.prepare("INSERT INTO payment_methods (id, name) VALUES (1, 'Tunai')")
 			.run();
-		await seedUser("al-admin", "admin");
-		await seedUser("al-mgr", "manager");
-		await seedUser("al-cash", "cashier");
+		await seedUser("al-admin", "admin", { name: "al-admin" });
+		await seedUser("al-mgr", "manager", { name: "al-mgr" });
+		await seedUser("al-cash", "cashier", { name: "al-cash" });
 		admin = await signIn("al-admin");
 		mgr = await signIn("al-mgr");
 		cashier = await signIn("al-cash");
@@ -281,11 +264,13 @@ describe("activity log coverage", () => {
 	});
 
 	it("product restore and image upload write one row each; none for a missing id", async () => {
-		await db()
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock, deleted_at) VALUES ('p-rs', 'Gone', 100, 50, 1, datetime('now'))",
-			)
-			.run();
+		await seedProduct("p-rs", {
+			name: "Gone",
+			price: 100,
+			costPrice: 50,
+			stock: 1,
+			deleted: true,
+		});
 		expect(
 			(await call("POST", "/products/trash/p-rs/restore", admin)).status,
 		).toBe(200);
@@ -421,11 +406,12 @@ describe("activity log coverage", () => {
 	});
 
 	it("DELETE logs only when a row was affected", async () => {
-		await db()
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('p-del', 'D', 1, 1, 1)",
-			)
-			.run();
+		await seedProduct("p-del", {
+			name: "D",
+			price: 1,
+			costPrice: 1,
+			stock: 1,
+		});
 		expect((await call("DELETE", "/products/p-del", admin)).status).toBe(200);
 		expect(await logRows("p-del", "DELETE")).toHaveLength(1);
 		// second delete: already in trash
@@ -446,7 +432,7 @@ describe("activity log coverage", () => {
 
 		expect((await call("DELETE", "/users/u-nope", admin)).status).toBe(404);
 		expect(await noRow("u-nope", "DELETE")).toHaveLength(0);
-		await seedUser("al-victim", "cashier");
+		await seedUser("al-victim", "cashier", { name: "al-victim" });
 		expect((await call("DELETE", "/users/al-victim", admin)).status).toBe(200);
 		expect(await logRows("al-victim", "DELETE")).toHaveLength(1);
 	});
@@ -460,12 +446,7 @@ describe("activity log: order, payment, cash and login rows", () => {
 		call("POST", path, cookie, body, { "Idempotency-Key": `alp-${++n}` });
 	const product = async (stock = 10) => {
 		const id = `alp-p-${++n}`;
-		await db()
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, 5000, 1000, ?)",
-			)
-			.bind(id, id, stock)
-			.run();
+		await seedProduct(id, { price: 5000, costPrice: 1000, stock });
 		return id;
 	};
 	const newOrder = async (cookie = cashier) => {
@@ -482,8 +463,8 @@ describe("activity log: order, payment, cash and login rows", () => {
 				"INSERT OR IGNORE INTO payment_methods (id, name) VALUES (1, 'Tunai')",
 			)
 			.run();
-		await seedUser("alp-cash", "cashier");
-		await seedUser("alp-mgr", "manager");
+		await seedUser("alp-cash", "cashier", { name: "alp-cash" });
+		await seedUser("alp-mgr", "manager", { name: "alp-mgr" });
 		cashier = await signIn("alp-cash");
 		mgr = await signIn("alp-mgr");
 	});
@@ -601,7 +582,7 @@ describe("activity log: order, payment, cash and login rows", () => {
 	});
 
 	it("LOG-P16 successful login writes one LOGIN_SUCCESS row without credentials", async () => {
-		await seedUser("alp-login", "cashier");
+		await seedUser("alp-login", "cashier", { name: "alp-login" });
 		const res = await signInRaw("alp-login@example.com", "password123");
 		expect(res.status).toBe(200);
 		const token = (await res.clone().json<{ token?: string }>()).token ?? "";
@@ -620,7 +601,7 @@ describe("activity log: order, payment, cash and login rows", () => {
 	});
 
 	it("LOG-N12 failed login writes no LOGIN_SUCCESS row", async () => {
-		await seedUser("alp-bad", "cashier");
+		await seedUser("alp-bad", "cashier", { name: "alp-bad" });
 		expect(
 			(await signInRaw("alp-bad@example.com", "wrong-password")).status,
 		).toBe(401);
@@ -651,9 +632,9 @@ describe("GET /activity-logs paging and filters", () => {
 	};
 
 	beforeAll(async () => {
-		await seedUser("pg-admin", "admin");
-		await seedUser("pg-mgr", "manager");
-		await seedUser("pg-u1", "cashier");
+		await seedUser("pg-admin", "admin", { name: "pg-admin" });
+		await seedUser("pg-mgr", "manager", { name: "pg-mgr" });
+		await seedUser("pg-u1", "cashier", { name: "pg-u1" });
 		admin = await signIn("pg-admin");
 		mgr = await signIn("pg-mgr");
 		// 120 rows, one per minute from 2030-01-01 00:00 (id sorts with time)
@@ -832,7 +813,7 @@ describe("GET /activity-logs paging and filters", () => {
 
 describe("failed logins", () => {
 	beforeAll(async () => {
-		await seedUser("fl-user", "cashier");
+		await seedUser("fl-user", "cashier", { name: "fl-user" });
 	});
 
 	const failed = async () =>
@@ -929,9 +910,9 @@ describe("GET /activity-logs/users", () => {
 		call("GET", `/activity-logs/users${qs}`, cookie);
 
 	beforeAll(async () => {
-		await seedUser("alu-admin", "admin");
-		await seedUser("alu-cash", "cashier");
-		await seedUser("alu-view", "cashier");
+		await seedUser("alu-admin", "admin", { name: "alu-admin" });
+		await seedUser("alu-cash", "cashier", { name: "alu-cash" });
+		await seedUser("alu-view", "cashier", { name: "alu-view" });
 		// Custom role: activity_log.view only, no user.view.
 		await db()
 			.prepare(

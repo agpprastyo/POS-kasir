@@ -13,45 +13,15 @@ import {
 	promotionUsage,
 	shiftSummary,
 } from "@pos-kasir/shared";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { seedAndSignIn } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
 const db = () => (env as TestEnv).DB;
 const BASE = "http://localhost:8787/api/v1/reports";
-
-async function seedUser(id: string, role: "cashier" | "manager") {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ('role-' || ?), 1, ?, ?)",
-		)
-		.bind(id, role, `${id}@example.com`, role, role, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({
-			email: `${id}@example.com`,
-			password: "password123",
-		}),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
 
 async function seedOrder(
 	id: string,
@@ -87,8 +57,8 @@ describe("GET /reports/products and /reports/payment-methods", () => {
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		mgr = await seedUser("mgr", "manager");
-		cashier = await seedUser("csh", "cashier");
+		mgr = await seedAndSignIn("mgr", "manager");
+		cashier = await seedAndSignIn("csh", "cashier");
 		await db()
 			.prepare(
 				"INSERT INTO payment_methods (id, name) VALUES (1, 'Tunai'), (2, 'QRIS')",
@@ -298,10 +268,10 @@ describe("GET /reports/cashier-performance and /reports/cancellations", () => {
 		((await res.json()) as Env2<Array<Record<string, unknown>>>).data;
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		mgr = await seedUser("mgr2", "manager");
-		cashier = await seedUser("csh2", "cashier");
-		shiftOnly = await seedUser("cshshift", "cashier");
-		emptyCashier = await seedUser("cshempty", "cashier");
+		mgr = await seedAndSignIn("mgr2", "manager");
+		cashier = await seedAndSignIn("csh2", "cashier");
+		shiftOnly = await seedAndSignIn("cshshift", "cashier");
+		emptyCashier = await seedAndSignIn("cshempty", "cashier");
 		await db()
 			.prepare(
 				"INSERT INTO cancellation_reasons (id, reason) VALUES (1, 'Salah pesan'), (2, 'Pelanggan batal')",
@@ -829,8 +799,8 @@ describe("GET /reports/profit-summary and /reports/profit-products", () => {
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		mgr = await seedUser("mgr3", "manager");
-		cashier = await seedUser("csh3", "cashier");
+		mgr = await seedAndSignIn("mgr3", "manager");
+		cashier = await seedAndSignIn("csh3", "cashier");
 		await db()
 			.prepare(
 				"INSERT INTO products (id, name, price, stock) VALUES ('pA', 'A', 10000, 9), ('pB', 'B', 5000, 9), ('pC', 'C', 1000, 9)",
@@ -1125,8 +1095,8 @@ describe("GET /reports/promotions and /reports/shift-summary", () => {
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		mgr = await seedUser("mgr4", "manager");
-		cashier = await seedUser("csh4", "cashier");
+		mgr = await seedAndSignIn("mgr4", "manager");
+		cashier = await seedAndSignIn("csh4", "cashier");
 		await db()
 			.prepare(
 				"INSERT INTO promotions (id, name, discount_type, discount_value) VALUES ('pr1', 'Diskon 10%', 'percentage', 10), ('pr2', 'Potongan 5rb', 'fixed', 5000)",

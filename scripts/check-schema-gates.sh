@@ -7,6 +7,8 @@
 #   real-money-sql:<col>:<count>      `<col>` real in migrations (#361)
 #   setTimeout:<path>:<count>         setTimeout( calls in api/test (#363; use vi.waitFor)
 #   bare-matcher:<path>:<count>       `.toBeNull;` style matcher never called, in api/test (#423)
+# Not baselined (always fails): raw `INSERT INTO user (` in api/test outside api/test/helpers/ and
+# migration-*.test.ts (pre-RBAC schema); use seedUser from api/test/helpers/seed.ts (#395).
 # Usage: scripts/check-schema-gates.sh [--self-test]
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 MONETARY='price|cost|amount|total|cash'
@@ -48,6 +50,15 @@ if [ "$1" = "--self-test" ]; then
 	run && { echo "self-test: bare matcher in tests not rejected" >&2; exit 1; }
 	printf '%s\n' 'expect(x).toBeNull();' 'expect(x).not.toBe(1);' >"$testf"
 	run || { echo "self-test: called matcher rejected" >&2; exit 1; }
+	clean
+	echo '.prepare("INSERT INTO user (id) VALUES (?)")' >"$testf"
+	run && { echo "self-test: raw user insert in tests not rejected" >&2; exit 1; }
+	mkdir -p "$t/api/test/helpers"
+	: >"$testf"
+	echo '.prepare("INSERT INTO user (id) VALUES (?)")' >"$t/api/test/helpers/seed.ts"
+	echo '.prepare("INSERT INTO user (id) VALUES (?)")' >"$t/api/test/migration-over-data.test.ts"
+	run || { echo "self-test: exempt raw user insert rejected" >&2; exit 1; }
+	rm -rf "$t/api/test/helpers" "$t/api/test/migration-over-data.test.ts"
 	clean
 	printf '%s\n' 'index("idx_dup").on(t.a),' 'index("idx_dup").on(t.b),' 'costPrice: real("cost_price"),' >"$schema"
 	echo 'setTimeout(r, 1);' >"$testf"
@@ -94,6 +105,10 @@ trap 'rm -rf "$tmp"' EXIT
 		done
 } | sort -u >"$tmp/actual"
 
+# Raw user inserts break on every schema change (#376); seedUser owns the column list.
+rawuser=$(grep -rniE 'insert[[:space:]]+into[[:space:]]+[`"]?user[`"]?[[:space:]]*\(' api/test --include='*.ts' 2>/dev/null |
+	grep -vE '^api/test/(helpers/|migration-[^/]*\.test\.ts:)' || true)
+
 sed 's/[[:space:]]*#.*$//; s/[[:space:]]*$//' "$basefile" | grep -v '^$' | sort -u >"$tmp/base"
 sed -n 's/:\([0-9][0-9]*\)$//p' "$tmp/base" | uniq -d >"$tmp/dupbase"
 fail=0
@@ -106,6 +121,11 @@ if [ -n "$new" ]; then
 	echo "::error::new schema/test gate violation(s) not in $basefile (or count changed):" >&2
 	echo "$new" >&2
 	echo "Fix it, or baseline only if pre-existing (comment why; #359/#361/#363)." >&2
+	fail=1
+fi
+if [ -n "$rawuser" ]; then
+	echo "::error::raw INSERT INTO user ( in api/test; use seedUser from api/test/helpers/seed.ts (#395):" >&2
+	echo "$rawuser" >&2
 	fail=1
 fi
 stale=$(comm -13 "$tmp/actual" "$tmp/base")

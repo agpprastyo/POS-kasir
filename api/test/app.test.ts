@@ -1,60 +1,12 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { buildEscPosReceipt } from "../src/lib/escpos";
+import { seedProduct, seedUser, signInCookie } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
-
-async function seedUser(opts: {
-	id: string;
-	email: string;
-	password: string;
-	role: "cashier" | "manager" | "admin";
-	isActive?: boolean;
-}) {
-	const db = (env as TestEnv).DB;
-	const passwordHash = await hashPassword(opts.password);
-	const now = Date.now();
-	await db
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ('role-' || ?), ?, ?, ?)",
-		)
-		.bind(
-			opts.id,
-			opts.role,
-			opts.email,
-			opts.role,
-			opts.role,
-			opts.isActive === false ? 0 : 1,
-			now,
-			now,
-		)
-		.run();
-	await db
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${opts.id}`, opts.id, opts.id, passwordHash, now, now)
-		.run();
-}
-
-async function signIn(email: string, password: string): Promise<string> {
-	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({ email, password }),
-	});
-	expect(res.status).toBe(200);
-	const cookie = res.headers.get("set-cookie");
-	expect(cookie).toBeTruthy();
-	return cookie?.split(";")[0] ?? "";
-}
 
 describe("POS-Kasir Worker", () => {
 	beforeAll(async () => {
@@ -98,14 +50,9 @@ describe("POS-Kasir Worker", () => {
 	it("returns 401 on /api/v1/ws without a session and 426 when authenticated without websocket upgrade", async () => {
 		const res = await SELF.fetch("http://example.com/api/v1/ws");
 		expect(res.status).toBe(401);
-		await seedUser({
-			id: "u-ws",
-			email: "ws@example.com",
-			password: "password123",
-			role: "cashier",
-		});
+		await seedUser("u-ws", "cashier", { email: "ws@example.com" });
 		const authed = await SELF.fetch("http://localhost:8787/api/v1/ws", {
-			headers: { Cookie: await signIn("ws@example.com", "password123") },
+			headers: { Cookie: await signInCookie("ws@example.com", "password123") },
 		});
 		expect(authed.status).toBe(426);
 	});
@@ -139,33 +86,28 @@ describe("POS-Kasir Worker", () => {
 	});
 
 	it("enforces role matrix and isActive on protected endpoints", async () => {
-		await seedUser({
-			id: "u-manager",
-			email: "manager@example.com",
-			password: "password123",
-			role: "manager",
-		});
-		await seedUser({
-			id: "u-inactive",
+		await seedUser("u-manager", "manager", { email: "manager@example.com" });
+		await seedUser("u-inactive", "cashier", {
 			email: "inactive@example.com",
-			password: "password123",
-			role: "cashier",
 			isActive: false,
 		});
 
-		await seedUser({
-			id: "u-order-cashier",
+		await seedUser("u-order-cashier", "cashier", {
 			email: "order-cashier@example.com",
-			password: "password123",
-			role: "cashier",
 		});
 
-		const cashierCookie = await signIn(
+		const cashierCookie = await signInCookie(
 			"order-cashier@example.com",
 			"password123",
 		);
-		const managerCookie = await signIn("manager@example.com", "password123");
-		const inactiveCookie = await signIn("inactive@example.com", "password123");
+		const managerCookie = await signInCookie(
+			"manager@example.com",
+			"password123",
+		);
+		const inactiveCookie = await signInCookie(
+			"inactive@example.com",
+			"password123",
+		);
 
 		// Cashier cannot access manager reports or users list
 		const cashierReport = await SELF.fetch(
@@ -197,21 +139,18 @@ describe("POS-Kasir Worker", () => {
 
 	it("deducts stock atomically on order creation and rejects insufficient stock", async () => {
 		const db = (env as TestEnv).DB;
-		await db
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("prod-1", "Espresso", 15000, 5000, 5)
-			.run();
-
-		await seedUser({
-			id: "u-order-cashier",
-			email: "order-cashier@example.com",
-			password: "password123",
-			role: "cashier",
+		await seedProduct("prod-1", {
+			name: "Espresso",
+			price: 15000,
+			costPrice: 5000,
+			stock: 5,
 		});
 
-		const cashierCookie = await signIn(
+		await seedUser("u-order-cashier", "cashier", {
+			email: "order-cashier@example.com",
+		});
+
+		const cashierCookie = await signInCookie(
 			"order-cashier@example.com",
 			"password123",
 		);
@@ -261,25 +200,25 @@ describe("POS-Kasir Worker", () => {
 
 	it("never oversells under parallel order creation and leaves no partial order", async () => {
 		const db = (env as TestEnv).DB;
-		await db
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("prod-race", "Race Item", 10000, 4000, 2)
-			.run();
-		await db
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("prod-plenty", "Plenty Item", 10000, 4000, 100)
-			.run();
-		await seedUser({
-			id: "u-race-cashier",
-			email: "race-cashier@example.com",
-			password: "password123",
-			role: "cashier",
+		await seedProduct("prod-race", {
+			name: "Race Item",
+			price: 10000,
+			costPrice: 4000,
+			stock: 2,
 		});
-		const cookie = await signIn("race-cashier@example.com", "password123");
+		await seedProduct("prod-plenty", {
+			name: "Plenty Item",
+			price: 10000,
+			costPrice: 4000,
+			stock: 100,
+		});
+		await seedUser("u-race-cashier", "cashier", {
+			email: "race-cashier@example.com",
+		});
+		const cookie = await signInCookie(
+			"race-cashier@example.com",
+			"password123",
+		);
 		const post = (key: string, items: unknown[]) =>
 			SELF.fetch("http://localhost:8787/api/v1/orders", {
 				method: "POST",
@@ -386,20 +325,12 @@ describe("POS-Kasir Worker", () => {
 			["prod-dup", 5],
 			["prod-dup-fail", 3],
 		] as const) {
-			await db
-				.prepare(
-					"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, 10000, 4000, ?)",
-				)
-				.bind(id, id, stock)
-				.run();
+			await seedProduct(id, { price: 10000, costPrice: 4000, stock });
 		}
-		await seedUser({
-			id: "u-dup-cashier",
+		await seedUser("u-dup-cashier", "cashier", {
 			email: "dup-cashier@example.com",
-			password: "password123",
-			role: "cashier",
 		});
-		const cookie = await signIn("dup-cashier@example.com", "password123");
+		const cookie = await signInCookie("dup-cashier@example.com", "password123");
 		const post = (key: string, items: unknown[]) =>
 			SELF.fetch("http://localhost:8787/api/v1/orders", {
 				method: "POST",
@@ -467,11 +398,12 @@ describe("POS-Kasir Worker", () => {
 
 	it("only blocks stock updates that push stock below zero (restock/cancel on legacy negative rows pass)", async () => {
 		const db = (env as TestEnv).DB;
-		await db
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('prod-neg', 'Neg', 1, 1, 0)",
-			)
-			.run();
+		await seedProduct("prod-neg", {
+			name: "Neg",
+			price: 1,
+			costPrice: 1,
+			stock: 0,
+		});
 		// Simulate legacy oversold row (bypass trigger by dropping/recreating is not needed: 0 -> -2 is blocked)
 		await expect(
 			db.prepare("UPDATE products SET stock = -2 WHERE id = 'prod-neg'").run(),
@@ -507,19 +439,19 @@ describe("POS-Kasir Worker", () => {
 
 	it("collapses parallel and replayed requests with the same Idempotency-Key", async () => {
 		const db = (env as TestEnv).DB;
-		await db
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("prod-idem", "Idem Item", 10000, 4000, 20)
-			.run();
-		await seedUser({
-			id: "u-idem-cashier",
-			email: "idem-cashier@example.com",
-			password: "password123",
-			role: "cashier",
+		await seedProduct("prod-idem", {
+			name: "Idem Item",
+			price: 10000,
+			costPrice: 4000,
+			stock: 20,
 		});
-		const cookie = await signIn("idem-cashier@example.com", "password123");
+		await seedUser("u-idem-cashier", "cashier", {
+			email: "idem-cashier@example.com",
+		});
+		const cookie = await signInCookie(
+			"idem-cashier@example.com",
+			"password123",
+		);
 		const post = (path: string, key: string, body: unknown) =>
 			SELF.fetch(`http://localhost:8787/api/v1${path}`, {
 				method: "POST",
@@ -631,21 +563,18 @@ describe("POS-Kasir Worker", () => {
 	});
 
 	it("returns 200 on products, orders, and reports endpoints for authenticated manager", async () => {
-		const db = (env as TestEnv).DB;
-		await seedUser({
-			id: "mgr-report-1",
-			email: "manager@example.com",
-			password: "password123",
-			role: "manager",
+		await seedUser("mgr-report-1", "manager", { email: "manager@example.com" });
+		await seedProduct("prod-report-1", {
+			name: "Latte",
+			price: 25000,
+			costPrice: 10000,
+			stock: 5,
 		});
-		await db
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("prod-report-1", "Latte", 25000, 10000, 5)
-			.run();
 
-		const managerCookie = await signIn("manager@example.com", "password123");
+		const managerCookie = await signInCookie(
+			"manager@example.com",
+			"password123",
+		);
 
 		const createOrderRes = await SELF.fetch(
 			"http://localhost:8787/api/v1/orders",
@@ -713,13 +642,8 @@ describe("POS-Kasir Worker", () => {
 
 	it("writes activity rows on mutations and lists them for admin", async () => {
 		const db = (env as TestEnv).DB;
-		await seedUser({
-			id: "u-log-admin",
-			email: "log-admin@example.com",
-			password: "password123",
-			role: "admin",
-		});
-		const cookie = await signIn("log-admin@example.com", "password123");
+		await seedUser("u-log-admin", "admin", { email: "log-admin@example.com" });
+		const cookie = await signInCookie("log-admin@example.com", "password123");
 		const res = await SELF.fetch("http://localhost:8787/api/v1/products", {
 			method: "POST",
 			headers: {
@@ -767,13 +691,8 @@ describe("POS-Kasir Worker", () => {
 
 	it("does not fail the request when the activity insert fails", async () => {
 		const db = (env as TestEnv).DB;
-		await seedUser({
-			id: "u-log-fail",
-			email: "log-fail@example.com",
-			password: "password123",
-			role: "manager",
-		});
-		const cookie = await signIn("log-fail@example.com", "password123");
+		await seedUser("u-log-fail", "manager", { email: "log-fail@example.com" });
+		const cookie = await signInCookie("log-fail@example.com", "password123");
 		await db
 			.prepare("ALTER TABLE activity_logs RENAME TO activity_logs_off")
 			.run();
@@ -808,18 +727,16 @@ describe("POS-Kasir Worker", () => {
 	});
 	it("PATCH products keeps omitted fields and customers validate email (zod 4)", async () => {
 		const db = (env as TestEnv).DB;
-		await seedUser({
-			id: "mgr-patch-1",
+		await seedUser("mgr-patch-1", "manager", {
 			email: "mgr-patch@example.com",
-			password: "password123",
-			role: "manager",
 		});
-		await db
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('prod-patch', 'Old', 100, 50, 7)",
-			)
-			.run();
-		const cookie = await signIn("mgr-patch@example.com", "password123");
+		await seedProduct("prod-patch", {
+			name: "Old",
+			price: 100,
+			costPrice: 50,
+			stock: 7,
+		});
+		const cookie = await signInCookie("mgr-patch@example.com", "password123");
 		const headers = {
 			"Content-Type": "application/json",
 			Cookie: cookie,
@@ -856,13 +773,8 @@ describe("POS-Kasir Worker", () => {
 
 	it("checkout: multi-line order with options snapshots price/cost/shift, rolls back on short stock, pays with change", async () => {
 		const db = (env as TestEnv).DB;
-		const ins = (id: string, price: number, cost: number, stock: number) =>
-			db
-				.prepare(
-					"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, ?, ?)",
-				)
-				.bind(id, id, price, cost, stock)
-				.run();
+		const ins = (id: string, price: number, costPrice: number, stock: number) =>
+			seedProduct(id, { price, costPrice, stock });
 		await ins("co-a", 10000, 4000, 5);
 		await ins("co-b", 20000, 7000, 1);
 		await db
@@ -875,18 +787,13 @@ describe("POS-Kasir Worker", () => {
 				"INSERT OR IGNORE INTO payment_methods (id, name) VALUES (1, 'Cash')",
 			)
 			.run();
-		await seedUser({
-			id: "u-co",
-			email: "co@example.com",
-			password: "password123",
-			role: "cashier",
-		});
+		await seedUser("u-co", "cashier", { email: "co@example.com" });
 		await db
 			.prepare(
 				"INSERT INTO shifts (id, user_id, status) VALUES ('co-shift', 'u-co', 'open')",
 			)
 			.run();
-		const cookie = await signIn("co@example.com", "password123");
+		const cookie = await signInCookie("co@example.com", "password123");
 		const post = (path: string, key: string, body: unknown) =>
 			SELF.fetch(`http://localhost:8787/api/v1${path}`, {
 				method: "POST",

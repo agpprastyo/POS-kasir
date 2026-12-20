@@ -1,43 +1,13 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { seedAndSignIn, seedProduct } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
 const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
-
-async function seedUser(id: string, role: "cashier" | "manager" | "admin") {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ('role-' || ?), 1, ?, ?)",
-		)
-		.bind(id, role, `${id}@example.com`, role, role, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({
-			email: `${id}@example.com`,
-			password: "password123",
-		}),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
 
 type Order = {
 	id: string;
@@ -76,12 +46,7 @@ describe("POST /orders/:id/apply-promotion", () => {
 		const items = [];
 		for (const price of prices) {
 			const pid = `ap-p-${++n}`;
-			await db()
-				.prepare(
-					"INSERT INTO products (id, name, price, cost_price, stock) VALUES (?, ?, ?, 0, 100)",
-				)
-				.bind(pid, pid, price)
-				.run();
+			await seedProduct(pid, { price, stock: 100 });
 			items.push({ productId: pid, quantity: 1 });
 		}
 		const res = await req("POST", "/orders", cashier, { items });
@@ -142,8 +107,8 @@ describe("POST /orders/:id/apply-promotion", () => {
 				"INSERT OR IGNORE INTO payment_methods (id, name) VALUES (1, 'Tunai')",
 			)
 			.run();
-		cashier = await seedUser("ap-csh", "cashier");
-		admin = await seedUser("ap-adm", "admin");
+		cashier = await seedAndSignIn("ap-csh", "cashier");
+		admin = await seedAndSignIn("ap-adm", "admin");
 	});
 
 	it("percentage without cap: cashier allowed, rounds down, lines sum to the order discount, logs", async () => {

@@ -1,43 +1,13 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { seedAndSignIn, seedProduct } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
 const db = () => (env as TestEnv).DB;
 const WS = "http://localhost:8787/api/v1/ws";
-
-async function signIn(id: string) {
-	const hash = await hashPassword("password123");
-	const now = Date.now();
-	await db()
-		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, 'cashier', 'role-cashier', 1, ?, ?)",
-		)
-		.bind(id, id, `${id}@example.com`, now, now)
-		.run();
-	await db()
-		.prepare(
-			"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
-		)
-		.bind(`acc-${id}`, id, id, hash, now, now)
-		.run();
-	const res = await SELF.fetch("http://localhost:8787/api/auth/sign-in/email", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Origin: "http://localhost:5173",
-		},
-		body: JSON.stringify({
-			email: `${id}@example.com`,
-			password: "password123",
-		}),
-	});
-	expect(res.status).toBe(200);
-	return res.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
 
 type Msg = { type: string; orderId?: string; [k: string]: unknown };
 
@@ -72,7 +42,7 @@ describe("OrderSyncDO over /api/v1/ws (#368)", () => {
 	let cookie = "";
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
-		cookie = await signIn("ws-csh");
+		cookie = await seedAndSignIn("ws-csh", "cashier");
 	});
 
 	it("WS-P01 authenticated clients get 101 and a welcome message, then broadcasts reach every client", async () => {
@@ -102,11 +72,7 @@ describe("OrderSyncDO over /api/v1/ws (#368)", () => {
 	it("WS-P01 an order created through the API is pushed to a connected client", async () => {
 		const c = await connect(cookie);
 		await c.next("connected");
-		await db()
-			.prepare(
-				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('ws-p1', 'ws-p1', 1000, 0, 5)",
-			)
-			.run();
+		await seedProduct("ws-p1", { stock: 5 });
 		const res = await SELF.fetch("http://localhost:8787/api/v1/orders", {
 			method: "POST",
 			headers: {

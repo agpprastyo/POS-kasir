@@ -4,6 +4,8 @@ Panduan ini untuk Anda yang menjalankan LokaKas sendiri di akun Cloudflare milik
 
 Panduan terkait: [Midtrans production](self-host-midtrans.md) (opsional), [Turnstile](security.md) (opsional), [catatan rilis](release-notes.md).
 
+Inventaris resource Cloudflare/GitHub repo asli (bahasa Inggris): [infrastructure.md](infrastructure.md).
+
 ### Ringkasan jalur klik
 
 | Jalur | Urutan klik |

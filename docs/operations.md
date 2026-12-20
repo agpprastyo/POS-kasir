@@ -2,6 +2,8 @@
 
 Refs #245. Covers the production API Worker (`api/`). Rate limit and edge rules: [security.md](security.md).
 
+Resource inventory and manual steps: [infrastructure.md](infrastructure.md).
+
 ## Read logs
 
 Workers Logs is on (`observability.enabled` in `api/wrangler.jsonc`, sampling 100%).

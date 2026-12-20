@@ -69,6 +69,8 @@ flowchart LR
 | `web/` | React 19, Vite, TanStack Router & Query, Tailwind CSS 4 | Cloudflare Workers (Static Assets `web/dist`, `wrangler deploy`) |
 | `landing/` | Static / Landing Page | Cloudflare Workers (Static Assets `landing/dist`, `wrangler deploy`) |
 
+Daftar lengkap resource Cloudflare/GitHub dan langkah manualnya: [docs/infrastructure.md](docs/infrastructure.md).
+
 ---
 
 ## Panduan Deploy untuk UMKM (Gratis di Cloudflare)

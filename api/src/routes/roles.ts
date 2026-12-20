@@ -6,11 +6,11 @@ import {
 	roleUpdate,
 	SUPER_ADMIN_ROLE,
 } from "@pos-kasir/shared";
-import { eq } from "drizzle-orm";
+import { and, eq, notExists } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { createDb, schema } from "../db";
-import { logActivity } from "../lib/activity";
+import { diffPermissions, logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
 import {
 	holdsAllPermissions,
@@ -31,13 +31,6 @@ const toRole = (r: RoleRow): Role => ({
 	permissions: r.permissions as Permission[],
 	isSystem: r.isSystem,
 });
-
-const isFkConflict = (e: unknown) => {
-	const src = e instanceof Error && e.cause ? e.cause : e;
-	return /FOREIGN KEY constraint failed/.test(
-		src instanceof Error ? src.message : String(src),
-	);
-};
 
 // Drizzle wraps D1 errors and puts bound params in `message`; match the driver error in `cause` only.
 const isNameConflict = (e: unknown) => {
@@ -161,7 +154,17 @@ roleRoutes.put("/:id", requirePermission("role.manage"), async (c) => {
 			action: "UPDATE",
 			entity: "ROLE",
 			entityId: id,
-			details: { fields: Object.keys(changes) },
+			details: {
+				fields: Object.keys(changes),
+				...(changes.permissions
+					? {
+							permissions: diffPermissions(
+								found.permissions,
+								updated.permissions,
+							),
+						}
+					: {}),
+			},
 		});
 		return ok(c, toRole(updated));
 	} catch (e) {
@@ -183,20 +186,22 @@ roleRoutes.delete("/:id", requirePermission("role.manage"), async (c) => {
 		return fail(c, "Cannot delete a system role", 403);
 	}
 
-	const [assigned] = await db
-		.select({ id: schema.user.id })
-		.from(schema.user)
-		.where(eq(schema.user.roleId, id))
-		.limit(1);
-	if (assigned) return fail(c, "Role is in use", 409);
-
-	try {
-		await db.delete(schema.roles).where(eq(schema.roles.id, id));
-	} catch (e) {
-		// a user was assigned the role between the check above and the delete
-		if (isFkConflict(e)) return fail(c, "Role is in use", 409);
-		throw e;
-	}
+	// One statement: the in-use check and the delete cannot be split by a concurrent user write.
+	const [deleted] = await db
+		.delete(schema.roles)
+		.where(
+			and(
+				eq(schema.roles.id, id),
+				notExists(
+					db
+						.select({ id: schema.user.id })
+						.from(schema.user)
+						.where(eq(schema.user.roleId, id)),
+				),
+			),
+		)
+		.returning({ id: schema.roles.id });
+	if (!deleted) return fail(c, "Role is in use", 409);
 	logActivity(c, { action: "DELETE", entity: "ROLE", entityId: id });
 	return ok(c, null, "Role deleted");
 });

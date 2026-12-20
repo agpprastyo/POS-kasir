@@ -11,7 +11,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { createDb, schema } from "../db";
-import { logActivity } from "../lib/activity";
+import { diffPermissions, logActivity } from "../lib/activity";
 import { created, fail, ok } from "../lib/response";
 import {
 	holdsAllPermissions,
@@ -85,6 +85,9 @@ async function resolveRole(
 	}
 	return null;
 }
+
+const TARGET_FORBIDDEN =
+	"Forbidden: cannot manage a user whose role has permissions you do not hold";
 
 userRoutes.get("/", requirePermission("user.view"), async (c) => {
 	const db = createDb(c.env.DB);
@@ -202,12 +205,14 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 			id: schema.user.id,
 			roleId: schema.user.roleId,
 			role: schema.roles.name,
+			permissions: schema.roles.permissions,
 		})
 		.from(schema.user)
 		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
 		.where(eq(schema.user.id, id))
 		.limit(1);
 	if (!found) return fail(c, "User not found", 404);
+	const oldPermissions = found.permissions as Permission[];
 
 	const wantsRoleChange = roleId !== undefined || role !== undefined;
 	const resolved = wantsRoleChange
@@ -221,6 +226,10 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 	// Non-super admins cannot edit a super admin's profile at all (#129).
 	if (found.role === SUPER_ADMIN_ROLE && !actor.isSuperAdmin) {
 		return fail(c, "Forbidden: cannot edit a super admin", 403);
+	}
+	// Anti-escalation on the target: no editing a user whose role outranks the actor.
+	if (!holdsAllPermissions(actor, oldPermissions)) {
+		return fail(c, TARGET_FORBIDDEN, 403);
 	}
 	// Super admins cannot be demoted via API, not even by another super admin (#129).
 	if (found.role === SUPER_ADMIN_ROLE && roleChanged) {
@@ -283,7 +292,18 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 			action: "UPDATE",
 			entity: "USER",
 			entityId: id,
-			details: { fields: Object.keys(parsed.data) },
+			details: {
+				fields: Object.keys(parsed.data),
+				...(roleChanged && resolved
+					? {
+							roleId: { old: found.roleId, new: resolved.id },
+							permissions: diffPermissions(
+								oldPermissions,
+								resolved.permissions,
+							),
+						}
+					: {}),
+			},
 		});
 		return ok(c, toUser({ ...updated, role: resolved?.name ?? found.role }));
 	} catch (e) {
@@ -307,6 +327,7 @@ userRoutes.post(
 				id: schema.user.id,
 				isActive: schema.user.isActive,
 				role: schema.roles.name,
+				permissions: schema.roles.permissions,
 			})
 			.from(schema.user)
 			.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
@@ -315,6 +336,9 @@ userRoutes.post(
 		if (!found) return fail(c, "User not found", 404);
 		if (found.role === SUPER_ADMIN_ROLE) {
 			return fail(c, "Forbidden: cannot change a super admin's status", 403);
+		}
+		if (!holdsAllPermissions(currentUser, found.permissions as Permission[])) {
+			return fail(c, TARGET_FORBIDDEN, 403);
 		}
 
 		const nextStatus = !found.isActive;
@@ -346,7 +370,11 @@ userRoutes.delete("/:id", requirePermission("user.manage"), async (c) => {
 	}
 	const db = createDb(c.env.DB);
 	const [found] = await db
-		.select({ id: schema.user.id, role: schema.roles.name })
+		.select({
+			id: schema.user.id,
+			role: schema.roles.name,
+			permissions: schema.roles.permissions,
+		})
 		.from(schema.user)
 		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
 		.where(eq(schema.user.id, id))
@@ -354,6 +382,9 @@ userRoutes.delete("/:id", requirePermission("user.manage"), async (c) => {
 	if (!found) return fail(c, "User not found", 404);
 	if (found.role === SUPER_ADMIN_ROLE) {
 		return fail(c, "Forbidden: cannot delete a super admin", 403);
+	}
+	if (!holdsAllPermissions(currentUser, found.permissions as Permission[])) {
+		return fail(c, TARGET_FORBIDDEN, 403);
 	}
 
 	const [deactivated] = await db

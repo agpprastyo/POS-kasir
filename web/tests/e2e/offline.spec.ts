@@ -50,41 +50,49 @@ async function catalogKeys(page: Page): Promise<string[]> {
 }
 
 /** Writes one cash sale straight into the on-device outbox (what part 2b's checkout will enqueue). */
-async function seedOutbox(page: Page, clientOrderId: string) {
-	await page.evaluate(async (id) => {
-		const db: IDBDatabase = await new Promise((resolve, reject) => {
-			const r = indexedDB.open("pos-outbox", 1);
-			r.onupgradeneeded = () =>
-				r.result
-					.createObjectStore("outbox", { keyPath: "clientOrderId" })
-					.createIndex("by_created", "createdAtClient");
-			r.onsuccess = () => resolve(r.result);
-			r.onerror = () => reject(r.error);
-		});
-		await new Promise<void>((resolve, reject) => {
-			const tx = db.transaction("outbox", "readwrite");
-			tx.objectStore("outbox").put({
-				clientOrderId: id,
-				localRef: "OFF-0001",
-				userId: "u-cashier",
-				createdAtClient: new Date(Date.now() - 60_000).toISOString(),
-				payload: {
-					type: "dine_in",
-					items: [{ productId: "p-1", quantity: 1 }],
-					paymentMethodId: 1,
-					cashReceived: 20000,
-				},
-				snapshot: { items: [], expectedTotal: 15000 },
-				keys: { create: crypto.randomUUID(), pay: crypto.randomUUID() },
-				state: "pending",
-				attempts: 0,
-				nextAttemptAt: 0,
+async function seedOutbox(
+	page: Page,
+	clientOrderId: string,
+	over: Record<string, unknown> = {},
+) {
+	await page.evaluate(
+		async ([id, over]) => {
+			const db: IDBDatabase = await new Promise((resolve, reject) => {
+				const r = indexedDB.open("pos-outbox", 1);
+				r.onupgradeneeded = () =>
+					r.result
+						.createObjectStore("outbox", { keyPath: "clientOrderId" })
+						.createIndex("by_created", "createdAtClient");
+				r.onsuccess = () => resolve(r.result);
+				r.onerror = () => reject(r.error);
 			});
-			tx.oncomplete = () => resolve();
-			tx.onerror = () => reject(tx.error);
-		});
-		db.close();
-	}, clientOrderId);
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction("outbox", "readwrite");
+				tx.objectStore("outbox").put({
+					clientOrderId: id,
+					localRef: "OFF-0001",
+					userId: "u-cashier",
+					createdAtClient: new Date(Date.now() - 60_000).toISOString(),
+					payload: {
+						type: "dine_in",
+						items: [{ productId: "p-1", quantity: 1 }],
+						paymentMethodId: 1,
+						cashReceived: 20000,
+					},
+					snapshot: { items: [], expectedTotal: 15000 },
+					keys: { create: crypto.randomUUID(), pay: crypto.randomUUID() },
+					state: "pending",
+					attempts: 0,
+					nextAttemptAt: 0,
+					...(over as object),
+				});
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
+			db.close();
+		},
+		[clientOrderId, over] as const,
+	);
 }
 
 test.describe("Offline sync queue", () => {
@@ -531,17 +539,14 @@ test.describe("Offline guards", () => {
 	test("OFFL-N12 online checkout that cannot reach the server falls back to the queue and creates one order", async ({
 		page,
 	}) => {
-		const api = await mockApi(page, { signedInAs: "cashier" });
+		// The first POST reaches the server (order created), then its answer is lost.
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			loseFirstOrderAnswer: true,
+		});
 		await page.goto("/id/order");
 		await kopi(page).click();
 		await expect(page.getByText("1 item").first()).toBeVisible();
-		const sent: string[] = [];
-		const down = (route: Route) => {
-			if (route.request().method() !== "POST") return route.fallback();
-			sent.push(route.request().postDataJSON().clientOrderId);
-			return route.abort("internetdisconnected");
-		};
-		await page.route("**/api/v1/orders", down);
 		await page.getByRole("button", { name: /^Bayar/ }).click();
 
 		const dialog = page.getByRole("dialog");
@@ -550,21 +555,43 @@ test.describe("Offline guards", () => {
 		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
 		await expect(dialog.locator("[data-offline-receipt]")).toBeVisible();
 		await dialog.getByRole("button", { name: "Tutup" }).click();
-		expect(api.createOrderCalls).toBe(0);
-		// The failed online attempt and the queue's own first sync try carry one clientOrderId.
-		expect(new Set(sent).size).toBe(1);
-
-		await page.unroute("**/api/v1/orders", down);
-		await expect(async () => {
-			const retry = page.locator("[data-queue-retry]");
-			if (await retry.isEnabled()) await retry.click({ timeout: 2000 });
-			await expect(page.locator("[data-queue-count]")).toHaveCount(0, {
-				timeout: 2000,
-			});
-		}).toPass();
+		await expect(page.locator("[data-queue-count]")).toHaveCount(0);
+		// The server made the order on the lost attempt; the queued retry (same
+		// clientOrderId) is a second request that must not make a second order.
+		expect(api.createOrderCalls).toBeGreaterThanOrEqual(2);
 		expect(api.orders.size).toBe(1);
 		const [order] = [...api.orders.values()];
 		expect(order.status).toBe("paid");
-		expect(order.clientOrderId).toBe(sent[0]);
+		expect(order.clientOrderId).toBeTruthy();
+	});
+
+	test("OFFL-N13 conflict and other-user entries do not block logout or closing the register", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await seedOutbox(page, "44444444-4444-4444-8444-444444444444", {
+			state: "conflict",
+			conflict: { reason: "rejected", detail: "x", at: Date.now() },
+		});
+		await seedOutbox(page, "55555555-5555-4555-8555-555555555555", {
+			userId: "someone-else",
+		});
+
+		await page
+			.getByRole("button", { name: /Mesin Kasir Terbuka|Register Open/ })
+			.click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("Uang Aktual").fill("100000");
+		await dialog.getByRole("button", { name: "Tutup Mesin Kasir" }).click();
+		await expect(dialog.getByText("Shift Berakhir")).toBeVisible();
+		expect(api.shiftCalls).toHaveLength(1);
+		await dialog.getByRole("button", { name: "Tutup" }).click();
+
+		await logout(page);
+		await expect(page).toHaveURL(/\/id\/login$/);
+		// Never deleted: they wait for the review screen.
+		expect(await outboxCount(page)).toBe(2);
 	});
 });

@@ -2,7 +2,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../lib/api/http";
-import { enqueue, list, remove } from "./outbox";
+import { type EnqueueInput, enqueue, list, remove, update } from "./outbox";
 import {
 	FALLBACK_RETRY_MS,
 	MIN_RETRY_MS,
@@ -25,18 +25,18 @@ vi.mock("../lib/api/client", () => ({
 vi.mock("./sync", () => ({ syncOutbox: h.sync }));
 vi.mock("../lib/toast", () => ({ toast: { error: h.toast } }));
 
-const add = () =>
-	enqueue({
-		localRef: "OFF-0001",
-		userId: "u1",
-		payload: {
-			type: "dine_in",
-			items: [{ productId: "p1", quantity: 1 }],
-			paymentMethodId: 1,
-			cashReceived: 50000,
-		},
-		snapshot: { items: [], expectedTotal: 40000 },
-	});
+const inputFor = (userId: string): EnqueueInput => ({
+	localRef: "OFF-0001",
+	userId,
+	payload: {
+		type: "dine_in",
+		items: [{ productId: "p1", quantity: 1 }],
+		paymentMethodId: 1,
+		cashReceived: 50000,
+	},
+	snapshot: { items: [], expectedTotal: 40000 },
+});
+const add = () => enqueue(inputFor("u1"));
 
 const armed = new Map<number, { fn: () => void; ms: number }>();
 let seq = 1e6;
@@ -262,9 +262,18 @@ describe("queue", () => {
 	});
 
 	it("promptRelogin does nothing on an empty queue (caller redirects)", async () => {
-		expect(await promptRelogin()).toBe(false);
+		expect(await promptRelogin("u1")).toBe(false);
 		expect(h.toast).not.toHaveBeenCalled();
 		await add();
-		expect(await promptRelogin()).toBe(true);
+		expect(await promptRelogin("u1")).toBe(true);
+	});
+
+	it("promptRelogin ignores conflicts and other users' entries so the 401 still redirects", async () => {
+		const { entry } = await add();
+		await update(entry.clientOrderId, (e) => ({ ...e, state: "conflict" }));
+		await enqueue(inputFor("u2"));
+		expect(await promptRelogin("u1")).toBe(false);
+		expect(await promptRelogin("u2")).toBe(true);
+		expect(h.toast).toHaveBeenCalledTimes(1);
 	});
 });

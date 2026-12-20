@@ -792,7 +792,8 @@
 		"not_persisted": "Storage is not permanent. Sync soon.",
 		"logout_blocked": "You have {{count}} unsynced sale(s) on this device. Sync them before logging out.",
 		"shift_blocked": "You have {{count}} unsynced sale(s). Sync them before closing the register.",
-		"relogin": "Session expired. {{count}} sale(s) are still queued on this device. Sign in again as the same user to sync."
+		"relogin": "Session expired. {{count}} sale(s) are still queued on this device. Sign in again as the same user to sync.",
+		"kept_warning": "{{count}} other sale(s) (needs review or another user) stay on this device. Not blocking."
 	},
 	"errors": {
 		"unexpected_error": {

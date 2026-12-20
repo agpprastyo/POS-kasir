@@ -3,7 +3,7 @@ import { authAxiosInstance, loginPath } from "../lib/api/client";
 import type { HttpError } from "../lib/api/http";
 import i18n from "../lib/i18n";
 import { toast } from "../lib/toast";
-import { list } from "./outbox";
+import { guardCounts, list } from "./outbox";
 import { syncOutbox } from "./sync";
 
 /**
@@ -53,13 +53,17 @@ export async function refreshCount(): Promise<number> {
 	return count;
 }
 
+/** Last session user seen by a sync run; a 401 hook outside the run has no other way to know who it is. */
+let knownUser: string | undefined;
+
 /**
- * Session died (401) while sales are queued: keep the page and the queue, ask
- * for a re-login instead of redirecting. False = nothing queued, the
- * caller may redirect as before.
+ * Session died (401) while the signed-in user has sales the sync will send:
+ * keep the page and the queue, ask for a re-login instead of redirecting.
+ * False = nothing of theirs queued (conflicts and other users' entries do not
+ * count), the caller may redirect as before.
  */
-export async function promptRelogin(): Promise<boolean> {
-	const count = await refreshCount();
+export async function promptRelogin(userId = knownUser): Promise<boolean> {
+	const { blocking: count } = await guardCounts(userId);
 	if (!count) return false;
 	toast.error(i18n.t("offline.relogin", { count }), {
 		id: "relogin",
@@ -110,6 +114,7 @@ async function run(force: boolean): Promise<void> {
 	try {
 		const userId = await sessionUserId();
 		if (!userId) return;
+		knownUser = userId;
 		const r = await syncOutbox({
 			userId,
 			force,

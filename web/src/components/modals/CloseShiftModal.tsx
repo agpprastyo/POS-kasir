@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/context/AuthContext";
 import { useShiftContext } from "@/context/ShiftContext";
 import { useEndShift } from "@/hooks/useShift";
 import { toast } from "@/lib/toast";
@@ -27,6 +28,7 @@ const endShiftSchema = z.object({
 
 export const CloseShiftModal: React.FC = () => {
 	const { t } = useTranslation();
+	const { user } = useAuth();
 	const { closeShiftModalOpen, setCloseShiftModalOpen } = useShiftContext();
 	const { mutate: endShift, isPending } = useEndShift();
 	const [summary, setSummary] = useState<Shift | null>(null);
@@ -40,12 +42,13 @@ export const CloseShiftModal: React.FC = () => {
 		},
 		onSubmit: async ({ value }) => {
 			// Queued offline sales would land on no (or another) shift: sync first (#404).
-			const { unsynced } = await import("@/offline/outbox");
-			const queued = await unsynced();
-			if (queued)
-				return toast.error(t("offline.shift_blocked", { count: queued }), {
+			const { guardCounts } = await import("@/offline/outbox");
+			const { blocking, kept } = await guardCounts(user?.id);
+			if (blocking)
+				return toast.error(t("offline.shift_blocked", { count: blocking }), {
 					id: "shift-blocked",
 				});
+			if (kept) toast.error(t("offline.kept_warning", { count: kept }));
 			endShift(
 				{ endingCash: value.actualCashEnd },
 				{

@@ -235,6 +235,8 @@ export const useCreateOrderMutation = () => {
 		mutationFn: async ({ body, idempotencyKey }) => {
 			const res = await ordersApi.ordersPost(body as never, {
 				headers: { "Idempotency-Key": idempotencyKey },
+				// A hanging network must reach the offline fallback; clientOrderId makes the retry safe (#404).
+				signal: AbortSignal.timeout(15_000),
 			});
 			return toOrderDetail(unwrap(res));
 		},

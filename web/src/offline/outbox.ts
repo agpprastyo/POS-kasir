@@ -209,20 +209,34 @@ export const remove = (clientOrderId: string): Promise<void> =>
 		await wrap(s.delete(clientOrderId));
 	});
 
-/**
- * Unsynced sales (any state, any user), for the shift-close guard. Storage
- * that cannot be opened counts as empty, like `refreshCount`.
- */
-export const unsynced = (): Promise<number> =>
-	run("readonly", (s) => wrap(s.count())).catch(() => 0);
+type Guard = { blocking: number; kept: number };
+const split = (all: OutboxEntry[], userId: string | undefined): Guard => {
+	const blocking = all.filter(
+		(e) => e.userId === userId && e.state !== "conflict",
+	).length;
+	return { blocking, kept: all.length - blocking };
+};
 
 /**
- * Logout guard in one transaction: an empty outbox is cleared and 0 returned;
- * otherwise nothing is touched and the entry count is returned.
+ * Logout / shift-close / 401 guard counts for one user. `blocking` = entries
+ * sync will send (this user, not `conflict`); `kept` = entries it never sends
+ * (`conflict`, other users): they stay in IndexedDB untouched until the
+ * conflict screen and must not lock the device. Fails open (0/0) when
+ * storage cannot be opened, like `refreshCount`.
  */
-export const clearIfEmpty = (): Promise<number> =>
+export const guardCounts = (userId: string | undefined): Promise<Guard> =>
+	list()
+		.then((all) => split(all, userId))
+		.catch(() => ({ blocking: 0, kept: 0 }));
+
+/**
+ * Logout guard in one transaction: the store is wiped only when it is
+ * completely empty (nothing to lose); entries of other users or conflicts are
+ * never deleted, they just do not block.
+ */
+export const guardLogout = (userId: string | undefined): Promise<Guard> =>
 	run("readwrite", async (s) => {
-		const n = await wrap(s.count());
-		if (!n) await wrap(s.clear());
-		return n;
-	}).catch(() => 0);
+		const all = (await wrap(s.getAll())) as OutboxEntry[];
+		if (!all.length) await wrap(s.clear());
+		return split(all, userId);
+	}).catch(() => ({ blocking: 0, kept: 0 }));

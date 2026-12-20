@@ -579,12 +579,108 @@ describe("POST /orders attaches the session user's own open shift (#414)", () =>
 		});
 	});
 
-	it("SHF-N04 paid after close with no open shift for the payer: order shift_id NULL, closed shift untouched", async () => {
+	it("SHF-N04 paid after close with no open shift for the payer: cash is rejected 409 SHIFT_REQUIRED, closed shift untouched (#489)", async () => {
 		const s1 = await start(a);
 		const o = await openOrder(a, "k429-a2");
 		expect(await end(a, s1)).toBe(1000);
-		await payCash(a, o, "k429-a2-pay");
-		expect(await shiftOf(o)).toBeNull();
+		const res = await call(
+			`/orders/${o}/pay/manual`,
+			a,
+			{ paymentMethodId: 1 },
+			"k429-a2-pay",
+		);
+		expect(res.status).toBe(409);
+		expect(await res.json()).toMatchObject({
+			success: false,
+			details: { code: "SHIFT_REQUIRED" },
+		});
+		expect(await shiftOf(o)).toBe(s1);
+		expect(await summaryOf(s1)).toMatchObject({ orderCount: 0 });
+	});
+
+	const orderRow = (id: string) =>
+		db()
+			.prepare(
+				"SELECT status, payment_method_id AS m, shift_id AS s FROM orders WHERE id = ?",
+			)
+			.bind(id)
+			.first<{ status: string; m: number | null; s: string | null }>();
+
+	it("SHF-N10 cash without any open shift: 409 SHIFT_REQUIRED for every role, order stays open; the same key retries fine after opening a shift", async () => {
+		const o = await openOrder(b, "k489-b1");
+		for (const [who, key] of [
+			[b, "k489-b1-pay"],
+			[mgr429, "k489-b1-mgr"],
+		] as const) {
+			const res = await call(
+				`/orders/${o}/pay/manual`,
+				who,
+				{ paymentMethodId: 1 },
+				key,
+			);
+			expect(res.status).toBe(409);
+			expect(await res.json()).toMatchObject({
+				details: { code: "SHIFT_REQUIRED" },
+			});
+		}
+		expect(await orderRow(o)).toEqual({ status: "open", m: null, s: null });
+		const sb = await start(b);
+		await payCash(b, o, "k489-b1-pay");
+		expect(await shiftOf(o)).toBe(sb);
+		expect(await end(b, sb)).toBe(1000 + 10000);
+	});
+
+	it("SHF-N10 non-cash (QRIS) without an open shift is still accepted", async () => {
+		const o = await openOrder(b, "k489-b2");
+		const res = await call(
+			`/orders/${o}/pay/manual`,
+			b,
+			{ paymentMethodId: 2 },
+			"k489-b2-pay",
+		);
+		expect(res.status).toBe(200);
+		expect(await orderRow(o)).toEqual({ status: "paid", m: 2, s: null });
+	});
+
+	it("SHF-P10 B without a shift pays cash for A's order while A's creation shift is open: allowed, lands in A's drawer", async () => {
+		const sa = await start(a);
+		const o = await openOrder(a, "k489-a1");
+		await payCash(b, o, "k489-a1-pay");
+		expect(await shiftOf(o)).toBe(sa);
+		expect(await end(a, sa)).toBe(1000 + 10000);
+	});
+
+	it("SHF-N10 offline-synced order (clientOrderId) paid cash with no open shift: pay 409, order kept open and replayable, pays after a shift is opened", async () => {
+		const sa = await start(a);
+		const body = {
+			items: [{ productId: "p414", quantity: 1 }],
+			clientOrderId: "off-489-1",
+			clientCreatedAt: new Date(Date.now() - 3600_000).toISOString(),
+		};
+		const created = await call("/orders", a, body, "k489-off-1");
+		expect(created.status).toBe(201);
+		const id = ((await created.json()) as { data: { id: string } }).data.id;
+		// shift closed from elsewhere before the outbox synced
+		expect(await end(a, sa)).toBe(1000);
+		const res = await call(
+			`/orders/${id}/pay/manual`,
+			a,
+			{ paymentMethodId: 1 },
+			"k489-off-1-pay",
+		);
+		expect(res.status).toBe(409);
+		expect(await res.json()).toMatchObject({
+			details: { code: "SHIFT_REQUIRED" },
+		});
+		// a later sync run resends the same clientOrderId: same order, no duplicate
+		const replay = await call("/orders", a, body, "k489-off-1b");
+		expect(replay.status).toBe(200);
+		expect(((await replay.json()) as { data: { id: string } }).data.id).toBe(
+			id,
+		);
+		const s2 = await start(a);
+		await payCash(a, id, "k489-off-1-pay2");
+		expect(await shiftOf(id)).toBe(s2);
 	});
 
 	it("SHF-P07 cron auto-close stores expected_cash", async () => {

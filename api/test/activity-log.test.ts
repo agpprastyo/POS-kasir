@@ -464,6 +464,11 @@ describe("activity log: order, payment, cash and login rows", () => {
 			)
 			.run();
 		await seedUser("alp-cash", "cashier", { name: "alp-cash" });
+		await db()
+			.prepare(
+				"INSERT INTO shifts (id, user_id, status) VALUES ('alp-shift', 'alp-cash', 'open')",
+			)
+			.run();
 		await seedUser("alp-mgr", "manager", { name: "alp-mgr" });
 		cashier = await signIn("alp-cash");
 		mgr = await signIn("alp-mgr");
@@ -543,6 +548,10 @@ describe("activity log: order, payment, cash and login rows", () => {
 	});
 
 	it("LOG-P15 cash-in / cash-out write one CREATE row, none for an invalid payload or no open shift", async () => {
+		// cash payments above needed this shift (#489); LOG-P15 opens its own
+		await db()
+			.prepare("UPDATE shifts SET status = 'closed' WHERE id = 'alp-shift'")
+			.run();
 		const start = await call("POST", "/shifts/start", cashier, {
 			startingCash: 1000,
 		});

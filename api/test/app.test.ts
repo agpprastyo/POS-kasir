@@ -452,6 +452,11 @@ describe("POS-Kasir Worker", () => {
 			"idem-cashier@example.com",
 			"password123",
 		);
+		await db
+			.prepare(
+				"INSERT INTO shifts (id, user_id, status) VALUES ('idem-shift', 'u-idem-cashier', 'open')",
+			)
+			.run();
 		const post = (path: string, key: string, body: unknown) =>
 			SELF.fetch(`http://localhost:8787/api/v1${path}`, {
 				method: "POST",

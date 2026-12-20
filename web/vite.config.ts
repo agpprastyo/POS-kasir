@@ -109,6 +109,50 @@ const STUBS: [RegExp, string][] = [
 		/\/react-day-picker\/dist\/esm\/selection\/use(Multi|Single)\.js$/,
 		"export function useMulti(){};export function useSingle(){}",
 	],
+	// Week numbers (showWeekNumber) and month/year dropdowns (captionLayout) are never enabled.
+	[
+		/\/date-fns\/getWeek\.js$/,
+		"export const getWeek=()=>{throw new Error('date-fns week/dropdown helper is not bundled')};",
+	],
+	[
+		/\/date-fns\/getISOWeek\.js$/,
+		"export const getISOWeek=()=>{throw new Error('date-fns week/dropdown helper is not bundled')};",
+	],
+	[
+		/\/date-fns\/eachYearOfInterval\.js$/,
+		"export const eachYearOfInterval=()=>{throw new Error('date-fns week/dropdown helper is not bundled')};",
+	],
+	[
+		/\/date-fns\/eachMonthOfInterval\.js$/,
+		"export const eachMonthOfInterval=()=>{throw new Error('date-fns week/dropdown helper is not bundled')};",
+	],
+	// recharts only reaches es-toolkit/compat get/sortBy/uniqBy/range/isPlainObject/throttle (throttle
+	// only for ResponsiveContainer `debounce` > 0, never set). Small stand-ins skip the lodash-compat
+	// iteratee/cloneDeep/isMatch graph.
+	[
+		/\/es-toolkit\/compat\/get\.js$/,
+		"export default function get(o,p,d){if(o==null)return d;if(typeof p=='string'||typeof p=='number'){var r=o[p];if(r!==undefined)return r;if(typeof p!='string'||!/[.[\\]]/.test(p))return d;p=p.replace(/\\[['\"]?([^\\]'\"]*)['\"]?\\]/g,'.$1').split('.')}else if(!Array.isArray(p))p=[String(p)];for(var i=0;i<p.length&&o!=null;i++){if(p[i]=='__proto__')return d;o=o[p[i]]}return o===undefined?d:o}",
+	],
+	[
+		/\/es-toolkit\/compat\/sortBy\.js$/,
+		"var pr=a=>typeof a=='symbol'?1:a===null?2:a===void 0?3:a!==a?4:0;export default function sortBy(a,it){if(a==null||typeof a!='object')return[];var f=typeof it=='function'?it:o=>o==null?o:o[it];return Array.from(a,(v,i)=>[f(v),i,v]).sort((x,y)=>{var p=x[0],q=y[0];if(p!==q){var m=pr(p),n=pr(q);if(m==n&&m==0)return p<q?-1:1;return m-n}return x[1]-y[1]}).map(e=>e[2])}",
+	],
+	[
+		/\/es-toolkit\/compat\/uniqBy\.js$/,
+		"export default function uniqBy(a,f){var s=new Set;return a==null?[]:Array.from(a).filter(v=>{var k=f(v);return!s.has(k)&&s.add(k)})}",
+	],
+	[
+		/\/es-toolkit\/compat\/range\.js$/,
+		"export default function range(s,e){var r=[];for(var i=0;i<(e===void 0?s:e-s);i++)r.push((e===void 0?0:s)+i);return r}",
+	],
+	[
+		/\/es-toolkit\/compat\/isPlainObject\.js$/,
+		"export default function isPlainObject(o){if(o===null||typeof o!='object')return false;var p=Object.getPrototypeOf(o);return p===null||p===Object.prototype}",
+	],
+	[
+		/\/es-toolkit\/compat\/throttle\.js$/,
+		"export default function throttle(f,ms){var t,a;return function(){a=arguments;t||(t=setTimeout(()=>{t=0;f.apply(this,a)},ms))}}",
+	],
 	[
 		/\/d3-format\/src\/index\.js$/,
 		"const f=()=>{throw new Error('d3-format is not bundled')};export const format=f,formatPrefix=f,formatSpecifier=f,precisionFixed=f,precisionPrefix=f,precisionRound=f;",

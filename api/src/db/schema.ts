@@ -121,11 +121,17 @@ export const products = sqliteTable(
 		price: integer("price").notNull(),
 		costPrice: integer("cost_price").notNull().default(0),
 		stock: integer("stock").notNull().default(0),
+		barcode: text("barcode"),
+		sku: text("sku"),
 		deletedAt: text("deleted_at"),
 		createdAt: timestamp(),
 		updatedAt: updatedTimestamp(),
 	},
-	(table) => [index("idx_products_deleted_at").on(table.deletedAt)],
+	(table) => [
+		index("idx_products_deleted_at").on(table.deletedAt),
+		uniqueIndex("uq_products_barcode").on(table.barcode),
+		uniqueIndex("uq_products_sku").on(table.sku),
+	],
 );
 
 export const productOptions = sqliteTable(

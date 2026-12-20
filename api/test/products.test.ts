@@ -419,3 +419,246 @@ describe("product image upload", () => {
 		expect(await r2Keys("p-img")).toHaveLength(0);
 	});
 });
+
+describe("product barcode, sku and pagination (#526)", () => {
+	let mgr = "";
+	const call = (method: string, path: string, body?: unknown) =>
+		SELF.fetch(`${API}/products${path}`, {
+			method,
+			headers: { Cookie: mgr, "Content-Type": "application/json" },
+			body: body === undefined ? undefined : JSON.stringify(body),
+		});
+	type P = {
+		id: string;
+		name: string;
+		barcode: string | null;
+		sku: string | null;
+	};
+	const make = async (body: Record<string, unknown>) => {
+		const res = await call("POST", "", { price: 1, ...body });
+		return { res, data: ((await res.json()) as { data: P }).data };
+	};
+	const names = (rows: P[]) => rows.map((r) => r.name);
+
+	beforeAll(async () => {
+		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
+		mgr = await seedAndSignIn("mgr-code", "manager", { name: "m" });
+	});
+
+	// PNTC: PROD-P17
+	it("PROD-P17 barcode and sku are stored trimmed, returned on create, detail, list and PATCH", async () => {
+		const { res, data } = await make({
+			name: "Code-A",
+			barcode: " 8991234567890 ",
+			sku: "SKU-A",
+		});
+		expect(res.status).toBe(201);
+		expect(data).toMatchObject({ barcode: "8991234567890", sku: "SKU-A" });
+		const detail = (await (await call("GET", `/${data.id}`)).json()) as {
+			data: P;
+		};
+		expect(detail.data).toMatchObject({
+			barcode: "8991234567890",
+			sku: "SKU-A",
+		});
+		const patched = (await (
+			await call("PATCH", `/${data.id}`, { sku: "SKU-A2" })
+		).json()) as { data: P };
+		expect(patched.data).toMatchObject({
+			barcode: "8991234567890",
+			sku: "SKU-A2",
+		});
+		const list = (await (await call("GET", "")).json()) as { data: P[] };
+		expect(list.data.find((p) => p.id === data.id)).toMatchObject({
+			barcode: "8991234567890",
+			sku: "SKU-A2",
+		});
+	});
+
+	// PNTC: PROD-P18
+	it("PROD-P18 empty or blank barcode/sku is stored as null, many products may have none; PATCH null clears", async () => {
+		for (const name of ["Nul-1", "Nul-2"]) {
+			const { res, data } = await make({ name, barcode: "", sku: "   " });
+			expect(res.status).toBe(201);
+			expect(data).toMatchObject({ barcode: null, sku: null });
+		}
+		const { data } = await make({ name: "Nul-3" });
+		expect(data).toMatchObject({ barcode: null, sku: null });
+		const { data: coded } = await make({ name: "Nul-4", barcode: "CLR-1" });
+		const cleared = (await (
+			await call("PATCH", `/${coded.id}`, { barcode: "" })
+		).json()) as { data: P };
+		expect(cleared.data.barcode).toBeNull();
+	});
+
+	// PNTC: PROD-P19
+	it("PROD-P19 GET /products?barcode= returns only the exact match", async () => {
+		await make({ name: "Bar-1", barcode: "LOOK-1" });
+		await make({ name: "Bar-2", barcode: "LOOK-12" });
+		const hit = (await (await call("GET", "?barcode=LOOK-1")).json()) as {
+			data: P[];
+		};
+		expect(names(hit.data)).toEqual(["Bar-1"]);
+		const miss = (await (await call("GET", "?barcode=LOOK")).json()) as {
+			data: P[];
+		};
+		expect(miss.data).toEqual([]);
+	});
+
+	// PNTC: PROD-P20
+	it("PROD-P20 GET /products without page/limit keeps the bare-array envelope; with them adds total/page/limit", async () => {
+		for (const name of ["Pg-1", "Pg-2", "Pg-3"]) await make({ name });
+		await make({ name: "LOOK-1 hit", barcode: "LOOK-1" });
+		const legacy = (await (await call("GET", "")).json()) as Record<
+			string,
+			unknown
+		>;
+		expect(Object.keys(legacy)).toEqual(["success", "message", "data"]);
+		expect(Array.isArray(legacy.data)).toBe(true);
+		const all = (legacy.data as P[]).length;
+
+		const paged = (await (await call("GET", "?page=1&limit=2")).json()) as {
+			success: boolean;
+			message: string;
+			data: P[];
+			total: number;
+			page: number;
+			limit: number;
+		};
+		expect(paged).toMatchObject({
+			success: true,
+			message: "Success",
+			total: all,
+			page: 1,
+			limit: 2,
+		});
+		expect(paged.data).toHaveLength(2);
+		const p2 = (await (await call("GET", "?page=2&limit=2")).json()) as {
+			data: P[];
+		};
+		expect(p2.data.map((p) => p.id)).not.toContain(paged.data[0]?.id);
+		const last = (await (await call("GET", `?page=${all}&limit=1`)).json()) as {
+			data: P[];
+			page: number;
+			limit: number;
+		};
+		expect(last).toMatchObject({ page: all, limit: 1 });
+		expect(last.data).toHaveLength(1);
+		const beyond = (await (
+			await call("GET", `?page=${all + 1}&limit=1`)
+		).json()) as { data: P[]; total: number };
+		expect(beyond).toMatchObject({ data: [], total: all });
+		const onlyLimit = (await (await call("GET", "?limit=3")).json()) as {
+			page: number;
+			limit: number;
+		};
+		expect(onlyLimit).toMatchObject({ page: 1, limit: 3 });
+		const onlyPage = (await (await call("GET", "?page=1")).json()) as {
+			limit: number;
+		};
+		expect(onlyPage.limit).toBe(20);
+		const withBarcode = (await (
+			await call("GET", "?barcode=LOOK-1&page=1&limit=10")
+		).json()) as { data: P[]; total: number };
+		expect(withBarcode.total).toBe(1);
+	});
+
+	// PNTC: PROD-N23
+	it("PROD-N23 duplicate barcode or sku on POST/PATCH: 409, nothing written, no activity row", async () => {
+		const { data: a } = await make({
+			name: "Dup-A",
+			barcode: "DUP-B",
+			sku: "DUP-S",
+		});
+		const { data: b } = await make({
+			name: "Dup-B",
+			barcode: "DUP-B2",
+			sku: "DUP-S2",
+		});
+		const logsBefore = (
+			await db()
+				.prepare("SELECT count(*) AS n FROM activity_logs")
+				.first<{ n: number }>()
+		)?.n;
+		for (const [body, message] of [
+			[{ barcode: "DUP-B" }, "Barcode already exists"],
+			[{ sku: "DUP-S" }, "SKU already exists"],
+		] as const) {
+			const res = await call("POST", "", { name: "Dup-C", price: 1, ...body });
+			expect(res.status).toBe(409);
+			expect(await res.json()).toMatchObject({ success: false, message });
+			const patch = await call("PATCH", `/${b.id}`, body);
+			expect(patch.status).toBe(409);
+			expect(await patch.json()).toMatchObject({ success: false, message });
+		}
+		expect(
+			(await db().prepare("SELECT id FROM products WHERE name = 'Dup-C'").all())
+				.results,
+		).toHaveLength(0);
+		const row = await db()
+			.prepare("SELECT barcode, sku FROM products WHERE id = ?")
+			.bind(b.id)
+			.first();
+		expect(row).toEqual({ barcode: "DUP-B2", sku: "DUP-S2" });
+		await vi.waitFor(async () =>
+			expect(
+				(
+					await db()
+						.prepare("SELECT count(*) AS n FROM activity_logs")
+						.first<{ n: number }>()
+				)?.n,
+			).toBe(logsBefore),
+		);
+		// a product may keep its own code on PATCH
+		expect(
+			(await call("PATCH", `/${a.id}`, { barcode: "DUP-B", name: "Dup-A2" }))
+				.status,
+		).toBe(200);
+	});
+
+	// PNTC: PROD-N24
+	it("PROD-N24 barcode/sku over 64 chars, non-string, and bad page/limit/barcode query: 400", async () => {
+		for (const body of [
+			{ barcode: "x".repeat(65) },
+			{ sku: "x".repeat(65) },
+			{ barcode: 123 },
+			{ sku: ["a"] },
+		]) {
+			expect(
+				(await call("POST", "", { name: "Bad", price: 1, ...body })).status,
+			).toBe(400);
+		}
+		expect(
+			(
+				await call("POST", "", {
+					name: "Max",
+					price: 1,
+					barcode: "x".repeat(64),
+				})
+			).status,
+		).toBe(201);
+		for (const q of [
+			"?page=0",
+			"?page=-1",
+			"?page=abc",
+			"?page=1.5",
+			"?limit=0",
+			"?limit=101",
+			"?limit=abc",
+			"?barcode=",
+			"?barcode=%20",
+		]) {
+			const res = await call("GET", q);
+			expect(res.status, q).toBe(400);
+			expect(await res.json()).toMatchObject({
+				success: false,
+				message: "Validation error",
+			});
+		}
+		expect((await call("GET", "?page=1&limit=100")).status).toBe(200);
+		expect(
+			(await db().prepare("SELECT id FROM products WHERE name = 'Bad'").all())
+				.results,
+		).toHaveLength(0);
+	});
+});

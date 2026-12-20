@@ -2,12 +2,14 @@ import {
 	type Product,
 	type ProductDetail,
 	type ProductImage,
+	type ProductsPage,
 	productCreate,
 	productOptionCreate,
+	productsQuery,
 	productUpdate,
 	type StockHistory,
 } from "@pos-kasir/shared";
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { createDb, schema } from "../db";
@@ -28,15 +30,67 @@ async function categoryExists(db: ReturnType<typeof createDb>, id: number) {
 	return !!row;
 }
 
+// Drizzle wraps D1 errors and puts bound params in `message`; match the driver error in `cause` only.
+const causeMessage = (e: unknown) => {
+	const src = e instanceof Error && e.cause ? e.cause : e;
+	return src instanceof Error ? src.message : String(src);
+};
+const codeConflict = (e: unknown) => {
+	const m = /UNIQUE constraint failed: products\.(barcode|sku)/.exec(
+		causeMessage(e),
+	);
+	return m
+		? m[1] === "sku"
+			? "SKU already exists"
+			: "Barcode already exists"
+		: null;
+};
+
 productRoutes.use("*", requireAuth);
 
 productRoutes.get("/", async (c) => {
+	const parsed = productsQuery.safeParse(c.req.query());
+	if (!parsed.success)
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+	const { barcode } = parsed.data;
 	const db = createDb(c.env.DB);
-	const rows: Product[] = await db
-		.select()
-		.from(schema.products)
-		.where(isNull(schema.products.deletedAt));
-	return ok(c, rows);
+	const where = and(
+		isNull(schema.products.deletedAt),
+		barcode ? eq(schema.products.barcode, barcode) : undefined,
+	);
+	// Neither page nor limit: legacy answer (every active product, bare array).
+	if (parsed.data.page === undefined && parsed.data.limit === undefined) {
+		const rows: Product[] = await db
+			.select()
+			.from(schema.products)
+			.where(where);
+		return ok(c, rows);
+	}
+	const page = parsed.data.page ?? 1;
+	const limit = parsed.data.limit ?? 20;
+	const [rows, [count]] = await Promise.all([
+		db
+			.select()
+			.from(schema.products)
+			.where(where)
+			.orderBy(asc(schema.products.name), asc(schema.products.id))
+			.limit(limit)
+			.offset((page - 1) * limit),
+		db
+			.select({ total: sql<number>`count(*)` })
+			.from(schema.products)
+			.where(where),
+	]);
+	// Same envelope as `ok`, plus paging meta next to `data`.
+	const body: ProductsPage = {
+		success: true,
+		message: "Success",
+		data: rows,
+		total: Number(count?.total ?? 0),
+		page,
+		limit,
+	};
+	return c.json(body);
 });
 
 productRoutes.get("/trash", requirePermission("product.delete"), async (c) => {
@@ -59,17 +113,26 @@ productRoutes.post("/", requirePermission("product.write"), async (c) => {
 	if (categoryId !== undefined && !(await categoryExists(db, categoryId)))
 		return fail(c, "Category not found", 400);
 	const id = crypto.randomUUID();
-	const [inserted]: Product[] = await db
-		.insert(schema.products)
-		.values({
-			id,
-			name: parsed.data.name,
-			categoryId: parsed.data.categoryId,
-			price: parsed.data.price,
-			costPrice: parsed.data.costPrice,
-			stock: parsed.data.stock,
-		})
-		.returning();
+	let inserted: Product | undefined;
+	try {
+		[inserted] = await db
+			.insert(schema.products)
+			.values({
+				id,
+				name: parsed.data.name,
+				categoryId: parsed.data.categoryId,
+				price: parsed.data.price,
+				costPrice: parsed.data.costPrice,
+				stock: parsed.data.stock,
+				barcode: parsed.data.barcode,
+				sku: parsed.data.sku,
+			})
+			.returning();
+	} catch (e) {
+		const conflict = codeConflict(e);
+		if (conflict) return fail(c, conflict, 409);
+		throw e;
+	}
 
 	logActivity(c, {
 		action: "CREATE",
@@ -123,16 +186,22 @@ productRoutes.patch("/:id", requirePermission("product.write"), async (c) => {
 		.returning();
 	const newStock = parsed.data.stock;
 	let updated: Product | undefined;
-	if (newStock === undefined) {
-		[updated] = await update;
-	} else {
-		// History row first: reads pre-update stock, inserts nothing if unchanged or product missing.
-		const history = db
-			.insert(schema.stockHistory)
-			.select(
-				sql`SELECT ${crypto.randomUUID()}, id, ${c.get("user").id}, ${newStock} - stock, stock, ${newStock}, 'Manual adjustment', datetime('now') FROM products WHERE id = ${id} AND deleted_at IS NULL AND stock != ${newStock}`,
-			);
-		[, [updated]] = await db.batch([history, update]);
+	try {
+		if (newStock === undefined) {
+			[updated] = await update;
+		} else {
+			// History row first: reads pre-update stock, inserts nothing if unchanged or product missing.
+			const history = db
+				.insert(schema.stockHistory)
+				.select(
+					sql`SELECT ${crypto.randomUUID()}, id, ${c.get("user").id}, ${newStock} - stock, stock, ${newStock}, 'Manual adjustment', datetime('now') FROM products WHERE id = ${id} AND deleted_at IS NULL AND stock != ${newStock}`,
+				);
+			[, [updated]] = await db.batch([history, update]);
+		}
+	} catch (e) {
+		const conflict = codeConflict(e);
+		if (conflict) return fail(c, conflict, 409);
+		throw e;
 	}
 
 	if (!updated) return fail(c, "Product not found", 404);

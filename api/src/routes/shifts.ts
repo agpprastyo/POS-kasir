@@ -105,21 +105,23 @@ shiftRoutes.post("/end", async (c) => {
 			notes: body.notes,
 			updatedAt: new Date().toISOString(),
 		})
-		.where(eq(schema.shifts.id, shift.id))
+		.where(
+			and(eq(schema.shifts.id, shift.id), eq(schema.shifts.status, "open")),
+		)
 		.returning();
+	// Lost a race with another /end: the closed shift's expected_cash must not be rewritten.
+	if (!closed) return fail(c, "Shift already closed", 409);
 
-	if (closed) {
-		logActivity(c, {
-			action: "UPDATE",
-			entity: "SHIFT",
-			entityId: closed.id,
-			details: {
-				status: "closed",
-				expectedCash: closed.expectedCash,
-				endingCash: closed.endingCash,
-			},
-		});
-	}
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "SHIFT",
+		entityId: closed.id,
+		details: {
+			status: "closed",
+			expectedCash: closed.expectedCash,
+			endingCash: closed.endingCash,
+		},
+	});
 	return ok(c, closed, "Shift closed");
 });
 

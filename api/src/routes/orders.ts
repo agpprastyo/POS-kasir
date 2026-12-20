@@ -42,6 +42,9 @@ async function sha512Hex(input: string): Promise<string> {
 		.join("");
 }
 
+// Payment decides the drawer (#429): keep the creation shift only while it is still open.
+const keepOpenShift = sql`(SELECT id FROM shifts WHERE id = orders.shift_id AND status = 'open')`;
+
 /**
  * Midtrans payment notification webhook (unauthenticated, verified via SHA-512 signature_key).
  */
@@ -122,9 +125,6 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 
 	return ok(c, { received: true }, "Notification processed");
 });
-
-// Payment decides the drawer (#429): keep the creation shift only while it is still open.
-const keepOpenShift = sql`(SELECT id FROM shifts WHERE id = orders.shift_id AND status = 'open')`;
 
 orderRoutes.use("*", requireAuth);
 

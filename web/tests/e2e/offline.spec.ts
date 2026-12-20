@@ -595,3 +595,76 @@ test.describe("Offline guards", () => {
 		expect(await outboxCount(page)).toBe(2);
 	});
 });
+
+test.describe("Offline add to cart (#497)", () => {
+	const tile = (page: Page, name: string) =>
+		page.locator("div.cursor-pointer").filter({ hasText: name });
+
+	/** Online load, then offline without reload (a reload would reset TanStack's online state). */
+	async function goOffline(
+		page: Page,
+		context: BrowserContext,
+		cacheTeh: boolean,
+	) {
+		await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await waitForShell(page);
+		await tile(page, "Kopi Susu").click();
+		await expect
+			.poll(async () => (await catalogKeys(page)).includes("product-p-1"))
+			.toBe(true);
+		if (cacheTeh)
+			// Only IndexedDB has `product-p-2`: no in-memory query data to answer for it.
+			await page.evaluate(async () => {
+				const db: IDBDatabase = await new Promise((res, rej) => {
+					const r = indexedDB.open("pos-catalog", 1);
+					r.onsuccess = () => res(r.result);
+					r.onerror = () => rej(r.error);
+				});
+				const store = db
+					.transaction("catalog", "readwrite")
+					.objectStore("catalog");
+				const src = await new Promise<{ v: object }>((res) => {
+					const q = store.get("product-p-1");
+					q.onsuccess = () => res(q.result);
+				});
+				await new Promise<void>((res) => {
+					const q = store.put({
+						key: "product-p-2",
+						at: Date.now(),
+						v: { ...src.v, id: "p-2", name: "Teh Manis" },
+					});
+					q.onsuccess = () => res();
+				});
+				db.close();
+			});
+		await context.setOffline(true);
+		// mockApi fulfils in-browser, so the network must be cut at the route too.
+		await page.route("**/api/v1/**", (route) =>
+			route.abort("internetdisconnected"),
+		);
+		await expect(page.locator("[data-offline-indicator]")).toBeVisible();
+	}
+
+	test("OFFL-P07 offline click on a cached product adds it to the cart", async ({
+		page,
+		context,
+	}) => {
+		await goOffline(page, context, true);
+		await tile(page, "Teh Manis").click();
+		await expect(page.getByText("Teh Manis").nth(1)).toBeVisible();
+		await expect(page.getByText("2 item").first()).toBeVisible();
+		await expect(page.locator(".animate-spin")).toHaveCount(0);
+	});
+
+	test("OFFL-N14 offline click on a product missing from the cache shows an error, no hang", async ({
+		page,
+		context,
+	}) => {
+		await goOffline(page, context, false);
+		await tile(page, "Teh Manis").click();
+		await expect(page.getByText("Gagal memuat info produk")).toBeVisible();
+		await expect(page.locator(".animate-spin")).toHaveCount(0);
+		await expect(page.getByText("1 item").first()).toBeVisible();
+	});
+});

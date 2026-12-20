@@ -76,6 +76,9 @@ export const useProductsListQuery = (params?: ProductsListParams) => {
 export const productDetailQueryOptions = (id: string) =>
 	queryOptions<Product, HttpError<ErrorEnvelope>>({
 		queryKey: ["products", "detail", id],
+		// Offline the default networkMode pauses the fetch, so the catalog-cache
+		// fallback below would never run (#497).
+		networkMode: "always",
 		queryFn: async () => {
 			// Cached per product so an offline sale can still pick its variant.
 			const { withCatalogCache } = await import("@/offline/catalog-cache");

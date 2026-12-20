@@ -757,4 +757,39 @@ test.describe("Offline reload of the cashier page (#498)", () => {
 		).toBeVisible();
 		await expect(page.getByText("Kopi Susu")).toHaveCount(0);
 	});
+
+	test("OFFL-N19 logout while offline lands on login and the dashboard is not reachable from the cache", async ({
+		page,
+		context,
+	}) => {
+		await mockApi(page);
+		await page.goto("/id/login");
+		await page.locator("#email").fill(USERS.cashier.email);
+		await page.locator("#password").fill(USERS.cashier.password);
+		await page.getByRole("button", { name: "Masuk" }).click();
+		await expect(page).not.toHaveURL(/login/);
+		await page.goto("/id/order");
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await waitForShell(page);
+		await expect
+			.poll(async () => await catalogKeys(page))
+			.toEqual(expect.arrayContaining(["session"]));
+
+		await cutNetwork(page, context);
+		await page
+			.getByRole("button", { name: /logout|keluar/i })
+			.first()
+			.click();
+
+		await expect(page).toHaveURL(/\/id\/login/);
+		await expect(page.locator("#email")).toBeVisible();
+		await expect.poll(async () => await catalogKeys(page)).toEqual([]);
+		await page.goto("/id/order");
+		await expect(
+			page
+				.getByRole("paragraph")
+				.filter({ hasText: "Halaman ini butuh koneksi" }),
+		).toBeVisible();
+		await expect(page.getByText("Kopi Susu")).toHaveCount(0);
+	});
 });

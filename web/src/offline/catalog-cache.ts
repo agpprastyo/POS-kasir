@@ -133,11 +133,12 @@ export async function clearCatalogCache(): Promise<void> {
  * Runs `fn`; on success stores the payload. When `fn` fails without the
  * server answering (offline), the last stored payload is served instead.
  * A server answer (4xx/5xx, i.e. an axios error with a response) is never
- * masked with stale data.
+ * masked with stale data. With `maxAgeMs`, an older stored payload is not served.
  */
 export async function withCatalogCache<T>(
 	key: string,
 	fn: () => Promise<T>,
+	maxAgeMs?: number,
 ): Promise<T> {
 	try {
 		const v = await fn();
@@ -147,7 +148,8 @@ export async function withCatalogCache<T>(
 	} catch (e) {
 		if ((e as { response?: unknown } | null)?.response) throw e;
 		const hit = await read<T>(key);
-		if (!hit) throw e;
+		if (!hit || (maxAgeMs !== undefined && Date.now() - hit.at > maxAgeMs))
+			throw e;
 		setAge(key, hit.at);
 		return hit.v;
 	}

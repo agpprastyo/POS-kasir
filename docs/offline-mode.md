@@ -245,7 +245,7 @@ berat (`charts`, `route-reports`) tetap di luar precache.
 | Risiko | Mitigasi (keputusan pemilik) |
 |---|---|
 | Perangkat bersama/dicuri: antrean berisi penjualan dan jumlah tunai | Simpan minimum (ID produk, qty, total, tunai, `customerId`; tanpa nama/telepon). Tanpa enkripsi tahap ini, ditegaskan lagi di K5 |
-| Sesi | Cookie `httpOnly` tidak disalin ke IndexedDB. Tidak ada login offline: kasir harus sudah login sebelum jaringan putus. Muat ulang offline (#498): pengguna sesi terakhir dan status shift disimpan di cache katalog (`session`, `shift-current`) dan dipakai hanya saat jaringan tidak terjangkau; jawaban server (tanpa user/401) menghapus cache, logout juga. Antrean menyimpan `userId`; hanya user itu yang menyinkronkan |
+| Sesi | Cookie `httpOnly` tidak disalin ke IndexedDB. Tidak ada login offline: kasir harus sudah login sebelum jaringan putus. Muat ulang offline (#498): pengguna sesi terakhir dan status shift disimpan di cache katalog (`session`, `shift-current`) dan dipakai hanya saat server tidak menjawab (jaringan putus, atau 200 non-JSON seperti halaman captive portal); umur maksimal 24 jam (`CATALOG_STALE_MS`, sama dengan data katalog; lebih tua = layar offline). Hanya jawaban JSON "tanpa user" atau 401 menghapus cache; 403 dan 5xx tidak pernah dilayani dari cache dan tidak menghapusnya (5xx, mis. 502 Cloudflare saat origin mati, tetap ke halaman error). Logout saat offline: `/sign-out` gagal, tetapi salinan sesi, shift, dan katalog di perangkat tetap dihapus agar `/login` tampil dan kasir berikutnya tidak masuk ke dashboard kasir sebelumnya; outbox (penjualan belum tersinkron) tidak dihapus, dan cookie server baru berakhir pada panggilan online berikutnya. Isi salinan: `id`, `name`, `username`, `email`, `role`, `avatar` (bisa data URL), `is_active`, timestamp; tanpa token atau cookie. Antrean menyimpan `userId`; hanya user itu yang menyinkronkan |
 | Logout dengan antrean berisi | Diblokir (tahap 3) hanya oleh entri user yang sedang login berstatus `pending`/`syncing` (yang akan dikirim sinkron), bukan sekadar konfirmasi: tujuan agar penjualan offline tidak yatim. Entri `conflict` dan milik user lain tidak memblokir (tidak bisa dikirim, tunggu layar konflik #319): tetap utuh di IndexedDB, hanya muncul peringatan |
 | Cache katalog membocorkan data | Daftar putih GET katalog saja. Logout dengan antrean kosong menghapus cache katalog dan outbox kosong |
 | Replay/manipulasi antrean oleh user | Server hitung ulang harga, cek stok, cek peran, cek kepemilikan `clientOrderId`. Antrean hanya mengirim item dan tunai |
@@ -289,7 +289,7 @@ Sumber: catatan keputusan di #318, #319, #320.
 | K3 | Stok kurang saat sinkron: tolak + masuk daftar konflik. Stok negatif tidak diizinkan |
 | K4 | Promo offline tidak ada |
 | K5 | Tanpa enkripsi IndexedDB. Logout diblokir selama user yang login punya entri yang akan dikirim |
-| K6 | Batas antrean 50 transaksi / 23 jam sebelum kasir dipaksa sinkron |
+| K6 | Batas antrean 50 transaksi / 23 jam sebelum kasir dipaksa sinkron. Salinan sesi offline: maksimal 24 jam (#498) |
 | K7 | Penambahan SW + kode antrean lazy diterima sepanjang `perf/budget.json` tidak dilonggarkan |
 | K8 | Chrome Android + desktop wajib; iOS Safari best effort |
 | K9 | Mulai/akhiri shift tetap online; tutup shift diblokir selama user yang login punya entri `pending`/`syncing` |

@@ -36,23 +36,31 @@ export const meQueryOptions = () =>
 	queryOptions<UserProfile, HttpError<ApiErrorResponse>>({
 		queryKey: ["auth", "me"],
 		queryFn: async () => {
-			const { withCatalogCache, clearCatalogCache } = await import(
-				"@/offline/catalog-cache"
-			);
+			const { withCatalogCache, clearCatalogCache, CATALOG_STALE_MS } =
+				await import("@/offline/catalog-cache");
 			try {
-				// Network failure serves the last session user from the device (#498); a server answer never does.
-				return await withCatalogCache("session", async () => {
-					const res = await authAxiosInstance.get("/get-session");
-					const user = res.data?.user;
-					if (!user) {
-						throw new HttpError("Unauthorized", {
-							status: 401,
-							headers: {},
-							data: { error: "Unauthorized" },
-						});
-					}
-					return mapBetterAuthUser(user);
-				});
+				// No server answer (network down, captive portal HTML) serves the last session user from the device (#498, TTL as the catalog); a server answer never does.
+				return await withCatalogCache(
+					"session",
+					async () => {
+						const res = await authAxiosInstance.get("/get-session");
+						// Only JSON is a verdict: Better Auth answers `null` when signed out. Anything else (portal HTML) is no answer.
+						if (typeof res.data !== "object")
+							throw new HttpError("Network Error", undefined, {
+								url: "/get-session",
+							});
+						const user = res.data?.user;
+						if (!user) {
+							throw new HttpError("Unauthorized", {
+								status: 401,
+								headers: {},
+								data: { error: "Unauthorized" },
+							});
+						}
+						return mapBetterAuthUser(user);
+					},
+					CATALOG_STALE_MS,
+				);
 				// biome-ignore lint/suspicious/noExplicitAny: legacy any
 			} catch (error: any) {
 				if (error?.response?.status === 401) await clearCatalogCache();
@@ -61,6 +69,8 @@ export const meQueryOptions = () =>
 		},
 		retry: false,
 		staleTime: 1000 * 60 * 5,
+		// Offline (in-session, no reload) the default would pause the fetch forever, hanging route loaders (#498).
+		networkMode: "always",
 	});
 
 export const useMeQuery = () => {
@@ -106,6 +116,8 @@ export const useLogoutMutation = () => {
 		void
 	>({
 		mutationKey: ["auth", "logout"],
+		// A paused mutation would make offline logout do nothing (#498).
+		networkMode: "always",
 		mutationFn: async () => {
 			const res = await authAxiosInstance.post("/sign-out", {});
 			return res.data;

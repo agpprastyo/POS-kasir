@@ -42,6 +42,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			} catch (e) {
 				console.error("Logout error (server side):", e);
 			} finally {
+				// Offline the sign-out call fails: still drop the device copy of the session and catalog so /login is not bounced back into this user's dashboard (#498). The outbox stays.
+				await import("@/offline/catalog-cache")
+					.then((m) => m.clearCatalogCache())
+					.catch(() => {});
 				queryClient.clear();
 			}
 		};

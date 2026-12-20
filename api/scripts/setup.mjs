@@ -79,7 +79,8 @@ const isPlaceholder = (id) => !id || /^[0-]+$/.test(id);
 
 // Only "Worker not deployed yet" means no secrets; any other failure must stop the run.
 export function isWorkerMissing(e) {
-	return /Worker "[^"]*" not found|\b(10007|10090)\b/.test(
+	// wrangler 4.171 `secret list`: Worker "<name>" (env: <env>) not found.
+	return /Worker "[^"]*"(?: \(env: [^)]*\))? not found/.test(
 		`${e?.stderr ?? ""}\n${e?.message ?? ""}`,
 	);
 }
@@ -99,6 +100,7 @@ const RENAME_HINT = `--name is not pos-kasir. The script only names D1, KV and R
   - Worker "name" (every env) in api/, web/ and landing/ wrangler.jsonc
   - web/wrangler.jsonc service bindings (pos-kasir-api, pos-kasir-api-staging)
   - D1 names in .github/workflows/deploy-cloudflare.yml and backup-d1.yml (pos-kasir-db-*)
+  - D1 names in api/scripts/create-admin.mjs (dbNames)
   - the seed line in api/README.md
 Secrets below go to the Worker named in api/wrangler.jsonc, not to --name.`;
 

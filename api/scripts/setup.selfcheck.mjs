@@ -186,13 +186,32 @@ for (const err of [
 m = mock({
 	existing: true,
 	secretList: () => {
+		// Verbatim from wrangler 4.171 `secret list` (wrangler-dist/cli.js)
 		throw Object.assign(new Error("Command failed"), {
-			stderr: 'Worker "pos-kasir-api-staging" not found. [code: 10007]',
+			stderr:
+				'Worker "pos-kasir-api-staging" (env: staging) not found.\n\nIf this is a new Worker, run `wrangler deploy` first to create it.\nOtherwise, check that the Worker name is correct and you\'re logged into the right account.',
 		});
 	},
 });
 await run(["--env", "staging", "--name", "acme"], m);
 assert.equal(m.calls.filter((c) => c.includes("put")).length, 2);
+
+// other "not found" errors are not Worker-missing: must rethrow, no put
+for (const stderr of [
+	'Database "x" not found',
+	"Route not found",
+	'Binding "KV" not found',
+	"A request failed. [code: 10007] Not found",
+]) {
+	m = mock({
+		existing: true,
+		secretList: () => {
+			throw Object.assign(new Error("Command failed"), { stderr });
+		},
+	});
+	await assert.rejects(run(["--env", "staging", "--name", "acme"], m));
+	assert.ok(!m.calls.some((c) => c.includes("put")), stderr);
+}
 
 // replacing a real id logs old and new; default name logs no rename warning
 m = mock({ env: "production" });

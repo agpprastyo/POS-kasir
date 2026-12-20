@@ -62,7 +62,7 @@ export default function OfflineCashDialog({
 		const userId = qc.getQueryData(meQueryOptions().queryKey)?.id;
 		if (!cashMethod?.id || !userId)
 			return toast.error(t("offline.catalog_empty"));
-		if (Number(cash) < total)
+		if (!(Number(cash) >= total && Number.isSafeInteger(Number(cash))))
 			return toast.error(t("order.errors.cash_insufficient"));
 		setBusy(true);
 		try {

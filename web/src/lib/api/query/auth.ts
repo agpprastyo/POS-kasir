@@ -78,7 +78,7 @@ export const useLoginMutation = () => {
 		onSuccess: async () => {
 			await qc.invalidateQueries({ queryKey: ["auth", "me"] });
 			// Same-SPA login does not reload, so the app-load trigger would not fire (#403).
-			void import("@/offline/queue").then((q) => q.syncNow());
+			void import("@/offline/queue").then((q) => q.syncNow()).catch(() => {});
 		},
 	});
 };

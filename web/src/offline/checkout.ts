@@ -14,19 +14,20 @@ const localRef = () =>
 	`OFF-${String(Math.floor(Math.random() * 1e4)).padStart(4, "0")}`;
 
 export async function queueCashSale(sale: CashSale) {
+	let queued: Awaited<ReturnType<typeof enqueue>>;
 	try {
-		const { entry, persisted } = await enqueue({
-			...sale,
-			localRef: localRef(),
-		});
-		await adjustStock(sale.payload.items);
-		await refreshCount();
-		// Offline the `online` event is the trigger; syncing now would only fail.
-		if (navigator.onLine) void syncNow();
-		return { ok: true as const, entry, persisted };
+		queued = await enqueue({ ...sale, localRef: localRef() });
 	} catch (e) {
 		if (e instanceof OutboxLimitError)
 			return { ok: false as const, reason: e.reason };
 		throw e;
 	}
+	// The sale is committed: a failure below (display stock, count, sync) must not reject it.
+	try {
+		await adjustStock(sale.payload.items);
+		await refreshCount();
+		// Offline the `online` event is the trigger; syncing now would only fail.
+		if (navigator.onLine) void syncNow();
+	} catch {}
+	return { ok: true as const, ...queued };
 }

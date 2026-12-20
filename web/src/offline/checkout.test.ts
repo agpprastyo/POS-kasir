@@ -51,4 +51,12 @@ describe("queueCashSale", () => {
 		expect(r).toEqual({ ok: false, reason: "full" });
 		expect((await list()).length).toBe(MAX_ENTRIES);
 	});
+
+	it("still returns ok when a step after the committed enqueue fails", async () => {
+		const q = await import("./queue");
+		vi.mocked(q.refreshCount).mockRejectedValueOnce(new Error("boom"));
+		const r = await queueCashSale(sale());
+		expect(r.ok).toBe(true);
+		expect((await list()).length).toBe(1);
+	});
 });

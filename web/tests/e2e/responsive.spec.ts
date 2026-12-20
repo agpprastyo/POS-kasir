@@ -136,8 +136,7 @@ for (const theme of ["light", "dark"]) {
 					api.products[0].name = LONG;
 					await page.goto(path);
 					await expect(page.locator("main, form, h1").first()).toBeVisible();
-					// wait for data to render, then for layout to settle
-					await page.waitForLoadState("networkidle");
+					// the toPass below retries until layout settles
 					await expect(async () => {
 						const { sw, iw } = await page.evaluate(() => ({
 							sw: document.documentElement.scrollWidth,

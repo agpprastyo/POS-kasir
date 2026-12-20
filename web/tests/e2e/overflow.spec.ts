@@ -53,7 +53,6 @@ for (const width of WIDTHS) {
 				await mockApi(page, { signedInAs: "admin", orders });
 				await page.goto(path);
 				await expect(page.locator("main")).toBeVisible();
-				await page.waitForLoadState("networkidle");
 				await expect(async () => {
 					expect(await findOverflow(page)).toEqual([]);
 				}).toPass({ timeout: 5000 });

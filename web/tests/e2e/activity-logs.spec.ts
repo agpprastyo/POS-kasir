@@ -144,9 +144,12 @@ test.describe("Activity logs paging and filters", () => {
 				body: JSON.stringify({ success: false, message: "Validation error" }),
 			}),
 		);
+		const failed = page.waitForResponse(
+			(r) => r.url().includes("/activity-logs?") && r.status() === 400,
+		);
 		await page.goto("/id/activity-logs?page=1&limit=20");
+		await failed;
 		await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
-		await page.waitForTimeout(500);
 		await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
 	});
 

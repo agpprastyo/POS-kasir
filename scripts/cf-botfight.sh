@@ -43,4 +43,5 @@ if [ "$1" = on ]; then
 else
   [ "$cur" = false ] && { echo "::warning::Bot Fight Mode was already OFF (previous run died?). Re-enabling before the toggle."; set_mode true; }
   set_mode false
+  sleep "${BFM_SETTLE:-20}" # edge propagation; first login after OFF was challenged without it
 fi

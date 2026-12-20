@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { bearer } from "better-auth/plugins";
 import { createDb, schema } from "../db";
 import type { WorkerEnv } from "../types";
 
@@ -24,6 +25,8 @@ export function createAuth(env: WorkerEnv) {
 		baseURL: env.BETTER_AUTH_URL ?? "http://localhost:8787",
 		basePath: "/api/auth",
 		trustedOrigins,
+		// Native clients: sign-in answers with `set-auth-token`; `Authorization: Bearer <token>` is then resolved to the same session as the cookie.
+		plugins: [bearer()],
 		...(isHttps
 			? {
 					advanced: {

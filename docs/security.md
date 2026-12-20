@@ -150,3 +150,7 @@ Official Turnstile test keys (always the same result, no real challenge):
 | `3x0000000000000000000000000000000AA` | yields "token already spent" error |
 
 The `1x...AA` secret accepts any token (the dummy sitekey widget issues `XXXX.DUMMY.TOKEN.XXXX`), `2x...AA` always fails verification, `3x...AA` always answers "token already spent". Never use dummy keys in production.
+
+## Bot Fight Mode during CI smoke (issue #453)
+
+Bot Fight Mode (BFM, Free plan) challenges GitHub runner IPs, and WAF custom rules cannot skip it. The smoke jobs in `.github/workflows/deploy-cloudflare.yml` therefore switch BFM OFF for the zone `agprastyo.com` and back ON afterwards (`scripts/cf-botfight.sh`). Threat model: BFM is zone-wide, so for about 1-2 minutes per deploy the production hostnames also lose BFM; rate limiting (`scripts/cf-rate-limit.sh`), Turnstile and the login limiter stay active. The token `CF_BOTFIGHT_TOKEN` is limited to `Zone > Bot Management > Edit` on this one zone; if it leaks, an attacker can toggle bot settings but not touch DNS, WAF or Workers. Setup, manual restore and rollback: `docs/operations.md` (Post-deploy smoke tests). Follow-up: move the secret to an environment with required reviewers.

@@ -242,6 +242,7 @@ jobs:
     if: ${{ !cancelled() && needs.determine-env.outputs.environment == 'staging' && (needs.deploy-api.result == 'success' || needs.deploy-web.result == 'success' || needs.deploy-landing.result == 'success') }}
     runs-on: ubuntu-latest
     environment: staging
+    timeout-minutes: 15
     concurrency:
       group: cf-bfm-toggle
       cancel-in-progress: false
@@ -285,7 +286,12 @@ jobs:
         if: steps.gate.outputs.enabled == 'true'
         env:
           CF_BOTFIGHT_TOKEN: ${{ secrets.CF_BOTFIGHT_TOKEN }}
-        run: bash scripts/cf-botfight.sh off
+        run: |
+          if [ -f scripts/cf-botfight.sh ]; then
+            bash scripts/cf-botfight.sh off
+          else
+            echo "::warning::scripts/cf-botfight.sh missing at this ref (old ref/rollback); Bot Fight Mode toggle skipped."
+          fi
 
       - name: Smoke E2E (staging, full flow)
         if: steps.gate.outputs.enabled == 'true'
@@ -321,6 +327,7 @@ jobs:
     if: ${{ !cancelled() && needs.determine-env.outputs.environment == 'production' && (needs.deploy-api.result == 'success' || needs.deploy-web.result == 'success' || needs.deploy-landing.result == 'success') }}
     runs-on: ubuntu-latest
     environment: production
+    timeout-minutes: 15
     concurrency:
       group: cf-bfm-toggle
       cancel-in-progress: false
@@ -363,7 +370,12 @@ jobs:
         if: steps.gate.outputs.enabled == 'true'
         env:
           CF_BOTFIGHT_TOKEN: ${{ secrets.CF_BOTFIGHT_TOKEN }}
-        run: bash scripts/cf-botfight.sh off
+        run: |
+          if [ -f scripts/cf-botfight.sh ]; then
+            bash scripts/cf-botfight.sh off
+          else
+            echo "::warning::scripts/cf-botfight.sh missing at this ref (old ref/rollback); Bot Fight Mode toggle skipped."
+          fi
 
       - name: Smoke (production, read-only)
         if: steps.gate.outputs.enabled == 'true'

@@ -96,3 +96,26 @@ Better Auth `bearer()` plugin (`api/src/lib/betterAuth.ts`). Tests: `api/test/be
 | AUTH-N47 | Negative | Bearer signed with a foreign secret | `Authorization: Bearer <session token>.<HMAC made with another secret>` vs the same forgery made with the real secret (control) | Foreign `401`; control `200` (signature is verified against `BETTER_AUTH_SECRET`) |
 | AUTH-N48 | Negative | URL-encoded raw DB session token | `Bearer` with the raw session token percent-encoded, or with an encoded `.` (`%2E`) and an empty or fake signature | `401` in all cases |
 | AUTH-N49 | Negative | Extra or empty dot segments | `a.b.<sig>`, `<raw>.`, `<raw>.x.<sig>`, `x.<raw>.<sig>`, `<signed>.`, `<signed>.extra` | `401` in all cases |
+
+## Google sign-in via ID token for native clients (#520)
+
+Better Auth `socialProviders.google`, ID-token path only (`POST /api/auth/sign-in/social`, body `{provider:"google", idToken:{token}}`). Off while `GOOGLE_CLIENT_ID` is unset. Existing users only. Tests: `api/test/google-signin.test.ts` (Google's JWKS is replaced by a locally generated RSA key at the `fetch` seam; the library still verifies signature, `iss`, `aud`, `exp`, max age).
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| AUTH-P27 | Positive | Valid Google ID token, existing active user | Token with `aud` = `GOOGLE_CLIENT_ID`, `email_verified: true`, email of a seeded user; then `GET /api/v1/products` with `Authorization: Bearer <set-auth-token>`; sign in again | `200` + `set-auth-token`, Bearer call `200`, no new `user` row, one `google` account row (re-used on the second sign-in), `LOGIN_SUCCESS` activity row each time |
+| AUTH-P28 | Positive | Feature off without `GOOGLE_CLIENT_ID` | `GOOGLE_CLIENT_ID` unset (self-host); same request with a valid token | `404` provider not found, no `set-auth-token`, no session or account row, Google keys not fetched |
+| AUTH-P29 | Positive | No Turnstile on the social route | `TURNSTILE_SECRET` set, no `cf-turnstile-response` header; `POST /api/auth/sign-in/social` vs `POST /api/auth/sign-in/email` | Social `200` (siteverify not called); email `403` |
+| AUTH-N55 | Negative | Wrong audience | Token signed correctly but `aud` is another client ID, or an array not containing ours | `401`, no `set-auth-token`, no session or account row |
+| AUTH-N56 | Negative | Expired, wrong issuer, too old | `exp` in the past; `iss` = `https://evil.example.com`; `iat` older than 1 h | `401`, no session |
+| AUTH-N57 | Negative | Bad signature | Signed with another RSA key; payload edited after signing; truncated signature; `alg: none`; `alg: HS256`; garbage strings | `401`, no `set-auth-token`, no session or account row |
+| AUTH-N58 | Negative | Google `email_verified` is not `true` | `false`, `"false"` or missing, for an unlinked and for an already linked user | `403`, no new session, no `set-auth-token` |
+| AUTH-N59 | Negative | Unknown email, no implicit sign-up | Valid token for an email with no user, with and without `requestSignUp: true` in the body | `401`, no `user`, `account` or `session` row created |
+| AUTH-N60 | Negative | Deactivated user | `is_active = 0` (never linked); linked while active then deactivated; Bearer issued before deactivation | `403`, no session or `google` account row, no `set-auth-token`, a `LOGIN_FAILED` row (also written for the other social `403`s); the older Bearer gets `403` from `requireAuth` like the email path |
+| AUTH-N61 | Negative | Social route is not an unlimited alternative | 11th `POST /api/auth/sign-in/social` in 60 s from one `CF-Connecting-IP` (`LOGIN_LIMITER`), valid token | `429` + `Retry-After: 60`, no session, Google keys not fetched; limiter key is the client IP |
+| AUTH-N62 | Negative | No linking by unverified email | Google `email_verified: false`; local user with `email_verified = 0` | `401` (account not linked), no `google` account row, no session |
+| AUTH-N63 | Negative | Same email, other Google subject | User already linked to Google `sub` A; token with the same email and `sub` B | `403`, `set-auth-token` absent, still exactly one `google` account row |
+| AUTH-N64 | Negative | Redirect flow is not offered | `POST /api/auth/sign-in/social` without `idToken.token` (missing, empty object, non-JSON body) | `400`, Google not contacted, no session row |
+| AUTH-N65 | Negative | Account/social plugin routes are closed | With `GOOGLE_CLIENT_ID` set, with and without a valid Bearer session: `POST /link-social`, `/unlink-account`, `/get-access-token`, `/refresh-token`, `GET /account-info`, `GET`/`POST /callback/google` | `404` each; no account row added; `POST /sign-in/social` still `200` |
+| AUTH-N66 | Negative | Every Better Auth route is classified | Enumerate `createAuth(env).api` paths (provider on and off) against the served and blocked lists in the test | Sets are equal: a new route after a better-auth bump fails the test until it is classified and, if account/social related, blocked in `index.ts` |
+| AUTH-N67 | Negative | Raw Google tokens are not stored | Sign in with Google twice (link, then re-sign-in) | `account.id_token`, `access_token`, `refresh_token` stay `NULL` for the `google` row |

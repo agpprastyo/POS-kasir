@@ -5,9 +5,13 @@ import { handleScheduled } from "./cron";
 import { createDb, schema } from "./db";
 import { OrderSyncDO } from "./durable-objects/OrderSyncDO";
 import { logActivity, logLoginFailed } from "./lib/activity";
-import { createAuth } from "./lib/betterAuth";
+import {
+	BLOCKED_AUTH_PATHS,
+	BLOCKED_AUTH_PREFIX,
+	createAuth,
+} from "./lib/betterAuth";
 import { fail } from "./lib/response";
-import { loginGuard } from "./middleware/loginGuard";
+import { loginGuard, loginRateLimit } from "./middleware/loginGuard";
 import { rateLimit } from "./middleware/rateLimit";
 import { backupRoutes } from "./routes/backups";
 import { cancellationReasonRoutes } from "./routes/cancellationReasons";
@@ -74,8 +78,29 @@ app.onError((err, c) => {
 	return fail(c, "Internal server error", 500);
 });
 
+// Explicit denylist of Better Auth account/social routes (api/test/google-signin.test.ts fails on any route not classified).
+app.use("/api/auth/*", async (c, next) => {
+	const sub = c.req.path.slice("/api/auth".length);
+	if (BLOCKED_AUTH_PATHS.includes(sub) || sub.startsWith(BLOCKED_AUTH_PREFIX)) {
+		return fail(c, "Not found", 404);
+	}
+	await next();
+});
+
 // Rate limit + Turnstile for login only; falls through to the Better Auth handler below.
 app.post("/api/auth/sign-in/email", loginGuard);
+// Native Google ID-token sign-in (#520): same limiter, no Turnstile.
+app.post("/api/auth/sign-in/social", loginRateLimit, async (c, next) => {
+	// ID-token path only: the redirect flow needs a client secret and would end in a 500.
+	const body = await c.req.raw
+		.clone()
+		.json<{ idToken?: { token?: unknown } }>()
+		.catch(() => null);
+	if (typeof body?.idToken?.token !== "string") {
+		return fail(c, "idToken.token is required", 400);
+	}
+	await next();
+});
 
 // Better Auth handler (/api/auth/*)
 app.on(["POST", "GET"], "/api/auth/*", async (c) => {
@@ -133,7 +158,10 @@ app.on(["POST", "GET"], "/api/auth/*", async (c) => {
 			).run();
 		}
 	}
-	if (c.req.path === "/api/auth/sign-in/email" && res.ok) {
+	const isSignIn =
+		c.req.path === "/api/auth/sign-in/email" ||
+		c.req.path === "/api/auth/sign-in/social";
+	if (isSignIn && res.ok) {
 		// Only the user id is read from the response: never the token or the request body.
 		const body: { user?: { id?: string } } | null = await res
 			.clone()
@@ -149,11 +177,12 @@ app.on(["POST", "GET"], "/api/auth/*", async (c) => {
 			});
 		}
 	}
-	// Better Auth answers 401 for wrong password and unknown email alike.
+	// Better Auth answers 401 for wrong password and unknown email alike (social: bad token or unknown user; 403 = unverified, inactive or second Google subject).
+	const isSocial = c.req.path === "/api/auth/sign-in/social";
 	if (
 		c.req.method === "POST" &&
-		c.req.path === "/api/auth/sign-in/email" &&
-		res.status === 401
+		isSignIn &&
+		(res.status === 401 || (isSocial && res.status === 403))
 	) {
 		logLoginFailed(c);
 	}

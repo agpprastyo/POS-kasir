@@ -52,6 +52,7 @@ const PUBLIC = new Set([
 // Handlers registered directly on `app` in index.ts (Better Auth, public by design).
 const DIRECT_ON_APP = [
 	'app.post("/api/auth/sign-in/email"',
+	'app.post("/api/auth/sign-in/social"',
 	'app.on(["POST", "GET"], "/api/auth/*"',
 ];
 

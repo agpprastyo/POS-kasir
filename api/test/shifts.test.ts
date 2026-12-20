@@ -3,6 +3,8 @@ import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { cashTransaction, shift as shiftRow } from "@pos-kasir/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import { closeStaleShifts } from "../src/cron";
+import { createDb, schema } from "../src/db";
+import { isOpenShiftConflict } from "../src/routes/shifts";
 import { seedAndSignIn, seedProduct } from "./helpers/seed";
 
 type TestEnv = Env & {
@@ -306,6 +308,44 @@ describe("shift guards (#424)", () => {
 		expect(((await second.json()) as { message: string }).message).toBe(
 			"You already have an open shift",
 		);
+		expect((await open("cash-n1-a"))?.n).toBe(1);
+		await call("/shifts/end", a, {});
+	});
+
+	it("SHF-N09 parallel starts for one user: exactly one 201, the rest 400, one open row", async () => {
+		const res = await Promise.all(
+			Array.from({ length: 4 }, () =>
+				call("/shifts/start", b, { startingCash: 1000 }),
+			),
+		);
+		expect(res.map((r) => r.status).sort()).toEqual([201, 400, 400, 400]);
+		expect((await open("cash-n1-b"))?.n).toBe(1);
+		await call("/shifts/end", b, {});
+	});
+
+	it("SHF-N09 DB rejects a second open shift for a user; the unique violation is what the route maps to 400", async () => {
+		const orm = createDb(db());
+		const row = (id: string, status: "open" | "closed") => ({
+			id,
+			userId: "cash-n1-a",
+			status,
+		});
+		await orm.insert(schema.shifts).values(row("n9-open", "open"));
+		const err = await orm
+			.insert(schema.shifts)
+			.values(row("n9-dup", "open"))
+			.then(
+				() => null,
+				(e: unknown) => e,
+			);
+		expect(err).not.toBeNull();
+		expect(isOpenShiftConflict(err)).toBe(true);
+		expect(
+			isOpenShiftConflict(new Error("FOREIGN KEY constraint failed")),
+		).toBe(false);
+		// closed rows are not limited
+		await orm.insert(schema.shifts).values(row("n9-c1", "closed"));
+		await orm.insert(schema.shifts).values(row("n9-c2", "closed"));
 		expect((await open("cash-n1-a"))?.n).toBe(1);
 		await call("/shifts/end", a, {});
 	});

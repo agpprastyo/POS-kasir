@@ -234,7 +234,12 @@ export const shifts = sqliteTable(
 		createdAt: timestamp(),
 		updatedAt: updatedTimestamp(),
 	},
-	(table) => [index("idx_shifts_user_status").on(table.userId, table.status)],
+	(table) => [
+		index("idx_shifts_user_status").on(table.userId, table.status),
+		uniqueIndex("uq_shifts_one_open_per_user")
+			.on(table.userId)
+			.where(sql`status = 'open'`),
+	],
 );
 
 export const cashTransactions = sqliteTable(

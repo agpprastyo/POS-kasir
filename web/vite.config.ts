@@ -44,7 +44,7 @@ function loginSet(api: Api) {
 
 // Dead code in the web bundle (#383): zod JSON-schema export, TanStack devtools event client
 // (devtools are dev-only), recharts' d3-scale namespace (only band/linear/point are reachable: no
-// `scale` prop is set), normalize-wheel's browser sniffing (react-easy-crop reads only pixelY).
+// `scale` prop is set; their d3-interpolate/d3-format/d3-color deps are stubbed), normalize-wheel's browser sniffing (react-easy-crop reads only pixelY).
 // ponytail: build-only stubs keyed on exact module paths; drop one when its dependency version
 // changes shape (the build fails loudly on a missing export) or when upstream tree-shakes it.
 const STUBS: [RegExp, string][] = [
@@ -68,12 +68,39 @@ const STUBS: [RegExp, string][] = [
 		/\/victory-vendor\/es\/d3-scale\.js$/,
 		"export{scaleBand,scaleLinear,scalePoint}from'd3-scale';",
 	],
+	// Scale ranges are pixel numbers and no tickFormat is called, so d3-scale's color/format
+	// dependencies are dead weight.
+	[
+		/\/d3-interpolate\/src\/index\.js$/,
+		"const n=(a,b)=>(a=+a,b=+b,t=>a*(1-t)+b*t),r=(a,b)=>(a=+a,b=+b,t=>Math.round(a*(1-t)+b*t));export{n as interpolate,n as interpolateNumber,r as interpolateRound};export const piecewise=()=>{throw new Error('piecewise is not bundled')};",
+	],
+	// react-day-picker builds TZDate only when its `timeZone` prop is set; Calendar never sets it.
+	[
+		/\/@date-fns\/tz\/index\.js$/,
+		"export class TZDate extends Date{static tz(){throw new Error('timeZone is not bundled')}constructor(...a){if(typeof a[a.length-1]=='string')throw new Error('timeZone is not bundled');super(...a)}}",
+	],
+	// The pickers only format dates (format/localize/formatLong); locale parse and relative-time
+	// tables are never reached.
+	[
+		/\/date-fns\/locale\/(en-US|id)\/_lib\/(match|formatDistance|formatRelative)\.js$/,
+		"export const match={},formatDistance=()=>'',formatRelative=()=>'';",
+	],
+	[
+		/\/d3-format\/src\/index\.js$/,
+		"const f=()=>{throw new Error('d3-format is not bundled')};export const format=f,formatPrefix=f,formatSpecifier=f,precisionFixed=f,precisionPrefix=f,precisionRound=f;",
+	],
 ];
 function slimDeps(): Plugin {
 	return {
 		name: "slim-deps",
 		apply: "build",
 		enforce: "pre",
+		resolveId(source) {
+			if (source === "decimal.js-light")
+				return fileURLToPath(
+					new URL("./src/lib/decimal-lite.ts", import.meta.url),
+				);
+		},
 		load(id) {
 			return STUBS.find(([re]) => re.test(id))?.[1];
 		},
@@ -114,7 +141,7 @@ function offlineShell(): Plugin {
 }
 
 const CHARTS =
-	/\/DashboardCharts\.tsx$|\/node_modules\/(recharts|d3-[a-z-]+|victory-vendor|es-toolkit|decimal\.js-light|redux|redux-thunk|react-is|react-redux|@reduxjs\/toolkit|reselect|eventemitter3|immer|internmap)\//;
+	/\/DashboardCharts\.tsx$|\/decimal-lite\.ts$|\/node_modules\/(recharts|d3-[a-z-]+|victory-vendor|es-toolkit|decimal\.js-light|redux|redux-thunk|react-is|react-redux|@reduxjs\/toolkit|reselect|eventemitter3|immer|internmap)\//;
 
 // App version (#341): deploy injects VITE_APP_VERSION from the `v*` tag (or
 // `dev` on staging); local builds fall back to this package's synced version.

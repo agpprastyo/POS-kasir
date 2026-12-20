@@ -322,6 +322,10 @@ test.describe("real-API contract", () => {
 		);
 		const errors: string[] = [];
 		page.on("pageerror", (e) => errors.push(e.message));
+		// Cash needs an open shift (#489).
+		const api = await signedIn("cashier");
+		await call(api, "POST", "/api/v1/shifts/end", { endingCash: 0 });
+		await call(api, "POST", "/api/v1/shifts/start", { startingCash: 0 });
 
 		await page.goto("/id/login");
 		await page.locator("#email").fill(USERS.cashier);
@@ -350,5 +354,7 @@ test.describe("real-API contract", () => {
 		await expect(page.getByText("Keranjang kosong").first()).toBeVisible();
 		await expect(page.getByText(/7\.000/).first()).toBeVisible();
 		expect(errors).toEqual([]);
+		await call(api, "POST", "/api/v1/shifts/end", { endingCash: 0 });
+		await api.dispose();
 	});
 });

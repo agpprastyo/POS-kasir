@@ -208,6 +208,83 @@ describe("bearer auth (#507)", () => {
 		);
 	});
 
+	// PNTC: AUTH-N47
+	it("AUTH-N47 token signed with a different secret is rejected; same forgery with the real secret works", async () => {
+		await seedUser("b-forge", "cashier");
+		const signed = await signInBearer("b-forge@example.com");
+		const raw = decodeURIComponent(signed).split(".")[0];
+		const forge = async (secret: string) => {
+			const key = await crypto.subtle.importKey(
+				"raw",
+				new TextEncoder().encode(secret),
+				{ name: "HMAC", hash: "SHA-256" },
+				false,
+				["sign"],
+			);
+			const mac = await crypto.subtle.sign(
+				"HMAC",
+				key,
+				new TextEncoder().encode(raw),
+			);
+			const b64 = btoa(String.fromCharCode(...new Uint8Array(mac)));
+			return encodeURIComponent(`${raw}.${b64}`);
+		};
+		// control: the forgery helper itself produces a valid token when given the real secret
+		expect(
+			(
+				await get(
+					"/api/v1/products",
+					`Bearer ${await forge((env as { BETTER_AUTH_SECRET?: string }).BETTER_AUTH_SECRET as string)}`,
+				)
+			).status,
+		).toBe(200);
+		const foreign = await forge("another-secret-key-that-is-not-the-real-one");
+		expect((await get("/api/v1/products", `Bearer ${foreign}`)).status).toBe(
+			401,
+		);
+	});
+
+	// PNTC: AUTH-N48
+	it("AUTH-N48 URL-encoded raw DB session token is rejected", async () => {
+		await seedUser("b-enc", "cashier");
+		await signInBearer("b-enc@example.com");
+		const row = await db()
+			.prepare("SELECT token FROM session WHERE user_id = 'b-enc'")
+			.first<{ token: string }>();
+		const raw = row?.token as string;
+		expect(raw).toBeTruthy();
+		for (const t of [
+			encodeURIComponent(raw),
+			`${raw}%2E`,
+			`${raw}%2Efake`,
+			encodeURIComponent(`${raw}.`),
+		]) {
+			expect((await get("/api/v1/products", `Bearer ${t}`)).status, t).toBe(
+				401,
+			);
+		}
+	});
+
+	// PNTC: AUTH-N49
+	it("AUTH-N49 extra or empty dot segments are rejected", async () => {
+		await seedUser("b-dots", "cashier");
+		const signed = await signInBearer("b-dots@example.com");
+		const [raw, sig = ""] = decodeURIComponent(signed).split(".");
+		const enc = encodeURIComponent;
+		for (const t of [
+			`a.b.${enc(sig)}`,
+			`${raw}.`,
+			`${raw}.x.${enc(sig)}`,
+			`x.${raw}.${enc(sig)}`,
+			`${signed}.`,
+			`${signed}.extra`,
+		]) {
+			expect((await get("/api/v1/products", `Bearer ${t}`)).status, t).toBe(
+				401,
+			);
+		}
+	});
+
 	// PNTC: AUTH-N46
 	it("AUTH-N46 set-auth-token is sent on sign-in but not exposed cross-origin; get-session with bearer keeps the token", async () => {
 		await seedUser("b-hdr", "cashier");

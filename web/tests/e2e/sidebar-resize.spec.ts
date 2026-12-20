@@ -118,15 +118,16 @@ for (const width of [768, 1024, 1440]) {
 		await handle.focus();
 		await page.keyboard.press("End");
 		await expect.poll(() => widthOf(page)).toBe(400);
-		await page.waitForLoadState("networkidle");
-		const o = await page.evaluate(() => ({
-			doc: document.documentElement.scrollWidth,
-			win: window.innerWidth,
-			main: document.querySelector("main")?.scrollWidth ?? 0,
-			mainClient: document.querySelector("main")?.clientWidth ?? 0,
-		}));
-		expect(o.doc).toBeLessThanOrEqual(o.win);
-		expect(o.main).toBeLessThanOrEqual(o.mainClient);
+		await expect(async () => {
+			const o = await page.evaluate(() => ({
+				doc: document.documentElement.scrollWidth,
+				win: window.innerWidth,
+				main: document.querySelector("main")?.scrollWidth ?? 0,
+				mainClient: document.querySelector("main")?.clientWidth ?? 0,
+			}));
+			expect(o.doc).toBeLessThanOrEqual(o.win);
+			expect(o.main).toBeLessThanOrEqual(o.mainClient);
+		}).toPass({ timeout: 5000 });
 	});
 }
 

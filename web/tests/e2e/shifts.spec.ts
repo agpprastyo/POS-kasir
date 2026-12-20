@@ -1,7 +1,7 @@
 import { mockApi } from "./support/mock-api";
 import { expect, test } from "./support/test";
 
-// PNTC: SHF-P03, SHF-P04, SHF-N02
+// PNTC: SHF-P03, SHF-P04, SHF-N01, SHF-N02
 test.describe("Shift cash contract (#261)", () => {
 	test("SHF-P03 SHF-P04 open with modal awal, close with uang aktual: camelCase bodies, values shown as Rupiah", async ({
 		page,
@@ -63,5 +63,31 @@ test.describe("Shift cash contract (#261)", () => {
 			);
 		expect(await post("/shifts/start", { start_cash: 100000 })).toBe(400);
 		expect(await post("/shifts/end", { actual_cash_end: 5000 })).toBe(400);
+	});
+
+	test("SHF-N01 second shift start shows the server message", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			shiftClosed: true,
+		});
+		await page.goto("/id/order");
+		await page.getByRole("button", { name: "Buka Mesin Kasir" }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("Uang Modal Awal").fill("100000");
+		// another device opens the shift first
+		await page.evaluate(() =>
+			fetch("/api/v1/shifts/start", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ startingCash: 1 }),
+			}),
+		);
+		await dialog.getByRole("button", { name: "Buka Mesin Kasir" }).click();
+		await expect(page.locator("[data-sonner-toast]")).toContainText(
+			"already open",
+		);
+		expect(api.shiftCalls).toHaveLength(2);
 	});
 });

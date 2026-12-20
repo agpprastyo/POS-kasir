@@ -123,7 +123,10 @@ test.describe("Cashier on allowed pages", () => {
 		}) => {
 			const api = await mockApi(page, { signedInAs: "cashier" });
 			await page.goto(path);
-			await page.waitForLoadState("networkidle");
+			// loaded: dashboard header renders, transactions fetch orders
+			if (path === "/id")
+				await expect(page.getByText("Rentang Tanggal")).toBeVisible();
+			else await expect.poll(() => api.requests).toContain("GET /orders");
 			await expect(page).toHaveURL(new RegExp(`${path}(\\?.*)?$`));
 			expect(api.forbidden).toEqual([]);
 			expect(api.requests.filter((r) => /\/(reports|users)\b/.test(r))).toEqual(
@@ -154,9 +157,10 @@ test.describe("Cashier on allowed pages", () => {
 	}) => {
 		const api = await mockApi(page, { signedInAs: "manager" });
 		await page.goto("/id");
-		await page.waitForLoadState("networkidle");
+		await expect
+			.poll(() => api.requests.some((r) => r.includes("/reports/")))
+			.toBe(true);
 		expect(api.forbidden).toEqual([]);
-		expect(api.requests.some((r) => r.includes("/reports/"))).toBe(true);
 	});
 
 	test("duplicate 403s collapse into a single toast", async ({ page }) => {

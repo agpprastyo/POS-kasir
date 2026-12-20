@@ -182,8 +182,22 @@ test.describe("real-API contract", () => {
 			}),
 			product,
 		);
-		// Distinct second so the sale row is unambiguously newer.
-		await new Promise((r) => setTimeout(r, 1_100));
+		const toMs = (s: string) =>
+			Date.parse(
+				/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s)
+					? `${s.replace(" ", "T")}Z`
+					: s,
+			);
+		// Distinct second so the sale row is unambiguously newer: read the manual
+		// row's server timestamp, then poll until the clock passes its second.
+		const manual = await expectData(
+			await call(manager, "GET", "/api/v1/products/contract-p1/stock-history"),
+			z.array(stockHistory),
+		);
+		const manualSecond = Math.floor(toMs(manual[0]?.createdAt ?? "") / 1_000);
+		await expect
+			.poll(() => Math.floor(Date.now() / 1_000), { intervals: [50] })
+			.toBeGreaterThan(manualSecond);
 
 		const created = await expectData(
 			await call(
@@ -233,12 +247,6 @@ test.describe("real-API contract", () => {
 			expect(row.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/);
 		}
 		expect(new Set(history.map((r) => r.createdAt.charAt(10))).size).toBe(1);
-		const toMs = (s: string) =>
-			Date.parse(
-				/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s)
-					? `${s.replace(" ", "T")}Z`
-					: s,
-			);
 		const times = history.map((r) => toMs(r.createdAt));
 		expect(times).toEqual([...times].sort((a, b) => b - a));
 		expect(history[0]?.reason).toMatch(/^Order ORD-/);

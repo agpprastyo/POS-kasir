@@ -24,9 +24,11 @@ Created by `scripts/cf-alerts.sh` as a Cloudflare Notification policy (`custom_a
 
 | Policy | Fires when | Env to tune |
 | --- | --- | --- |
-| `pos-kasir 5xx errors` | more than 5 responses with status >= 500 in 5 min | `ALERT_5XX_COUNT` |
+| `pos-kasir 5xx errors` | more than 5 responses with status >= 500 in 5 min | `ALERT_5XX_COUNT`, `ALERT_HOST_SUFFIX` |
 
-Counts cover the whole account (all zones), so web/landing 5xx also count.
+By default (`ALERT_HOST_SUFFIX` empty) counts cover the whole account (all zones). Prod sets `ALERT_HOST_SUFFIX=lokakas.agprastyo.com`, which adds `AND clientRequestHttpHost LIKE '%lokakas.agprastyo.com'` to the query. The field name is `clientRequestHttpHost`; the `HTTPHost` spelling gives HTTP 400 on PUT.
+
+The SQL cannot be tested offline: the dry-run only prints the body, and only Cloudflare validates the query on `--apply`. `bash scripts/cf-alerts.test.sh` checks the create/update flow with a mocked `curl`, not the SQL.
 
 The live 5xx alert already exists (policy name `pos-kasir 5xx errors`). The z-score spike alert is not supported by the script: the Cloudflare API rejects its trigger value/operator (error 17501).
 
@@ -38,11 +40,12 @@ Token: Account > Notifications > Edit. Never commit it.
 export CF_API_TOKEN=...
 export CF_ACCOUNT_ID=...
 export ALERT_EMAIL=owner@example.com
+export ALERT_HOST_SUFFIX=lokakas.agprastyo.com   # prod; leave unset for account-wide
 bash scripts/cf-alerts.sh            # dry-run (default): prints bodies, sends nothing
-bash scripts/cf-alerts.sh --apply    # GET policies, then POST unless the name exists
+bash scripts/cf-alerts.sh --apply    # GET policies, then POST (new) or PUT (name exists)
 ```
 
-Idempotent: existing policies are matched by name and skipped, so re-running never duplicates. Run with `bash` (not `sh`). Exit is non-zero when Cloudflare returns `success` != true. Requires `curl` and `jq`.
+Idempotent: existing policies are matched by name and updated in place with PUT, so re-running never duplicates and brings the live policy back to the script body. Run with `bash` (not `sh`). Exit is non-zero when Cloudflare returns `success` != true. Requires `curl` and `jq`.
 
 > **Status:** applied. The query goes in `filters.selectors`; if `--apply` is rejected, check the error and compare with a monitor created in the dashboard (Alerts > Monitors).
 

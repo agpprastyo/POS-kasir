@@ -272,7 +272,11 @@ jobs:
           CF_ZONE_ID: b06d4dc6bf7469045844473aef494926
         run: |
           # CF_API_TOKEN_FILE comes from the runner's .env (docs/operations.md), never from GitHub secrets.
-          bash scripts/cf-ip-allow.sh --apply
+          if [ -f scripts/cf-ip-allow.sh ]; then
+            bash scripts/cf-ip-allow.sh --apply
+          else
+            echo "::warning::scripts/cf-ip-allow.sh missing at this ref (pre-#491 tag/rollback); IP allow skipped, smoke may be challenged by Bot Fight Mode."
+          fi
 
       - name: Set up Bun
         if: steps.gate.outputs.enabled == 'true'
@@ -344,7 +348,11 @@ jobs:
           CF_ZONE_ID: b06d4dc6bf7469045844473aef494926
         run: |
           # CF_API_TOKEN_FILE comes from the runner's .env (docs/operations.md), never from GitHub secrets.
-          bash scripts/cf-ip-allow.sh --apply
+          if [ -f scripts/cf-ip-allow.sh ]; then
+            bash scripts/cf-ip-allow.sh --apply
+          else
+            echo "::warning::scripts/cf-ip-allow.sh missing at this ref (pre-#491 tag/rollback); IP allow skipped, smoke may be challenged by Bot Fight Mode."
+          fi
 
       - name: Set up Bun
         if: steps.gate.outputs.enabled == 'true'

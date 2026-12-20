@@ -77,7 +77,17 @@ app.onError((err, c) => {
 // Rate limit + Turnstile for login only; falls through to the Better Auth handler below.
 app.post("/api/auth/sign-in/email", loginGuard);
 // Native Google ID-token sign-in (#520): same limiter, no Turnstile.
-app.post("/api/auth/sign-in/social", loginRateLimit);
+app.post("/api/auth/sign-in/social", loginRateLimit, async (c, next) => {
+	// ID-token path only: the redirect flow needs a client secret and would end in a 500.
+	const body = await c.req.raw
+		.clone()
+		.json<{ idToken?: { token?: unknown } }>()
+		.catch(() => null);
+	if (typeof body?.idToken?.token !== "string") {
+		return fail(c, "idToken.token is required", 400);
+	}
+	await next();
+});
 
 // Better Auth handler (/api/auth/*)
 app.on(["POST", "GET"], "/api/auth/*", async (c) => {

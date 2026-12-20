@@ -115,3 +115,4 @@ Better Auth `socialProviders.google`, ID-token path only (`POST /api/auth/sign-i
 | AUTH-N61 | Negative | Social route is not an unlimited alternative | 11th `POST /api/auth/sign-in/social` in 60 s from one `CF-Connecting-IP` (`LOGIN_LIMITER`), valid token | `429` + `Retry-After: 60`, no session, Google keys not fetched; limiter key is the client IP |
 | AUTH-N62 | Negative | No linking by unverified email | Google `email_verified: false`; local user with `email_verified = 0` | Rejected (`401`/`403`), no `google` account row, no session |
 | AUTH-N63 | Negative | Same email, other Google subject | User already linked to Google `sub` A; token with the same email and `sub` B | `403`, `set-auth-token` absent, still exactly one `google` account row |
+| AUTH-N64 | Negative | Redirect flow is not offered | `POST /api/auth/sign-in/social` without `idToken.token` (missing, empty object, non-JSON body) | `400`, Google not contacted, no session row |

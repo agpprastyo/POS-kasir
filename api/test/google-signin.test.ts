@@ -199,6 +199,38 @@ describe("google id-token sign-in (#520)", () => {
 		expect(spy).not.toHaveBeenCalled();
 	});
 
+	// PNTC: AUTH-N64
+	it("AUTH-N64 request without idToken.token (redirect flow) is 400, nothing is fetched or written", async () => {
+		const spy = mockFetch();
+		const before = await count("SELECT count(*) AS n FROM session");
+		for (const body of [
+			{ provider: "google" },
+			{ provider: "google", idToken: {} },
+		]) {
+			const res = await worker.fetch(
+				new Request(`${BASE}/api/auth/sign-in/social`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(body),
+				}),
+				{ ...env, GOOGLE_CLIENT_ID: CLIENT_ID } as never,
+				ctx,
+			);
+			expect(res.status).toBe(400);
+		}
+		const bad = await worker.fetch(
+			new Request(`${BASE}/api/auth/sign-in/social`, {
+				method: "POST",
+				body: "x",
+			}),
+			{ ...env, GOOGLE_CLIENT_ID: CLIENT_ID } as never,
+			ctx,
+		);
+		expect(bad.status).toBe(400);
+		expect(spy).not.toHaveBeenCalled();
+		expect(await count("SELECT count(*) AS n FROM session")).toBe(before);
+	});
+
 	// PNTC: AUTH-P29
 	it("AUTH-P29 no Turnstile header needed even with TURNSTILE_SECRET set; the email route still needs it", async () => {
 		const spy = mockFetch();

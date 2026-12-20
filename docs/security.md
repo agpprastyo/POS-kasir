@@ -179,6 +179,7 @@ Tests: `api/test/bearer-auth.test.ts`, PNTC `AUTH-P23`, `AUTH-P24`, `AUTH-N40`..
 | Linking | An existing email/password user gets a `google` account row on first sign-in only when Google `email_verified` is true, the emails match and the local `user.email_verified` is true (`create-admin` and `POST /users` set it). A user already linked to one Google `sub` is never linked to a second one (`403`) |
 | Deactivated user | `is_active = 0` is rejected before a session is created (`403`, no `set-auth-token`). A Bearer issued earlier is cut by `requireAuth` (`403`), same as email |
 | Rate limit | `loginRateLimit` in `api/src/middleware/loginGuard.ts`: the same `LOGIN_LIMITER` bucket as email sign-in (10 / 60 s per `CF-Connecting-IP`), checked before the token. No Turnstile: a native client cannot solve it, the Google signature is the proof |
+| ID token required | A body without `idToken.token` is `400` (no redirect flow: it would need a client secret). Better Auth's `GET /api/auth/callback/google` stays mounted but has no valid `state` without that flow |
 | Audit | `LOGIN_SUCCESS` on success and `LOGIN_FAILED` on `401`, same as email. Tokens are never logged |
 
-Android: needs an Android OAuth client (`id.agprastyo.lokakas` + keystore SHA-1) in the same Google Cloud project, and the app requests the ID token for the **Web** client ID. Tests: `api/test/google-signin.test.ts`, PNTC `AUTH-P27`..`AUTH-P29`, `AUTH-N55`..`AUTH-N63`.
+Android: needs an Android OAuth client (`id.agprastyo.lokakas` + keystore SHA-1) in the same Google Cloud project, and the app requests the ID token for the **Web** client ID. Tests: `api/test/google-signin.test.ts`, PNTC `AUTH-P27`..`AUTH-P29`, `AUTH-N55`..`AUTH-N64`.

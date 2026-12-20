@@ -268,6 +268,51 @@ describe("checkout payloads follow the Worker zod schemas", () => {
 		});
 	});
 
+	// PNTC: PROD-P21
+	it("barcode/sku: trimmed, omitted when empty on create, null only when cleared on edit", () => {
+		const base = {
+			name: "X",
+			categoryIds: [1],
+			price: 1,
+			costPrice: 0,
+			stock: 0,
+		};
+		const create = toProductPayload({ ...base, barcode: " 899 ", sku: "  " });
+		expect(create.barcode).toBe("899");
+		expect("sku" in create).toBe(false);
+		expect(
+			"barcode" in toProductPayload({ ...base, barcode: "", sku: "" }),
+		).toBe(false);
+		const saved = { barcode: "899", sku: "S-1" };
+		const same = toProductPayload(
+			{ ...base, barcode: "899", sku: "S-1" },
+			saved,
+		);
+		expect("barcode" in same || "sku" in same).toBe(false);
+		const cleared = toProductPayload(
+			{ ...base, barcode: "", sku: "S-2" },
+			saved,
+		);
+		expect(cleared).toMatchObject({ barcode: null, sku: "S-2" });
+		expect("barcode" in toProductPayload({ ...base, barcode: "" }, {})).toBe(
+			false,
+		);
+	});
+
+	// PNTC: PROD-P22
+	it("search also matches barcode and SKU, case-insensitive", () => {
+		const coded = [
+			{ ...products[0], barcode: "8991001", sku: "KOPI-01" },
+			{ ...products[1], barcode: null, sku: null },
+		];
+		const ids = (search: string) =>
+			toProductList(coded, cats, { search }).products.map((p) => p.id);
+		expect(ids("899100")).toEqual(["p1"]);
+		expect(ids("kopi-01")).toEqual(["p1"]);
+		expect(ids("tea")).toEqual(["p2"]);
+		expect(toProductList(coded, cats).products[1].barcode).toBeUndefined();
+	});
+
 	it("product without category sends no categoryId", () => {
 		expect(
 			toProductPayload({

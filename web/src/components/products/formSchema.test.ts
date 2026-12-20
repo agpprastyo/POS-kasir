@@ -17,3 +17,15 @@ describe("productFormSchema", () => {
 		expect(schema.safeParse(ok).success).toBe(true);
 	});
 });
+
+// PNTC: PROD-N26
+describe("productFormSchema barcode/sku", () => {
+	it("rejects 65 chars, accepts 64, trims, empty becomes null", () => {
+		expect(schema.safeParse({ ...ok, barcode: "9".repeat(65) }).success).toBe(
+			false,
+		);
+		expect(schema.safeParse({ ...ok, sku: "9".repeat(64) }).success).toBe(true);
+		const r = schema.safeParse({ ...ok, barcode: "  ", sku: " A " });
+		expect(r.data).toMatchObject({ barcode: null, sku: "A" });
+	});
+});

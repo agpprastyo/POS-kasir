@@ -548,7 +548,7 @@
 			"grid": "Tampilan Grid"
 		},
 		"filters": {
-			"search_placeholder": "Cari produk...",
+			"search_placeholder": "Cari nama, barcode, atau SKU...",
 			"category": "Kategori",
 			"category_all": "Semua Kategori"
 		},
@@ -557,6 +557,8 @@
 			"name": "Nama",
 			"category": "Kategori",
 			"price": "Harga",
+			"barcode": "Barcode",
+			"sku": "SKU",
 			"stock": "Stok",
 			"actions": "Aksi",
 			"empty": "Tidak ada produk ditemukan.",
@@ -601,7 +603,9 @@
 			"error_name_required": "Nama produk wajib diisi",
 			"error_delete_variant": "Tidak dapat menghapus varian yang sudah ada (Batasan API)",
 			"variant_readonly": "Varian yang sudah tersimpan tidak dapat diubah (API belum mendukung edit varian). Hanya varian baru yang disimpan.",
-			"cost_price": "Harga Modal"
+			"cost_price": "Harga Modal",
+			"barcode": "Barcode",
+			"sku": "SKU"
 		},
 		"messages": {
 			"create_success": "Produk berhasil dibuat",

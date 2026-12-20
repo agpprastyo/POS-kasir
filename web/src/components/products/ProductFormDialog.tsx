@@ -1,3 +1,4 @@
+import type { ErrorEnvelope } from "@pos-kasir/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import { ImageIcon, Loader2, Plus, Trash } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +14,7 @@ import { Label } from "@/components/ui/label.tsx";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useImageCropper } from "@/hooks/use-image-cropper.ts";
 import { toProductPayload } from "@/lib/api/adapters";
+import type { HttpError } from "@/lib/api/http";
 import {
 	type Product,
 	useCreateProductMutation,
@@ -84,6 +86,8 @@ export function ProductFormDialog({
 			price: 0,
 			costPrice: 0,
 			stock: 0,
+			barcode: "" as string | null | undefined,
+			sku: "" as string | null | undefined,
 		},
 		validators: {
 			onChange: productFormSchema({
@@ -98,7 +102,10 @@ export function ProductFormDialog({
 				if (productToEdit && productId) {
 					await updateMutation.mutateAsync({
 						id: productId,
-						body: toProductPayload(value),
+						body: toProductPayload(value, {
+							barcode: detailProduct?.barcode ?? productToEdit.barcode,
+							sku: detailProduct?.sku ?? productToEdit.sku,
+						}),
 					});
 				} else {
 					const newProduct = await createMutation.mutateAsync(
@@ -139,10 +146,20 @@ export function ProductFormDialog({
 						: t("products.form.success_create"),
 				);
 			} catch (error) {
+				// 409 "Barcode|SKU already exists": show it on the field, not only as a toast.
+				const e = error as HttpError<ErrorEnvelope>;
+				if (e.response?.status === 409) {
+					const msg = e.response.data?.message ?? "";
+					setCodeError({ [/sku/i.test(msg) ? "sku" : "barcode"]: msg });
+				}
 				console.error(error);
 			}
 		},
 	});
+	const [codeError, setCodeError] = useState<{
+		barcode?: string;
+		sku?: string;
+	}>({});
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);
 	const [preview, setPreview] = useState<string | null>(null);
 	const [variants, setVariants] = useState<VariantItem[]>([]);
@@ -183,6 +200,16 @@ export function ProductFormDialog({
 					form.setFieldValue(
 						"stock",
 						detailProduct?.stock ?? productToEdit.stock ?? 0,
+						PREFILL,
+					);
+					form.setFieldValue(
+						"barcode",
+						detailProduct?.barcode ?? productToEdit.barcode ?? "",
+						PREFILL,
+					);
+					form.setFieldValue(
+						"sku",
+						detailProduct?.sku ?? productToEdit.sku ?? "",
 						PREFILL,
 					);
 
@@ -529,6 +556,40 @@ export function ProductFormDialog({
 									</div>
 								)}
 							/>
+							{(["barcode", "sku"] as const).map((code) => (
+								<form.Field
+									key={code}
+									name={code}
+									children={(field) => (
+										<div className="grid gap-2">
+											<Label htmlFor={field.name}>
+												{t(`products.form.${code}`)}
+											</Label>
+											<div className="space-y-1">
+												<Input
+													id={field.name}
+													name={field.name}
+													maxLength={64}
+													value={field.state.value ?? ""}
+													onBlur={field.handleBlur}
+													onChange={(e) => {
+														setCodeError({});
+														field.handleChange(e.target.value);
+													}}
+													aria-invalid={!!codeError[code]}
+												/>
+												{(codeError[code] ||
+													field.state.meta.errors.length > 0) && (
+													<p className="text-sm font-medium text-destructive">
+														{codeError[code] ??
+															formatError(field.state.meta.errors)}
+													</p>
+												)}
+											</div>
+										</div>
+									)}
+								/>
+							))}
 						</div>
 
 						{/* Variants Section */}

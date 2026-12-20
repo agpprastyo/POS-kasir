@@ -43,8 +43,7 @@ test("cashier cash checkout updates stock and appears in history", async ({
 	let openedShift = false;
 
 	try {
-		// Admin sets up an E2E- product and makes sure a shift is open
-		// (orders attach to an open shift; close only the one we opened).
+		// Admin sets up an E2E- product.
 		await loginViaUi(page, "admin");
 		const categories = await apiJson<{ id: number }[]>(
 			await page.request.get("/api/v1/categories"),
@@ -64,6 +63,12 @@ test("cashier cash checkout updates stock and appears in history", async ({
 		).toBeTruthy();
 		productId = (await apiJson<{ id: string }>(created)).id;
 
+		// Cashier pays cash through the real UI.
+		await page.context().clearCookies();
+		await loginViaUi(page, "cashier");
+
+		// Cash pay needs the payer's own open shift (409 SHIFT_REQUIRED, #523/#536).
+		// Close only a shift this test opened.
 		const currentShift = await apiJson<unknown>(
 			await page.request.get("/api/v1/shifts/current"),
 		);
@@ -73,14 +78,11 @@ test("cashier cash checkout updates stock and appears in history", async ({
 			});
 			expect(
 				started.ok(),
-				`start shift (HTTP ${started.status()})`,
+				`start cashier shift (HTTP ${started.status()})`,
 			).toBeTruthy();
 			openedShift = true;
 		}
 
-		// Cashier pays cash through the real UI.
-		await page.context().clearCookies();
-		await loginViaUi(page, "cashier");
 		await page.goto("/id/order");
 		await page
 			.locator("div.cursor-pointer, div.cursor-not-allowed")
@@ -134,16 +136,17 @@ test("cashier cash checkout updates stock and appears in history", async ({
 			page.getByRole("heading", { name: "Riwayat Stok" }),
 		).toBeVisible();
 	} finally {
-		if (productId) {
+		await page.context().clearCookies();
+		if (openedShift) {
+			await apiLogin(page.request, "cashier", ORIGIN)
+				.then(() => page.request.post("/api/v1/shifts/end", { data: {} }))
+				.catch(() => undefined);
 			await page.context().clearCookies();
+		}
+		if (productId) {
 			await apiLogin(page.request, "admin", ORIGIN).catch(() => undefined);
 			await page.request
 				.delete(`/api/v1/products/${productId}`)
-				.catch(() => undefined);
-		}
-		if (openedShift) {
-			await page.request
-				.post("/api/v1/shifts/end", { data: {} })
 				.catch(() => undefined);
 		}
 	}

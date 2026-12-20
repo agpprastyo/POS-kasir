@@ -816,8 +816,16 @@
 		"table": {
 			"empty": "Tidak ada log aktivitas ditemukan.",
 			"id_prefix": "ID:",
-			"toggle": "Beralih",
+			"view": "Lihat detail",
 			"details": "Detail"
+		},
+		"drawer": {
+			"title": "Detail log",
+			"entity_id": "ID entitas",
+			"no_details": "Tidak ada detail tambahan",
+			"copy": "Salin JSON",
+			"copied": "Detail disalin",
+			"copy_failed": "Gagal menyalin detail"
 		},
 		"columns": {
 			"date": "Tanggal",

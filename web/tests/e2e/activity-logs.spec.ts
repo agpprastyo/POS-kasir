@@ -219,4 +219,123 @@ test.describe("Activity logs paging and filters", () => {
 		await expect(page.getByText("Halaman 2 dari 6")).toBeVisible();
 		await expect(clearBtn(page)).toHaveCount(0);
 	});
+
+	const detailRows = [
+		{
+			id: "d1",
+			userId: "u1",
+			userName: "Admin",
+			actionType: "UPDATE",
+			entityType: "PRODUCT",
+			entityId: "ent-detail",
+			details: JSON.stringify({
+				fields: ["name", "price"],
+				note: "<img src=x onerror=alert(1)>",
+			}),
+			createdAt: "2026-12-07 10:00:00",
+		},
+		{ ...rows[0], id: "d2", entityId: "ent-null", details: null },
+		{ ...rows[0], id: "d3", entityId: "ent-bad", details: "{not json" },
+	];
+	const openRow = async (
+		page: import("@playwright/test").Page,
+		entityId: string,
+	) => {
+		await bodyRows(page)
+			.filter({ hasText: entityId })
+			.getByRole("button", { name: "Lihat detail" })
+			.click();
+		return page.getByRole("dialog");
+	};
+
+	// PNTC: LOG-W14
+	test("row details open in a drawer with every field, Esc closes and focus returns", async ({
+		page,
+	}) => {
+		await mockApi(page, {
+			signedInAs: "admin",
+			activityLogs: detailRows,
+			users,
+		});
+		await page.goto("/id/activity-logs?page=1&limit=20");
+		const drawer = await openRow(page, "ent-detail");
+		await expect(drawer).toContainText("Detail log");
+		await expect(drawer).toContainText("Admin");
+		await expect(drawer).toContainText("admin@pos.test");
+		await expect(drawer).toContainText("ent-detail");
+		await expect(drawer).toContainText("Ubah");
+		await expect(drawer).toContainText("Produk");
+		await expect(drawer.locator("dt")).toHaveText(["fields", "note"]);
+		await expect(
+			drawer.getByText("<img src=x onerror=alert(1)>"),
+		).toBeVisible();
+		await expect(drawer.locator("img")).toHaveCount(0);
+		await page.keyboard.press("Escape");
+		await expect(drawer).toHaveCount(0);
+		await expect(
+			bodyRows(page)
+				.filter({ hasText: "ent-detail" })
+				.getByRole("button", { name: "Lihat detail" }),
+		).toBeFocused();
+	});
+
+	// PNTC: LOG-W15
+	test("clicking the row itself opens the drawer", async ({ page }) => {
+		await mockApi(page, { signedInAs: "admin", activityLogs: detailRows });
+		await page.goto("/id/activity-logs?page=1&limit=20");
+		await bodyRows(page).filter({ hasText: "ent-detail" }).click();
+		await expect(page.getByRole("dialog")).toContainText("ent-detail");
+	});
+
+	// PNTC: LOG-W16
+	test("copy button puts the raw details JSON on the clipboard", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "admin", activityLogs: detailRows });
+		await page.goto("/id/activity-logs?page=1&limit=20");
+		await page.evaluate(() => {
+			(window as unknown as { copied: string }).copied = "";
+			Object.defineProperty(navigator, "clipboard", {
+				value: {
+					writeText: async (v: string) => {
+						(window as unknown as { copied: string }).copied = v;
+					},
+				},
+			});
+		});
+		const drawer = await openRow(page, "ent-detail");
+		await drawer.getByRole("button", { name: "Salin JSON" }).click();
+		await expect(page.locator("[data-sonner-toast]")).toContainText(
+			"Detail disalin",
+		);
+		const copied = await page.evaluate(
+			() => (window as unknown as { copied: string }).copied,
+		);
+		expect(JSON.parse(copied).fields).toEqual(["name", "price"]);
+	});
+
+	// PNTC: LOG-N15
+	test("null details show the empty note and no copy button", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "admin", activityLogs: detailRows });
+		await page.goto("/id/activity-logs?page=1&limit=20");
+		const drawer = await openRow(page, "ent-null");
+		await expect(drawer).toContainText("Tidak ada detail tambahan");
+		await expect(
+			drawer.getByRole("button", { name: "Salin JSON" }),
+		).toHaveCount(0);
+	});
+
+	// PNTC: LOG-N14
+	test("malformed JSON details show the raw text without crashing", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "admin", activityLogs: detailRows });
+		await page.goto("/id/activity-logs?page=1&limit=20");
+		const drawer = await openRow(page, "ent-bad");
+		await expect(drawer.locator("pre")).toHaveText("{not json");
+		await page.keyboard.press("Escape");
+		await expect(bodyRows(page).first()).toBeVisible();
+	});
 });

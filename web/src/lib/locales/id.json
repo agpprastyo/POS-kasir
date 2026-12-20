@@ -7,7 +7,6 @@
 		"edit": "Ubah",
 		"actions": "Aksi",
 		"logout": "Keluar",
-		"confirm": "Konfirmasi",
 		"no": "Tidak",
 		"no_data": "Tidak ada data tersedia",
 		"other": "Lainnya",
@@ -340,7 +339,9 @@
 			"delete_warning": "Jika sudah dipakai pesanan, alasan dinonaktifkan dan riwayat pesanan tetap utuh.",
 			"created": "Alasan pembatalan ditambahkan",
 			"updated": "Alasan pembatalan diperbarui",
-			"save_failed": "Gagal menyimpan alasan pembatalan"
+			"save_failed": "Gagal menyimpan alasan pembatalan",
+			"deleted_hard": "Alasan pembatalan dihapus",
+			"deleted_soft": "Alasan pembatalan dipakai pesanan, jadi dinonaktifkan"
 		},
 		"category": {
 			"title": "Kategori Produk",
@@ -459,7 +460,12 @@
 				"size": "Ukuran",
 				"actions": "Aksi",
 				"empty": "Belum ada backup."
-			}
+			},
+			"keep_weekly": "Simpan mingguan",
+			"keep_monthly": "Simpan bulanan",
+			"unit_days": "hari",
+			"unit_weeks": "minggu",
+			"unit_months": "bulan"
 		}
 	},
 	"users": {
@@ -721,8 +727,7 @@
 			"creating": "Membuat pesanan...",
 			"payment_complete": "Pembayaran berhasil",
 			"payment_success": "Pembayaran Berhasil! Kembalian:",
-			"received": "Diterima",
-			"saved": "Pesanan disimpan! Anda dapat membayar nanti di Transaksi."
+			"received": "Diterima"
 		},
 		"payment_dialog": {
 			"title": "Metode Pembayaran",
@@ -925,25 +930,9 @@
 			"submit": "Buka Mesin Kasir"
 		}
 	},
-	"/": "/",
-	"main": "main",
-	"link": "link",
-	"@/components/dashboard/DashboardCharts": "@/components/dashboard/DashboardCharts",
 	"pagination": {
 		"previous": "Sebelumnya",
 		"next": "Selanjutnya",
 		"page_info": "Halaman {{current}} dari {{total}}"
-	},
-	"/auth/refresh": "/auth/refresh",
-	"Printing failed": {
-		" Please check printer connection": {
-			"": "Printing failed. Please check printer connection."
-		}
-	},
-	"canvas": "canvas",
-	"2d": "2d",
-	"T": "T",
-	"a": "a",
-	"cancellation": "cancellation",
-	"@/components/DevToolsPanel": "@/components/DevToolsPanel"
+	}
 }

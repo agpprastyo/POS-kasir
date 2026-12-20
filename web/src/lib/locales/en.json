@@ -7,7 +7,6 @@
 		"edit": "Edit",
 		"actions": "Actions",
 		"logout": "Logout",
-		"confirm": "Confirm",
 		"no": "No",
 		"no_data": "No data available",
 		"other": "Other",
@@ -340,7 +339,9 @@
 			"delete_warning": "If orders already use it, it is deactivated instead and order history stays intact.",
 			"created": "Cancellation reason added",
 			"updated": "Cancellation reason updated",
-			"save_failed": "Failed to save cancellation reason"
+			"save_failed": "Failed to save cancellation reason",
+			"deleted_hard": "Cancellation reason deleted",
+			"deleted_soft": "Cancellation reason is used by orders, so it was deactivated"
 		},
 		"category": {
 			"title": "Product Categories",
@@ -459,7 +460,12 @@
 				"size": "Size",
 				"actions": "Actions",
 				"empty": "No backups yet."
-			}
+			},
+			"keep_weekly": "Keep weekly",
+			"keep_monthly": "Keep monthly",
+			"unit_days": "days",
+			"unit_weeks": "weeks",
+			"unit_months": "months"
 		}
 	},
 	"users": {
@@ -726,8 +732,7 @@
 			"creating": "Creating order...",
 			"payment_complete": "Payment completed successfully",
 			"payment_success": "Payment Successful! Change:",
-			"received": "Received",
-			"saved": "Order saved! You can pay later in Transactions."
+			"received": "Received"
 		},
 		"payment_dialog": {
 			"title": "Payment Method",
@@ -929,21 +934,5 @@
 			"opening": "Opening...",
 			"submit": "Open Register"
 		}
-	},
-	"/": "/",
-	"main": "main",
-	"link": "link",
-	"@/components/dashboard/DashboardCharts": "@/components/dashboard/DashboardCharts",
-	"/auth/refresh": "/auth/refresh",
-	"Printing failed": {
-		" Please check printer connection": {
-			"": "Printing failed. Please check printer connection."
-		}
-	},
-	"canvas": "canvas",
-	"2d": "2d",
-	"T": "T",
-	"a": "a",
-	"cancellation": "cancellation",
-	"@/components/DevToolsPanel": "@/components/DevToolsPanel"
+	}
 }

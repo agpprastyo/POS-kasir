@@ -11,6 +11,10 @@ type TestEnv = Env & {
 };
 type Sub = { routes: { method: string; path: string }[] };
 const ORIGIN = "http://localhost:8787";
+// One request per route (~90): wall time scales with the route count and CPU contention.
+// A timeout here also leaks in-flight D1 work past the test and breaks isolated-storage
+// pop (".sqlite-shm/-wal" error), so the budget is explicit, not the 5s default.
+const SLOW = 30_000;
 
 // Route tables are enumerated from the real sub-apps (`.routes`) and the mount paths
 // parsed from src/index.ts, so a new route cannot slip in unlisted.
@@ -178,56 +182,75 @@ describe("route auth coverage (#393)", () => {
 	});
 
 	// PNTC: AUTH-N35
-	it("non-public routes answer 401 without a session", async () => {
-		const bad: string[] = [];
-		for (const key of protectedRoutes) {
-			const res = await send(key);
-			if (res.status !== 401) bad.push(`${key} -> ${res.status}`);
-		}
-		expect(bad, "routes reachable without a session").toEqual([]);
-	});
+	it(
+		"non-public routes answer 401 without a session",
+		async () => {
+			const statuses = await Promise.all(
+				protectedRoutes.map(
+					async (key) => [key, (await send(key)).status] as const,
+				),
+			);
+			const bad = statuses
+				.filter(([, status]) => status !== 401)
+				.map(([key, status]) => `${key} -> ${status}`);
+			expect(bad, "routes reachable without a session").toEqual([]);
+		},
+		SLOW,
+	);
 
 	// PNTC: AUTH-N36
-	it("cashier gets 403 on every permission-gated route, not on 'any' routes", async () => {
-		const db = (env as TestEnv).DB;
-		await applyD1Migrations(db, (env as TestEnv).TEST_MIGRATIONS);
-		const now = Date.now();
-		await db
-			.prepare(
-				"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES ('rac-cashier', 'c', 'rac-cashier@example.com', 1, 'cashier', 'role-cashier', 1, ?, ?)",
-			)
-			.bind(now, now)
-			.run();
-		await db
-			.prepare(
-				"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES ('acc-rac', 'rac-cashier', 'credential', 'rac-cashier', ?, ?, ?)",
-			)
-			.bind(await hashPassword("password123"), now, now)
-			.run();
-		const login = await SELF.fetch(`${ORIGIN}/api/auth/sign-in/email`, {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				Origin: "http://localhost:5173",
-			},
-			body: JSON.stringify({
-				email: "rac-cashier@example.com",
-				password: "password123",
-			}),
-		});
-		expect(login.status).toBe(200);
-		const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
-		expect(cookie).not.toBe("");
+	it(
+		"cashier gets 403 on every permission-gated route, not on 'any' routes",
+		async () => {
+			const db = (env as TestEnv).DB;
+			await applyD1Migrations(db, (env as TestEnv).TEST_MIGRATIONS);
+			const now = Date.now();
+			await db
+				.prepare(
+					"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES ('rac-cashier', 'c', 'rac-cashier@example.com', 1, 'cashier', 'role-cashier', 1, ?, ?)",
+				)
+				.bind(now, now)
+				.run();
+			await db
+				.prepare(
+					"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES ('acc-rac', 'rac-cashier', 'credential', 'rac-cashier', ?, ?, ?)",
+				)
+				.bind(await hashPassword("password123"), now, now)
+				.run();
+			const login = await SELF.fetch(`${ORIGIN}/api/auth/sign-in/email`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Origin: "http://localhost:5173",
+				},
+				body: JSON.stringify({
+					email: "rac-cashier@example.com",
+					password: "password123",
+				}),
+			});
+			expect(login.status).toBe(200);
+			const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+			expect(cookie).not.toBe("");
 
-		const cashierPerms = builtinRolePermissions.cashier ?? [];
-		const bad: string[] = [];
-		for (const [key, need] of Object.entries(REQUIRED)) {
-			if (need !== "any")
-				expect(cashierPerms, `${key} needs ${need}`).not.toContain(need);
-			const { status } = await send(key, cookie);
-			if (need === "any" ? status === 401 || status === 403 : status !== 403)
-				bad.push(`${key} (${need}) -> ${status}`);
-		}
-		expect(bad).toEqual([]);
-	});
+			const cashierPerms = builtinRolePermissions.cashier ?? [];
+			const bad = (
+				await Promise.all(
+					Object.entries(REQUIRED).map(async ([key, need]) => {
+						if (need !== "any")
+							expect(cashierPerms, `${key} needs ${need}`).not.toContain(need);
+						const { status } = await send(key, cookie);
+						return (
+							need === "any"
+								? status === 401 || status === 403
+								: status !== 403
+						)
+							? `${key} (${need}) -> ${status}`
+							: "";
+					}),
+				)
+			).filter(Boolean);
+			expect(bad).toEqual([]);
+		},
+		SLOW,
+	);
 });

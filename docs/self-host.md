@@ -67,7 +67,7 @@ Inventaris resource Cloudflare/GitHub repo asli (bahasa Inggris): [infrastructur
    | `BETTER_AUTH_URL` | tidak | Base URL Better Auth (default `http://localhost:8787`) |
    | `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION` | tidak | Lihat [self-host-midtrans.md](self-host-midtrans.md) |
    | `TURNSTILE_SECRET` | tidak | Lihat [security.md](security.md). Pasang setelah web memakai site key |
-   | `GOOGLE_CLIENT_ID` | tidak | ID klien OAuth **Web** Google. Mengaktifkan `POST /api/auth/sign-in/social` (login Google via ID token untuk aplikasi native, hanya untuk user yang sudah dibuat admin). Kosong = fitur mati, login email/password tidak berubah. Tidak butuh client secret. Isi sebagai Secret agar tidak terhapus oleh `wrangler deploy`. Lihat [security.md](security.md) |
+   | `GOOGLE_CLIENT_ID` | tidak | ID klien OAuth **Web** Google. Mengaktifkan `POST /api/auth/sign-in/social` (login Google via ID token untuk aplikasi native, hanya untuk user yang sudah dibuat admin). Kosong = fitur mati, login email/password tidak berubah. Tidak butuh client secret. Isi sebagai Secret agar tidak terhapus oleh `wrangler deploy`. Langkah Google Cloud lengkap (bahasa Inggris): [google-signin-setup.md](google-signin-setup.md). Aturan keamanan: [security.md](security.md) |
    | `BACKUP_PASSPHRASE` | ya, untuk backup terjadwal | Mengenkripsi setiap backup D1 di R2 (AES-256-GCM). Isi string acak panjang, minimal 16 karakter (mis. `openssl rand -base64 32`). Tanpa ini backup gagal (tidak ada fallback plaintext). Simpan juga di password manager: hilang = backup tidak bisa dibuka. Lihat [backup-restore.md](backup-restore.md) |
 
    Secret bertahan melewati deploy berikutnya. Jangan menaruh nilai rahasia di `wrangler.jsonc`.

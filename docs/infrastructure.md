@@ -30,7 +30,7 @@ Workers (`web` reaches `api` through the service binding `API`; staging web poin
 | Worker web | production | `pos-kasir-web` | `web/wrangler.jsonc` `env.production` | none. First deploy on a new account: web job fails until the API Worker exists, re-run it ([self-host.md](self-host.md) section 2 step 5) |
 | Worker landing | staging | `pos-kasir-landing-staging` | `landing/wrangler.jsonc` `env.staging` | none |
 | Worker landing | production | `pos-kasir-landing` | `landing/wrangler.jsonc` `env.production` | none |
-| Worker secrets (API only): `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`, `TURNSTILE_SECRET`, `GOOGLE_CLIENT_ID`, `BACKUP_PASSPHRASE` | staging, production | n/a | `api/src/types.ts` (names only) | `wrangler secret put <name> --env <env>` or dashboard. Required: `BETTER_AUTH_SECRET`, `BACKUP_PASSPHRASE`. Optional: `GOOGLE_CLIENT_ID` (Web OAuth client ID, not secret but set as a secret so `wrangler deploy` keeps it; unset = Google sign-in off, see [security.md](security.md)). Which are set live: verify live |
+| Worker secrets (API only): `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`, `TURNSTILE_SECRET`, `GOOGLE_CLIENT_ID`, `BACKUP_PASSPHRASE` | staging, production | n/a | `api/src/types.ts` (names only) | `wrangler secret put <name> --env <env>` or dashboard. Required: `BETTER_AUTH_SECRET`, `BACKUP_PASSPHRASE`. Optional: `GOOGLE_CLIENT_ID` (Web OAuth client ID, not secret but set as a secret so `wrangler deploy` keeps it; unset = Google sign-in off, see [security.md](security.md); setup steps in [google-signin-setup.md](google-signin-setup.md)). Which are set live: verify live |
 
 Storage and state (API Worker bindings).
 

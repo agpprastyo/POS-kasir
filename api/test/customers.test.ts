@@ -10,7 +10,7 @@ type TestEnv = Env & {
 const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
 
-async function seedUser(id: string, role: "manager" | "admin") {
+async function seedUser(id: string, role: "manager" | "admin" | "cashier") {
 	const hash = await hashPassword("password123");
 	const now = Date.now();
 	await db()
@@ -44,6 +44,7 @@ type Fail = { success: boolean; message: string; details?: unknown };
 
 describe("customer validation", () => {
 	let mgr = "";
+	let cashier = "";
 	let customerId = "";
 	const call = (method: string, path: string, body?: unknown) =>
 		SELF.fetch(`${API}/customers${path}`, {
@@ -51,16 +52,19 @@ describe("customer validation", () => {
 			headers: { Cookie: mgr, "Content-Type": "application/json" },
 			body: body === undefined ? undefined : JSON.stringify(body),
 		});
-	const expect400 = async (res: Response) => {
+	const expect400 = async (res: Response, field: string) => {
 		expect(res.status).toBe(400);
 		const body = (await res.json()) as Fail;
 		expect(body).toMatchObject({ success: false, message: "Validation error" });
-		expect(body.details).toBeDefined();
+		expect(body.details).toMatchObject({
+			fieldErrors: { [field]: expect.any(Array) },
+		});
 	};
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
 		mgr = await seedUser("mgr-cust", "manager");
+		cashier = await seedUser("cash-cust", "cashier");
 		const res = await call("POST", "", { name: "Ani" });
 		expect(res.status).toBe(201);
 		customerId = customer.parse(
@@ -69,15 +73,18 @@ describe("customer validation", () => {
 	});
 
 	it("POST /customers without name: 400", async () => {
-		await expect400(await call("POST", "", { phone: "0812" }));
+		await expect400(await call("POST", "", { phone: "0812" }), "name");
 	});
 
 	it("POST /customers with bad email: 400", async () => {
-		await expect400(await call("POST", "", { name: "X", email: "nope" }));
+		await expect400(
+			await call("POST", "", { name: "X", email: "nope" }),
+			"email",
+		);
 	});
 
 	it("PUT /customers/:id with wrong type: 400", async () => {
-		await expect400(await call("PUT", `/${customerId}`, { name: 1 }));
+		await expect400(await call("PUT", `/${customerId}`, { name: 1 }), "name");
 	});
 
 	it("GET /customers rows match the shared schema", async () => {
@@ -140,5 +147,43 @@ describe("customer validation", () => {
 		const res = await call("PUT", "/nope", { name: "X" });
 		expect(res.status).toBe(404);
 		expect(await res.json()).toMatchObject({ message: "Customer not found" });
+	});
+
+	// PNTC: CUST-N04
+	it("CUST-N04 GET unknown id: 404", async () => {
+		const res = await call("GET", "/nope");
+		expect(res.status).toBe(404);
+		expect(await res.json()).toMatchObject({ message: "Customer not found" });
+	});
+
+	// PNTC: CUST-N05
+	it("CUST-N05 cashier 403 and anonymous 401 on POST/PUT; nothing written", async () => {
+		const count = async () =>
+			(
+				await db()
+					.prepare("SELECT count(*) n FROM customers WHERE name = 'Nope'")
+					.first<{ n: number }>()
+			)?.n;
+		for (const [method, path] of [
+			["POST", ""],
+			["PUT", `/${customerId}`],
+		] as const) {
+			for (const [cookie, status] of [
+				[cashier, 403],
+				["", 401],
+			] as const) {
+				const res = await SELF.fetch(`${API}/customers${path}`, {
+					method,
+					headers: { Cookie: cookie, "Content-Type": "application/json" },
+					body: JSON.stringify({ name: "Nope" }),
+				});
+				expect(res.status).toBe(status);
+			}
+		}
+		expect(await count()).toBe(0);
+		const after = await call("GET", `/${customerId}`);
+		expect(((await after.json()) as { data: { name: string } }).data.name).toBe(
+			"Ani",
+		);
 	});
 });

@@ -628,6 +628,20 @@ describe("scheduled D1 backup to R2", () => {
 			actor: "adm-bk",
 		});
 		expect(logged.results[0]?.details).not.toContain(PASS);
+		// Denied (manager 403) and missing (404) downloads leave no row.
+		expect((await req("GET", "/daily/2026-06-17/download", mgr)).status).toBe(
+			403,
+		);
+		expect((await req("GET", "/daily/2999-01-01/download", admin)).status).toBe(
+			404,
+		);
+		await Promise.all(pending);
+		const all = await db()
+			.prepare(
+				"SELECT COUNT(*) AS n FROM activity_logs WHERE action_type = 'DOWNLOAD'",
+			)
+			.first<{ n: number }>();
+		expect(all?.n).toBe(1);
 		// 2026-13-45 matches the shape but is not a date: 400, not a RangeError 500.
 		for (const bad of ["2026-13-45", "2026-02-30"])
 			expect((await req("GET", `/daily/${bad}/download`, admin)).status).toBe(

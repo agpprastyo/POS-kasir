@@ -116,10 +116,13 @@ kosong dan membandingkan jumlah baris per tabel.
 
 Dump dibangun di Worker dan seluruh hasil gzip dimuat di memori sebelum dienkripsi.
 
-- Batas CPU Workers (dokumentasi resmi Cloudflare,
-  [Workers limits](https://developers.cloudflare.com/workers/platform/limits/#cpu-time)): **Free
-  10 ms** per request dan per Cron Trigger; **Paid** default 30 detik, bisa dinaikkan sampai 5 menit
-  (`limits.cpu_ms`; [konfigurasi](https://developers.cloudflare.com/workers/wrangler/configuration/#limits)).
+- Batas Workers (dokumentasi resmi Cloudflare,
+  [Workers limits](https://developers.cloudflare.com/workers/platform/limits/#cpu-time)):
+  **Free**: CPU 10 ms per request dan per Cron Trigger. **Paid**: CPU per request HTTP default
+  30 detik, bisa dinaikkan sampai 5 menit; CPU per Cron Trigger dengan interval >= 1 jam (cron ini
+  harian) 15 menit, dan durasi (wall time) cron juga 15 menit. Repo ini tidak mengatur `limits.cpu_ms`
+  ([konfigurasi](https://developers.cloudflare.com/workers/wrangler/configuration/#limits)), jadi
+  default platform berlaku; tombol **Backup sekarang** (request HTTP) tetap kena batas 30 detik.
   Memori 128 MB per isolate di kedua paket. Waktu menunggu D1/R2 tidak dihitung sebagai CPU.
   Gzip, enkripsi PBKDF2 600000 iterasi, dan pembuatan SQL memakai CPU. Penilaian kami (bukan angka
   Cloudflare): 10 ms tidak cukup untuk itu, jadi backup ini mengasumsikan Workers Paid.
@@ -138,6 +141,9 @@ Dump dibangun di Worker dan seluruh hasil gzip dimuat di memori sebelum dienkrip
   (mis. sebelum upgrade) pakai D1 Time Travel, lihat `docs/self-host.md`.
 - Tombol **Backup sekarang** (`POST /backups/run`) berjalan di dalam request; dua klik bersamaan
   menjalankan dua dump dan menulis dua baris activity log (file hari itu tertimpa, hasilnya sama).
+
+> Semua tanggal backup (nama file, jenis `weekly`/`monthly`) memakai UTC: cron 02:00 WIB menulis
+> `daily/<tanggal UTC>`, yaitu sehari sebelum tanggal WIB saat run (02:00 WIB 21 Mei = 19:00 UTC 20 Mei = file `2026-05-20`).
 
 ## Kegagalan backup
 

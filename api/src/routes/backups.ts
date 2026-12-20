@@ -69,6 +69,7 @@ backupRoutes.get("/:kind/:date/download", async (c) => {
 		"content-disposition",
 		`attachment; filename="${kind.data}-${date}.sql.gz.enc"`,
 	);
+	// ponytail: best-effort audit (logActivity never throws, insert runs in waitUntil); a failed insert does not block the download. Fail closed here if a hard audit guarantee is needed.
 	logActivity(c, {
 		action: "DOWNLOAD",
 		entity: "BACKUP",

@@ -59,6 +59,8 @@ const workerProduct = (p: MockProduct) => ({
 	categoryId: p.categoryId ?? null,
 	costPrice: p.costPrice ?? 0,
 	imageUrl: null,
+	barcode: null,
+	sku: null,
 	deletedAt: null,
 	// Shared `product` schema fields (contract-checked by mock-contract.spec).
 	createdAt: "2026-12-11 01:00:00",

@@ -920,3 +920,65 @@ describe("failed logins", () => {
 		}
 	});
 });
+
+describe("GET /activity-logs/users", () => {
+	let admin = "";
+	let viewer = "";
+	let cashier = "";
+	const get = (qs: string, cookie: string) =>
+		call("GET", `/activity-logs/users${qs}`, cookie);
+
+	beforeAll(async () => {
+		await seedUser("alu-admin", "admin");
+		await seedUser("alu-cash", "cashier");
+		await seedUser("alu-view", "cashier");
+		// Custom role: activity_log.view only, no user.view.
+		await db()
+			.prepare(
+				"INSERT INTO roles (id, name, permissions, is_system, created_at, updated_at) VALUES ('role-alu', 'alu-viewer', '[\"activity_log.view\"]', 0, 0, 0)",
+			)
+			.run();
+		await db()
+			.prepare("UPDATE user SET role_id = 'role-alu' WHERE id = 'alu-view'")
+			.run();
+		admin = await signIn("alu-admin");
+		cashier = await signIn("alu-cash");
+		viewer = await signIn("alu-view");
+	});
+
+	// PNTC: LOG-P17
+	it("log viewer without user.view gets only id, name, email, searched by name or email", async () => {
+		expect((await call("GET", "/users", viewer)).status).toBe(403);
+		const all = await get("", viewer);
+		expect(all.status).toBe(200);
+		const data = (await all.json<{ data: Record<string, unknown>[] }>()).data;
+		expect(data.length).toBeGreaterThanOrEqual(3);
+		for (const u of data)
+			expect(Object.keys(u).sort()).toEqual(["email", "id", "name"]);
+
+		const byName = await get("?q=ALU-ADM", admin);
+		expect(
+			(await byName.json<{ data: { id: string }[] }>()).data.map((u) => u.id),
+		).toEqual(["alu-admin"]);
+		const byEmail = await get("?q=alu-cash@example", viewer);
+		expect(
+			(await byEmail.json<{ data: { id: string }[] }>()).data.map((u) => u.id),
+		).toEqual(["alu-cash"]);
+		const none = await get("?q=zzz-none", viewer);
+		expect((await none.json<{ data: unknown[] }>()).data).toEqual([]);
+		// `%` and `_` match only themselves
+		const wild = await get("?q=%25", viewer);
+		expect((await wild.json<{ data: unknown[] }>()).data).toEqual([]);
+		const capped = await get("?limit=2", viewer);
+		expect((await capped.json<{ data: unknown[] }>()).data).toHaveLength(2);
+	});
+
+	// PNTC: LOG-N13
+	it("role without activity_log.view gets 403, no session 401, bad params 400", async () => {
+		expect((await get("", cashier)).status).toBe(403);
+		expect((await fetchApp(`${API}/activity-logs/users`)).status).toBe(401);
+		expect((await get("?limit=0", admin)).status).toBe(400);
+		expect((await get("?limit=51", admin)).status).toBe(400);
+		expect((await get(`?q=${"a".repeat(101)}`, admin)).status).toBe(400);
+	});
+});

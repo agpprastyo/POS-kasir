@@ -104,6 +104,24 @@ describe("PATCH /products/:id stock_history", () => {
 		expect(await rows("nope")).toEqual([]);
 	});
 
+	it("PROD-N20 trashed product returns 404, writes no row, keeps stock", async () => {
+		await seedProduct("p-t", 17);
+		await db()
+			.prepare(
+				"UPDATE products SET deleted_at = datetime('now') WHERE id = 'p-t'",
+			)
+			.run();
+		expect((await patch("p-t", { stock: 5 })).status).toBe(404);
+		expect(await rows("p-t")).toEqual([]);
+		expect(
+			(
+				await db()
+					.prepare("SELECT stock FROM products WHERE id = 'p-t'")
+					.first()
+			)?.stock,
+		).toBe(17);
+	});
+
 	it("manual row created_at matches default format and sorts with default rows", async () => {
 		await seedProduct("p-d", 5);
 		expect((await patch("p-d", { stock: 9 })).status).toBe(200);

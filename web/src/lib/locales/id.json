@@ -846,7 +846,10 @@
 			"all_entities": "Semua Entitas",
 			"action_type": "Tipe Aksi",
 			"entity_type": "Tipe Entitas",
-			"user_id": "ID Pengguna",
+			"all_users": "Semua Pengguna",
+			"user_search": "Cari nama atau email...",
+			"no_users": "Pengguna tidak ditemukan.",
+			"user_label": "Filter pengguna",
 			"date_range": "Pilih rentang tanggal"
 		},
 		"table": {

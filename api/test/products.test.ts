@@ -9,14 +9,14 @@ type TestEnv = Env & {
 const db = () => (env as TestEnv).DB;
 const API = "http://localhost:8787/api/v1";
 
-async function seedManager(id: string) {
+async function seedManager(id: string, role = "manager") {
 	const hash = await hashPassword("password123");
 	const now = Date.now();
 	await db()
 		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, 'm', ?, 1, 'manager', 'role-manager', 1, ?, ?)",
+			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, 'm', ?, 1, ?, ?, 1, ?, ?)",
 		)
-		.bind(id, `${id}@example.com`, now, now)
+		.bind(id, `${id}@example.com`, role, `role-${role}`, now, now)
 		.run();
 	await db()
 		.prepare(
@@ -44,12 +44,22 @@ type Fail = { success: boolean; message: string; details?: unknown };
 describe("product validation", () => {
 	let mgr = "";
 	let productId = "";
+	let admin = "";
 	const call = (method: string, path: string, body?: unknown) =>
 		SELF.fetch(`${API}/products${path}`, {
 			method,
 			headers: { Cookie: mgr, "Content-Type": "application/json" },
 			body: body === undefined ? undefined : JSON.stringify(body),
 		});
+	const optionRows = async (id: string) =>
+		(
+			await db()
+				.prepare(
+					"SELECT COUNT(*) AS n FROM product_options WHERE product_id = ?",
+				)
+				.bind(id)
+				.first<{ n: number }>()
+		)?.n;
 	const expect400 = async (res: Response, message: string) => {
 		expect(res.status).toBe(400);
 		const body = (await res.json()) as Fail;
@@ -60,6 +70,7 @@ describe("product validation", () => {
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
 		mgr = await seedManager("mgr-prod");
+		admin = await seedManager("adm-prod", "admin");
 		const res = await call("POST", "", { name: "Kopi", price: 1000 });
 		expect(res.status).toBe(201);
 		productId = ((await res.json()) as { data: { id: string } }).data.id;
@@ -187,6 +198,154 @@ describe("product validation", () => {
 			additionalPrice: 500,
 		});
 		expect(res.status).toBe(201);
+	});
+
+	it("PROD-N19 option for missing or trashed product: 404, nothing stored, no log row", async () => {
+		const trashed = (
+			(await (await call("POST", "", { name: "Gone", price: 1 })).json()) as {
+				data: { id: string };
+			}
+		).data.id;
+		await db()
+			.prepare("UPDATE products SET deleted_at = datetime('now') WHERE id = ?")
+			.bind(trashed)
+			.run();
+		for (const id of ["nope", trashed]) {
+			const res = await call("POST", `/${id}/options`, {
+				name: "L",
+				additionalPrice: 1,
+			});
+			expect(res.status).toBe(404);
+			expect(await optionRows(id)).toBe(0);
+		}
+		expect(
+			(
+				await db()
+					.prepare(
+						"SELECT id FROM activity_logs WHERE entity_id = 'nope' OR (entity_id = ? AND action_type = 'CREATE' AND details LIKE '%optionId%')",
+					)
+					.bind(trashed)
+					.all()
+			).results,
+		).toHaveLength(0);
+	});
+
+	it("PROD-N19 option additionalPrice negative or fractional: 400, nothing stored", async () => {
+		const before = await optionRows(productId);
+		for (const additionalPrice of [-1, -5000, 1.5]) {
+			await expect400(
+				await call("POST", `/${productId}/options`, {
+					name: "Bad",
+					additionalPrice,
+				}),
+				"Validation error",
+			);
+		}
+		expect(await optionRows(productId)).toBe(before);
+	});
+
+	it("PROD-N19 option price 0 and omitted accepted; one CREATE log row each", async () => {
+		const id = (
+			(await (await call("POST", "", { name: "Teh", price: 1 })).json()) as {
+				data: { id: string };
+			}
+		).data.id;
+		for (const body of [{ name: "Z", additionalPrice: 0 }, { name: "O" }]) {
+			const res = await call("POST", `/${id}/options`, body);
+			expect(res.status).toBe(201);
+			expect(
+				((await res.json()) as { data: { additionalPrice: number } }).data
+					.additionalPrice,
+			).toBe(0);
+		}
+		await vi.waitFor(async () =>
+			expect(
+				(
+					await db()
+						.prepare(
+							"SELECT id FROM activity_logs WHERE entity_id = ? AND action_type = 'CREATE' AND details LIKE '%optionId%'",
+						)
+						.bind(id)
+						.all()
+				).results,
+			).toHaveLength(2),
+		);
+	});
+
+	const seedTrashed = async (name: string, trashed: boolean) => {
+		const id = (
+			(await (
+				await call("POST", "", { name, price: 5, stock: 50 })
+			).json()) as {
+				data: { id: string };
+			}
+		).data.id;
+		if (trashed)
+			await db()
+				.prepare(
+					"UPDATE products SET deleted_at = datetime('now') WHERE id = ?",
+				)
+				.bind(id)
+				.run();
+		return id;
+	};
+	const restore = (id: string) =>
+		SELF.fetch(`${API}/products/trash/${id}/restore`, {
+			method: "POST",
+			headers: { Cookie: admin },
+		});
+	const rowOf = (id: string) =>
+		db()
+			.prepare(
+				"SELECT name, price, stock, deleted_at FROM products WHERE id = ?",
+			)
+			.bind(id)
+			.first();
+	const updateLogs = async (id: string) =>
+		(
+			await db()
+				.prepare(
+					"SELECT id FROM activity_logs WHERE entity_id = ? AND action_type = 'UPDATE'",
+				)
+				.bind(id)
+				.all()
+		).results;
+
+	it("PROD-N20 PATCH on trashed product: 404, row unchanged, no history or log", async () => {
+		const id = await seedTrashed("Trashed-416", true);
+		const before = await rowOf(id);
+		for (const body of [{ name: "edited", price: 9 }, { stock: 7 }]) {
+			const res = await call("PATCH", `/${id}`, body);
+			expect(res.status).toBe(404);
+			expect(await res.json()).toMatchObject({ message: "Product not found" });
+		}
+		expect(await rowOf(id)).toEqual(before);
+		expect(
+			(
+				await db()
+					.prepare("SELECT id FROM stock_history WHERE product_id = ?")
+					.bind(id)
+					.all()
+			).results,
+		).toHaveLength(0);
+		expect(await updateLogs(id)).toHaveLength(0);
+	});
+
+	it("PROD-N21 restore of a live product: 404, row unchanged, no log", async () => {
+		const id = await seedTrashed("Live-416", false);
+		const before = await rowOf(id);
+		const res = await restore(id);
+		expect(res.status).toBe(404);
+		expect(await rowOf(id)).toEqual(before);
+		expect(await updateLogs(id)).toHaveLength(0);
+	});
+
+	it("PROD-P16 restore of a trashed product: 200, deleted_at NULL, one activity row", async () => {
+		const id = await seedTrashed("Restore-416", true);
+		const res = await restore(id);
+		expect(res.status).toBe(200);
+		expect((await rowOf(id))?.deleted_at).toBeNull();
+		await vi.waitFor(async () => expect(await updateLogs(id)).toHaveLength(1));
 	});
 });
 

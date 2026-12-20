@@ -199,7 +199,7 @@ const GUARDS: [RegExp, RegExp, Role][] = [
 	[/^POST$/, /^\/promotions$/, "manager"],
 	[/^(PUT|DELETE)$/, /^\/promotions\/[^/]+$/, "manager"],
 	[/^(PUT|POST)$/, /^\/settings\/(branding|printer)/, "admin"],
-	[/^GET$/, /^\/activity-logs$/, "admin"],
+	[/^GET$/, /^\/activity-logs(\/users)?$/, "admin"],
 ];
 
 const optionSchema = z
@@ -457,6 +457,19 @@ export async function mockApi(
 			return json(route, { data: PAYMENT_METHODS });
 		if (path === "/customers") {
 			return json(route, { data: opts.customers ?? [] });
+		}
+		if (path === "/activity-logs/users") {
+			// Mirrors the Worker: id, name, email only; `q` matches name or email; default limit 20.
+			const q = (new URL(req.url()).searchParams.get("q") ?? "").toLowerCase();
+			const rows = ((opts.users ?? []) as Record<string, string>[])
+				.filter(
+					(u) =>
+						u.name.toLowerCase().includes(q) ||
+						u.email.toLowerCase().includes(q),
+				)
+				.slice(0, 20)
+				.map(({ id, name, email }) => ({ id, name, email }));
+			return json(route, { data: rows });
 		}
 		if (path === "/activity-logs") {
 			// Mirrors the Worker: rows are newest first; no page/limit = newest 100; bad params = 400.

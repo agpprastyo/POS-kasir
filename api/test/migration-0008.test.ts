@@ -158,10 +158,15 @@ describe("PROD-P15 migration 0008 over data (#359 #360 #361)", () => {
 	});
 
 	it("is idempotent for the index statements (existing DB re-run)", async () => {
-		const sql = [
-			"CREATE INDEX IF NOT EXISTS `idx_products_deleted_at` ON `products` (`deleted_at`)",
-			"CREATE INDEX IF NOT EXISTS `idx_orders_shift_id` ON `orders` (`shift_id`)",
-		];
-		for (const s of sql) await db().prepare(s).run();
+		const sql = (
+			await import("../drizzle/0008_indexes_cost_int.sql?raw")
+		).default
+			.split("--> statement-breakpoint")
+			.map((p) => p.replace(/^--.*$/gm, "").trim())
+			.filter((p) => p.startsWith("CREATE INDEX IF NOT EXISTS"));
+		expect(sql).toHaveLength(11);
+		for (let i = 0; i < 2; i++)
+			for (const s of sql) await db().prepare(s).run();
+		expect(await indexTable("idx_products_deleted_at")).toBe("products");
 	});
 });

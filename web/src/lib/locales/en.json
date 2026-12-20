@@ -851,7 +851,10 @@
 			"all_entities": "All Entities",
 			"action_type": "Action Type",
 			"entity_type": "Entity Type",
-			"user_id": "User ID",
+			"all_users": "All Users",
+			"user_search": "Search name or email...",
+			"no_users": "No users found.",
+			"user_label": "Filter by user",
 			"date_range": "Pick a date range"
 		},
 		"table": {

@@ -100,10 +100,7 @@ function ActivityLogsPage() {
 
 	return (
 		<div className="space-y-6">
-			<ActivityLogsHeader
-				t={t}
-				onClearFilters={() => navigate({ search: { page: 1, limit: 10 } })}
-			/>
+			<ActivityLogsHeader t={t} />
 
 			<Card className="border-0">
 				<CardHeader>
@@ -113,6 +110,7 @@ function ActivityLogsPage() {
 						search={search}
 						onSearch={handleSearch}
 						updateFilter={updateFilter}
+						onClear={() => navigate({ search: { page: 1, limit: 10 } })}
 						onDateChange={({ from, to }) => {
 							navigate({
 								search: (prev) => ({

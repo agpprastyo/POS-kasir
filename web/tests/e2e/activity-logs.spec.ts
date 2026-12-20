@@ -137,7 +137,7 @@ test.describe("Activity logs paging and filters", () => {
 
 	test("server 400 shows the error toast once", async ({ page }) => {
 		await mockApi(page, { signedInAs: "admin", activityLogs: rows });
-		await page.route("**/api/v1/activity-logs**", (route) =>
+		await page.route("**/api/v1/activity-logs?*", (route) =>
 			route.fulfill({
 				status: 400,
 				contentType: "application/json",
@@ -148,5 +148,72 @@ test.describe("Activity logs paging and filters", () => {
 		await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
 		await page.waitForTimeout(500);
 		await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
+	});
+
+	const users = [
+		{ id: "u1", name: "Admin", email: "admin@pos.test", role: "admin" },
+		{ id: "u2", name: "Budi Santoso", email: "budi@kasir.test" },
+		{ id: "u3", name: "Siti Aminah", email: "siti@kasir.test" },
+	];
+	const clearBtn = (page: import("@playwright/test").Page) =>
+		page.getByRole("button", { name: "Hapus Filter" });
+
+	// PNTC: LOG-W11
+	test("user combobox searches by name or email and narrows the list", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "admin", activityLogs: rows, users });
+		const urls: string[] = [];
+		page.on("request", (r) => urls.push(r.url()));
+		await page.goto("/id/activity-logs?page=1&limit=20");
+		await page.getByRole("combobox", { name: "Filter pengguna" }).click();
+		await page.getByPlaceholder("Cari nama atau email...").fill("kasir.test");
+		await expect(page.getByRole("option")).toHaveCount(3); // All + Budi + Siti
+		await page.getByPlaceholder("Cari nama atau email...").fill("budi");
+		await expect(
+			page.getByRole("option", { name: /Budi Santoso/ }),
+		).toBeVisible();
+		await expect(page.getByRole("option", { name: /Siti/ })).toHaveCount(0);
+		expect(urls.some((u) => u.includes("/activity-logs/users?q=budi"))).toBe(
+			true,
+		);
+		await page.getByPlaceholder("Cari nama atau email...").fill("admin");
+		await page.getByRole("option", { name: /Admin/ }).click();
+		await expect(page).toHaveURL(/user_id=u1/);
+		await expect(
+			page.getByRole("combobox", { name: "Filter pengguna" }),
+		).toHaveText("Admin");
+		expect(urls.some((u) => u.includes("userId=u1"))).toBe(true);
+		await page.getByRole("combobox", { name: "Filter pengguna" }).click();
+		await page.getByRole("option", { name: "Semua Pengguna" }).click();
+		await expect(page).not.toHaveURL(/user_id/);
+	});
+
+	// PNTC: LOG-W12
+	test("clear filters resets every filter and then disappears", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "admin", activityLogs: rows, users });
+		await page.goto(
+			"/id/activity-logs?page=2&limit=20&user_id=u1&entity_type=SHIFT&search=ent",
+		);
+		await expect(clearBtn(page)).toBeVisible();
+		await clearBtn(page).click();
+		await expect(page).toHaveURL(/page=1&limit=10$/);
+		await expect(page.getByPlaceholder(/Cari detail/i)).toHaveValue("");
+		await expect(
+			page.getByRole("combobox", { name: "Filter pengguna" }),
+		).toHaveText("Semua Pengguna");
+		await expect(clearBtn(page)).toHaveCount(0);
+	});
+
+	// PNTC: LOG-W13
+	test("no clear button with default filters, also with a custom page and limit", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "admin", activityLogs: rows, users });
+		await page.goto("/id/activity-logs?page=2&limit=20");
+		await expect(page.getByText("Halaman 2 dari 6")).toBeVisible();
+		await expect(clearBtn(page)).toHaveCount(0);
 	});
 });

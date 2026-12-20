@@ -85,6 +85,30 @@ const STUBS: [RegExp, string][] = [
 		/\/date-fns\/locale\/(en-US|id)\/_lib\/(match|formatDistance|formatRelative)\.js$/,
 		"export const match={},formatDistance=()=>'',formatRelative=()=>'';",
 	],
+	// No recursive zod schemas (z.lazy/getters) exist: the cycle-aware memoizer is dead weight.
+	[
+		/\/zod\/v4\/core\/memoizer\.js$/,
+		"export class $ZodCyclicError extends Error{}export const memoizer=()=>undefined,isRecursiveSchema=()=>false,isBackEdge=()=>false;",
+	],
+	// format() is only called with y/M/L/d/E/c tokens (picker values, DayPicker labels incl. PPPP); an unknown
+	// token throws in format.js. The Q/w/h/... formatters and their week-year helpers drop out.
+	[
+		/\/date-fns\/_lib\/format\/formatters\.js$/,
+		"import{lightFormatters as l}from'./lightFormatters.js';import{addLeadingZeros as z}from'../addLeadingZeros.js';const W=t=>t.length<4?'abbreviated':t.length==5?'narrow':t.length==6?'short':'wide';const D=(d,t,o,c)=>o.day(d.getDay(),{width:W(t),context:c});const M=(c)=>(d,t,o)=>{const m=d.getMonth();return t.length<3?l.M(d,t.length==1?'M':'MM'):o.month(m,{width:t.length==3?'abbreviated':t.length==5?'narrow':'wide',context:c})};export const formatters={y:l.y,d:(d,t,o)=>t=='do'?o.ordinalNumber(d.getDate(),{unit:'date'}):l.d(d,t),M:M('formatting'),L:M('standalone'),E:(d,t,o)=>D(d,t,o,'formatting'),c:(d,t,o,p)=>{const k=(d.getDay()-p.weekStartsOn+8)%7||7;return t=='c'?String(k):t=='cc'?z(k,2):D(d,t,o,'standalone')}};",
+	],
+	// DayPicker `animate` is never set, `noonSafe`/`timeZone` are never set, only mode="range" is used.
+	[
+		/\/react-day-picker\/dist\/esm\/useAnimation\.js$/,
+		"export function useAnimation(){}",
+	],
+	[
+		/\/react-day-picker\/dist\/esm\/noonDateLib\.js$/,
+		"export function createNoonOverrides(){throw new Error('noonSafe is not bundled')}",
+	],
+	[
+		/\/react-day-picker\/dist\/esm\/selection\/use(Multi|Single)\.js$/,
+		"export function useMulti(){};export function useSingle(){}",
+	],
 	[
 		/\/d3-format\/src\/index\.js$/,
 		"const f=()=>{throw new Error('d3-format is not bundled')};export const format=f,formatPrefix=f,formatSpecifier=f,precisionFixed=f,precisionPrefix=f,precisionRound=f;",

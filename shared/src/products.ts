@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+/** Barcode/SKU: dipangkas, maks 64; string kosong atau null = tidak ada (disimpan `null`). */
+const productCode = z
+	.string()
+	.trim()
+	.max(64)
+	.nullable()
+	.transform((v) => v || null)
+	.optional();
+
 /** Kolom yang boleh diubah klien (`POST /products`, `PATCH /products/:id`). */
 // Zod 4 `.partial()` tetap menerapkan `.default()`, jadi PATCH harus dari skema tanpa default.
 export const productFields = z.object({
@@ -8,6 +17,8 @@ export const productFields = z.object({
 	price: z.number().int().nonnegative(),
 	costPrice: z.number().int().nonnegative(),
 	stock: z.number().int().nonnegative(),
+	barcode: productCode,
+	sku: productCode,
 });
 
 /** Body `POST /products`. */
@@ -25,6 +36,13 @@ export const productOptionCreate = z.object({
 	additionalPrice: z.number().int().nonnegative().optional(),
 });
 
+/** Query `GET /products`. Tanpa `page`/`limit`: semua produk aktif (respons lama). `barcode`: cocok persis. */
+export const productsQuery = z.object({
+	page: z.coerce.number().int().min(1).optional(),
+	limit: z.coerce.number().int().min(1).max(100).optional(),
+	barcode: z.string().trim().min(1).max(64).optional(),
+});
+
 /** Baris produk di respons `GET/POST/PATCH /products` (kolom tabel `products`). */
 export const product = z.object({
 	id: z.string(),
@@ -34,9 +52,21 @@ export const product = z.object({
 	price: z.number().int(),
 	costPrice: z.number().int(),
 	stock: z.number().int(),
+	barcode: z.string().nullable(),
+	sku: z.string().nullable(),
 	deletedAt: z.string().nullable(),
 	createdAt: z.string(),
 	updatedAt: z.string(),
+});
+
+/** Respons `GET /products?page=|limit=`: envelope + meta paging di samping `data`. */
+export const productsPage = z.object({
+	success: z.literal(true),
+	message: z.string(),
+	data: z.array(product),
+	total: z.number().int(),
+	page: z.number().int(),
+	limit: z.number().int(),
 });
 
 /** Baris opsi produk (kolom tabel `product_options`). */
@@ -72,6 +102,8 @@ export const stockHistory = z.object({
 });
 
 export type Product = z.infer<typeof product>;
+export type ProductsQuery = z.input<typeof productsQuery>;
+export type ProductsPage = z.infer<typeof productsPage>;
 export type ProductOption = z.infer<typeof productOption>;
 export type ProductDetail = z.infer<typeof productDetail>;
 export type ProductImage = z.infer<typeof productImage>;

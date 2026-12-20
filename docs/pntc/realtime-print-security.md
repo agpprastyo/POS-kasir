@@ -27,3 +27,4 @@ Covers real-time order synchronization, ESC/POS receipt generation, rate limitin
 | SEC-P01 | Positive | Normal request rate within quota | Standard POS/API usage | Requests succeed without `429` |
 | SEC-N01 | Negative | Excessive login/API requests | Burst requests exceeding rate-limit threshold | Returns `429 Too Many Requests` with `Retry-After` header |
 | SEC-N02 | Negative | Disallowed CORS origin | Request from untrusted `Origin` header | CORS headers withheld / browser blocks response |
+| SEC-N03 | Negative | Rate limiter is mounted on the API | A real `/api/v1/*` request through `worker.fetch` while `RATE_LIMITER` denies (#424) | `429` with the limiter keyed by `CF-Connecting-IP`; guards the `app.use("/api/*", rateLimit)` line in `index.ts` |

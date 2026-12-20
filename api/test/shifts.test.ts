@@ -293,6 +293,68 @@ describe("POST /shifts/end sets expected_cash", () => {
 	});
 });
 
+describe("shift guards (#424)", () => {
+	let a = "";
+	let b = "";
+	const call = (path: string, cookie: string, body?: unknown) =>
+		SELF.fetch(`${API}${path}`, {
+			method: "POST",
+			headers: { Cookie: cookie, "Content-Type": "application/json" },
+			body: JSON.stringify(body ?? {}),
+		});
+	const open = (userId: string) =>
+		db()
+			.prepare(
+				"SELECT count(*) AS n FROM shifts WHERE user_id = ? AND status = 'open'",
+			)
+			.bind(userId)
+			.first<{ n: number }>();
+	const startShift = async (cookie: string) =>
+		(
+			(await (
+				await call("/shifts/start", cookie, { startingCash: 1000 })
+			).json()) as { data: { id: string } }
+		).data.id;
+	const txCount = async () =>
+		(
+			await db()
+				.prepare("SELECT count(*) AS n FROM cash_transactions")
+				.first<{ n: number }>()
+		)?.n;
+
+	beforeAll(async () => {
+		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
+		a = await seedUser("cash-n1-a", "cashier");
+		b = await seedUser("cash-n1-b", "cashier");
+	});
+
+	it("SHF-N01 second start while a shift is open is rejected 400 and leaves exactly one open row", async () => {
+		const first = await call("/shifts/start", a, { startingCash: 1000 });
+		expect(first.status).toBe(201);
+		const second = await call("/shifts/start", a, { startingCash: 2000 });
+		expect(second.status).toBe(400);
+		expect(((await second.json()) as { message: string }).message).toBe(
+			"You already have an open shift",
+		);
+		expect((await open("cash-n1-a"))?.n).toBe(1);
+		await call("/shifts/end", a, {});
+	});
+
+	it("SHF-N08 cash-transaction on another user's, a closed or an unknown shift is 404 and stores nothing", async () => {
+		const mine = await startShift(a);
+		const theirs = await startShift(b);
+		await call("/shifts/end", a, {});
+		const before = await txCount();
+		const tx = { amount: 100, type: "out", category: "x" };
+		for (const shiftId of [theirs, mine, "no-such-shift"]) {
+			const res = await call("/shifts/cash-transaction", a, { ...tx, shiftId });
+			expect(res.status).toBe(404);
+		}
+		expect(await txCount()).toBe(before);
+		await call("/shifts/end", b, {});
+	});
+});
+
 describe("POST /orders attaches the session user's own open shift (#414)", () => {
 	let a = "";
 	let b = "";

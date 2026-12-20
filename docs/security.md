@@ -154,3 +154,14 @@ The `1x...AA` secret accepts any token (the dummy sitekey widget issues `XXXX.DU
 ## Bot Fight Mode during CI smoke (issue #453)
 
 Bot Fight Mode (BFM, Free plan) challenges GitHub runner IPs, and WAF custom rules cannot skip it. The smoke jobs in `.github/workflows/deploy-cloudflare.yml` therefore switch BFM OFF for the zone `agprastyo.com` and back ON afterwards (`scripts/cf-botfight.sh`). Threat model: BFM is zone-wide, so for about 1-2 minutes per deploy the production hostnames also lose BFM; rate limiting (`scripts/cf-rate-limit.sh`), Turnstile and the login limiter stay active. The token `CF_BOTFIGHT_TOKEN` is limited to `Zone > Bot Management > Edit` on this one zone; if it leaks, an attacker can toggle bot settings but not touch DNS, WAF or Workers. Setup, manual restore and rollback: `docs/operations.md` (Post-deploy smoke tests). Follow-up: move the secret to an environment with required reviewers.
+
+## Bearer tokens for native clients (issue #507)
+
+Native clients (LokaKas Android) sign in with `POST /api/auth/sign-in/email` (same `loginGuard`: rate limit and Turnstile) and read the session token from the response header `set-auth-token`. Later calls send `Authorization: Bearer <token>`. The Better Auth `bearer()` plugin (`api/src/lib/betterAuth.ts`) turns that header into the session cookie before `getSession`, so `requireAuth`, the active check and `requirePermission` run unchanged for bearer and cookie sessions alike. Missing, malformed, tampered, expired or signed-out (revoked) tokens answer `401`.
+
+- `bearer({ requireSignature: true })`: only the signed token from `set-auth-token` is accepted. The raw session token stored in the DB (and returned by `list-sessions`) is rejected with `401`; without the option the plugin signs a bare token itself and would accept it.
+- `set-auth-token` is only added to responses that set a session cookie: sign-in, sign-up, and a `get-session` that refreshes a session older than 1 day (same token value again). Never on failed sign-in or ordinary calls. The token is the signed session cookie value: store it in secure storage and never log it.
+- Cookie auth for the web is unchanged.
+- CORS is unchanged: `Authorization` was already in `allowHeaders`. Native clients send no `Origin`, so CORS does not apply to them; the Hono `cors` middleware overwrites the plugin's `Access-Control-Expose-Headers` (response carries only `Retry-After`), so a browser cannot read `set-auth-token` cross-origin; add it to `exposeHeaders` in `api/src/index.ts` if a browser client ever needs it.
+
+Tests: `api/test/bearer-auth.test.ts`, PNTC `AUTH-P23`, `AUTH-P24`, `AUTH-N40`..`AUTH-N46`.

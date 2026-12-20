@@ -77,3 +77,19 @@ the migration. Web-side permission gating is stage 2 (#357).
 | AUTH-N38 | Negative | Role delete cannot orphan `user.role_id` | A user is assigned the role between the in-use check and `DELETE /roles/:id` (statement-level race); plus `404` unknown, `403` system role / no permission, `401` | `DELETE` is one conditional statement: `409 Role is in use`, role row kept, no user with a missing role; unassigned role still `200` |
 | AUTH-N39 | Negative | Failed bootstrap promotion releases the claim | Empty `user` table; first `POST /api/auth/sign-up/email` succeeds but the `super_admin` promotion write fails | `500`; the unpromoted user is removed and `bootstrap_claimed` released; a retry sign-up gets `200` and becomes `role-super-admin` |
 | AUTH-P22 | Positive | Users table labels `super_admin` and custom roles | Users list with a `super_admin` user and a custom-role user | Badge shows the translated `Super Admin` (id + en) and the custom role name as is, never a raw `users.roles.*` key |
+
+## Bearer token for native clients (#507)
+
+Better Auth `bearer()` plugin (`api/src/lib/betterAuth.ts`). Tests: `api/test/bearer-auth.test.ts`.
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| AUTH-P23 | Positive | Bearer token authenticates | `POST /api/auth/sign-in/email`, take response header `set-auth-token`; `GET /api/v1/products` with `Authorization: Bearer <token>` (scheme case-insensitive) | `200`, same as the cookie session |
+| AUTH-P24 | Positive | Cookie auth unchanged | Sign in, call a protected route with the `Cookie` only | `200`; `set-auth-token` is absent on non-sign-in and failed sign-in responses |
+| AUTH-N40 | Negative | Bad bearer token | No header, `Bearer` without token, garbage, tampered signature, extra suffix, `Basic <token>`, raw token without scheme | `401` in all cases |
+| AUTH-N41 | Negative | Revoked or expired bearer token | Token after `POST /api/auth/sign-out`; token whose session `expires_at` is past | `401` |
+| AUTH-N42 | Negative | Bearer session follows RBAC | Bearer of super admin vs cashier on `GET /api/v1/roles`; bearer of deactivated user; cashier role changed after sign-in | `200` / `403`; deactivated `403`; permissions read fresh from the role row, not the token |
+| AUTH-N43 | Negative | Bearer header does not bypass `loginGuard` | `POST /api/auth/sign-in/email` with a valid `Authorization: Bearer` header while limiter denies, or `TURNSTILE_SECRET` set without token | `429` / `403`; no `set-auth-token` |
+| AUTH-N44 | Negative | CORS unchanged | `OPTIONS` preflight from an allowed origin requesting `authorization` | `Authorization` listed in allow-headers; origin echoed; credentials `true` |
+| AUTH-N45 | Negative | Raw DB session token is not a bearer token | `Authorization: Bearer <raw token from the session table / list-sessions>` (no signature) vs the signed `set-auth-token` value | Raw `401`; signed `200` (`requireSignature: true`) |
+| AUTH-N46 | Negative | `set-auth-token` exposure and refresh | Sign in; `GET /api/auth/get-session` with bearer, fresh and past the 1-day refresh age | Sign-in has `set-auth-token` but `Access-Control-Expose-Headers` is only `Retry-After` (browser cannot read it); fresh get-session has no header; refresh re-sends the same token and it still works |

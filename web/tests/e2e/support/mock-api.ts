@@ -389,7 +389,10 @@ export async function mockApi(
 		products: PRODUCTS.map((p) => ({ ...p })),
 		promotionBodies: [],
 		promotionPuts: [],
-		promotions: [...((opts.promotions ?? []) as { id: string }[])],
+		// copy each row: PUT mutates it, and specs share one PROMO constant per worker
+		promotions: ((opts.promotions ?? []) as { id: string }[]).map((p) => ({
+			...p,
+		})),
 		midtransCalls: [],
 		shiftCalls: [],
 	};

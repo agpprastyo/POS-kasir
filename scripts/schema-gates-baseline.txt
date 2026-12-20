@@ -7,4 +7,4 @@ real-money-sql:cost_price:1 # 0000 (immutable); 0008 converts to integer
 real-money-sql:cost_price_at_sale:1 # 0000 (immutable); 0008 converts to integer
 # Pre-existing setTimeout( waits in tests (#363; new ones must use vi.waitFor)
 setTimeout:api/test/idempotency.test.ts:1 # #363 pre-existing setTimeout wait
-setTimeout:api/test/promotions.test.ts:2 # #363 pre-existing setTimeout waits
+setTimeout:api/test/promotions.test.ts:1 # #363 pre-existing setTimeout wait

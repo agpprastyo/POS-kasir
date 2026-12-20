@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { seedAndSignIn } from "./helpers/seed";
 
 type TestEnv = Env & {
@@ -29,20 +29,25 @@ describe("PUT /promotions/:id and promotion validation", () => {
 				})
 			).json()) as { data: { id: string } }
 		).data.id;
+	const logCount = async (entityId: string, action: string) =>
+		(
+			await db()
+				.prepare(
+					"SELECT COUNT(*) AS n FROM activity_logs WHERE entity_id = ? AND action_type = ?",
+				)
+				.bind(entityId, action)
+				.first<{ n: number }>()
+		)?.n ?? 0;
+	// The log is written after the response (waitUntil): wait for the row, not a fixed delay.
 	const logs = async (entityId: string, action: string, wait = true) => {
-		for (let i = 0; i < (wait ? 50 : 5); i++) {
-			const n = (
-				await db()
-					.prepare(
-						"SELECT COUNT(*) AS n FROM activity_logs WHERE entity_id = ? AND action_type = ?",
-					)
-					.bind(entityId, action)
-					.first<{ n: number }>()
-			)?.n;
-			if (n) return n;
-			await new Promise((r) => setTimeout(r, 20));
-		}
-		return 0;
+		if (!wait) return logCount(entityId, action);
+		await vi.waitFor(
+			async () => expect(await logCount(entityId, action)).toBe(1),
+			{
+				timeout: 10_000,
+			},
+		);
+		return logCount(entityId, action);
 	};
 
 	beforeAll(async () => {

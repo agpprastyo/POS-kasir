@@ -2,10 +2,11 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../lib/api/http";
-import { enqueue, list, remove } from "./outbox";
+import { type EnqueueInput, enqueue, list, remove, update } from "./outbox";
 import {
 	FALLBACK_RETRY_MS,
 	MIN_RETRY_MS,
+	promptRelogin,
 	refreshCount,
 	SESSION_TIMEOUT_MS,
 	startQueue,
@@ -15,22 +16,27 @@ import {
 const h = vi.hoisted(() => ({
 	get: vi.fn(),
 	sync: vi.fn(),
+	toast: vi.fn(),
 }));
-vi.mock("../lib/api/client", () => ({ authAxiosInstance: { get: h.get } }));
+vi.mock("../lib/api/client", () => ({
+	authAxiosInstance: { get: h.get },
+	loginPath: () => "/id/login",
+}));
 vi.mock("./sync", () => ({ syncOutbox: h.sync }));
+vi.mock("../lib/toast", () => ({ toast: { error: h.toast } }));
 
-const add = () =>
-	enqueue({
-		localRef: "OFF-0001",
-		userId: "u1",
-		payload: {
-			type: "dine_in",
-			items: [{ productId: "p1", quantity: 1 }],
-			paymentMethodId: 1,
-			cashReceived: 50000,
-		},
-		snapshot: { items: [], expectedTotal: 40000 },
-	});
+const inputFor = (userId: string): EnqueueInput => ({
+	localRef: "OFF-0001",
+	userId,
+	payload: {
+		type: "dine_in",
+		items: [{ productId: "p1", quantity: 1 }],
+		paymentMethodId: 1,
+		cashReceived: 50000,
+	},
+	snapshot: { items: [], expectedTotal: 40000 },
+});
+const add = () => enqueue(inputFor("u1"));
 
 const armed = new Map<number, { fn: () => void; ms: number }>();
 let seq = 1e6;
@@ -53,6 +59,7 @@ beforeEach(async () => {
 	for (const e of await list()) await remove(e.clientOrderId);
 	await refreshCount();
 	h.get.mockReset().mockResolvedValue({ data: { user: { id: "u1" } } });
+	h.toast.mockReset();
 	h.sync.mockReset().mockResolvedValue({ synced: 1, conflicts: 0 });
 	armed.clear();
 	// fake-indexeddb needs real short timers: capture only the >= 1 s ones this module arms.
@@ -237,5 +244,36 @@ describe("queue", () => {
 		expect(await sessionStillValid()).toBe(true);
 		h.get.mockResolvedValue({ data: { user: { id: "u2" } } });
 		expect(await sessionStillValid()).toBe(false);
+	});
+
+	// PNTC: OFFL-N11
+	it("401 with queued sales asks for a re-login, keeps the queue, arms no timer", async () => {
+		await add();
+		h.sync.mockResolvedValue({
+			synced: 0,
+			conflicts: 0,
+			stopped: "unauthorized",
+		});
+		await syncNow();
+		expect(h.toast).toHaveBeenCalledTimes(1);
+		expect(h.toast.mock.calls[0][1]).toMatchObject({ id: "relogin" });
+		expect(retryTimers()).toBe(0);
+		expect(await refreshCount()).toBe(1);
+	});
+
+	it("promptRelogin does nothing on an empty queue (caller redirects)", async () => {
+		expect(await promptRelogin("u1")).toBe(false);
+		expect(h.toast).not.toHaveBeenCalled();
+		await add();
+		expect(await promptRelogin("u1")).toBe(true);
+	});
+
+	it("promptRelogin ignores conflicts and other users' entries so the 401 still redirects", async () => {
+		const { entry } = await add();
+		await update(entry.clientOrderId, (e) => ({ ...e, state: "conflict" }));
+		await enqueue(inputFor("u2"));
+		expect(await promptRelogin("u1")).toBe(false);
+		expect(await promptRelogin("u2")).toBe(true);
+		expect(h.toast).toHaveBeenCalledTimes(1);
 	});
 });

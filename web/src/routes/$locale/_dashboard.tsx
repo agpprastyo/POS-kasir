@@ -18,6 +18,7 @@ import { useNavigationMenu } from "@/hooks/useNavigationMenu";
 import { useSidebarWidth } from "@/hooks/useSidebarWidth";
 import { meQueryOptions } from "@/lib/api/query/auth";
 import { useBrandingSettingsQuery } from "@/lib/api/query/settings";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { ordersQueryKeyForEvent } from "@/lib/ws-events";
 
@@ -68,6 +69,17 @@ function DashboardLayout() {
 		setIsLoggingOut(true);
 
 		try {
+			// Queued sales of this user block logout; an empty outbox is wiped here (#404).
+			// Conflicts and other users' entries stay untouched and only warn.
+			const { guardLogout } = await import("@/offline/outbox");
+			const { blocking, kept } = await guardLogout(auth.user?.id);
+			if (blocking) {
+				toast.error(t("offline.logout_blocked", { count: blocking }), {
+					id: "logout-blocked",
+				});
+				return;
+			}
+			if (kept) toast.error(t("offline.kept_warning", { count: kept }));
 			await auth.logout();
 			await router.navigate({
 				to: "/$locale/login",

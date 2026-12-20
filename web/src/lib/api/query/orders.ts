@@ -12,6 +12,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { isNetworkError } from "@/lib/api/errors";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -234,6 +235,8 @@ export const useCreateOrderMutation = () => {
 		mutationFn: async ({ body, idempotencyKey }) => {
 			const res = await ordersApi.ordersPost(body as never, {
 				headers: { "Idempotency-Key": idempotencyKey },
+				// A hanging network must reach the offline fallback; clientOrderId makes the retry safe (#404).
+				signal: AbortSignal.timeout(15_000),
 			});
 			return toOrderDetail(unwrap(res));
 		},
@@ -241,6 +244,8 @@ export const useCreateOrderMutation = () => {
 			qc.invalidateQueries({ queryKey: ["orders", "list"] });
 		},
 		onError: (error) => {
+			// Unreachable server: checkout falls back to the offline queue (#404), no error toast.
+			if (isNetworkError(error)) return;
 			const msg = error.response?.data?.message || "Gagal membuat order";
 			toast.error(msg);
 		},

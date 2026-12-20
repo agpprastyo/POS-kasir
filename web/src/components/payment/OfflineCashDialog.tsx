@@ -28,6 +28,8 @@ interface Props {
 	cart: CartItem[];
 	orderType: UiOrderType;
 	customerId: string | null;
+	/** Set when an online attempt lost its answer: keeps the queued sale from duplicating it. */
+	clientOrderId?: string;
 	onQueued: () => void;
 }
 
@@ -40,6 +42,7 @@ export default function OfflineCashDialog({
 	cart,
 	orderType,
 	customerId,
+	clientOrderId,
 	onQueued,
 }: Props) {
 	const { t } = useTranslation();
@@ -74,6 +77,7 @@ export default function OfflineCashDialog({
 			);
 			const r = await queueCashSale({
 				userId,
+				clientOrderId,
 				payload: {
 					...base,
 					items: payloadItems,

@@ -80,6 +80,8 @@ test.describe("POS checkout", () => {
 
 		expect(api.createOrderBodies).toEqual([
 			{
+				// Shared with the offline fallback so a lost answer cannot become two orders (#404).
+				clientOrderId: expect.any(String),
 				type: "dine_in",
 				items: [
 					{ productId: "p-1", quantity: 1 },
@@ -165,6 +167,7 @@ test.describe("POS checkout", () => {
 
 		expect(api.createOrderBodies).toEqual([
 			{
+				clientOrderId: expect.any(String),
 				type: "take_away",
 				customerId: "c-1",
 				items: [{ productId: "p-1", quantity: 1, optionIds: ["opt-1"] }],

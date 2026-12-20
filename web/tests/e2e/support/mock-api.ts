@@ -309,6 +309,8 @@ export async function mockApi(
 		stockHistory?: Record<string, unknown[]>;
 		/** stock the API sees, when it differs from the list the page loaded (race with another till) */
 		apiStock?: Record<string, number>;
+		/** the first create-order is applied, then its answer is lost (network drop) */
+		loseFirstOrderAnswer?: boolean;
 		/** no open shift on load (default: one is open) */
 		shiftClosed?: boolean;
 		/** milliseconds to hold `POST /orders` and `pay/manual`, to make double clicks race */
@@ -885,6 +887,8 @@ export async function mockApi(
 				status: 201,
 				body: response,
 			});
+			if (opts.loseFirstOrderAnswer && state.createOrderCalls === 1)
+				return route.abort("internetdisconnected");
 			return json(route, response, 201);
 		}
 		if (path === "/orders" && method === "GET" && opts.orders) {

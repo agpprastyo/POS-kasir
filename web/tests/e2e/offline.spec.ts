@@ -50,41 +50,49 @@ async function catalogKeys(page: Page): Promise<string[]> {
 }
 
 /** Writes one cash sale straight into the on-device outbox (what part 2b's checkout will enqueue). */
-async function seedOutbox(page: Page, clientOrderId: string) {
-	await page.evaluate(async (id) => {
-		const db: IDBDatabase = await new Promise((resolve, reject) => {
-			const r = indexedDB.open("pos-outbox", 1);
-			r.onupgradeneeded = () =>
-				r.result
-					.createObjectStore("outbox", { keyPath: "clientOrderId" })
-					.createIndex("by_created", "createdAtClient");
-			r.onsuccess = () => resolve(r.result);
-			r.onerror = () => reject(r.error);
-		});
-		await new Promise<void>((resolve, reject) => {
-			const tx = db.transaction("outbox", "readwrite");
-			tx.objectStore("outbox").put({
-				clientOrderId: id,
-				localRef: "OFF-0001",
-				userId: "u-cashier",
-				createdAtClient: new Date(Date.now() - 60_000).toISOString(),
-				payload: {
-					type: "dine_in",
-					items: [{ productId: "p-1", quantity: 1 }],
-					paymentMethodId: 1,
-					cashReceived: 20000,
-				},
-				snapshot: { items: [], expectedTotal: 15000 },
-				keys: { create: crypto.randomUUID(), pay: crypto.randomUUID() },
-				state: "pending",
-				attempts: 0,
-				nextAttemptAt: 0,
+async function seedOutbox(
+	page: Page,
+	clientOrderId: string,
+	over: Record<string, unknown> = {},
+) {
+	await page.evaluate(
+		async ([id, over]) => {
+			const db: IDBDatabase = await new Promise((resolve, reject) => {
+				const r = indexedDB.open("pos-outbox", 1);
+				r.onupgradeneeded = () =>
+					r.result
+						.createObjectStore("outbox", { keyPath: "clientOrderId" })
+						.createIndex("by_created", "createdAtClient");
+				r.onsuccess = () => resolve(r.result);
+				r.onerror = () => reject(r.error);
 			});
-			tx.oncomplete = () => resolve();
-			tx.onerror = () => reject(tx.error);
-		});
-		db.close();
-	}, clientOrderId);
+			await new Promise<void>((resolve, reject) => {
+				const tx = db.transaction("outbox", "readwrite");
+				tx.objectStore("outbox").put({
+					clientOrderId: id,
+					localRef: "OFF-0001",
+					userId: "u-cashier",
+					createdAtClient: new Date(Date.now() - 60_000).toISOString(),
+					payload: {
+						type: "dine_in",
+						items: [{ productId: "p-1", quantity: 1 }],
+						paymentMethodId: 1,
+						cashReceived: 20000,
+					},
+					snapshot: { items: [], expectedTotal: 15000 },
+					keys: { create: crypto.randomUUID(), pay: crypto.randomUUID() },
+					state: "pending",
+					attempts: 0,
+					nextAttemptAt: 0,
+					...(over as object),
+				});
+				tx.oncomplete = () => resolve();
+				tx.onerror = () => reject(tx.error);
+			});
+			db.close();
+		},
+		[clientOrderId, over] as const,
+	);
 }
 
 test.describe("Offline sync queue", () => {
@@ -414,4 +422,176 @@ test("OFFL-P05 login in the same session syncs the queued sale without a reload"
 	await page.getByRole("button", { name: "Masuk" }).click();
 	await expect.poll(() => api.createOrderCalls).toBe(1);
 	expect(api.orders.size).toBe(1);
+});
+
+test.describe("Offline guards", () => {
+	const kopi = (page: Page) =>
+		page.locator("div.cursor-pointer").filter({ hasText: "Kopi Susu" });
+	const logout = (page: Page) =>
+		page
+			.getByRole("button", { name: /logout|keluar/i })
+			.first()
+			.click();
+	const outboxCount = (page: Page) =>
+		page.evaluate(
+			() =>
+				new Promise<number>((resolve, reject) => {
+					const r = indexedDB.open("pos-outbox", 1);
+					r.onerror = () => reject(r.error);
+					r.onsuccess = () => {
+						const q = r.result
+							.transaction("outbox", "readonly")
+							.objectStore("outbox")
+							.count();
+						q.onsuccess = () => {
+							r.result.close();
+							resolve(q.result);
+						};
+					};
+				}),
+		);
+
+	test("OFFL-N09 OFFL-P06 offline sale blocks logout, syncs once online, then logout clears catalog cache and outbox", async ({
+		page,
+		context,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await waitForShell(page);
+		await kopi(page).click();
+		await expect
+			.poll(async () => (await catalogKeys(page)).sort())
+			.toEqual(["customers", "payment-methods", "product-p-1", "products"]);
+		await context.setOffline(true);
+		await expect(page.locator("[data-offline-indicator]")).toBeVisible();
+		await page.getByRole("button", { name: /^Bayar/ }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByPlaceholder("Masukkan jumlah").fill("20000");
+		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
+		await expect(dialog.locator("[data-offline-receipt]")).toBeVisible();
+		await dialog.getByRole("button", { name: "Tutup" }).click();
+
+		await logout(page);
+		await expect(
+			page.getByText("penjualan belum tersinkron di perangkat ini"),
+		).toBeVisible();
+		await expect(page).not.toHaveURL(/login/);
+		expect(await outboxCount(page)).toBe(1);
+		expect(api.createOrderCalls).toBe(0);
+
+		await context.setOffline(false);
+		await expect(page.locator("[data-queue-count]")).toHaveCount(0);
+		expect(api.createOrderCalls).toBe(1);
+		expect(api.orders.size).toBe(1);
+		expect([...api.orders.values()][0].status).toBe("paid");
+
+		await logout(page);
+		await expect(page).toHaveURL(/\/id\/login$/);
+		expect(await outboxCount(page)).toBe(0);
+		expect(await catalogKeys(page)).toEqual([]);
+	});
+
+	test("OFFL-N10 closing the register is blocked while a sale is unsynced", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await seedOutbox(page, "22222222-2222-4222-8222-222222222222");
+		await page
+			.getByRole("button", { name: /Mesin Kasir Terbuka|Register Open/ })
+			.click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("Uang Aktual").fill("100000");
+		await dialog.getByRole("button", { name: "Tutup Mesin Kasir" }).click();
+		await expect(
+			page.getByText("Sinkronkan dulu sebelum menutup mesin kasir"),
+		).toBeVisible();
+		expect(api.shiftCalls).toEqual([]);
+		await expect(dialog.getByText("Shift Berakhir")).toHaveCount(0);
+		await expect(dialog).toBeVisible();
+	});
+
+	test("OFFL-N11 a 401 with queued sales asks for a re-login instead of redirecting", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await seedOutbox(page, "33333333-3333-4333-8333-333333333333");
+		await page.route("**/api/v1/payment-methods*", (route) =>
+			route.fulfill({
+				status: 401,
+				contentType: "application/json",
+				body: JSON.stringify({ message: "Unauthorized" }),
+			}),
+		);
+		await page.reload();
+		await expect(page.getByText("Sesi berakhir.")).toBeVisible();
+		await expect(page).toHaveURL(/\/id\/order$/);
+		await expect(page.locator("[data-queue-count]")).toHaveText(
+			"Belum tersinkron: 1",
+		);
+		expect(api.createOrderCalls).toBe(0);
+		expect(await outboxCount(page)).toBe(1);
+	});
+
+	test("OFFL-N12 online checkout that cannot reach the server falls back to the queue and creates one order", async ({
+		page,
+	}) => {
+		// The first POST reaches the server (order created), then its answer is lost.
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			loseFirstOrderAnswer: true,
+		});
+		await page.goto("/id/order");
+		await kopi(page).click();
+		await expect(page.getByText("1 item").first()).toBeVisible();
+		await page.getByRole("button", { name: /^Bayar/ }).click();
+
+		const dialog = page.getByRole("dialog");
+		await expect(dialog.getByText("Offline: hanya Tunai")).toBeVisible();
+		await dialog.getByPlaceholder("Masukkan jumlah").fill("20000");
+		await dialog.getByRole("button", { name: "Bayar Pesanan" }).click();
+		await expect(dialog.locator("[data-offline-receipt]")).toBeVisible();
+		await dialog.getByRole("button", { name: "Tutup" }).click();
+		await expect(page.locator("[data-queue-count]")).toHaveCount(0);
+		// The server made the order on the lost attempt; the queued retry (same
+		// clientOrderId) is a second request that must not make a second order.
+		expect(api.createOrderCalls).toBeGreaterThanOrEqual(2);
+		expect(api.orders.size).toBe(1);
+		const [order] = [...api.orders.values()];
+		expect(order.status).toBe("paid");
+		expect(order.clientOrderId).toBeTruthy();
+	});
+
+	test("OFFL-N13 conflict and other-user entries do not block logout or closing the register", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await seedOutbox(page, "44444444-4444-4444-8444-444444444444", {
+			state: "conflict",
+			conflict: { reason: "rejected", detail: "x", at: Date.now() },
+		});
+		await seedOutbox(page, "55555555-5555-4555-8555-555555555555", {
+			userId: "someone-else",
+		});
+
+		await page
+			.getByRole("button", { name: /Mesin Kasir Terbuka|Register Open/ })
+			.click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByLabel("Uang Aktual").fill("100000");
+		await dialog.getByRole("button", { name: "Tutup Mesin Kasir" }).click();
+		await expect(dialog.getByText("Shift Berakhir")).toBeVisible();
+		expect(api.shiftCalls).toHaveLength(1);
+		await dialog.getByRole("button", { name: "Tutup" }).click();
+
+		await logout(page);
+		await expect(page).toHaveURL(/\/id\/login$/);
+		// Never deleted: they wait for the review screen.
+		expect(await outboxCount(page)).toBe(2);
+	});
 });

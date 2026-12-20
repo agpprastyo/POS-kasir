@@ -7,7 +7,10 @@ import { refreshCount, syncNow } from "./queue";
  * committed to the outbox first, then the cached stock is decremented (display
  * only). Callers clear the cart only after this resolves `ok`. Dynamic-import only.
  */
-export type CashSale = Pick<EnqueueInput, "userId" | "payload" | "snapshot">;
+export type CashSale = Pick<
+	EnqueueInput,
+	"userId" | "payload" | "snapshot" | "clientOrderId"
+>;
 
 // ponytail: random 4 digits, a display label only (the key is clientOrderId); a rare repeat among <= 50 queued sales is tolerable.
 const localRef = () =>

@@ -15,7 +15,8 @@ Closes #244. Dokumen riset dan rancangan checkout offline. Keputusan pemilik
 - Server menang atas semua konflik. Penjualan yang ditolak tidak dihapus
   diam-diam: masuk daftar konflik untuk diputuskan manajer.
 - Tanpa enkripsi lokal tahap ini. Logout dan tutup shift diblokir selama
-  antrean belum kosong.
+  user yang login masih punya entri yang akan dikirim (`pending`/`syncing`);
+  entri `conflict` dan milik user lain tidak memblokir, hanya peringatan.
 - Batas antrean 50 transaksi atau 23 jam (selaras TTL kunci idempotensi
   24 jam). Perangkat target: Chrome Android + desktop, Safari best effort.
 
@@ -124,7 +125,7 @@ Per entri, dalam urutan ketat:
    Gagal 4xx final: pindah ke `conflict` dengan alasan server, antrean
    lanjut ke entri berikutnya (konflik tidak memblokir antrean).
    401: berhenti, antrean utuh, minta login ulang (jangan redirect
-   otomatis; guard di `web/src/lib/api/client.ts` harus memeriksa outbox).
+   otomatis; guard di `web/src/lib/api/client.ts` memeriksa outbox, #404).
 
 Crash di tengah langkah mana pun aman diulang dari awal langkah itu,
 dengan aturan replay di bagian Idempotensi.
@@ -186,7 +187,7 @@ entri antrean lain.
 | Order sudah `paid` tapi rincian beda (lapis 3) | Verifikasi GET tidak cocok | Konflik: jangan bayar lagi, manajer cocokkan dengan kas laci |
 | Order server sudah dibayar/dibatalkan orang lain sebelum pay antrean | 400 status tidak bisa dibayar | Konflik: tampilkan status server saat ini |
 | Shift sudah tutup sebelum sinkron | `shiftId` terisi shift terbuka saat sinkron, atau NULL bila tidak ada | Dicegah sebisa mungkin: tutup shift diblokir selama antrean berisi (tahap 3). Sisa kasus (shift ditutup dari perangkat/admin lain): laporan harian tetap benar hari jualnya via `client_created_at`, tetapi atribusi shift dan kas laci bisa meleset; manajer koreksi lewat tutup shift + catatan selisih |
-| Sesi habis (401) | 401 | Bukan konflik. Sinkron berhenti, antrean utuh, kasir login ulang sebagai user pemilik antrean |
+| Sesi habis (401) | 401 | Bukan konflik. Sinkron berhenti, antrean utuh, kasir login ulang sebagai user pemilik antrean. Bila hanya ada entri `conflict` atau milik user lain, tidak ada permintaan login ulang: redirect `/login` seperti biasa |
 
 Pembuangan entri konflik hanya oleh peran manajer, dengan alasan yang
 tersimpan, dan hanya untuk entri yang belum punya `serverOrderId`. Entri
@@ -245,7 +246,7 @@ berat (`charts`, `route-reports`) tetap di luar precache.
 |---|---|
 | Perangkat bersama/dicuri: antrean berisi penjualan dan jumlah tunai | Simpan minimum (ID produk, qty, total, tunai, `customerId`; tanpa nama/telepon). Tanpa enkripsi tahap ini, ditegaskan lagi di K5 |
 | Sesi | Cookie `httpOnly` tidak disalin ke IndexedDB. Tidak ada login offline: kasir harus sudah login sebelum jaringan putus. Antrean menyimpan `userId`; hanya user itu yang menyinkronkan |
-| Logout dengan antrean berisi | Diblokir (tahap 3), bukan sekadar konfirmasi: tujuan agar penjualan offline tidak yatim |
+| Logout dengan antrean berisi | Diblokir (tahap 3) hanya oleh entri user yang sedang login berstatus `pending`/`syncing` (yang akan dikirim sinkron), bukan sekadar konfirmasi: tujuan agar penjualan offline tidak yatim. Entri `conflict` dan milik user lain tidak memblokir (tidak bisa dikirim, tunggu layar konflik #319): tetap utuh di IndexedDB, hanya muncul peringatan |
 | Cache katalog membocorkan data | Daftar putih GET katalog saja. Logout dengan antrean kosong menghapus cache katalog dan outbox kosong |
 | Replay/manipulasi antrean oleh user | Server hitung ulang harga, cek stok, cek peran, cek kepemilikan `clientOrderId`. Antrean hanya mengirim item dan tunai |
 | Cache lama setelah deploy | Nama cache per build (hash di plugin), cache lama dihapus saat `activate` (sudah jalan tahap 1) |
@@ -272,7 +273,7 @@ sudah terukur; sisa estimasi tahap 2-4 perlu diukur ulang saat PR jalan.
 | 0 | Riset, wawancara pemilik, keputusan K1-K9 | Selesai 2026-12-12 (dokumen ini + #318/#319/#320) |
 | 1 | App shell offline: SW opsi B, precache, fallback navigasi, header Worker, indikator, anggaran JS, E2E reload offline | Selesai (#316, PR #335) |
 | 2 | Cache katalog read-only dengan penanda umur data | Selesai (#317): cache IndexedDB `pos-catalog` di `web/src/offline/catalog-cache.ts` (lazy), penanda "Data per ..." di halaman kasir, peringatan bila data > 24 jam, pesan cache kosong; `/api/*` tetap tidak masuk cache service worker |
-| 3 | Outbox checkout tunai, pemroses dua langkah, struk sementara, pengaman sesi/shift/logout, batas 50/23 jam | Sebagian (#318): bagian 1 selesai (#402), modul murni `web/src/offline/outbox.ts` + `sync.ts` dengan tes `fake-indexeddb`, belum dipasang ke checkout; bagian 2a selesai (#451): antrean status + indikator ("Belum tersinkron: N", tombol sinkron manual, pemicu muat aplikasi/`online`/tab terlihat) di `web/src/offline/queue.ts` + `mount.tsx`; bagian 2b selesai (#403): checkout tunai offline masuk outbox (`web/src/offline/checkout.ts`, dialog lazy `OfflineCashDialog`), struk sementara `OFF-NNNN` "belum tersinkron", non-tunai dan promo tidak ditawarkan offline, stok cache katalog dikurangi (tampilan saja), batas 50/23 jam dengan pesan "sinkronkan dulu", sinkron setelah login; bagian 3 (pengaman sesi/shift/logout, #404) dan konflik/pengguna lain di badge (#319) terbuka |
+| 3 | Outbox checkout tunai, pemroses dua langkah, struk sementara, pengaman sesi/shift/logout, batas 50/23 jam | Sebagian (#318): bagian 1 selesai (#402), modul murni `web/src/offline/outbox.ts` + `sync.ts` dengan tes `fake-indexeddb`, belum dipasang ke checkout; bagian 2a selesai (#451): antrean status + indikator ("Belum tersinkron: N", tombol sinkron manual, pemicu muat aplikasi/`online`/tab terlihat) di `web/src/offline/queue.ts` + `mount.tsx`; bagian 2b selesai (#403): checkout tunai offline masuk outbox (`web/src/offline/checkout.ts`, dialog lazy `OfflineCashDialog`), struk sementara `OFF-NNNN` "belum tersinkron", non-tunai dan promo tidak ditawarkan offline, stok cache katalog dikurangi (tampilan saja), batas 50/23 jam dengan pesan "sinkronkan dulu", sinkron setelah login; bagian 3 selesai (#404): logout dan tutup shift diblokir hanya oleh entri user yang sedang login berstatus `pending`/`syncing` (outbox benar-benar kosong: outbox dan cache katalog dihapus; entri `conflict`/user lain tidak memblokir, tidak dihapus, hanya peringatan), 401 saat sinkron menghentikan pemroses dan meminta login ulang tanpa redirect otomatis (`axiosInstance` memeriksa outbox lewat `promptRelogin` di `queue.ts`), checkout online yang gagal jaringan atau tanpa jawaban 15 detik jatuh ke antrean (satu `clientOrderId` dengan percobaan online); konflik/pengguna lain di badge (#319) terbuka |
 | 4 | Layar konflik "Perlu ditinjau": terima total baru, kirim tanpa pelanggan, coba lagi, buang oleh manajer, ekspor | Terbuka (#319) |
 | 5 | `client_created_at` + `clientOrderId` di API (migrasi D1 `0006`, validasi server, laporan `coalesce`). Endpoint batch ditolak untuk sekarang | Selesai (#320, PR #336) |
 | 6 | Opsional: Transfer/Debit/QRIS statis di antrean, enkripsi PIN, Background Sync | Belum ada issue; putuskan setelah tahap 3-4 live |
@@ -287,11 +288,11 @@ Sumber: catatan keputusan di #318, #319, #320.
 | K2 | Perubahan API/skema disetujui dan selesai di tahap 5 (#320). Endpoint batch tidak dibuat |
 | K3 | Stok kurang saat sinkron: tolak + masuk daftar konflik. Stok negatif tidak diizinkan |
 | K4 | Promo offline tidak ada |
-| K5 | Tanpa enkripsi IndexedDB. Logout diblokir selama antrean berisi |
+| K5 | Tanpa enkripsi IndexedDB. Logout diblokir selama user yang login punya entri yang akan dikirim |
 | K6 | Batas antrean 50 transaksi / 23 jam sebelum kasir dipaksa sinkron |
 | K7 | Penambahan SW + kode antrean lazy diterima sepanjang `perf/budget.json` tidak dilonggarkan |
 | K8 | Chrome Android + desktop wajib; iOS Safari best effort |
-| K9 | Mulai/akhiri shift tetap online; tutup shift diblokir selama antrean belum sinkron |
+| K9 | Mulai/akhiri shift tetap online; tutup shift diblokir selama user yang login punya entri `pending`/`syncing` |
 
 ## Keputusan tersisa
 

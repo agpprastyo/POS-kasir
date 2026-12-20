@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	type EnqueueInput,
 	enqueue,
+	guardCounts,
+	guardLogout,
 	list,
 	MAX_AGE_MS,
 	MAX_ENTRIES,
@@ -121,6 +123,31 @@ describe("outbox", () => {
 	it("remove deletes the entry", async () => {
 		const { entry } = await enqueue(input());
 		await remove(entry.clientOrderId);
+		expect(await list()).toEqual([]);
+	});
+
+	// PNTC: OFFL-N09 OFFL-N10 OFFL-P06
+	it("guards block only on this user's sendable entries; conflicts and other users are kept, never deleted", async () => {
+		expect(await guardCounts("u1")).toEqual({ blocking: 0, kept: 0 });
+		const { entry } = await enqueue(input());
+		await update(entry.clientOrderId, (e) => ({ ...e, state: "conflict" }));
+		await enqueue(input({ userId: "other" }));
+		// Only unsendable entries: neither guard blocks, nothing is wiped.
+		expect(await guardCounts("u1")).toEqual({ blocking: 0, kept: 2 });
+		expect(await guardLogout("u1")).toEqual({ blocking: 0, kept: 2 });
+		expect((await list()).length).toBe(2);
+		// A pending entry of the session user blocks (a syncing one too).
+		const { entry: mine } = await enqueue(input());
+		expect(await guardCounts("u1")).toEqual({ blocking: 1, kept: 2 });
+		await update(mine.clientOrderId, (e) => ({ ...e, state: "syncing" }));
+		expect(await guardLogout("u1")).toEqual({ blocking: 1, kept: 2 });
+		expect((await list()).length).toBe(3);
+		// No session user: nothing is theirs.
+		expect(await guardCounts(undefined)).toEqual({ blocking: 0, kept: 3 });
+	});
+
+	it("guardLogout wipes the store only when it is completely empty", async () => {
+		expect(await guardLogout("u1")).toEqual({ blocking: 0, kept: 0 });
 		expect(await list()).toEqual([]);
 	});
 });

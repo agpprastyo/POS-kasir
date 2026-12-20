@@ -3,6 +3,15 @@ import { type Cfg, createHttp } from "./http";
 export const BASE_PATH = import.meta.env.VITE_API_BASE || "/api/v1";
 const AUTH_BASE_PATH = import.meta.env.VITE_AUTH_BASE || "/api/auth";
 
+export const loginPath = () => {
+	const pathSegments = window.location.pathname.split("/").filter(Boolean);
+	const locale =
+		pathSegments.length > 0 && pathSegments[0].length === 2
+			? pathSegments[0]
+			: "id";
+	return `/${locale}/login`;
+};
+
 // biome-ignore lint/suspicious/noExplicitAny: response bodies are untyped, like axios' default
 export const axiosInstance = createHttp<any>(BASE_PATH, (error) => {
 	if (
@@ -10,12 +19,13 @@ export const axiosInstance = createHttp<any>(BASE_PATH, (error) => {
 		!window.location.pathname.includes("/login") &&
 		!error.config.url?.includes("/sign-in")
 	) {
-		const pathSegments = window.location.pathname.split("/").filter(Boolean);
-		const locale =
-			pathSegments.length > 0 && pathSegments[0].length === 2
-				? pathSegments[0]
-				: "id";
-		window.location.href = `/${locale}/login`;
+		// Queued offline sales: no auto-redirect, ask for a re-login instead (#404).
+		import("../../offline/queue")
+			.then((q) => q.promptRelogin())
+			.catch(() => false)
+			.then((held) => {
+				if (!held) window.location.href = loginPath();
+			});
 	}
 });
 

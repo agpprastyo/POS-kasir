@@ -29,26 +29,16 @@ Backend LokaKas **single-tenant** (1 deployment = 1 bisnis UMKM) yang berjalan 1
 bun install   # di root repo (bun workspaces)
 cd api
 npx wrangler login
-npm run setup
+npm run setup -- --env production --dry-run   # rencana saja
+npm run setup -- --env production             # buat D1/KV/R2, tulis ID ke wrangler.jsonc, migrasi remote, prompt secret
 ```
-Salin `database_id` (D1) dan `id` (KV) yang muncul ke dalam file `wrangler.jsonc`.
+Detail dan opsi: [docs/self-host.md](../docs/self-host.md). Secret (`BETTER_AUTH_SECRET`, `BACKUP_PASSPHRASE`, Midtrans opsional) ditanyakan lewat prompt `wrangler secret put`; skrip tidak pernah membaca nilainya.
 
-### 3. Set Secret Better Auth (Wajib) & Midtrans (Opsional)
+### 3. Deploy ke Cloudflare
 
 ```bash
-npx wrangler secret put BETTER_AUTH_SECRET
-# Opsional, jika ingin mengaktifkan Midtrans Snap:
-# npx wrangler secret put MIDTRANS_SERVER_KEY
-# Wajib untuk backup D1 terjadwal ke R2 (dienkripsi; tanpa ini backup gagal):
-# npx wrangler secret put BACKUP_PASSPHRASE
-```
-
-### 4. Deploy ke Cloudflare
-
-```bash
-npm run db:migrate:remote
-npm run db:seed:remote
-npm run deploy
+npm run deploy -- --env production
+npx wrangler d1 execute pos-kasir-db-prod --env production --remote --file=./scripts/seed.sql
 ```
 
 ---

@@ -217,6 +217,9 @@ test.describe("real-API contract", () => {
 		expect(created.netTotal).toBe(15_000);
 		expect(created.items).toHaveLength(1);
 
+		// Cash needs an open shift (#489).
+		await call(cashier, "POST", "/api/v1/shifts/end", { endingCash: 0 });
+		await call(cashier, "POST", "/api/v1/shifts/start", { startingCash: 0 });
 		const paid = await expectData(
 			await call(
 				cashier,
@@ -230,6 +233,7 @@ test.describe("real-API contract", () => {
 		expect(paid.status).toBe("paid");
 		expect(paid.cashReceived).toBe(22_000);
 		expect(paid.changeDue).toBe(7_000);
+		await call(cashier, "POST", "/api/v1/shifts/end", { endingCash: 0 });
 
 		const after = await expectData(
 			await call(cashier, "GET", "/api/v1/products/contract-p1"),

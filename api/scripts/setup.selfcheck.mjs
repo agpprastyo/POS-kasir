@@ -3,7 +3,13 @@
 // Not named *.test.* on purpose: vitest here runs in the Workers pool, not Node.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { currentKvId, main, names, patchConfig } from "./setup.mjs";
+import {
+	currentId,
+	main,
+	names,
+	patchConfig,
+	wranglerRunner,
+} from "./setup.mjs";
 
 const real = readFileSync(
 	new URL("../wrangler.jsonc", import.meta.url),
@@ -12,10 +18,15 @@ const real = readFileSync(
 const DB = "11111111-2222-3333-4444-555555555555";
 const KV = "a".repeat(32);
 
-function mock({ existing = false } = {}) {
+function mock({ existing = false, secretList, env = "staging" } = {}) {
 	const calls = [];
-	const state = { db: existing, kv: existing, r2: existing };
-	const n = names("acme", "staging");
+	const state = {
+		db: existing,
+		kv: existing,
+		r2: existing,
+		secrets: ["BETTER_AUTH_SECRET"],
+	};
+	const n = names("acme", env);
 	return {
 		calls,
 		wrangler: {
@@ -44,22 +55,27 @@ function mock({ existing = false } = {}) {
 						? `Listing buckets...\nname:           ${n.bucket}\ncreation_date:  x\n`
 						: "Listing buckets...\n";
 				}
-				if (k === "secret list")
-					return JSON.stringify([
-						{ name: "BETTER_AUTH_SECRET", type: "secret_text" },
-					]);
+				if (k === "secret list") {
+					if (secretList) return secretList();
+					return JSON.stringify(state.secrets.map((name) => ({ name })));
+				}
 				throw new Error(`unexpected capture ${args.join(" ")}`);
 			},
-			inherit: (args) => calls.push(["inherit", ...args]),
+			inherit: (args) => {
+				calls.push(["inherit", ...args]);
+				if (args[1] === "put") state.secrets.push(args[2]);
+			},
 		},
 	};
 }
 
+const logs = [];
 async function run(argv, m, cfg = { text: real }) {
+	logs.length = 0;
 	await main(argv, {
 		wrangler: m.wrangler,
 		ask: async () => false,
-		log: () => {},
+		log: (x) => logs.push(x),
 		read: () => cfg.text,
 		write: (t) => {
 			cfg.text = t;
@@ -132,7 +148,12 @@ assert.equal(
 	real.slice(real.indexOf('"production"')),
 );
 assert.ok(out.includes("// Non-secret environment variables."));
-assert.equal(currentKvId(out, "staging"), KV);
+assert.equal(currentId(out, "staging", "id"), KV);
+assert.ok(
+	!logs.join("\n").includes("INCOMPLETE"),
+	"both required secrets set at the end",
+);
+assert.ok(logs.join("\n").includes("WARNING: --name is not pos-kasir"));
 
 // idempotent: second run creates nothing and rewrites nothing
 m = mock({ existing: true });
@@ -140,6 +161,79 @@ const cfg = { text: out };
 await run(["--env", "staging", "--name", "acme"], m, cfg);
 assert.equal(cfg.text, out);
 assert.ok(!m.calls.some((c) => c.join(" ").includes("create")));
+
+// secret list: generic error (network, 5xx, token scope) stops the run, no secret put
+for (const err of [
+	new Error("fetch failed"),
+	Object.assign(new Error("Command failed"), {
+		stderr:
+			"A request to the Cloudflare API failed. [code: 10000] Authentication error",
+	}),
+]) {
+	m = mock({
+		existing: true,
+		secretList: () => {
+			throw err;
+		},
+	});
+	await assert.rejects(run(["--env", "staging", "--name", "acme"], m));
+	assert.ok(
+		!m.calls.some((c) => c.includes("put")),
+		"no secret put after list error",
+	);
+}
+// Worker not deployed yet: that one case means "no secrets", puts both required
+m = mock({
+	existing: true,
+	secretList: () => {
+		throw Object.assign(new Error("Command failed"), {
+			stderr: 'Worker "pos-kasir-api-staging" not found. [code: 10007]',
+		});
+	},
+});
+await run(["--env", "staging", "--name", "acme"], m);
+assert.equal(m.calls.filter((c) => c.includes("put")).length, 2);
+
+// replacing a real id logs old and new; default name logs no rename warning
+m = mock({ env: "production" });
+await run(["--env", "production", "--name", "acme"], m, {
+	text: real,
+});
+assert.ok(logs.some((l) => /replacing D1 database_id.*f0f2edeb/.test(l)));
+assert.ok(logs.some((l) => /replacing KV id.*3fa8aa75/.test(l)));
+await run(["--env", "staging", "--dry-run"], mock());
+assert.ok(!logs.join("\n").includes("WARNING"));
+
+// declined/failed secret prompt: end of run reports what is missing
+m = mock({ existing: true });
+m.wrangler.inherit = (a) => m.calls.push(["inherit", ...a]);
+await run(["--env", "staging", "--name", "acme"], m);
+assert.ok(logs.some((l) => /INCOMPLETE.*BACKUP_PASSPHRASE/.test(l)));
+
+// real runner: argv array, no shell; secret put is stdio inherit, never piped
+const seen = [];
+const r = wranglerRunner((cmd, args, opts) => {
+	seen.push({ cmd, args, opts });
+	return "";
+});
+r.inherit(["secret", "put", "X", "--env", "staging"]);
+r.capture(["d1", "list", "--json"]);
+assert.equal(seen[0].cmd, "npx");
+assert.deepEqual(seen[0].args, [
+	"wrangler",
+	"secret",
+	"put",
+	"X",
+	"--env",
+	"staging",
+]);
+assert.equal(seen[0].opts.stdio, "inherit");
+assert.equal(seen[0].opts.shell, undefined);
+assert.notEqual(seen[1].opts.stdio, "inherit");
+
+// malformed jsonc must throw, not hang
+assert.throws(() => patchConfig('{"env":{"staging":{"a":"x', "staging", {}));
+assert.throws(() => patchConfig('{"env":{"staging":{/* x', "staging", {}));
 
 // missing env block: throws instead of editing the wrong place
 assert.throws(() => patchConfig("{}", "staging", {}), /no env\.staging/);

@@ -13,9 +13,10 @@ Zone: `agprastyo.com` (Cloudflare Free plan, per [operations.md](operations.md))
 | `wrangler deploy --env <env>` (workflow `deploy-cloudflare.yml`) | Workers, custom domain routes (and their DNS records), cron triggers, Durable Object class (migration tag `v1`), rate limiting bindings, `vars` |
 | `wrangler d1 migrations apply` (same workflow, before the API deploy) | D1 schema from `api/drizzle/` |
 | `scripts/cf-*.sh` (run by hand, or `cf-botfight.sh` from CI) | Zone rules, redirects, alert policy, Bot Fight Mode toggle |
-| Dashboard or `wrangler` CLI, by hand | D1 databases, KV namespaces, R2 buckets, Cloudflare Access, API tokens, Worker secrets, GitHub secrets/variables/environments |
+| `npm run setup -- --env <env>` in `api/` (idempotent; also applies remote migrations and prompts for the Worker secrets) | D1 databases, KV namespaces, R2 buckets, Worker secrets `BETTER_AUTH_SECRET`, `BACKUP_PASSPHRASE`, optional Midtrans |
+| Dashboard or `wrangler` CLI, by hand | Cloudflare Access, API tokens, other Worker secrets, GitHub secrets/variables/environments |
 
-Deploy does not create D1, KV or R2: they must exist first, and their IDs are copied into the wrangler files.
+Deploy does not create D1, KV or R2: they must exist first. `npm run setup` creates them and writes their IDs into the wrangler file.
 
 ## Cloudflare resources
 
@@ -35,11 +36,11 @@ Storage and state (API Worker bindings).
 
 | Resource | Env | Name | Defined in | Manual step |
 | --- | --- | --- | --- | --- |
-| D1 (`DB`) | staging | `pos-kasir-db-staging` | `api/wrangler.jsonc` `env.staging.d1_databases` | Create database, paste `database_id` into the file |
+| D1 (`DB`) | staging | `pos-kasir-db-staging` | `api/wrangler.jsonc` `env.staging.d1_databases` | `cd api && npm run setup -- --env staging` creates it and writes `database_id` ([self-host.md](self-host.md)) |
 | D1 (`DB`) | production | `pos-kasir-db-prod` | `api/wrangler.jsonc` `env.production.d1_databases` | same |
-| KV (`KV`) | staging, production | namespace title not in repo, only `id` | `api/wrangler.jsonc` `env.*.kv_namespaces` | Create namespace, paste `id` into the file |
-| R2 (`R2`, assets and backups) | staging | `pos-kasir-assets-staging` | `api/wrangler.jsonc` `env.staging.r2_buckets` | Create bucket |
-| R2 (`R2`, assets and backups) | production | `pos-kasir-assets-prod` | `api/wrangler.jsonc` `env.production.r2_buckets` | Create bucket |
+| KV (`KV`) | staging, production | namespace title not in repo, only `id` | `api/wrangler.jsonc` `env.*.kv_namespaces` | same script creates it (title `pos-kasir-kv-<env>`) and writes `id` |
+| R2 (`R2`, assets and backups) | staging | `pos-kasir-assets-staging` | `api/wrangler.jsonc` `env.staging.r2_buckets` | same script creates it |
+| R2 (`R2`, assets and backups) | production | `pos-kasir-assets-prod` | `api/wrangler.jsonc` `env.production.r2_buckets` | same script creates it |
 | Durable Object `ORDER_SYNC_DO` (class `OrderSyncDO`, SQLite) | staging, production | per Worker | `api/wrangler.jsonc` `durable_objects` + `migrations` (tag `v1`) | none |
 | Cron trigger `0 19 * * *` (daily D1 backup to R2, 02:00 WIB) | staging, production | per Worker | `api/wrangler.jsonc` `env.*.triggers.crons` | none. Needs Worker secret `BACKUP_PASSPHRASE` |
 | Rate limiting bindings `RATE_LIMITER` (120/60 s), `LOGIN_LIMITER` (10/60 s) | staging, production | namespace IDs `1002`/`1012` (staging), `1003`/`1013` (prod) | `api/wrangler.jsonc` `env.*.ratelimits` | none |

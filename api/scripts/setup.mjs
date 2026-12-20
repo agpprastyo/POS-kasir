@@ -37,12 +37,15 @@ function matchBrace(text, open) {
 	for (let i = open; i < text.length; i++) {
 		const c = text[i];
 		if (c === '"') {
-			for (i++; text[i] !== '"'; i++) if (text[i] === "\\") i++;
+			for (i++; i < text.length && text[i] !== '"'; i++)
+				if (text[i] === "\\") i++;
 		} else if (c === "/" && text[i + 1] === "/") {
 			i = text.indexOf("\n", i);
 			if (i < 0) break;
 		} else if (c === "/" && text[i + 1] === "*") {
-			i = text.indexOf("*/", i) + 1;
+			const end = text.indexOf("*/", i);
+			if (end < 0) break;
+			i = end + 1;
 		} else if (c === "{") depth++;
 		else if (c === "}" && --depth === 0) return i;
 	}
@@ -67,10 +70,37 @@ function setString(block, key, value) {
 	return block.replace(re, (_, k) => `${k}${JSON.stringify(value)}`);
 }
 
-export function currentKvId(text, env) {
+export function currentId(text, env, key) {
 	const [a, b] = envRange(text, env);
-	return /"id"\s*:\s*"([^"]*)"/.exec(text.slice(a, b))?.[1];
+	return new RegExp(`"${key}"\\s*:\\s*"([^"]*)"`).exec(text.slice(a, b))?.[1];
 }
+
+const isPlaceholder = (id) => !id || /^[0-]+$/.test(id);
+
+// Only "Worker not deployed yet" means no secrets; any other failure must stop the run.
+export function isWorkerMissing(e) {
+	return /Worker "[^"]*" not found|\b(10007|10090)\b/.test(
+		`${e?.stderr ?? ""}\n${e?.message ?? ""}`,
+	);
+}
+
+export function listSecrets(w, env) {
+	try {
+		return JSON.parse(w.capture(["secret", "list", "--env", env])).map(
+			(s) => s.name,
+		);
+	} catch (e) {
+		if (isWorkerMissing(e)) return [];
+		throw e;
+	}
+}
+
+const RENAME_HINT = `--name is not pos-kasir. The script only names D1, KV and R2. Rename by hand to match:
+  - Worker "name" (every env) in api/, web/ and landing/ wrangler.jsonc
+  - web/wrangler.jsonc service bindings (pos-kasir-api, pos-kasir-api-staging)
+  - D1 names in .github/workflows/deploy-cloudflare.yml and backup-d1.yml (pos-kasir-db-*)
+  - the seed line in api/README.md
+Secrets below go to the Worker named in api/wrangler.jsonc, not to --name.`;
 
 // Touches only the chosen env block; comments and formatting elsewhere stay byte-identical.
 export function patchConfig(text, env, { dbName, dbId, kvId, bucket }) {
@@ -83,9 +113,9 @@ export function patchConfig(text, env, { dbName, dbId, kvId, bucket }) {
 	return text.slice(0, a) + block + text.slice(b);
 }
 
-export function wranglerRunner() {
+export function wranglerRunner(exec = execFileSync) {
 	const run = (args, stdio) =>
-		execFileSync("npx", ["wrangler", ...args], {
+		exec("npx", ["wrangler", ...args], {
 			cwd: API_DIR,
 			encoding: "utf8",
 			stdio,
@@ -137,6 +167,7 @@ export async function main(argv, deps = {}) {
 	log(
 		`  secrets (interactive): ${REQUIRED_SECRETS.join(", ")}, optional Midtrans`,
 	);
+	if (values.name !== "pos-kasir") log(`\nWARNING: ${RENAME_HINT}\n`);
 	if (values["dry-run"]) {
 		log("Dry run: nothing created, no file written.");
 		return;
@@ -153,7 +184,9 @@ export async function main(argv, deps = {}) {
 	} else log(`D1 ${n.db} exists`);
 
 	// Adopt the KV namespace already wired in this env (its title is not in the repo).
-	const oldKv = currentKvId(read(), env);
+	const cfg0 = read();
+	const oldDb = currentId(cfg0, env, "database_id");
+	const oldKv = currentId(cfg0, env, "id");
 	const kvFind = () =>
 		JSON.parse(w.capture(["kv", "namespace", "list"])).find(
 			(x) => x.title === n.kv || x.id === oldKv,
@@ -175,9 +208,15 @@ export async function main(argv, deps = {}) {
 
 	if (!UUID_RE.test(dbId ?? "") || !HEX32_RE.test(kvId ?? ""))
 		throw new Error(
-			"unexpected D1/KV id from wrangler; wrangler.jsonc not changed",
+			"D1/KV id not found right after create (list may lag); wrangler.jsonc not changed. Re-run is safe: existing resources are reused.",
 		);
 	const before = read();
+	for (const [what, old, id] of [
+		["D1 database_id", oldDb, dbId],
+		["KV id", oldKv, kvId],
+	])
+		if (!isPlaceholder(old) && old !== id)
+			log(`WARNING: replacing ${what} in env.${env}: ${old} -> ${id}`);
 	const after = patchConfig(before, env, {
 		dbName: n.db,
 		dbId,
@@ -193,14 +232,7 @@ export async function main(argv, deps = {}) {
 
 	w.inherit(["d1", "migrations", "apply", n.db, "--env", env, "--remote"]);
 
-	let set = [];
-	try {
-		set = JSON.parse(w.capture(["secret", "list", "--env", env])).map(
-			(s) => s.name,
-		);
-	} catch {
-		// Worker not deployed yet: wrangler offers to create it below.
-	}
+	let set = listSecrets(w, env);
 	const wanted = [...REQUIRED_SECRETS];
 	if (await ask("Set Midtrans secrets now?")) wanted.push(...MIDTRANS_SECRETS);
 	for (const s of wanted) {
@@ -208,8 +240,17 @@ export async function main(argv, deps = {}) {
 		else w.inherit(["secret", "put", s, "--env", env]);
 	}
 
+	set = listSecrets(w, env);
+	const missing = REQUIRED_SECRETS.filter((s) => !set.includes(s));
+	if (missing.length)
+		log(
+			`\nINCOMPLETE: required secrets still missing: ${missing.join(", ")}. Re-run is safe.`,
+		);
+	log(
+		"If you declined any wrangler prompt, re-run to apply it (safe to repeat).",
+	);
 	log(`
-Done. Still manual (see docs/infrastructure.md):
+Finished. Still manual (see docs/infrastructure.md):
   - custom domains / routes in api, web, landing wrangler.jsonc
   - Cloudflare Access, Turnstile widget
   - GitHub secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, BACKUP_PASSPHRASE

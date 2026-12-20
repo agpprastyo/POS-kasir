@@ -17,7 +17,7 @@ export const BACKOFF_MS = [2e3, 5e3, 15e3, 6e4, 3e5];
 export const LEASE_MS = 2 * 60 * 1000;
 /** Per request; must stay well under LEASE_MS so a hung fetch cannot outlive its claim. */
 export const REQUEST_TIMEOUT_MS = 30 * 1000;
-/** After this many failed attempts a reachable-but-failing entry becomes a conflict. */
+/** After this many failed attempts a reachable-but-failing entry without a server order becomes a conflict. */
 export const MAX_ATTEMPTS = 10;
 
 export type SyncResult = {
@@ -172,7 +172,12 @@ async function run(opts: SyncOptions): Promise<SyncResult> {
 			if (e instanceof Conflict) c = e;
 			else if (isRetryable(e)) {
 				const answered = status !== undefined || e instanceof Retryable;
-				if (!answered || entry.attempts + 1 < MAX_ATTEMPTS) {
+				// Re-read: create may have saved `serverOrderId` during this very run.
+				// An entry with a server order is never capped (docs: never discardable).
+				const hasOrder = (await list()).some(
+					(x) => x.clientOrderId === entry.clientOrderId && x.serverOrderId,
+				);
+				if (!answered || hasOrder || entry.attempts + 1 < MAX_ATTEMPTS) {
 					await retry(entry.clientOrderId, status ?? 0, messageOf(e), now());
 					// No answer at all = network down: stop. A server error on one
 					// entry must not block the rest of the queue.
@@ -260,6 +265,7 @@ async function process(entry: OutboxEntry, http: Client): Promise<boolean> {
 		if ((res.data as Body | undefined)?.data?.status !== "paid")
 			throw unexpected("pay");
 	} catch (err) {
+		// Coupled to the API message in api/src/routes/orders.ts (pay status guard).
 		// Pay key expired after a successful pay: layer 3 of the idempotency design.
 		if (statusOf(err) !== 400 || !/status 'paid'/.test(messageOf(err)))
 			throw err;

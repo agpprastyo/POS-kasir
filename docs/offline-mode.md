@@ -58,8 +58,10 @@ ini ditulis; pilihan final diukur di PR tahap 3 terhadap `perf/budget.json`.
 
 Database `pos-outbox` versi 1, satu object store `outbox` dengan
 `keyPath: "clientOrderId"` dan index `by_created` pada `createdAtClient`.
-Minta `navigator.storage.persist()` saat antrean pertama dibuat; jika
-ditolak, tampilkan peringatan bahwa data bisa hilang saat kuota penuh
+Minta `navigator.storage.persist()` sekali per sesi saat antrean pertama
+dibuat, **tanpa di-await**: `enqueue` mengembalikan `persisted` (promise)
+agar struk tidak menunggu prompt browser (Firefox). Jika jawabannya
+`false`, tampilkan peringatan bahwa data bisa hilang saat kuota penuh
 (IndexedDB dan Cache Storage sama-sama bisa dieviktik browser).
 
 | Field | Isi |
@@ -120,10 +122,29 @@ Per entri, dalam urutan ketat:
    `{paymentMethodId, cashReceived}` dan header
    `Idempotency-Key: keys.pay`.
 6. Sukses: hapus entri, petakan `localRef` ke nomor `ORD-` di riwayat
-   lokal. Gagal jaringan/5xx: `attempts++`, `nextAttemptAt` = backoff
-   2s, 5s, 15s, 60s, lalu maks 5 menit, state kembali `pending`.
-   Gagal 4xx final: pindah ke `conflict` dengan alasan server, antrean
-   lanjut ke entri berikutnya (konflik tidak memblokir antrean).
+   lokal. Balasan 2xx divalidasi sebelum dipercaya: create harus
+   membawa `data.id` (string) dan `data.netTotal` (integer), pay harus
+   `data.status = "paid"`, probe harus `data` berupa array. Balasan 2xx
+   lain (halaman portal captive) diperlakukan retry, tidak pernah
+   konflik `price_changed` dan tidak pernah menghapus entri.
+   Setiap request punya batas waktu 30 detik (`REQUEST_TIMEOUT_MS`,
+   3 request berurutan harus tetap < lease 2 menit); timeout dihitung
+   seperti jaringan putus.
+7. Gagal, retry otomatis (`attempts++`, `nextAttemptAt` = backoff 2s, 5s,
+   15s, 60s, lalu maks 5 menit, state kembali `pending`): tanpa
+   respons (jaringan/timeout), 5xx, 408, 429, dan 409 dengan pesan
+   `Request in progress` (middleware idempotensi: duplikat masih jalan
+   atau klaim crash). Tanpa respons = sinkron berhenti (`offline`);
+   kegagalan yang dijawab server hanya menunda entri itu, antrean
+   lanjut ke entri berikutnya. Batas 10 percobaan (`MAX_ATTEMPTS`) hanya
+   diperiksa pada kegagalan yang dijawab server (jaringan/timeout tidak
+   pernah menjadikan konflik); setelah itu entri yang **belum** punya `serverOrderId` pindah ke `conflict`
+   `server_error`. Entri yang sudah punya `serverOrderId` tidak pernah
+   dibatasi: retry terus dengan backoff 5 menit, tidak pernah jadi
+   konflik karena percobaan habis.
+   Gagal 4xx lain (termasuk 409 selain `Request in progress`, 422):
+   pindah ke `conflict` dengan alasan server, antrean lanjut
+   (konflik tidak memblokir antrean).
    401: berhenti, antrean utuh, minta login ulang (jangan redirect
    otomatis; guard di `web/src/lib/api/client.ts` memeriksa outbox, #404).
 
@@ -187,6 +208,7 @@ entri antrean lain.
 | Order sudah `paid` tapi rincian beda (lapis 3) | Verifikasi GET tidak cocok | Konflik: jangan bayar lagi, manajer cocokkan dengan kas laci |
 | Order server sudah dibayar/dibatalkan orang lain sebelum pay antrean | 400 status tidak bisa dibayar | Konflik: tampilkan status server saat ini |
 | Shift sudah tutup sebelum sinkron | Bayar tunai ditolak 409 `details.code` `SHIFT_REQUIRED` bila kasir tidak punya shift terbuka dan shift pembuatan sudah tutup (#489); entri jadi `conflict` (order sudah ada, `clientOrderId` yang sama mengembalikannya). Buka shift lalu coba lagi. Bila ada shift terbuka, `shiftId` terisi shift itu | Dicegah sebisa mungkin: tutup shift diblokir selama antrean berisi (tahap 3). Sisa kasus (shift ditutup dari perangkat/admin lain): laporan harian tetap benar hari jualnya via `client_created_at`, tetapi atribusi shift dan kas laci bisa meleset; manajer koreksi lewat tutup shift + catatan selisih |
+| Percobaan habis (10x jawaban 5xx/408/429/409 in-progress/2xx tak valid) pada entri tanpa `serverOrderId` | `server_error` | Coba lagi bila server pulih, atau buang entri dengan alasan. Entri dengan `serverOrderId` tidak masuk jalur ini (retry tanpa batas) |
 | Sesi habis (401) | 401 | Bukan konflik. Sinkron berhenti, antrean utuh, kasir login ulang sebagai user pemilik antrean. Bila hanya ada entri `conflict` atau milik user lain, tidak ada permintaan login ulang: redirect `/login` seperti biasa |
 
 Pembuangan entri konflik hanya oleh peran manajer, dengan alasan yang

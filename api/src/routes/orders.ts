@@ -85,7 +85,11 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 	if (isSettled && order.status !== "paid") {
 		const [updated] = await db
 			.update(schema.orders)
-			.set({ status: "paid", updatedAt: new Date().toISOString() })
+			.set({
+				status: "paid",
+				shiftId: keepOpenShift,
+				updatedAt: new Date().toISOString(),
+			})
 			.where(
 				and(
 					eq(schema.orders.id, order.id),
@@ -118,6 +122,9 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 
 	return ok(c, { received: true }, "Notification processed");
 });
+
+// Payment decides the drawer (#429): keep the creation shift only while it is still open.
+const keepOpenShift = sql`(SELECT id FROM shifts WHERE id = orders.shift_id AND status = 'open')`;
 
 orderRoutes.use("*", requireAuth);
 
@@ -609,6 +616,8 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 		.set({
 			status: "paid",
 			paymentMethodId: parsed.data.paymentMethodId ?? 1,
+			// Payer's own open shift, else the creation shift if still open, else NULL.
+			shiftId: sql`coalesce((SELECT id FROM shifts WHERE user_id = ${c.get("user").id} AND status = 'open'), ${keepOpenShift})`,
 			cashReceived: sql`coalesce(${parsed.data.cashReceived ?? null}, ${schema.orders.netTotal})`,
 			changeDue: sql`coalesce(${parsed.data.cashReceived ?? null}, ${schema.orders.netTotal}) - ${schema.orders.netTotal}`,
 			updatedAt: now,

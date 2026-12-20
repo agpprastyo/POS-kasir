@@ -13,6 +13,9 @@ Covers shift lifecycle, scheduled cron jobs, and sales/revenue reporting.
 | SHF-N01 | Negative | Open second active shift | Cashier attempts to open a new shift while one is already open | Rejected with `409 Conflict` / `400 Bad Request` |
 | SHF-P05 | Positive | Order lands on the creator's own shift | Cashiers A and B both have an open shift; B calls `POST /orders` (cash, paid) (#414) | B's order `shift_id` = B's shift, A's order = A's shift; each `POST /shifts/end` stores `expected_cash` = starting cash + only its own cash sale |
 | SHF-N03 | Negative | Order of a user without a shift never joins another user's shift | Only A has an open shift; B calls `POST /orders`, then replays the same `Idempotency-Key` (#414) | B's order `shift_id` is `NULL` (also after replay); A's `expected_cash` on `POST /shifts/end` is unchanged |
+| SHF-P06 | Positive | Order created before the shift, paid cash during it | Cashier has no shift, `POST /orders`, `POST /shifts/start`, `POST /orders/:id/pay/manual` (cash), `POST /shifts/end` (#429) | The order's `shift_id` is set to the paying user's open shift at payment; `expected_cash` includes the sale |
+| SHF-N04 | Negative | Order paid after its creation shift closed | Order created in shift 1, shift 1 closed, order paid cash (payer has a new open shift, or none) (#429) | Closed shift 1's stored `expected_cash` is unchanged and its order count does not grow; the order joins the payer's open shift, else `shift_id` is `NULL` (no historic data rewritten) |
+| SHF-P07 | Positive | Cron auto-closes a stale shift | Shift open > 12 hours with a paid cash order, daily cron `closeStaleShifts` runs (#429) | Shift is `closed` with `expected_cash` = starting cash + cash sales + cash in - cash out; `ending_cash` stays `NULL`, so `cashDifference` is `null` |
 
 ## Reports
 

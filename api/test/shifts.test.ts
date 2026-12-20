@@ -3,6 +3,7 @@ import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { cashTransaction, shift as shiftRow } from "@pos-kasir/shared";
 import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { closeStaleShifts } from "../src/cron";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -390,5 +391,90 @@ describe("POST /orders attaches the session user's own open shift (#414)", () =>
 		);
 		expect(again.status).toBe(201);
 		expect(await shiftOf(ob)).toBeNull();
+	});
+
+	// Creates an open order (no payment yet); returns its id.
+	const openOrder = async (cookie: string, key: string) => {
+		const res = await call(
+			"/orders",
+			cookie,
+			{ items: [{ productId: "p414", quantity: 1 }] },
+			key,
+		);
+		expect(res.status).toBe(201);
+		return ((await res.json()) as { data: { id: string } }).data.id;
+	};
+	const payCash = async (cookie: string, orderId: string, key: string) =>
+		expect(
+			(
+				await call(
+					`/orders/${orderId}/pay/manual`,
+					cookie,
+					{ paymentMethodId: 1 },
+					key,
+				)
+			).status,
+		).toBe(200);
+
+	it("SHF-P06 order created before the shift, paid cash during it: counted in expected_cash", async () => {
+		const o = await openOrder(b, "k429-b1");
+		expect(await shiftOf(o)).toBeNull();
+		const sb = await start(b);
+		await payCash(b, o, "k429-b1-pay");
+		expect(await shiftOf(o)).toBe(sb);
+		expect(await end(b, sb)).toBe(1000 + 10000);
+	});
+
+	it("SHF-N04 order paid after its shift closed: closed shift expected_cash unchanged, cash joins the payer's open shift", async () => {
+		const s1 = await start(a);
+		const o = await openOrder(a, "k429-a1");
+		expect(await shiftOf(o)).toBe(s1);
+		expect(await end(a, s1)).toBe(1000);
+		// no open shift for the payer: the closed shift must not take the cash
+		const o2 = await openOrder(b, "k429-b2");
+		const sb = await start(b);
+		await payCash(b, o2, "k429-b2-pay");
+		expect(await end(b, sb)).toBe(1000 + 10000);
+		const s2 = await start(a);
+		await payCash(a, o, "k429-a1-pay");
+		expect(await shiftOf(o)).toBe(s2);
+		expect(await end(a, s2)).toBe(1000 + 10000);
+		expect(
+			(
+				await db()
+					.prepare("SELECT expected_cash AS e FROM shifts WHERE id = ?")
+					.bind(s1)
+					.first<{ e: number }>()
+			)?.e,
+		).toBe(1000);
+	});
+
+	it("SHF-N04 paid after close with no open shift for the payer: order shift_id NULL, closed shift untouched", async () => {
+		const s1 = await start(a);
+		const o = await openOrder(a, "k429-a2");
+		expect(await end(a, s1)).toBe(1000);
+		await payCash(a, o, "k429-a2-pay");
+		expect(await shiftOf(o)).toBeNull();
+	});
+
+	it("SHF-P07 cron auto-close stores expected_cash", async () => {
+		await db()
+			.prepare(
+				"INSERT INTO shifts (id, user_id, status, starting_cash, start_time) VALUES ('stale429', 'cash-a', 'open', 2000, '2000-01-01 00:00:00')",
+			)
+			.run();
+		await db()
+			.prepare(
+				"INSERT INTO orders (id, order_number, status, net_total, payment_method_id, shift_id) VALUES ('o-stale429', 'N-stale429', 'paid', 5000, 1, 'stale429')",
+			)
+			.run();
+		await closeStaleShifts(env as Env);
+		expect(
+			await db()
+				.prepare(
+					"SELECT status, expected_cash AS e, ending_cash AS n FROM shifts WHERE id = 'stale429'",
+				)
+				.first(),
+		).toEqual({ status: "closed", e: 7000, n: null });
 	});
 });

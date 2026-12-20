@@ -1,9 +1,10 @@
-import { QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../http";
 
 const m = vi.hoisted(() => ({
 	productsGet: vi.fn(),
+	productsIdGet: vi.fn(),
 	categoriesGet: vi.fn(),
 	reportsProductsGet: vi.fn(),
 	reportsPaymentMethodsGet: vi.fn(),
@@ -19,6 +20,7 @@ const m = vi.hoisted(() => ({
 vi.mock("../client", () => ({
 	productsApi: {
 		productsGet: m.productsGet,
+		productsIdGet: m.productsIdGet,
 		productsPost: m.productsPost,
 		productsIdPatch: m.productsIdPatch,
 	},
@@ -39,7 +41,10 @@ vi.mock("@/lib/auth/rbac", () => ({ useRBAC: () => ({}) }));
 vi.mock("@/lib/i18n", () => ({ default: { t: (k: string) => k } }));
 
 import { orderDetailQueryOptions, ordersListQueryOptions } from "./orders";
-import { productsListQueryOptions } from "./products";
+import {
+	productDetailQueryOptions,
+	productsListQueryOptions,
+} from "./products";
 import {
 	dashboardSummaryQueryOptions,
 	paymentMethodPerformanceQueryOptions,
@@ -54,6 +59,21 @@ const notFound = () => new HttpError("404", { status: 404 } as never);
 const fetchQ = (o: any): Promise<any> => new QueryClient().fetchQuery(o);
 
 beforeEach(() => vi.resetAllMocks());
+
+describe("product detail offline", () => {
+	it("PNTC: OFFL-N14 runs the fetch while offline instead of pausing forever", async () => {
+		onlineManager.setOnline(false);
+		try {
+			m.productsIdGet.mockRejectedValue(new HttpError("Network Error"));
+			m.categoriesGet.mockResolvedValue(envelope([]));
+			await expect(fetchQ(productDetailQueryOptions("p-1"))).rejects.toThrow(
+				"Network Error",
+			);
+		} finally {
+			onlineManager.setOnline(true);
+		}
+	});
+});
 
 describe("query layer reads Worker responses", () => {
 	it("products list shows Worker flat array", async () => {

@@ -1,7 +1,6 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 
-import en from "./locales/en.json";
 import id from "./locales/id.json";
 
 // Inline detector (path -> localStorage -> navigator) replacing
@@ -27,7 +26,6 @@ const detectLng = (): string | undefined =>
 i18n.use(initReactI18next).init({
 	lng: detectLng(),
 	resources: {
-		en: { translation: en },
 		id: { translation: id },
 	},
 	fallbackLng: "id",
@@ -36,6 +34,17 @@ i18n.use(initReactI18next).init({
 		escapeValue: false,
 	},
 });
+
+// ponytail: only id (fallbackLng) ships in the initial chunk; en is its own chunk, awaited by
+// main.tsx before first render and by the /$locale route before a language switch.
+export const loadLocale = async (lng?: string) => {
+	if (lng?.startsWith("en") && !i18n.hasResourceBundle("en", "translation"))
+		i18n.addResourceBundle(
+			"en",
+			"translation",
+			(await import("./locales/en.json")).default,
+		);
+};
 
 const syncLang = (lng?: string) => {
 	if (typeof document !== "undefined")

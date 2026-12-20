@@ -1,15 +1,15 @@
 import { createFileRoute, Outlet, useParams } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import i18n from "@/lib/i18n";
+import i18n, { loadLocale } from "@/lib/i18n";
 
 export const Route = createFileRoute("/$locale")({
 	component: LocaleLayout,
-	beforeLoad: ({ params }) => {
-		// biome-ignore lint/suspicious/noExplicitAny: legacy any
-		if ((params as any).locale && i18n.language !== (params as any).locale) {
-			// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			i18n.changeLanguage((params as any).locale);
+	beforeLoad: async ({ params }) => {
+		const { locale } = params as { locale?: string };
+		if (locale && i18n.language !== locale) {
+			await loadLocale(locale);
+			i18n.changeLanguage(locale);
 		}
 	},
 });

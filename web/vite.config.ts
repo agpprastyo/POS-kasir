@@ -114,6 +114,11 @@ const STUBS: [RegExp, string][] = [
 		"const f=()=>{throw new Error('d3-format is not bundled')};export const format=f,formatPrefix=f,formatSpecifier=f,precisionFixed=f,precisionPrefix=f,precisionRound=f;",
 	],
 ];
+// zod's ZodString prototype pins every string-format class and regex. These formats are never
+// called (shared/src + web/src use email/regex/trim/min/max and z.iso only; guarded by
+// src/lib/zod-formats.test.ts), so drop their methods and let rollup shake the classes.
+const ZOD_FORMATS =
+	/^ {4}(?:url|jwt|emoji|guid|uuid|uuidv[467]|nanoid|cuid2?|ulid|base64(?:url)?|xid|ksuid|ipv[46]|cidrv[46]|e164)\(params\) \{\n {8}return this\.check\([^\n]*\);\n {4}\},\n/gm;
 function slimDeps(): Plugin {
 	return {
 		name: "slim-deps",
@@ -127,6 +132,10 @@ function slimDeps(): Plugin {
 		},
 		load(id) {
 			return STUBS.find(([re]) => re.test(id))?.[1];
+		},
+		transform(code, id) {
+			if (/\/zod\/v4\/classic\/schemas\.js$/.test(id))
+				return code.replace(ZOD_FORMATS, "");
 		},
 	};
 }
@@ -218,6 +227,7 @@ const config = defineConfig({
 					if (/\/node_modules\/sonner\/|\/ui\/sonner\.tsx$/.test(id))
 						return "toast";
 					if (id.includes("/src/offline/")) return "offline";
+					if (/\/locales\/en\.json$/.test(id)) return "locale-en";
 					if (loginSet(api).has(id)) return;
 					if (CHARTS.test(id)) return "charts";
 					if (/_dashboard\.reports|\/components\/reports\//.test(id))

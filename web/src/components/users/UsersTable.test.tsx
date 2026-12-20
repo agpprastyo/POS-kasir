@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import i18n from "i18next";
-import { afterEach, describe, expect, it } from "vitest";
-import "@/lib/i18n";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { User } from "@/lib/api/query/user";
+import { loadLocale } from "@/lib/i18n";
 import { UsersTable } from "./UsersTable";
 
 afterEach(cleanup);
+beforeAll(() => loadLocale("en"));
 
 const user = (role: string): User =>
 	({

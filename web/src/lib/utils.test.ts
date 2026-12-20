@@ -1,6 +1,6 @@
 import i18n from "i18next";
 import { afterEach, describe, expect, it } from "vitest";
-import "./i18n";
+import { loadLocale } from "./i18n";
 import { formatDate, formatDateTime, formatTime } from "./utils";
 
 describe("date formatters", () => {
@@ -8,6 +8,7 @@ describe("date formatters", () => {
 	afterEach(() => i18n.changeLanguage("id"));
 
 	it("formats en", async () => {
+		await loadLocale("en");
 		await i18n.changeLanguage("en");
 		expect(formatDate(d)).toBe("5 Sep 2026");
 		expect(formatDateTime(d)).toBe("5 Sep 2026 07:03");

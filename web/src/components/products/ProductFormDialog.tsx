@@ -86,8 +86,16 @@ export function ProductFormDialog({
 			price: 0,
 			costPrice: 0,
 			stock: 0,
-			barcode: "" as string | null | undefined,
-			sku: "" as string | null | undefined,
+			barcode: "",
+			sku: "",
+		} as {
+			name: string;
+			categoryIds: number[];
+			price: number;
+			costPrice: number;
+			stock: number;
+			barcode?: string | null;
+			sku?: string | null;
 		},
 		validators: {
 			onChange: productFormSchema({

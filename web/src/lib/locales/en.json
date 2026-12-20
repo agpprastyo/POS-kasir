@@ -7,14 +7,10 @@
 		"edit": "Edit",
 		"actions": "Actions",
 		"logout": "Logout",
-		"confirm": "Confirm",
-		"yes": "Yes",
 		"no": "No",
 		"no_data": "No data available",
 		"other": "Other",
 		"save_changes": "Save Changes",
-		"start_date": "Start Date",
-		"end_date": "End Date",
 		"sold": "sold",
 		"rev": "rev",
 		"no_results": "No results found.",
@@ -63,8 +59,6 @@
 			"description": "Sorry, the page you are looking for does not exist or has been moved.",
 			"go_home": "Go Back Home"
 		},
-		"email_placeholder": "m.scott@dundermifflin.com",
-		"password_placeholder": "••••••••",
 		"pick_date_range": "Pick a date range",
 		"apply": "Apply",
 		"searching": "Searching...",
@@ -80,9 +74,6 @@
 		"password": "Password",
 		"sign_in": "Sign in",
 		"signing_in": "Signing in...",
-		"dont_have_account": "Don't have an account?",
-		"register": "Register",
-		"forgot_password": "Forgot password?",
 		"login_failed": "Login failed. Please check your credentials.",
 		"turnstile_failed": "Verification failed. Reload the page and try again.",
 		"too_many_attempts": "Too many sign-in attempts. Please try again later.",
@@ -148,7 +139,6 @@
 		},
 		"actions_button": {
 			"pay": "Pay",
-			"complete": "Complete",
 			"cancel": "Cancel",
 			"refund": "Refund"
 		},
@@ -168,31 +158,9 @@
 			"warning": "This action will cancel the items and return them to stock.",
 			"reason_label": "Reason",
 			"reason_placeholder": "Select reason"
-		},
-		"payment_dialog": {
-			"title": "Complete Payment",
-			"description": "Process payment for Queue",
-			"total_amount": "Total Amount",
-			"select_method": "Select Payment Method",
-			"cash_received": "Cash Received",
-			"change_due": "Change Due",
-			"confirm": "Confirm Payment",
-			"money_insufficient": "Cash insufficient!",
-			"success": "Payment Successful! Change:"
-		},
-		"messages": {
-			"fetch_error": "Failed to fetch transactions",
-			"cancel_notes_required": "Cancel notes are required",
-			"order_finished": "Order finished",
-			"use_action_button": "Please use action buttons"
-		},
-		"loading": "Loading shift status...",
-		"open_register": "Open Register",
-		"open_shift_title": "Open Shift",
-		"register_open": "Register Open"
+		}
 	},
 	"dashboard": {
-		"title": "Dashboard Summary",
 		"welcome_subtitle": "Here's what's happening with your store today.",
 		"toggle_nav": "Toggle navigation menu",
 		"widgets": {
@@ -202,14 +170,10 @@
 			"view_reports": "View Full Reports",
 			"sales_trend": "Sales Trend (Last 30 Days)",
 			"top_products": "Top Products",
-			"quantity": "Quantity",
 			"revenue": "Revenue",
-			"payment_distribution": "Payment Methods",
-			"cashier_performance": "Cashier Performance"
+			"payment_distribution": "Payment Methods"
 		},
 		"stats": {
-			"from_last_month": "from last month",
-			"since_last_hour": "since last hour",
 			"today_sales": "Today's Sales",
 			"today_orders": "Today's Orders",
 			"active_today": "Active Today",
@@ -219,12 +183,8 @@
 		"total_orders": "Total Orders",
 		"active_cashiers": "Active Cashiers",
 		"total_products": "Total Products",
-		"active_users": "Active Users",
 		"sales": "Sales",
-		"active_now": "Active Now",
-		"brand_name": "LokaKas",
-		"secret_reports": "Secret Reports Page (Admin Only)",
-		"placeholder_content": "Other content can be placed here..."
+		"brand_name": "LokaKas"
 	},
 	"reports": {
 		"title": "Reports Analytics",
@@ -292,8 +252,6 @@
 			"products_desc": "Profit margin analysis per product.",
 			"profit": "Profit"
 		},
-		"start_date": "Start Date",
-		"end_date": "End Date",
 		"low_stock": {
 			"title": "Low Stock Products",
 			"description": "Products with stock below minimum threshold."
@@ -370,8 +328,7 @@
 				"empty": "No cancellation reasons found."
 			},
 			"status": {
-				"active": "Active",
-				"inactive": "Inactive"
+				"active": "Active"
 			},
 			"form": {
 				"title_add": "New Cancellation Reason",
@@ -382,9 +339,9 @@
 			"delete_warning": "If orders already use it, it is deactivated instead and order history stays intact.",
 			"created": "Cancellation reason added",
 			"updated": "Cancellation reason updated",
+			"save_failed": "Failed to save cancellation reason",
 			"deleted_hard": "Cancellation reason deleted",
-			"deleted_soft": "Cancellation reason is used by orders, so it was deactivated",
-			"save_failed": "Failed to save cancellation reason"
+			"deleted_soft": "Cancellation reason is used by orders, so it was deactivated"
 		},
 		"category": {
 			"title": "Product Categories",
@@ -430,10 +387,6 @@
 			"app_name": "Application Name",
 			"logo": "Application Logo",
 			"footer_text": "Footer Text",
-			"theme_color": "Theme Color (Light Mode)",
-			"theme_color_dark": "Theme Color (Dark Mode)",
-			"save_success": "Settings saved successfully",
-			"save_error": "Failed to save settings",
 			"update_success": "Branding settings updated successfully!",
 			"update_error": "Failed to update branding",
 			"uploading": "Uploading logo...",
@@ -445,9 +398,7 @@
 			"logo_help": "Recommended size: 512x512px. Max 5MB. Values are updated immediately upon upload.",
 			"app_name_placeholder": "LokaKas",
 			"footer_placeholder": "© 2024 LokaKas",
-			"logo_alt": "App Logo",
-			"color_placeholder": "#000000",
-			"color_dark_placeholder": "#ffffff"
+			"logo_alt": "App Logo"
 		},
 		"printer": {
 			"title": "Printer Settings",
@@ -459,27 +410,18 @@
 			"test_print": "Test Print",
 			"update_success": "Printer settings updated successfully!",
 			"update_error": "Failed to update printer settings",
-			"save_failed": "Failed to save settings",
 			"print_success": "Receipt printed successfully",
 			"print_failed": "Failed to print receipt",
-			"ip_help": "Will be ignored if not network printer",
 			"connected": "Connected",
 			"connection_failed": "Connection failed",
 			"test_print_success": "Test print successful",
 			"test_print_error": "Test print failed",
-			"interface_type": "Interface Type",
-			"connected_to": "Connected to",
-			"not_connected": "Not Connected",
 			"reconnect": "Reconnect",
 			"connect": "Connect",
 			"fe_help": "Browser handles connection to the printer directly",
-			"printer_ip": "Printer IP / URL",
-			"fe_lan_help": "Input the LAN Printer IP. E.g: 192.168.1.200",
 			"print_method": "Printer Connection Mode",
 			"method_be": "Network Connection (LAN / Wi-Fi)",
 			"method_fe": "Bluetooth Connection",
-			"method_be_desc": "Printer is connected to the same network as the server (Recommended for fixed printers)",
-			"method_fe_desc": "Printer is connected directly to this device (Recommended for portable printers)",
 			"discovery_title": "Discover Network Printers",
 			"discovery_desc": "Search for available thermal printers in your local network (Port 9100).",
 			"scan_now": "Scan Local Network",
@@ -488,8 +430,6 @@
 			"discovery_failed": "Failed to discover printers",
 			"help_text": "Use socket://IP:PORT for network printers (e.g. 192.168.1.100:9100).",
 			"bluetooth": "Bluetooth",
-			"lan": "LAN / Network",
-			"lan_placeholder": "e.g. 192.168.1.200 or http://192.168.1.200:80/print",
 			"paper_58": "58mm",
 			"paper_80": "80mm",
 			"not_paired": "No printer paired",
@@ -509,11 +449,6 @@
 			"retention_saved": "Retention saved",
 			"range_error": "Enter a whole number from 0 to 365",
 			"keep_daily": "Keep daily",
-			"keep_weekly": "Keep weekly",
-			"keep_monthly": "Keep monthly",
-			"unit_days": "days",
-			"unit_weeks": "weeks",
-			"unit_months": "months",
 			"kind": {
 				"daily": "Daily",
 				"weekly": "Weekly",
@@ -525,14 +460,15 @@
 				"size": "Size",
 				"actions": "Actions",
 				"empty": "No backups yet."
-			}
+			},
+			"keep_weekly": "Keep weekly",
+			"keep_monthly": "Keep monthly",
+			"unit_days": "days",
+			"unit_weeks": "weeks",
+			"unit_months": "months"
 		}
 	},
 	"users": {
-		"loading": "Loading shift status...",
-		"register_open": "Register Open",
-		"open_register": "Open Register",
-		"open_shift_title": "Open Shift",
 		"title": "Users",
 		"description": "Manage user access and roles.",
 		"add_button": "Add User",
@@ -654,7 +590,6 @@
 			"change_image": "Change Image",
 			"name": "Name",
 			"category": "Category",
-			"select_category": "Select Category",
 			"price": "Price",
 			"stock": "Stock",
 			"variants": "Product Variants",
@@ -670,8 +605,6 @@
 			"error_name_required": "Product name is required",
 			"error_delete_variant": "Cannot delete existing variants (API limitation)",
 			"variant_readonly": "Saved variants cannot be edited (the API has no option update route). Only new variants are saved.",
-			"tab_details": "Details",
-			"tab_history": "History",
 			"cost_price": "Cost Price"
 		},
 		"messages": {
@@ -685,10 +618,6 @@
 			"upload_image_error": "Failed to upload image",
 			"create_variant_success": "Product variant created successfully",
 			"create_variant_error": "Failed to create variant",
-			"update_variant_success": "Variant updated successfully",
-			"update_variant_error": "Failed to update variant",
-			"upload_variant_image_success": "Variant image uploaded successfully",
-			"upload_variant_image_error": "Failed to upload variant image",
 			"restore_success": "Product restored successfully",
 			"restore_error": "Failed to restore product"
 		},
@@ -790,15 +719,11 @@
 		"refund_success": "Order refunded successfully",
 		"select_customer": "Select Customer",
 		"walk_in": "Walk-in",
-		"static_qris": "Static QRIS",
 		"errors": {
-			"invalid_cart": "Invalid cart state",
 			"stock_empty": "Product out of stock",
 			"load_failed": "Failed to load product info",
 			"insufficient_stock": "Insufficient stock",
-			"create_failed": "Failed to create order",
 			"cash_insufficient": "Cash insufficient!",
-			"payment_failed": "Payment failed",
 			"select_payment": "Please select a payment method",
 			"apply_promotion": "Failed to apply promotion"
 		},
@@ -807,24 +732,18 @@
 			"creating": "Creating order...",
 			"payment_complete": "Payment completed successfully",
 			"payment_success": "Payment Successful! Change:",
-			"received": "Received",
-			"saved": "Order saved! You can pay later in Transactions."
+			"received": "Received"
 		},
 		"payment_dialog": {
 			"title": "Payment Method",
 			"desc": "Select how the customer is paying. Total:",
-			"process_via": "Process payment via",
 			"pay": "Pay Order",
 			"cash_received": "Cash Received",
 			"enter_amount": "Enter amount",
 			"change": "Change",
 			"cancel": "Cancel",
-			"pay_later": "Pay Later",
-			"payment_complete": "Payment complete",
-			"complete": "Complete Payment",
 			"midtrans_auto_confirm": "Payment automatically confirmed by Midtrans/Server",
 			"cancelled_by_user": "Cancelled by user from payment screen",
-			"scan_qr_static": "Scan Static QRIS (Placeholder)",
 			"confirm_payment": "Confirm Payment",
 			"scan_qr_dynamic": "Scan QRIS to pay",
 			"generate_qris_failed": "Failed to generate QRIS code from Midtrans",
@@ -855,7 +774,6 @@
 		"manual_payment_success": "Manual payment confirmed successfully",
 		"payment_processed": "Payment processed",
 		"status_updated": "Order status updated",
-		"create_success": "Order created successfully",
 		"item_updated": "Order item updated successfully",
 		"printing_invoice": "Printing invoice..."
 	},
@@ -867,7 +785,11 @@
 		"catalog_empty": "No catalog saved on this device yet. Connect to the internet and open the cashier page once",
 		"queue": "Not synced: {{count}}",
 		"retry": "Sync now",
-		"syncing": "Syncing..."
+		"syncing": "Syncing...",
+		"cash_only": "Offline: Cash only, no promotions.",
+		"unsynced": "not synced yet",
+		"limit": "Queue full or too old. Sync first.",
+		"not_persisted": "Storage is not permanent. Sync soon."
 	},
 	"errors": {
 		"unexpected_error": {
@@ -894,8 +816,7 @@
 			"all_users": "All Users",
 			"user_search": "Search name or email...",
 			"no_users": "No users found.",
-			"user_label": "Filter by user",
-			"date_range": "Pick a date range"
+			"user_label": "Filter by user"
 		},
 		"table": {
 			"details": "Details",
@@ -1013,21 +934,5 @@
 			"opening": "Opening...",
 			"submit": "Open Register"
 		}
-	},
-	"/": "/",
-	"main": "main",
-	"link": "link",
-	"@/components/dashboard/DashboardCharts": "@/components/dashboard/DashboardCharts",
-	"/auth/refresh": "/auth/refresh",
-	"Printing failed": {
-		" Please check printer connection": {
-			"": "Printing failed. Please check printer connection."
-		}
-	},
-	"canvas": "canvas",
-	"2d": "2d",
-	"T": "T",
-	"a": "a",
-	"cancellation": "cancellation",
-	"@/components/DevToolsPanel": "@/components/DevToolsPanel"
+	}
 }

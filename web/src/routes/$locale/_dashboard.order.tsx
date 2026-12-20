@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ShoppingCart } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CartContent, type CartItem } from "@/components/orders/CartContent";
 import { ProductGrid } from "@/components/orders/ProductGrid";
@@ -19,6 +19,7 @@ import { toCreateOrderPayload } from "@/lib/api/adapters";
 import { isNetworkError } from "@/lib/api/errors";
 import { useCustomersListQuery } from "@/lib/api/query/customers";
 import { useCreateOrderMutation } from "@/lib/api/query/orders";
+import { usePaymentMethodsListQuery } from "@/lib/api/query/payment-methods";
 import {
 	type Product,
 	type ProductOptionView,
@@ -31,6 +32,10 @@ import { strSearch } from "@/lib/searchParams";
 import { toast } from "@/lib/toast";
 import { formatDateTime } from "@/lib/utils";
 import { CATALOG_STALE_MS, useCatalogCachedAt } from "@/offline/catalog-cache";
+
+const OfflineCashDialog = lazy(
+	() => import("@/components/payment/OfflineCashDialog"),
+);
 
 export const Route = createFileRoute("/$locale/_dashboard/order")({
 	beforeLoad: guardRoute("/$locale/order"),
@@ -68,6 +73,9 @@ function OrderPage() {
 		!catalogFromCache &&
 		productsQuery.isError &&
 		isNetworkError(productsQuery.error);
+
+	// Warms the on-device cache so the offline dialog knows the Tunai method id.
+	usePaymentMethodsListQuery();
 
 	const { data: customersData } = useCustomersListQuery({ limit: 100 });
 	const customers = customersData?.customers || [];
@@ -108,6 +116,7 @@ function OrderPage() {
 
 	const [cart, setCart] = useState<CartItem[]>([]);
 	const [isPaymentOpen, setIsPaymentOpen] = useState(false);
+	const [isOfflineOpen, setIsOfflineOpen] = useState(false);
 	const [createdOrderId, setCreatedOrderId] = useState<string | null>(null);
 	const [isLoadingDetailsId, setIsLoadingDetailsId] = useState<string | null>(
 		null,
@@ -218,6 +227,10 @@ function OrderPage() {
 
 	const handleCheckout = () => {
 		if (cart.length === 0 || checkoutInFlight.current) return;
+		if (!navigator.onLine) {
+			setIsOfflineOpen(true);
+			return;
+		}
 		checkoutInFlight.current = true;
 
 		const orderData = toCreateOrderPayload(
@@ -365,6 +378,22 @@ function OrderPage() {
 					setSelectedCustomerId(null);
 				}}
 			/>
+
+			{isOfflineOpen && (
+				<Suspense fallback={null}>
+					<OfflineCashDialog
+						open
+						onOpenChange={setIsOfflineOpen}
+						cart={cart}
+						orderType={selectedOrderType}
+						customerId={selectedCustomerId}
+						onQueued={() => {
+							setCart([]);
+							setSelectedCustomerId(null);
+						}}
+					/>
+				</Suspense>
+			)}
 
 			{/* Variant Selection Dialog */}
 			<VariantSelectionDialog

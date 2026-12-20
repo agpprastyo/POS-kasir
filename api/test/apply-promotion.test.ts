@@ -209,7 +209,10 @@ describe("POST /orders/:id/apply-promotion", () => {
 		}
 	});
 
-	it("ORD-P18 promotion inside its date window is applied; date-only end_date is valid through that day (#369)", async () => {
+	// 4 rounds of seed + order + promo + apply (~16 requests): over 5 s on a loaded CI runner.
+	it("ORD-P18 promotion inside its date window is applied; date-only end_date is valid through that day (#369)", {
+		timeout: 30_000,
+	}, async () => {
 		const today = iso(0).slice(0, 10);
 		for (const dates of [
 			{ start: iso(-day), end: iso(day) },

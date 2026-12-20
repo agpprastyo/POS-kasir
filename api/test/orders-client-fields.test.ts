@@ -147,7 +147,10 @@ describe("POST /orders clientCreatedAt / clientOrderId", () => {
 		expect((await post({ clientOrderId: "" })).status).toBe(400);
 	});
 
-	it("ORD-P15 reports count the order on the day of client_created_at", async () => {
+	// ~25 sequential requests (order, 6 report calls x 2 days): over 5 s on a loaded CI runner.
+	it("ORD-P15 reports count the order on the day of client_created_at", {
+		timeout: 30_000,
+	}, async () => {
 		// sold ~20 h ago, synced now: day attribution must follow client_created_at
 		const sold = hoursAgo(20);
 		const res = await post({

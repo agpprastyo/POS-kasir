@@ -65,17 +65,17 @@ Why: it is the standard pattern for public native clients (RFC 8252: external us
 
 `TURNSTILE_SECRET` unset: the app signs in with plain `POST /api/auth/sign-in/email` and reads `set-auth-token`; it falls back to the browser flow only when the API answers `403` `Turnstile verification failed`. `NATIVE_REDIRECT_URIS` unset keeps the new routes off. Web build without `VITE_TURNSTILE_SITE_KEY` is unchanged.
 
-### Test plan (PNTC IDs reserved, next free in `docs/pntc/auth-rbac.md`; rows are added by the implementing PRs, not by this one)
+### Test plan (PNTC IDs reserved, next free after `AUTH-P24` and `AUTH-N49`; rows are added by the implementing PRs, not by this one)
 
 | ID | Scenario |
 |---|---|
 | `AUTH-P25` | Web login with cookie, mint code with allowed redirect, exchange with correct verifier: `200` + `set-auth-token`; Bearer calls `GET /api/v1/...` succeed |
 | `AUTH-P26` | `TURNSTILE_SECRET` unset: plain sign-in returns `set-auth-token`; native routes `404` when `NATIVE_REDIRECT_URIS` unset |
-| `AUTH-N47` | Sign-in with static native header or UA but no `cf-turnstile-response`: still `403` |
-| `AUTH-N48` | Code reused, expired (> 60 s), or issued to another verifier: `400` / `401`, no token |
-| `AUTH-N49` | `redirectUri` not in allowlist, or `codeChallenge` missing / not S256: `400` on mint |
-| `AUTH-N50` | Mint without session, or with foreign `Origin`: `401` / `403` |
-| `AUTH-N51` | 11th sign-in in 60 s still `429` (limiter untouched); deactivated user cannot mint or exchange |
+| `AUTH-N50` | Sign-in with static native header or UA but no `cf-turnstile-response`: still `403` |
+| `AUTH-N51` | Code reused, expired (> 60 s), or issued to another verifier: `400` / `401`, no token |
+| `AUTH-N52` | `redirectUri` not in allowlist, or `codeChallenge` missing / not S256: `400` on mint |
+| `AUTH-N53` | Mint without session, or with foreign `Origin`: `401` / `403` |
+| `AUTH-N54` | 11th sign-in in 60 s still `429` (limiter untouched); deactivated user cannot mint or exchange |
 
 ## Sub-issues (1 PR each)
 

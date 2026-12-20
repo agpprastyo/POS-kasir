@@ -1,3 +1,4 @@
+import type { Context, Next } from "hono";
 import { createMiddleware } from "hono/factory";
 import { fail } from "../lib/response";
 import type { AppEnv } from "../types";
@@ -32,7 +33,20 @@ async function verifyTurnstile(
 
 // Limit (10 / 60s) is set in wrangler.jsonc `ratelimits` (LOGIN_LIMITER): approximate, per Cloudflare location, one bucket per IP.
 // Turnstile is skipped while TURNSTILE_SECRET is unset (self-host, local dev).
-export const loginGuard = createMiddleware<AppEnv>(async (c, next) => {
+export const loginGuard = createMiddleware<AppEnv>(
+	async (c, next) => await guard(c, next, true),
+);
+
+// Native Google sign-in (#520): same LOGIN_LIMITER bucket, no Turnstile (a native client cannot solve it; the Google signature is the proof).
+export const loginRateLimit = createMiddleware<AppEnv>(
+	async (c, next) => await guard(c, next, false),
+);
+
+async function guard(
+	c: Context<AppEnv>,
+	next: Next,
+	turnstile: boolean,
+): Promise<Response | undefined> {
 	const clientIp = c.req.header("CF-Connecting-IP");
 	const ip = clientIp ?? "local";
 	let success = true;
@@ -46,7 +60,7 @@ export const loginGuard = createMiddleware<AppEnv>(async (c, next) => {
 		c.header("Retry-After", "60");
 		return fail(c, "Too many login attempts, please try again later", 429);
 	}
-	const secret = c.env.TURNSTILE_SECRET;
+	const secret = turnstile ? c.env.TURNSTILE_SECRET : undefined;
 	if (secret) {
 		const token = c.req.header("cf-turnstile-response");
 		if (!token || !(await verifyTurnstile(secret, token, clientIp))) {
@@ -54,4 +68,4 @@ export const loginGuard = createMiddleware<AppEnv>(async (c, next) => {
 		}
 	}
 	await next();
-});
+}

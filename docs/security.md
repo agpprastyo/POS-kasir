@@ -165,3 +165,20 @@ Native clients (LokaKas Android) sign in with `POST /api/auth/sign-in/email` (sa
 - CORS is unchanged: `Authorization` was already in `allowHeaders`. Native clients send no `Origin`, so CORS does not apply to them; the Hono `cors` middleware overwrites the plugin's `Access-Control-Expose-Headers` (response carries only `Retry-After`), so a browser cannot read `set-auth-token` cross-origin; add it to `exposeHeaders` in `api/src/index.ts` if a browser client ever needs it.
 
 Tests: `api/test/bearer-auth.test.ts`, PNTC `AUTH-P23`, `AUTH-P24`, `AUTH-N40`..`AUTH-N46`.
+
+## Google sign-in for native clients (issue #520)
+
+`POST /api/auth/sign-in/social` with `{"provider":"google","idToken":{"token":"<Google ID token>"}}` answers like email sign-in: session in the body, signed token in `set-auth-token` (see above). Only the ID-token path is used; the redirect/callback OAuth flow is not set up (no client secret).
+
+| Rule | Behaviour |
+| --- | --- |
+| Off by default | `GOOGLE_CLIENT_ID` unset: no Google provider, the route answers `404` and Google is never contacted. Set it to the **Web** OAuth client ID (the Android client only supplies the token; the Web client ID must be its `aud`). Not in `wrangler.jsonc`: set it as a Worker secret (`wrangler secret put GOOGLE_CLIENT_ID --env <env>`), an unrelated `wrangler deploy` then keeps it |
+| Token checks (library) | RS256 only, signature against Google's JWKS, `iss` = `https://accounts.google.com` or `accounts.google.com`, `aud` = `GOOGLE_CLIENT_ID`, `exp`, `iat` not older than 1 h, required claims `iss sub aud exp iat`, 30 s clock tolerance |
+| `email_verified` | Must be `true` on every Google sign-in (our `user.validateUserInfo`), else `403` |
+| Existing users only | `disableSignUp: true` on the provider: unknown email is `401`, no row is written; `requestSignUp` in the body does not override it. Users stay admin-created |
+| Linking | An existing email/password user gets a `google` account row on first sign-in only when Google `email_verified` is true, the emails match and the local `user.email_verified` is true (`create-admin` and `POST /users` set it). A user already linked to one Google `sub` is never linked to a second one (`403`) |
+| Deactivated user | `is_active = 0` is rejected before a session is created (`403`, no `set-auth-token`). A Bearer issued earlier is cut by `requireAuth` (`403`), same as email |
+| Rate limit | `loginRateLimit` in `api/src/middleware/loginGuard.ts`: the same `LOGIN_LIMITER` bucket as email sign-in (10 / 60 s per `CF-Connecting-IP`), checked before the token. No Turnstile: a native client cannot solve it, the Google signature is the proof |
+| Audit | `LOGIN_SUCCESS` on success and `LOGIN_FAILED` on `401`, same as email. Tokens are never logged |
+
+Android: needs an Android OAuth client (`id.agprastyo.lokakas` + keystore SHA-1) in the same Google Cloud project, and the app requests the ID token for the **Web** client ID. Tests: `api/test/google-signin.test.ts`, PNTC `AUTH-P27`..`AUTH-P29`, `AUTH-N55`..`AUTH-N63`.

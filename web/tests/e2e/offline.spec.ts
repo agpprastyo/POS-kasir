@@ -28,6 +28,16 @@ async function waitForShell(page: Page) {
 		.toBe(true);
 }
 
+/** Catalog cache keys after an online cashier visit with one product opened (session and shift included, #498). */
+const CATALOG_KEYS = [
+	"customers",
+	"payment-methods",
+	"product-p-1",
+	"products",
+	"session",
+	"shift-current",
+];
+
 /** Keys currently in the on-device catalog cache (#317). */
 async function catalogKeys(page: Page): Promise<string[]> {
 	return page.evaluate(async () => {
@@ -156,8 +166,8 @@ test.describe("Offline app shell", () => {
 		page,
 		context,
 	}) => {
-		await mockApi(page, { signedInAs: "cashier" });
-		await page.goto("/id/order");
+		await mockApi(page, { signedInAs: "admin" });
+		await page.goto("/id/promotions");
 		await expect(page.locator("#root")).not.toBeEmpty();
 		await expect(page.locator("[data-offline-indicator]")).toHaveCount(0);
 		await page.evaluate(() => navigator.serviceWorker.ready);
@@ -173,7 +183,9 @@ test.describe("Offline app shell", () => {
 
 		await expect(page.locator("#root")).not.toBeEmpty();
 		await expect(page.locator("[data-offline-indicator]")).toBeVisible();
-		await expect(page.getByRole("status")).toHaveText("Offline");
+		await expect(page.locator("[data-offline-indicator]")).toHaveText(
+			"Offline",
+		);
 		// OFFL-N01: live-data page explains the problem instead of a blank screen
 		await expect(
 			page
@@ -218,7 +230,7 @@ test.describe("Offline app shell", () => {
 		// The whole catalog (not just products) landed in the on-device cache.
 		await expect
 			.poll(async () => (await catalogKeys(page)).sort())
-			.toEqual(["customers", "payment-methods", "product-p-1", "products"]);
+			.toEqual([...CATALOG_KEYS]);
 
 		await context.setOffline(true);
 		await abortCatalog(page);
@@ -318,7 +330,7 @@ test.describe("Offline cash checkout", () => {
 		await expect(page.getByText("1 item").first()).toBeVisible();
 		await expect
 			.poll(async () => (await catalogKeys(page)).sort())
-			.toEqual(["customers", "payment-methods", "product-p-1", "products"]);
+			.toEqual([...CATALOG_KEYS]);
 		await context.setOffline(true);
 		await expect(page.locator("[data-offline-indicator]")).toBeVisible();
 		return api;
@@ -461,7 +473,7 @@ test.describe("Offline guards", () => {
 		await kopi(page).click();
 		await expect
 			.poll(async () => (await catalogKeys(page)).sort())
-			.toEqual(["customers", "payment-methods", "product-p-1", "products"]);
+			.toEqual([...CATALOG_KEYS]);
 		await context.setOffline(true);
 		await expect(page.locator("[data-offline-indicator]")).toBeVisible();
 		await page.getByRole("button", { name: /^Bayar/ }).click();
@@ -666,5 +678,150 @@ test.describe("Offline add to cart (#497)", () => {
 		await expect(page.getByText("Gagal memuat info produk")).toBeVisible();
 		await expect(page.locator(".animate-spin")).toHaveCount(0);
 		await expect(page.getByText("1 item").first()).toBeVisible();
+	});
+});
+
+test.describe("Offline reload of the cashier page (#498)", () => {
+	/** Signed in, shell precached, session and shift in the device cache. */
+	async function loadedOnline(page: Page) {
+		await mockApi(page, { signedInAs: "cashier" });
+		await page.goto("/id/order");
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await waitForShell(page);
+		await expect
+			.poll(async () => await catalogKeys(page))
+			.toEqual(expect.arrayContaining(["session", "shift-current"]));
+	}
+
+	const cutNetwork = async (page: Page, context: BrowserContext) => {
+		await context.setOffline(true);
+		await page.route("**/api/**", (route) =>
+			route.abort("internetdisconnected"),
+		);
+	};
+
+	test("OFFL-P08 reload of /order while offline opens the cashier page from the device cache", async ({
+		page,
+		context,
+	}) => {
+		await loadedOnline(page);
+		await cutNetwork(page, context);
+		await page.reload();
+
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await expect(page.getByText("cashier@example.com")).toBeVisible();
+		await expect(page.getByText("Mesin Kasir Terbuka")).toBeVisible();
+		await expect(page.locator("[data-offline-indicator]")).toBeVisible();
+		await expect(page.locator("[data-error-page]")).toHaveCount(0);
+	});
+
+	test("OFFL-N15 reload offline without a stored session shows the offline screen, not the cashier page", async ({
+		page,
+		context,
+	}) => {
+		await mockApi(page);
+		await page.goto("/id/login");
+		await waitForShell(page);
+		await cutNetwork(page, context);
+		await page.goto("/id/order");
+
+		await expect(
+			page
+				.getByRole("paragraph")
+				.filter({ hasText: "Halaman ini butuh koneksi" }),
+		).toBeVisible();
+		await expect(page.getByText("Kopi Susu")).toHaveCount(0);
+	});
+
+	test("OFFL-N16 a session that ended online is not served from the device cache after going offline", async ({
+		page,
+		context,
+	}) => {
+		await loadedOnline(page);
+		// Server no longer knows the session (answers 200 with no user, like Better Auth).
+		await page.route("**/api/auth/get-session", (route) =>
+			route.fulfill({ json: null }),
+		);
+		await page.reload();
+		await expect(page).toHaveURL(/\/id\/login/);
+		await expect.poll(async () => await catalogKeys(page)).toEqual([]);
+
+		await page.unroute("**/api/auth/get-session");
+		await cutNetwork(page, context);
+		await page.goto("/id/order");
+
+		await expect(
+			page
+				.getByRole("paragraph")
+				.filter({ hasText: "Halaman ini butuh koneksi" }),
+		).toBeVisible();
+		await expect(page.getByText("Kopi Susu")).toHaveCount(0);
+	});
+
+	test("OFFL-N19 logout while offline lands on login and the dashboard is not reachable from the cache", async ({
+		page,
+		context,
+	}) => {
+		await mockApi(page);
+		await page.goto("/id/login");
+		await page.locator("#email").fill(USERS.cashier.email);
+		await page.locator("#password").fill(USERS.cashier.password);
+		await page.getByRole("button", { name: "Masuk" }).click();
+		await expect(page).not.toHaveURL(/login/);
+		await page.goto("/id/order");
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await waitForShell(page);
+		await expect
+			.poll(async () => await catalogKeys(page))
+			.toEqual(expect.arrayContaining(["session"]));
+
+		await cutNetwork(page, context);
+		await page
+			.getByRole("button", { name: /logout|keluar/i })
+			.first()
+			.click();
+
+		await expect(page).toHaveURL(/\/id\/login/);
+		await expect(page.locator("#email")).toBeVisible();
+		await expect.poll(async () => await catalogKeys(page)).toEqual([]);
+		await page.goto("/id/order");
+		// Signed out here: the guard sends the visitor to login, never to the cached dashboard.
+		await expect(page).toHaveURL(/\/id\/login/);
+		await expect(page.locator("#email")).toBeVisible();
+		await expect(page.getByText("Kopi Susu")).toHaveCount(0);
+	});
+
+	test("OFFL-N20 sign-out left pending by an offline logout is sent once online and /login stays on login", async ({
+		page,
+		context,
+	}) => {
+		const api = await mockApi(page);
+		await page.goto("/id/login");
+		await page.locator("#email").fill(USERS.cashier.email);
+		await page.locator("#password").fill(USERS.cashier.password);
+		await page.getByRole("button", { name: "Masuk" }).click();
+		await expect(page).not.toHaveURL(/login/);
+		await page.goto("/id/order");
+		await expect(page.getByText("Kopi Susu")).toBeVisible();
+		await waitForShell(page);
+
+		await context.setOffline(true);
+		const down = (route: Route) => route.abort("internetdisconnected");
+		await page.route("**/api/**", down);
+		await page
+			.getByRole("button", { name: /logout|keluar/i })
+			.first()
+			.click();
+		await expect(page).toHaveURL(/\/id\/login/);
+		expect(api.signOutCalls).toBe(0);
+
+		await page.unroute("**/api/**", down);
+		await context.setOffline(false);
+		// The `online` event ends the server session once.
+		await expect.poll(() => api.signOutCalls).toBe(1);
+		await page.goto("/id/login");
+		await expect(page.locator("#email")).toBeVisible();
+		await expect(page).toHaveURL(/\/id\/login/);
+		expect(api.signOutCalls).toBe(1);
 	});
 });

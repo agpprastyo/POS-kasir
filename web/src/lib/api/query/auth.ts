@@ -31,24 +31,97 @@ function mapBetterAuthUser(user: any): UserProfile {
 	} as UserProfile;
 }
 
+// A logout whose /sign-out got no answer (offline) leaves the httpOnly cookie valid on the server. This
+// device-level marker (no secrets) makes the app act logged out and retries /sign-out until it lands (#498).
+const PENDING_SIGN_OUT = "pendingSignOut";
+const hasPendingSignOut = () => {
+	try {
+		return localStorage.getItem(PENDING_SIGN_OUT) === "1";
+	} catch {
+		return false;
+	}
+};
+const setPendingSignOut = (on: boolean) => {
+	try {
+		if (on) localStorage.setItem(PENDING_SIGN_OUT, "1");
+		else localStorage.removeItem(PENDING_SIGN_OUT);
+	} catch {
+		// private mode: nothing to persist, the next online logout still works
+	}
+};
+
+let flushing: Promise<boolean> | undefined;
+/** Ends the server session an offline logout left alive. True when nothing is pending any more. */
+export function flushPendingSignOut(): Promise<boolean> {
+	if (!hasPendingSignOut()) return Promise.resolve(true);
+	flushing ??= authAxiosInstance
+		.post("/sign-out", {})
+		.then(
+			() => true,
+			// 401 = the session is already gone
+			(e) => e?.response?.status === 401,
+		)
+		.then((done) => {
+			if (done) setPendingSignOut(false);
+			return done;
+		})
+		.finally(() => {
+			flushing = undefined;
+		});
+	return flushing;
+}
+if (typeof window !== "undefined")
+	addEventListener("online", () => void flushPendingSignOut());
+
 // --- QUERY: current user (/api/auth/get-session) ---
 export const meQueryOptions = () =>
 	queryOptions<UserProfile, HttpError<ApiErrorResponse>>({
 		queryKey: ["auth", "me"],
 		queryFn: async () => {
-			const res = await authAxiosInstance.get("/get-session");
-			const user = res.data?.user;
-			if (!user) {
+			const { withCatalogCache, clearCatalogCache, CATALOG_STALE_MS } =
+				await import("@/offline/catalog-cache");
+			// Signed out on this device but the server may not know yet: never serve or trust a session.
+			if (!(await flushPendingSignOut())) {
+				await clearCatalogCache();
 				throw new HttpError("Unauthorized", {
 					status: 401,
 					headers: {},
 					data: { error: "Unauthorized" },
 				});
 			}
-			return mapBetterAuthUser(user);
+			try {
+				// No server answer (network down, captive portal HTML) serves the last session user from the device (#498, TTL as the catalog); a server answer never does.
+				return await withCatalogCache(
+					"session",
+					async () => {
+						const res = await authAxiosInstance.get("/get-session");
+						// Only JSON is a verdict: Better Auth answers `null` when signed out. Anything else (portal HTML) is no answer.
+						if (typeof res.data !== "object")
+							throw new HttpError("Network Error", undefined, {
+								url: "/get-session",
+							});
+						const user = res.data?.user;
+						if (!user) {
+							throw new HttpError("Unauthorized", {
+								status: 401,
+								headers: {},
+								data: { error: "Unauthorized" },
+							});
+						}
+						return mapBetterAuthUser(user);
+					},
+					CATALOG_STALE_MS,
+				);
+				// biome-ignore lint/suspicious/noExplicitAny: legacy any
+			} catch (error: any) {
+				if (error?.response?.status === 401) await clearCatalogCache();
+				throw error;
+			}
 		},
 		retry: false,
 		staleTime: 1000 * 60 * 5,
+		// Offline (in-session, no reload) the default would pause the fetch forever, hanging route loaders (#498).
+		networkMode: "always",
 	});
 
 export const useMeQuery = () => {
@@ -76,6 +149,8 @@ export const useLoginMutation = () => {
 			return res.data;
 		},
 		onSuccess: async () => {
+			// The new session replaces the old cookie: a pending sign-out must not kill it.
+			setPendingSignOut(false);
 			await qc.invalidateQueries({ queryKey: ["auth", "me"] });
 			// Same-SPA login does not reload, so the app-load trigger would not fire (#403).
 			void import("@/offline/queue").then((q) => q.syncNow()).catch(() => {});
@@ -94,9 +169,18 @@ export const useLogoutMutation = () => {
 		void
 	>({
 		mutationKey: ["auth", "logout"],
+		// A paused mutation would make offline logout do nothing (#498).
+		networkMode: "always",
 		mutationFn: async () => {
-			const res = await authAxiosInstance.post("/sign-out", {});
-			return res.data;
+			try {
+				const res = await authAxiosInstance.post("/sign-out", {});
+				setPendingSignOut(false);
+				return res.data;
+			} catch (e) {
+				// No answer or a server error: the cookie may still be valid, retry later.
+				if ((e as HttpError)?.response?.status !== 401) setPendingSignOut(true);
+				throw e;
+			}
 		},
 		onSuccess: async () => {
 			qc.setQueryData(["auth", "me"], null);

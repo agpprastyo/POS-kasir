@@ -15,17 +15,21 @@ export const useGetCurrentShift = (options?: { enabled?: boolean }) => {
 	return useQuery({
 		queryKey: ["shift", "current"],
 		queryFn: async () => {
-			try {
-				const { data } =
-					await axiosInstance.get<Envelope<Shift | null>>("/shifts/current");
-				return data.data;
-				// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			} catch (error: any) {
-				if (error.response?.status === 404) {
-					return null;
+			const { withCatalogCache } = await import("@/offline/catalog-cache");
+			// Offline reload shows the last known shift (display only, #498); the server stays the truth.
+			return withCatalogCache("shift-current", async () => {
+				try {
+					const { data } =
+						await axiosInstance.get<Envelope<Shift | null>>("/shifts/current");
+					return data.data;
+					// biome-ignore lint/suspicious/noExplicitAny: legacy any
+				} catch (error: any) {
+					if (error.response?.status === 404) {
+						return null;
+					}
+					throw error;
 				}
-				throw error;
-			}
+			});
 		},
 		retry: false,
 		enabled: options?.enabled,

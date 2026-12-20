@@ -271,6 +271,8 @@ export type MockApi = {
 	optionBodies: unknown[];
 	/** every `POST /orders` that reached the handler, including idempotent replays */
 	createOrderCalls: number;
+	/** `POST /api/auth/sign-out` requests that reached the server */
+	signOutCalls: number;
 	orders: Map<string, MockOrder>;
 	createOrderBodies: unknown[];
 	createOrderHeaders: Record<string, string>[];
@@ -374,6 +376,7 @@ export async function mockApi(
 		orders: new Map(),
 		optionBodies: [],
 		createOrderCalls: 0,
+		signOutCalls: 0,
 		createOrderBodies: [],
 		createOrderHeaders: [],
 		payManualBodies: [],
@@ -438,6 +441,7 @@ export async function mockApi(
 			return json(route, { token: "t", user: { email: match.email } });
 		}
 		if (path === "/sign-out") {
+			state.signOutCalls++;
 			session = null;
 			return json(route, { success: true });
 		}

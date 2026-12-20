@@ -20,6 +20,14 @@ shiftRoutes.use("*", requireAuth);
 
 const CASH_METHOD_ID = 1;
 
+// ponytail: cash sale = paid order with payment method 1 (seeded "Tunai", the manual-pay
+// default); there is no is_cash flag. Add one if payment methods become configurable.
+// Orders join a shift when paid (see orders.ts), so this is final once the shift closes.
+// Raw column names: the fragment runs inside UPDATE shifts (here and in cron.ts).
+export const expectedCashSql = sql<number>`starting_cash
+	+ coalesce((SELECT sum(net_total) FROM orders WHERE orders.shift_id = shifts.id AND orders.status = 'paid' AND orders.payment_method_id = ${CASH_METHOD_ID}), 0)
+	+ coalesce((SELECT sum(CASE type WHEN 'in' THEN amount ELSE -amount END) FROM cash_transactions WHERE cash_transactions.shift_id = shifts.id), 0)`;
+
 shiftRoutes.get("/current", async (c) => {
 	const user = c.get("user");
 	const db = createDb(c.env.DB);
@@ -87,55 +95,33 @@ shiftRoutes.post("/end", async (c) => {
 		.limit(1);
 	if (!shift) return fail(c, "No open shift found", 404);
 
-	// ponytail: cash sale = paid order with payment method 1 (seeded "Tunai", the manual-pay
-	// default); there is no is_cash flag. Add one if payment methods become configurable.
-	// Cash in/out come from cash_transactions; all in the shift's own rows.
-	const [cashSales] = await db
-		.select({ total: sql<number>`coalesce(sum(${schema.orders.netTotal}), 0)` })
-		.from(schema.orders)
-		.where(
-			and(
-				eq(schema.orders.shiftId, shift.id),
-				eq(schema.orders.status, "paid"),
-				eq(schema.orders.paymentMethodId, CASH_METHOD_ID),
-			),
-		);
-	const [cashMoves] = await db
-		.select({
-			net: sql<number>`coalesce(sum(case ${schema.cashTransactions.type} when 'in' then ${schema.cashTransactions.amount} else -${schema.cashTransactions.amount} end), 0)`,
-		})
-		.from(schema.cashTransactions)
-		.where(eq(schema.cashTransactions.shiftId, shift.id));
-	const expectedCash =
-		shift.startingCash +
-		Number(cashSales?.total ?? 0) +
-		Number(cashMoves?.net ?? 0);
-
 	const [closed]: Shift[] = await db
 		.update(schema.shifts)
 		.set({
-			expectedCash,
+			expectedCash: expectedCashSql,
 			status: "closed",
 			endTime: new Date().toISOString(),
 			endingCash: body.endingCash ?? shift.startingCash,
 			notes: body.notes,
 			updatedAt: new Date().toISOString(),
 		})
-		.where(eq(schema.shifts.id, shift.id))
+		.where(
+			and(eq(schema.shifts.id, shift.id), eq(schema.shifts.status, "open")),
+		)
 		.returning();
+	// Lost a race with another /end: the closed shift's expected_cash must not be rewritten.
+	if (!closed) return fail(c, "Shift already closed", 409);
 
-	if (closed) {
-		logActivity(c, {
-			action: "UPDATE",
-			entity: "SHIFT",
-			entityId: closed.id,
-			details: {
-				status: "closed",
-				expectedCash,
-				endingCash: closed.endingCash,
-			},
-		});
-	}
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "SHIFT",
+		entityId: closed.id,
+		details: {
+			status: "closed",
+			expectedCash: closed.expectedCash,
+			endingCash: closed.endingCash,
+		},
+	});
 	return ok(c, closed, "Shift closed");
 });
 

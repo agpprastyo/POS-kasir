@@ -2,6 +2,7 @@ import { and, eq, lt, sql } from "drizzle-orm";
 import { createDb, schema } from "./db";
 import { runScheduledBackups, safeErrorMessage } from "./lib/backup";
 import { IDEMPOTENCY_TTL_MS } from "./middleware/idempotency";
+import { expectedCashSql } from "./routes/shifts";
 
 export async function handleScheduled(
 	_controller: ScheduledController,
@@ -50,7 +51,7 @@ export async function handleScheduled(
 	}
 }
 
-async function closeStaleShifts(env: Env) {
+export async function closeStaleShifts(env: Env) {
 	const db = createDb(env.DB);
 	// Auto-close shifts that have been open for more than 12 hours
 	// Use SQLite datetime('now', '-12 hours') to match shifts.startTime format (YYYY-MM-DD HH:MM:SS)
@@ -58,6 +59,7 @@ async function closeStaleShifts(env: Env) {
 		.update(schema.shifts)
 		.set({
 			status: "closed",
+			expectedCash: expectedCashSql,
 			endTime: sql`datetime('now')`,
 			notes: "Auto-closed by daily cron",
 			updatedAt: sql`datetime('now')`,

@@ -3,6 +3,7 @@ import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { cashTransaction, shift as shiftRow } from "@pos-kasir/shared";
 import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { closeStaleShifts } from "../src/cron";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -295,6 +296,7 @@ describe("POST /shifts/end sets expected_cash", () => {
 describe("POST /orders attaches the session user's own open shift (#414)", () => {
 	let a = "";
 	let b = "";
+	let mgr429 = "";
 	const call = (path: string, cookie: string, body?: unknown, key?: string) =>
 		SELF.fetch(`${API}${path}`, {
 			method: "POST",
@@ -361,8 +363,14 @@ describe("POST /orders attaches the session user's own open shift (#414)", () =>
 				"INSERT INTO products (id, name, price, cost_price, stock) VALUES ('p414', 'Kopi', 10000, 4000, 100)",
 			)
 			.run();
+		await db()
+			.prepare(
+				"INSERT OR IGNORE INTO payment_methods (id, name) VALUES (2, 'QRIS')",
+			)
+			.run();
 		a = await seedUser("cash-a", "cashier");
 		b = await seedUser("cash-b", "cashier");
+		mgr429 = await seedUser("mgr-429", "manager");
 	});
 
 	it("SHF-P05 both cashiers have open shifts: B's cash order counts only in B's expected_cash", async () => {
@@ -390,5 +398,208 @@ describe("POST /orders attaches the session user's own open shift (#414)", () =>
 		);
 		expect(again.status).toBe(201);
 		expect(await shiftOf(ob)).toBeNull();
+	});
+
+	// Creates an open order (no payment yet); returns its id.
+	const openOrder = async (cookie: string, key: string) => {
+		const res = await call(
+			"/orders",
+			cookie,
+			{ items: [{ productId: "p414", quantity: 1 }] },
+			key,
+		);
+		expect(res.status).toBe(201);
+		return ((await res.json()) as { data: { id: string } }).data.id;
+	};
+	const payCash = async (cookie: string, orderId: string, key: string) =>
+		expect(
+			(
+				await call(
+					`/orders/${orderId}/pay/manual`,
+					cookie,
+					{ paymentMethodId: 1 },
+					key,
+				)
+			).status,
+		).toBe(200);
+
+	const summaryOf = async (shiftId: string) =>
+		(
+			(await (
+				await SELF.fetch(`${API}/reports/shift-summary?${AROUND_NOW}`, {
+					headers: { Cookie: mgr429 },
+				})
+			).json()) as {
+				data: Array<{ shiftId: string; [k: string]: unknown }>;
+			}
+		).data.find((r) => r.shiftId === shiftId);
+	// Fires the signed Midtrans settlement for an order (no payer session).
+	const midtransSettle = async (orderId: string) => {
+		const row = await db()
+			.prepare("SELECT order_number AS n FROM orders WHERE id = ?")
+			.bind(orderId)
+			.first<{ n: string }>();
+		const sig = [
+			...new Uint8Array(
+				await crypto.subtle.digest(
+					"SHA-512",
+					new TextEncoder().encode(`${row?.n}20010000.00test-midtrans-key`),
+				),
+			),
+		]
+			.map((x) => x.toString(16).padStart(2, "0"))
+			.join("");
+		const res = await SELF.fetch(`${API}/orders/midtrans-notification`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				order_id: row?.n,
+				status_code: "200",
+				gross_amount: "10000.00",
+				signature_key: sig,
+				transaction_status: "settlement",
+			}),
+		});
+		expect(res.status).toBe(200);
+	};
+
+	it("SHF-P06 order created before the shift, paid cash during it: counted in expected_cash", async () => {
+		const o = await openOrder(b, "k429-b1");
+		expect(await shiftOf(o)).toBeNull();
+		const sb = await start(b);
+		await payCash(b, o, "k429-b1-pay");
+		expect(await shiftOf(o)).toBe(sb);
+		expect(await end(b, sb)).toBe(1000 + 10000);
+	});
+
+	it("SHF-N04 order paid after its shift closed: closed shift expected_cash unchanged, cash joins the payer's open shift", async () => {
+		const s1 = await start(a);
+		const o = await openOrder(a, "k429-a1");
+		expect(await shiftOf(o)).toBe(s1);
+		expect(await end(a, s1)).toBe(1000);
+		// no open shift for the payer: the closed shift must not take the cash
+		const o2 = await openOrder(b, "k429-b2");
+		const sb = await start(b);
+		await payCash(b, o2, "k429-b2-pay");
+		expect(await end(b, sb)).toBe(1000 + 10000);
+		const s2 = await start(a);
+		await payCash(a, o, "k429-a1-pay");
+		expect(await shiftOf(o)).toBe(s2);
+		expect(await end(a, s2)).toBe(1000 + 10000);
+		expect(
+			(
+				await db()
+					.prepare("SELECT expected_cash AS e FROM shifts WHERE id = ?")
+					.bind(s1)
+					.first<{ e: number }>()
+			)?.e,
+		).toBe(1000);
+		// closed shift 1: no order joined it after close
+		expect(await summaryOf(s1)).toMatchObject({
+			expectedCash: 1000,
+			orderCount: 0,
+			totalSales: 0,
+		});
+		expect(await summaryOf(s2)).toMatchObject({
+			orderCount: 1,
+			totalSales: 10000,
+		});
+	});
+
+	it("SHF-N04 paid after close with no open shift for the payer: order shift_id NULL, closed shift untouched", async () => {
+		const s1 = await start(a);
+		const o = await openOrder(a, "k429-a2");
+		expect(await end(a, s1)).toBe(1000);
+		await payCash(a, o, "k429-a2-pay");
+		expect(await shiftOf(o)).toBeNull();
+	});
+
+	it("SHF-P07 cron auto-close stores expected_cash", async () => {
+		await db()
+			.prepare(
+				"INSERT INTO shifts (id, user_id, status, starting_cash, start_time) VALUES ('stale429', 'cash-a', 'open', 2000, '2000-01-01 00:00:00')",
+			)
+			.run();
+		await db()
+			.prepare(
+				"INSERT INTO orders (id, order_number, status, net_total, payment_method_id, shift_id) VALUES ('o-stale429', 'N-stale429', 'paid', 5000, 1, 'stale429')",
+			)
+			.run();
+		await closeStaleShifts(env as Env);
+		expect(
+			await db()
+				.prepare(
+					"SELECT status, expected_cash AS e, ending_cash AS n FROM shifts WHERE id = 'stale429'",
+				)
+				.first(),
+		).toEqual({ status: "closed", e: 7000, n: null });
+	});
+
+	it("SHF-P08 order of A's open shift paid by B who has an open shift: lands in B's shift, A's expected_cash unchanged", async () => {
+		const sa = await start(a);
+		const sb = await start(b);
+		const o = await openOrder(a, "k429-a3");
+		expect(await shiftOf(o)).toBe(sa);
+		await payCash(b, o, "k429-a3-pay");
+		expect(await shiftOf(o)).toBe(sb);
+		expect(await end(a, sa)).toBe(1000);
+		expect(await end(b, sb)).toBe(1000 + 10000);
+	});
+
+	it("SHF-P09 Midtrans webhook keeps the creation shift while it is open", async () => {
+		const sa = await start(a);
+		const o = await openOrder(a, "k429-a4");
+		await midtransSettle(o);
+		expect(await shiftOf(o)).toBe(sa);
+		// webhook sets no payment method: never counted as cash
+		expect(await end(a, sa)).toBe(1000);
+	});
+
+	it("SHF-N05 Midtrans webhook after the creation shift closed: shift_id NULL, closed shift untouched", async () => {
+		const s1 = await start(a);
+		const o = await openOrder(a, "k429-a5");
+		expect(await end(a, s1)).toBe(1000);
+		await midtransSettle(o);
+		expect(await shiftOf(o)).toBeNull();
+		expect(await summaryOf(s1)).toMatchObject({ orderCount: 0 });
+	});
+
+	it("SHF-N06 non-cash (QRIS) order paid in the shift is not counted in expected_cash", async () => {
+		const sa = await start(a);
+		const o = await openOrder(a, "k429-a6");
+		expect(
+			(
+				await call(
+					`/orders/${o}/pay/manual`,
+					a,
+					{ paymentMethodId: 2 },
+					"k429-a6-pay",
+				)
+			).status,
+		).toBe(200);
+		expect(await shiftOf(o)).toBe(sa);
+		expect(await end(a, sa)).toBe(1000);
+	});
+
+	it("SHF-N07 ending a shift twice: the second end is rejected, a closed shift's expected_cash never changes", async () => {
+		const sa = await start(a);
+		expect(await end(a, sa)).toBe(1000);
+		const again = await call("/shifts/end", a, {});
+		expect(again.status).toBeGreaterThanOrEqual(400);
+		expect(again.status).toBeLessThan(500);
+		// concurrent double end: exactly one close wins
+		const sb = await start(a);
+		const rs = await Promise.all(
+			Array.from({ length: 5 }, () => call("/shifts/end", a, {})),
+		);
+		expect(rs.filter((r) => r.status === 200)).toHaveLength(1);
+		expect(
+			(
+				await db()
+					.prepare("SELECT expected_cash AS e FROM shifts WHERE id IN (?, ?)")
+					.bind(sa, sb)
+					.all<{ e: number }>()
+			).results.map((r) => r.e),
+		).toEqual([1000, 1000]);
 	});
 });

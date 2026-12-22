@@ -12,3 +12,18 @@ Covers `POST /customers`, `PUT /customers/:id` (`customers.phone` is UNIQUE, #41
 | CUST-N05 | Negative | Customer writes without permission (#423) | `POST /customers` and `PUT /customers/:id` as `cashier`, and with no session | `403` for `cashier`, `401` anonymous; no row created or changed |
 | CUST-P02 | Positive | Search by phone or partial name, limit respected (#572) | `GET /customers?q=087`; `GET /customers?q=ndi` (mixed case also); `GET /customers?q=087&limit=2`; `GET /customers/:id` for a match outside the page | `200`; only rows whose phone/name contain `q`, case-insensitive, ordered by name; at most `limit` rows; fetch by id still returns the customer |
 | CUST-N06 | Negative | Short `q`, over-max `limit`, no match, wildcards (#572) | `GET /customers?q=a`; `GET /customers?limit=1000`; `GET /customers?q=zzzz`; `GET /customers?q=%25%25`; `GET /customers?limit=0`; `GET /customers` | 1-char `q`: `200` recent list (newest first, not filtered); `limit=1000` clamped to 100; no match: `200` empty list; `%`/`_` in `q` match literally, not as wildcards; `limit=0`: `400` `Validation error`; no params: every customer as before |
+
+## Order page customer picker (#573)
+
+Searchable combobox on `/order` over `GET /customers?q=&limit=` (#572). Automated in `web/src/lib/api/query/customers.test.ts` and `web/tests/e2e/customer-picker.spec.ts`.
+
+| ID | Type | Scenario | Input / Steps | Expected Result |
+| --- | --- | --- | --- | --- |
+| CPICK-P01 | Positive | Type to narrow, select attaches the customer (2,000 customers seeded) | Open `/order`, open the picker, type `087`, pick a row, pay | Page never requests the full list (only `limit=20`); typing sends `q=087`; the trigger shows the pick; `POST /orders` carries its `customerId` |
+| CPICK-P02 | Positive | Selected customer outside the results stays shown | Pick a customer, reopen the picker and type a term that does not match them | Trigger still names the customer (fetched by id) |
+| CPICK-P03 | Positive | Quick add from the empty state | Type a term with no match, press `Tambah pelanggan baru`, fill the name, save | Form opens; the new customer is selected on the cart; `POST /customers` sent once |
+| CPICK-P04 | Positive | Offline search filters the cached recent set | Open the picker online (recent N cached), go offline, type part of a cached name | Matching cached customers listed, no error page |
+| CPICK-N01 | Negative | No match shows the empty state | Type `zzzz` | `Pelanggan tidak ditemukan.` and the `Tambah pelanggan baru` row (hidden without `POST /customers` access) |
+| CPICK-N02 | Negative | q shorter than 2 chars | Type `a` | No `q` sent; recent list shown, not filtered |
+| CPICK-N03 | Negative | Offline cache stays small | Search online with a term, then look at the device cache | Only the recent `limit` customers and the selected one are stored; search results and the full list are not |
+| CPICK-N04 | Negative | Server answer is not masked offline | `GET /customers` answers `500` while a cached set exists | Error surfaces; cached rows are not served |

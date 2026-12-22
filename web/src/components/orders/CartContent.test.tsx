@@ -1,7 +1,17 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CartContent } from "./CartContent";
+
+vi.mock("@/lib/auth/rbac", () => ({
+	useRBAC: () => ({ canAccessApi: () => false }),
+}));
+const wrapper = ({ children }: { children: React.ReactNode }) => (
+	<QueryClientProvider client={new QueryClient()}>
+		{children}
+	</QueryClientProvider>
+);
 
 afterEach(cleanup);
 
@@ -13,7 +23,6 @@ const renderCart = (
 		<CartContent
 			cart={cart}
 			t={(k: string) => k}
-			customers={[]}
 			selectedCustomerId={null}
 			setSelectedCustomerId={vi.fn()}
 			selectedOrderType={"dine_in" as never}
@@ -24,6 +33,7 @@ const renderCart = (
 			handleCheckout={vi.fn()}
 			canCheckout={canCheckout}
 		/>,
+		{ wrapper },
 	);
 
 describe("CartContent checkout button", () => {

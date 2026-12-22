@@ -17,7 +17,6 @@ import {
 } from "@/components/ui/sheet";
 import { toCreateOrderPayload } from "@/lib/api/adapters";
 import { isNetworkError } from "@/lib/api/errors";
-import { useCustomersListQuery } from "@/lib/api/query/customers";
 import { useCreateOrderMutation } from "@/lib/api/query/orders";
 import { usePaymentMethodsListQuery } from "@/lib/api/query/payment-methods";
 import {
@@ -76,9 +75,6 @@ function OrderPage() {
 
 	// Warms the on-device cache so the offline dialog knows the Tunai method id.
 	usePaymentMethodsListQuery();
-
-	const { data: customersData } = useCustomersListQuery({ limit: 100 });
-	const customers = customersData?.customers || [];
 
 	const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(
 		null,
@@ -340,7 +336,6 @@ function OrderPage() {
 						<CartContent
 							cart={cart}
 							t={t}
-							customers={customers}
 							selectedCustomerId={selectedCustomerId}
 							setSelectedCustomerId={setSelectedCustomerId}
 							selectedOrderType={selectedOrderType}
@@ -360,7 +355,6 @@ function OrderPage() {
 				<CartContent
 					cart={cart}
 					t={t}
-					customers={customers}
 					selectedCustomerId={selectedCustomerId}
 					setSelectedCustomerId={setSelectedCustomerId}
 					selectedOrderType={selectedOrderType}

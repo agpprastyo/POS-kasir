@@ -20,10 +20,13 @@ export function CustomerFormDialog({
 	open,
 	onOpenChange,
 	customerToEdit,
+	onCreated,
 }: {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	customerToEdit: Customer | null;
+	/** Called with the new customer after a successful create (not on edit). */
+	onCreated?: (customer: Customer) => void;
 }) {
 	const { t } = useTranslation();
 	const createMutation = useCreateCustomerMutation();
@@ -63,7 +66,7 @@ export function CustomerFormDialog({
 						phone: value.phone || undefined,
 						address: value.address || undefined,
 					};
-					await createMutation.mutateAsync(payload);
+					onCreated?.(await createMutation.mutateAsync(payload));
 				}
 				onOpenChange(false);
 				form.reset();

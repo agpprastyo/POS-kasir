@@ -444,7 +444,7 @@ test.describe("POS checkout", () => {
 			signedInAs: "cashier",
 			customers: [{ id: "c-1", name: "Budi", phone: null }],
 		});
-		await page.route("**/api/v1/customers", (route) =>
+		await page.route("**/api/v1/customers*", (route) =>
 			route.fulfill({
 				contentType: "application/json",
 				body: JSON.stringify({ data: [{ id: "c-gone", name: "Hantu" }] }),

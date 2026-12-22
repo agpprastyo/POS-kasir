@@ -133,6 +133,35 @@ Treat a red production smoke as a bad deploy until proven otherwise:
 2. Roll back manually in each worker directory: `npx wrangler rollback --env production` (previous version by default; pass a version id to pick one). D1 migrations are not rolled back by this.
 3. Confirm `GET https://api-lokakas.agprastyo.com/healthz` and the login page again, then re-run the deploy workflow or fix forward.
 
+## Environment branch policy (#567)
+
+Only trusted refs may use the `staging` and `production` environments. Without a policy, anyone with write access can `workflow_dispatch` a branch with an edited workflow and read the environment secrets (`CF_ACCESS_*`, `E2E_ADMIN_PASSWORD`).
+
+- `staging`: `master` only.
+- `production`: `master` branch + `v*` tags (tag push deploys production; dispatch from a tag is allowed).
+- Affected jobs: `deploy-cloudflare.yml` (deploy-api/web/landing, smoke-*), `bench-api.yml`, `backup-d1.yml`. Dispatch them from `master` (or a `v*` tag for production); a feature-branch dispatch fails with "Branch is not allowed to deploy".
+
+Apply (repo admin; `PUT` replaces the environment settings, so no reviewers or wait timers are set):
+
+```sh
+R=repos/agpprastyo/POS-kasir/environments
+gh api -X PUT $R/staging -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST $R/staging/deployment-branch-policies -f name=master -f type=branch
+gh api -X PUT $R/production -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST $R/production/deployment-branch-policies -f name=master -f type=branch
+gh api -X POST $R/production/deployment-branch-policies -f name='v*' -f type=tag
+```
+
+Verify:
+
+```sh
+gh api $R/staging --jq .deployment_branch_policy        # custom_branch_policies: true
+gh api $R/staging/deployment-branch-policies --jq '.branch_policies[]|[.name,.type]'
+gh api $R/production/deployment-branch-policies --jq '.branch_policies[]|[.name,.type]'
+```
+
+Then dispatch `Bench API (staging)` from a non-master branch: it must be rejected.
+
 ## Sentry (optional)
 
 Not set up. Would add a dependency and send error data to a third party, so it needs owner approval first. Structured logs and the alert above cover the current need.

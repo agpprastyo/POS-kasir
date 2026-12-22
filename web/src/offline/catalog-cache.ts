@@ -146,12 +146,14 @@ export async function withCatalogCache<T>(
 	key: string,
 	fn: () => Promise<T>,
 	maxAgeMs?: number,
+	shouldStore: (v: T) => boolean = () => true,
 ): Promise<T> {
 	const started = generation;
 	try {
 		const v = await fn();
 		clearAge(key);
-		if (started === generation) void write({ key, v, at: Date.now() });
+		if (started === generation && shouldStore(v))
+			void write({ key, v, at: Date.now() });
 		return v;
 	} catch (e) {
 		if ((e as { response?: unknown } | null)?.response) throw e;

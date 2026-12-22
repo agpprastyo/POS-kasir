@@ -94,6 +94,7 @@ export const meQueryOptions = () =>
 					data: { error: "Unauthorized" },
 				});
 			}
+			let degraded = false;
 			try {
 				// No server answer (network down, captive portal HTML) serves the last session user from the device (#498, TTL as the catalog); a server answer never does.
 				return await withCatalogCache(
@@ -127,6 +128,7 @@ export const meQueryOptions = () =>
 							if (status === 401 || status === undefined) throw me;
 							// 5xx / 429 / 403: keep the session, show only the shared pages (default deny).
 							profile.permissions = [];
+							degraded = true;
 							return profile;
 						}
 						if (me?.role) profile.role = me.role;
@@ -134,6 +136,8 @@ export const meQueryOptions = () =>
 						return profile;
 					},
 					CATALOG_STALE_MS,
+					// A degraded profile (no permissions) must not replace the good copy kept for offline.
+					() => !degraded,
 				);
 				// biome-ignore lint/suspicious/noExplicitAny: legacy any
 			} catch (error: any) {

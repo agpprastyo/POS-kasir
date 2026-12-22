@@ -118,6 +118,19 @@ describe("meQueryOptions session cache (issue 498)", () => {
 		}
 	});
 
+	it("PNTC: AUTH-N79 a degraded profile is not kept for offline use", async () => {
+		const { run } = await setup();
+		m.me.mockRejectedValue(
+			new HttpError("failed", { status: 500, data: {}, headers: {} }),
+		);
+		await expect(run()).resolves.toMatchObject({ permissions: [] });
+		await new Promise((r) => setTimeout(r, 20));
+		down();
+		await expect(run()).resolves.toMatchObject({
+			permissions: ["product.write"],
+		});
+	});
+
 	it("PNTC: AUTH-N79 a 401 from /me still signs the user out", async () => {
 		const { run } = await setup();
 		m.me.mockRejectedValue(

@@ -196,6 +196,20 @@ describe("google id-token sign-in (#520)", () => {
 		).toBe(0);
 	});
 
+	// PNTC: AUTH-P30
+	it("AUTH-P30 valid token + stale cookie + no Origin signs in with set-auth-token", async () => {
+		mockFetch();
+		await seedUser("g-native", "cashier");
+		const res = await signInGoogle(
+			await idToken(verified("g-native")),
+			{},
+			{},
+			{ Cookie: "better-auth.session_token=stale" },
+		);
+		expect(res.status).toBe(200);
+		expect(res.headers.get("set-auth-token")).toBeTruthy();
+	});
+
 	// PNTC: AUTH-P28
 	it("AUTH-P28 feature is off while GOOGLE_CLIENT_ID is unset", async () => {
 		const spy = mockFetch();

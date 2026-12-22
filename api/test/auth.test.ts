@@ -55,15 +55,27 @@ describe("originless native sign-in/social (#554)", () => {
 
 	it("AUTH-N68 web requests keep the origin/CSRF check", async () => {
 		const cookie = { Cookie: "better-auth.session_token=stale" };
-		for (const h of [
-			{ ...cookie, Origin: "https://evil.example.com" },
-			{ ...cookie, Origin: "null" },
-			{ ...cookie, Referer: "https://evil.example.com/x" },
-			{ ...cookie, "Sec-Fetch-Site": "cross-site" },
-		]) {
-			const res = await social(h);
+		for (const [h, want] of [
+			[{ Origin: "https://evil.example.com" }, "INVALID_ORIGIN"],
+			[{ Origin: "null" }, "MISSING_OR_NULL_ORIGIN"],
+			[{ Referer: "https://evil.example.com/x" }, "INVALID_ORIGIN"],
+			[{ "Sec-Fetch-Site": "cross-site" }, "MISSING_OR_NULL_ORIGIN"],
+			[{ "Sec-Fetch-Site": "same-origin" }, "MISSING_OR_NULL_ORIGIN"],
+			[{ "Sec-Fetch-Mode": "cors" }, "MISSING_OR_NULL_ORIGIN"],
+			[{ "Sec-Fetch-Dest": "empty" }, "MISSING_OR_NULL_ORIGIN"],
+		] as const) {
+			const res = await social({ ...cookie, ...h });
 			expect(res.status, JSON.stringify(h)).toBe(403);
+			expect(await code(res), JSON.stringify(h)).toBe(want);
 		}
+	});
+
+	it("AUTH-N70 trailing slash on the social path is not the bypass", async () => {
+		const res = await post("/api/auth/sign-in/social/", {
+			Cookie: "better-auth.session_token=stale",
+		});
+		// cookie kept, so no bypass; Better Auth does not route the slash path
+		expect(res.status).toBe(404);
 	});
 
 	it("AUTH-N69 originless + cookie stays rejected on other POST routes", async () => {

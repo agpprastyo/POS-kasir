@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { toast } from "@/lib/toast";
 import { HttpError } from "../http";
 
-const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), me: vi.fn() }));
 vi.mock("../../api/client.ts", () => ({
 	authHttp: { get: m.get, post: m.post },
+	http: { get: m.me },
 }));
 let mutation: {
 	mutationFn?: () => Promise<unknown>;
@@ -67,6 +68,9 @@ function installFakeIdb() {
 const session = {
 	user: { id: "u-1", email: "c@x.id", name: "Cashier", role: "cashier" },
 };
+const me = {
+	data: { data: { role: "Staf Gudang", permissions: ["product.write"] } },
+};
 const down = () => m.get.mockRejectedValue(new HttpError("Network Error"));
 const answer = (status: number) =>
 	m.get.mockRejectedValue(
@@ -84,6 +88,7 @@ async function setup() {
 	const run = () => meQueryOptions().queryFn?.({} as never);
 	// Signed in once online: the session lands in the device cache.
 	m.get.mockResolvedValue({ data: session });
+	m.me.mockResolvedValue(me);
 	const user = await run();
 	await vi.waitFor(() => expect(store.has("session")).toBe(true));
 	return { run, store, user, logout, flush: flushPendingSignOut };
@@ -94,11 +99,22 @@ afterEach(() => {
 	vi.restoreAllMocks();
 	vi.mocked(toast.error).mockClear();
 	m.get.mockReset();
+	m.me.mockReset();
 	m.post.mockReset();
 	localStorage.clear();
 });
 
 describe("meQueryOptions session cache (issue 498)", () => {
+	it("takes role name and permissions from /me, and serves them offline", async () => {
+		const { run, user } = await setup();
+		expect(user).toMatchObject({
+			role: "Staf Gudang",
+			permissions: ["product.write"],
+		});
+		down();
+		await expect(run()).resolves.toEqual(user);
+	});
+
 	it("PNTC: OFFL-P08 network failure serves the stored session user", async () => {
 		const { run, user } = await setup();
 		down();

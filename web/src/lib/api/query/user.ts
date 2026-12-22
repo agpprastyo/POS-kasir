@@ -1,9 +1,4 @@
-import type {
-	ErrorEnvelope,
-	UserCreate,
-	UserRole,
-	UserUpdate,
-} from "@pos-kasir/shared";
+import type { ErrorEnvelope, UserCreate, UserUpdate } from "@pos-kasir/shared";
 import {
 	keepPreviousData,
 	queryOptions,
@@ -26,7 +21,7 @@ export type UsersListParams = {
 	page?: number;
 	limit?: number;
 	search?: string;
-	role?: UserRole;
+	role?: string;
 	status?: "active" | "deleted" | "all";
 };
 

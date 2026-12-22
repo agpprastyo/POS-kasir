@@ -7,22 +7,23 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import type { AccessUser } from "@/lib/auth/access";
 import { canAccessRoute } from "@/lib/auth/permissions";
 
 interface DashboardQuickActionsProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	t: any;
-	role?: string;
+	user?: AccessUser | null;
 }
 
 const actionClass =
 	"flex min-h-14 items-center gap-3 border border-hairline px-4 py-3 text-sm font-semibold transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-export function DashboardQuickActions({ t, role }: DashboardQuickActionsProps) {
+export function DashboardQuickActions({ t, user }: DashboardQuickActionsProps) {
 	const { locale } = useParams({ strict: false }) as { locale?: string };
 	const lang = locale ?? "id";
-	const canProducts = canAccessRoute(role, "/$locale/product");
-	const canReports = canAccessRoute(role, "/$locale/reports");
+	const canProducts = canAccessRoute(user, "/$locale/product");
+	const canReports = canAccessRoute(user, "/$locale/reports");
 	if (!canProducts && !canReports) return null;
 
 	return (

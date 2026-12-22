@@ -1,11 +1,6 @@
 // --- FORM DIALOG (CREATE / EDIT) ---
 
-import {
-	type UserCreate,
-	type UserRole,
-	type UserUpdate,
-	userRole,
-} from "@pos-kasir/shared";
+import type { UserCreate, UserUpdate } from "@pos-kasir/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
@@ -23,6 +18,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select.tsx";
 import { userFormSchema } from "@/components/users/formSchema";
+import { useRoleOptions } from "@/lib/api/query/role-options";
 import {
 	type User,
 	useCreateUserMutation,
@@ -49,17 +45,18 @@ export function UserFormDialog({
 	const { t } = useTranslation();
 	const createMutation = useCreateUserMutation();
 	const updateMutation = useUpdateUserMutation();
-	// Custom/super_admin roles (#129) are not in the stage-1 select: keep the
-	// original roleId untouched instead of silently downgrading to cashier.
+	const roleOptions = useRoleOptions();
+	// A role missing from the options (super_admin, or a custom role this user may not list)
+	// stays as is: never silently re-assigned.
 	const unknownRole =
-		userToEdit !== null && !userRole.safeParse(userToEdit.role).success;
+		userToEdit !== null && !roleOptions.some((r) => r.id === userToEdit.roleId);
 
 	const form = useForm({
 		defaultValues: {
 			username: "",
 			email: "",
 			password: "",
-			role: "cashier" as UserRole,
+			roleId: "role-cashier",
 		},
 		validators: {
 			onChange: userFormSchema(
@@ -77,9 +74,7 @@ export function UserFormDialog({
 					const payload: UserUpdate = {
 						name: value.username,
 						email: value.email,
-						...(unknownRole
-							? { roleId: userToEdit.roleId }
-							: { role: value.role }),
+						roleId: unknownRole ? userToEdit.roleId : value.roleId,
 					};
 
 					await updateMutation.mutateAsync({
@@ -92,7 +87,7 @@ export function UserFormDialog({
 						name: value.username,
 						email: value.email,
 						password: value.password,
-						role: value.role,
+						roleId: value.roleId,
 					};
 					await createMutation.mutateAsync(payload);
 					toast.success(t("users.form.success_create"));
@@ -113,10 +108,8 @@ export function UserFormDialog({
 				form.setFieldValue("username", userToEdit.username || "", PREFILL);
 				form.setFieldValue("email", userToEdit.email || "", PREFILL);
 				form.setFieldValue(
-					"role",
-					// Unknown (custom/super_admin) roles keep the placeholder value;
-					// the select is replaced by a disabled input and submit sends roleId.
-					userRole.safeParse(userToEdit.role).data ?? userRole.enum.cashier,
+					"roleId",
+					userToEdit.roleId ?? "role-cashier",
 					PREFILL,
 				);
 			} else {
@@ -229,7 +222,7 @@ export function UserFormDialog({
 					/>
 					{/* Role */}
 					<form.Field
-						name="role"
+						name="roleId"
 						children={(field) => (
 							<div className="grid gap-2">
 								<Label htmlFor={field.name}>{t("users.form.role")}</Label>
@@ -243,7 +236,7 @@ export function UserFormDialog({
 									) : (
 										<Select
 											value={field.state.value}
-											onValueChange={(val: UserRole) => field.handleChange(val)}
+											onValueChange={(val) => field.handleChange(val)}
 										>
 											<SelectTrigger>
 												<SelectValue
@@ -251,15 +244,14 @@ export function UserFormDialog({
 												/>
 											</SelectTrigger>
 											<SelectContent>
-												<SelectItem value={userRole.enum.admin}>
-													{t("users.roles.admin")}
-												</SelectItem>
-												<SelectItem value={userRole.enum.manager}>
-													{t("users.roles.manager")}
-												</SelectItem>
-												<SelectItem value={userRole.enum.cashier}>
-													{t("users.roles.cashier")}
-												</SelectItem>
+												{roleOptions.map((r) => (
+													<SelectItem key={r.id} value={r.id}>
+														{t(`users.roles.${r.name}`, {
+															defaultValue: r.name,
+															skipInterpolation: true,
+														})}
+													</SelectItem>
+												))}
 											</SelectContent>
 										</Select>
 									)}

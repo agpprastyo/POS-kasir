@@ -8,7 +8,8 @@ import {
 	BLOCKED_AUTH_PREFIX,
 	createAuth,
 } from "./lib/betterAuth";
-import { fail } from "./lib/response";
+import { fail, ok } from "./lib/response";
+import { requireAuth } from "./middleware/auth";
 import { loginGuard, loginRateLimit } from "./middleware/loginGuard";
 import { rateLimit } from "./middleware/rateLimit";
 import { backupRoutes } from "./routes/backups";
@@ -241,6 +242,11 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 
 	app.route("/", healthRoutes);
 	app.route("/", miscRoutes);
+	app.get("/api/v1/me", requireAuth, (c) => {
+		const { id, name, email, role, roleId, permissions, isSuperAdmin } =
+			c.get("user");
+		return ok(c, { id, name, email, role, roleId, permissions, isSuperAdmin });
+	});
 	app.route("/api/v1/users", userRoutes);
 	app.route("/api/v1/roles", roleRoutes);
 	app.route("/api/v1/categories", categoryRoutes);

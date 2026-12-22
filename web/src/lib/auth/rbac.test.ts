@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ROUTE_ROLES } from "./permissions";
+import { ROUTE_PERMISSIONS } from "./permissions";
 import { hasApiAccess } from "./rbac";
 import { RBAC_RULES } from "./rbacRules";
 
@@ -34,7 +34,7 @@ describe("hasApiAccess mirrors Worker guards", () => {
 		["manager", "DELETE", "/products/{id}", false],
 		["admin", "GET", "/activity-logs", true],
 		["admin", "DELETE", "/products/{id}", true],
-		["guest", "GET", "/products", false],
+		["guest", "GET", "/users", false],
 		[undefined as unknown as string, "GET", "/products", false],
 		["cashier", "PUT", "/promotions/{id}", false],
 		["cashier", "DELETE", "/promotions/{id}", false],
@@ -48,11 +48,20 @@ describe("hasApiAccess mirrors Worker guards", () => {
 	];
 	for (const [role, method, path, allowed] of cases) {
 		it(`${role} ${method} ${path} -> ${allowed}`, () => {
-			expect(hasApiAccess(role, method, path)).toBe(allowed);
+			expect(hasApiAccess(role ? { role } : null, method, path)).toBe(allowed);
 		});
 	}
 
-	it("every /reports/* rule is manager+, except the self-scoped cashier-performance", () => {
+	it("custom role: only its own permissions open endpoints", () => {
+		const u = { role: "stok", permissions: ["product.write"] };
+		expect(hasApiAccess(u, "POST", "/products")).toBe(true);
+		expect(hasApiAccess(u, "DELETE", "/products/{id}")).toBe(false);
+		expect(hasApiAccess(u, "GET", "/reports/sales")).toBe(false);
+		expect(hasApiAccess(u, "GET", "/products")).toBe(true);
+		expect(hasApiAccess({ role: "kosong" }, "POST", "/products")).toBe(false);
+	});
+
+	it("every /reports/* rule needs report.view, except the self-scoped cashier-performance", () => {
 		const reports = Object.entries(RBAC_RULES).filter(
 			([k]) =>
 				k.startsWith("GET /reports/") &&
@@ -60,14 +69,14 @@ describe("hasApiAccess mirrors Worker guards", () => {
 				k !== "GET /reports/cashier-performance/{userId}",
 		);
 		expect(reports.length).toBeGreaterThan(0);
-		for (const [, roles] of reports) {
-			expect(roles).toEqual(["admin", "manager"]);
+		for (const [, need] of reports) {
+			expect(need).toBe("report.view");
 		}
 	});
 });
 
 describe("route coverage", () => {
-	it("every dashboard route file has an entry in ROUTE_ROLES", () => {
+	it("every dashboard route file has an entry in ROUTE_PERMISSIONS", () => {
 		const dir = join(__dirname, "../../routes/$locale");
 		const files = readdirSync(dir).filter(
 			(f) => f.startsWith("_dashboard.") && f !== "_dashboard.tsx",
@@ -86,11 +95,14 @@ describe("route coverage", () => {
 				: name === "index"
 					? "/$locale"
 					: `/$locale/${name}`;
-			expect(ROUTE_ROLES[key], `${f} missing in ROUTE_ROLES`).toBeDefined();
+			expect(
+				ROUTE_PERMISSIONS[key],
+				`${f} missing in ROUTE_PERMISSIONS`,
+			).toBeDefined();
 			const src = readFileSync(join(dir, f), "utf8");
 			if (isCashierDetail) {
 				expect(src, `${f} missing self guard`).toContain(
-					`canAccessRoute(user?.role, "${key}")`,
+					`canAccessRoute(user, "${key}")`,
 				);
 			} else {
 				expect(src, `${f} missing guardRoute`).toContain(

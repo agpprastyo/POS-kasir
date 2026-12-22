@@ -4,10 +4,11 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { unwrap } from "@/lib/api/adapters";
 import { isNetworkError } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { authHttp } from "../../api/client.ts";
+import { authHttp, http } from "../../api/client.ts";
 import { HttpError } from "../http";
 import type {
 	ApiErrorResponse,
@@ -111,7 +112,14 @@ export const meQueryOptions = () =>
 								data: { error: "Unauthorized" },
 							});
 						}
-						return mapBetterAuthUser(user);
+						const profile = mapBetterAuthUser(user);
+						// `/me` is the source of the role name and permissions (read fresh from the role row); the session only has the legacy role column.
+						const me = unwrap(await http.get("/me")) as
+							| { role?: string; roleId?: string; permissions?: string[] }
+							| undefined;
+						if (me?.role) profile.role = me.role;
+						profile.permissions = me?.permissions ?? [];
+						return profile;
 					},
 					CATALOG_STALE_MS,
 				);

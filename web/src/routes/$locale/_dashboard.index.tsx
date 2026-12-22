@@ -42,7 +42,7 @@ function DashboardIndex() {
 	);
 
 	// Reports endpoints are manager+ (`api/src/routes/reports.ts`); cashier gets no widgets and no calls.
-	const canViewReports = canAccessRoute(user?.role, "/$locale/reports");
+	const canViewReports = canAccessRoute(user, "/$locale/reports");
 
 	const { data: summary, isLoading: isLoadingSummary } =
 		useDashboardSummaryQuery(startDate, endDate);
@@ -111,7 +111,7 @@ function DashboardIndex() {
 					/>
 				)}
 
-				<DashboardQuickActions t={t} role={user?.role} />
+				<DashboardQuickActions t={t} user={user} />
 			</div>
 		</div>
 	);

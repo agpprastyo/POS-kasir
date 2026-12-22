@@ -135,7 +135,7 @@ export function CartContent({
 													{item.product.name}
 												</span>
 												{item.variant && (
-													<span className="text-sm text-muted-foreground truncate shrink-[3] max-w-[40%]">
+													<span className="text-sm text-muted-foreground truncate shrink-0 min-w-12 max-w-[40%]">
 														{item.variant.name}
 													</span>
 												)}

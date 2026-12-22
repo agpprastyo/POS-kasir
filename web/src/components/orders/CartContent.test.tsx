@@ -79,6 +79,18 @@ describe("CartContent cart line", () => {
 		).toHaveLength(3);
 	});
 
+	// PNTC: ORD-P22
+	it("keeps the variant visible (no shrink, min width) while a long name truncates", () => {
+		renderCart([long as never]);
+		const variant = screen.getByText("Large Iced");
+		expect(variant.className).toContain("shrink-0");
+		expect(variant.className).toContain("min-w-12");
+		expect(variant.className).toContain("max-w-[40%]");
+		const name = screen.getByText(long.product.name);
+		expect(name.className).toContain("truncate");
+		expect(name.className).not.toContain("shrink-0");
+	});
+
 	// PNTC: ORD-N28
 	it("renders no image box when the product has no image", () => {
 		renderCart([long as never]);

@@ -90,7 +90,7 @@ test.describe("RBAC route guard", () => {
 			],
 		});
 		await page.goto("/id/activity-logs");
-		await expect(page.getByText("PROCESS_PAYMENT")).toBeVisible();
+		await expect(page.getByText("Proses pembayaran")).toBeVisible();
 		await expect(page.getByText("ord-123")).toBeVisible();
 	});
 

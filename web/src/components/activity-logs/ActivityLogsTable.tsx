@@ -60,7 +60,9 @@ export function ActivityLogsTable({
 								</TableCell>
 								<TableCell>
 									<span className="inline-flex items-center rounded-sharp border px-2.5 py-0.5 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary text-primary-foreground hover:bg-primary/80">
-										{log.actionType}
+										{t(`activity_logs.actions.${log.actionType}`, {
+											defaultValue: log.actionType,
+										})}
 									</span>
 								</TableCell>
 								<TableCell>

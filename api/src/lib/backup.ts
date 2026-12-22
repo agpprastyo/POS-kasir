@@ -100,6 +100,7 @@ interface SchemaRow {
  * Dump seluruh D1 sebagai SQL, satu statement per baris: skema dulu (tabel,
  * index, trigger), lalu INSERT per tabel dengan keyset paging (`rowid > ?
  * ORDER BY rowid`, tanpa OFFSET) supaya memori dan CPU Worker tetap kecil.
+ * Trigger ditulis setelah semua INSERT (agar tidak aktif saat data dimuat ulang).
  * `session` dan `verification` hanya skema (token aktif). `d1_migrations` ikut
  * dump supaya `wrangler d1 migrations apply` setelah restore tidak mengulang migrasi.
  * `PRAGMA defer_foreign_keys=true` menunda cek FK sampai akhir impor.
@@ -127,10 +128,12 @@ export async function* dumpDatabase(
 			"SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf_%' ESCAPE '\\' ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END, rowid",
 		)
 		.all<SchemaRow>();
-	for (const row of objects) {
+	const ddlLine = (row: SchemaRow) => {
 		const ddl = row.sql.replace(/\s*\n\s*/g, " ");
-		yield `${row.name === "d1_migrations" ? ddl.replace(/^CREATE TABLE /i, "CREATE TABLE IF NOT EXISTS ") : ddl};\n`;
-	}
+		return `${row.name === "d1_migrations" ? ddl.replace(/^CREATE TABLE /i, "CREATE TABLE IF NOT EXISTS ") : ddl};\n`;
+	};
+	// Triggers go after the data: replaying INSERTs with triggers in place would fire them (e.g. the default-workspace membership sync) and clash with the dumped rows.
+	for (const row of objects) if (row.type !== "trigger") yield ddlLine(row);
 
 	// Urutan INSERT mengikuti FK (tabel dirujuk dulu).
 	const deps = new Map<string, Set<string>>();
@@ -187,6 +190,7 @@ export async function* dumpDatabase(
 			if (results.length < batchSize) break;
 		}
 	}
+	for (const row of objects) if (row.type === "trigger") yield ddlLine(row);
 }
 
 /** Dump -> gzip -> AES-GCM (`BACKUP_PASSPHRASE`, wajib) -> R2. Tanpa secret: gagal, tidak ada fallback plaintext. */

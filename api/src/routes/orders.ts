@@ -17,9 +17,10 @@ import { schema } from "../db";
 import type { OrderSyncEvent } from "../durable-objects/OrderSyncDO";
 import { logActivity } from "../lib/activity";
 import { getCachedJson } from "../lib/cache";
-import { createWorkspaceDb, DEFAULT_WORKSPACE_ID } from "../lib/db";
+import { createWorkspaceDb } from "../lib/db";
 import { buildEscPosReceipt } from "../lib/escpos";
 import { created, fail, ok } from "../lib/response";
+import { findOrderWorkspaces } from "../lib/workspace";
 import { hasPermission, requireAuth } from "../middleware/auth";
 import { requireIdempotency } from "../middleware/idempotency";
 import type { AppEnv } from "../types";
@@ -71,9 +72,13 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 		return fail(c, "Invalid Midtrans signature", 403);
 	}
 
-	// ponytail: public route, no session, so the workspace is pinned to `default`; #540 must
-	// resolve it from the order/merchant reference before a second workspace exists.
-	c.set("workspaceId", DEFAULT_WORKSPACE_ID);
+	// Public route, no session: the workspace is the one holding this order number.
+	// ponytail: order numbers are unique per workspace only; an (unlikely) clash across workspaces is refused, not guessed (same fix as the old hard pin: carry the workspace in the Midtrans order_id).
+	const owners = await findOrderWorkspaces(c.env.DB, body.order_id);
+	const [owner] = owners;
+	if (!owner) return fail(c, "Order not found", 404);
+	if (owners.length > 1) return fail(c, "Order reference is ambiguous", 409);
+	c.set("workspaceId", owner);
 	const db = createWorkspaceDb(c);
 	const [order] = await db
 		.select()

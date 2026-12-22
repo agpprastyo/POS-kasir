@@ -66,6 +66,10 @@ const REQUIRED: Record<string, Permission | readonly Permission[] | "any"> = {
 	"GET /api/v1/activity-logs/users": "activity_log.view",
 	"GET /api/v1/ws": "any",
 
+	// Session only (no workspace needed): every signed-in user lists and switches their own workspaces.
+	"GET /api/v1/workspaces": "any",
+	"POST /api/v1/workspaces/switch": "any",
+
 	"GET /api/v1/users": "user.view",
 	"GET /api/v1/users/:id": "user.view",
 	"POST /api/v1/users": "user.manage",

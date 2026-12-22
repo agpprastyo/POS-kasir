@@ -19,12 +19,18 @@ const updatedTimestamp = () =>
 const workspaceId = () => text("workspace_id").notNull().default("default");
 
 /** Tenant root (#539). Every domain row belongs to one; migration 0011 seeds `default`. */
-export const workspaces = sqliteTable("workspaces", {
-	id: text("id").primaryKey(),
-	name: text("name").notNull(),
-	createdAt: timestamp(),
-	updatedAt: updatedTimestamp(),
-});
+// ponytail: slug defaults to '' (ADD COLUMN NOT NULL needs a default); the unique index makes a second workspace without an explicit slug fail.
+export const workspaces = sqliteTable(
+	"workspaces",
+	{
+		id: text("id").primaryKey(),
+		name: text("name").notNull(),
+		slug: text("slug").notNull().default(""),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [uniqueIndex("uq_workspaces_slug").on(table.slug)],
+);
 
 /** Custom RBAC roles (#129). `permissions` holds names from the fixed list in `shared/`. */
 export const roles = sqliteTable(
@@ -85,8 +91,33 @@ export const session = sqliteTable(
 		userId: text("user_id")
 			.notNull()
 			.references(() => user.id, { onDelete: "cascade" }),
+		/** Workspace picked with `POST /workspaces/switch` (#540); null = none chosen yet. */
+		activeWorkspaceId: text("active_workspace_id"),
 	},
 	(table) => [index("idx_session_user_id").on(table.userId)],
+);
+
+/**
+ * Who belongs to which workspace, with their role there (#540). Triggers from migration 0012 keep
+ * the `default` workspace row in sync with `user.role_id`; other workspaces are written explicitly.
+ * ponytail: no FK on workspace_id/role_id (see `workspaceId` above and 0007).
+ */
+export const workspaceMembers = sqliteTable(
+	"workspace_members",
+	{
+		workspaceId: text("workspace_id").notNull(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+		roleId: text("role_id").notNull(),
+	},
+	(table) => [
+		uniqueIndex("uq_workspace_members_ws_user").on(
+			table.workspaceId,
+			table.userId,
+		),
+		index("idx_workspace_members_user_id").on(table.userId),
+	],
 );
 
 export const account = sqliteTable(

@@ -158,8 +158,14 @@ userRoutes.post("/", requirePermission("user.manage"), async (c) => {
 			c.env.DB.prepare(
 				"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) SELECT ?, ?, 'credential', id, ?, ?, ? FROM user WHERE id = ?",
 			).bind(crypto.randomUUID(), id, await hashPassword(password), t, t, id),
+			// default: the 0012 trigger already did it (OR IGNORE); other workspaces need it explicit
+			c.env.DB.prepare(
+				"INSERT OR IGNORE INTO workspace_members (workspace_id, user_id, role_id) SELECT ?, id, role_id FROM user WHERE id = ?",
+			).bind(db.workspaceId, id),
 		]);
-		if (inserted?.meta.changes !== 1) return fail(c, "Invalid role", 400);
+		// meta.changes also counts trigger writes, so success is "at least the user row"
+		if (!inserted || inserted.meta.changes < 1)
+			return fail(c, "Invalid role", 400);
 	} catch (e) {
 		// concurrent insert of the same email passes the check above; the UNIQUE index decides
 		if (isEmailConflict(e)) return fail(c, "Email already registered", 409);
@@ -293,6 +299,13 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 				isActive: schema.user.isActive,
 				createdAt: schema.user.createdAt,
 			});
+		if (updated && resolved) {
+			// requireAuth reads the role from the membership of the active workspace (scoped by db)
+			await db
+				.update(schema.workspaceMembers)
+				.set({ roleId: resolved.id })
+				.where(eq(schema.workspaceMembers.userId, id));
+		}
 		// the user was found above and is never hard-deleted, so with a role in play the guard failed
 		if (!updated) {
 			return resolved

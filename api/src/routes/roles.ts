@@ -216,6 +216,12 @@ roleRoutes.delete("/:id", requirePermission("role.manage"), async (c) => {
 						.from(schema.user)
 						.where(eq(schema.user.roleId, id)),
 				),
+				notExists(
+					db
+						.select({ id: schema.workspaceMembers.userId })
+						.from(schema.workspaceMembers)
+						.where(eq(schema.workspaceMembers.roleId, id)),
+				),
 			),
 		)
 		.returning({ id: schema.roles.id });

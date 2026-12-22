@@ -10,6 +10,7 @@ import {
 	createAuth,
 } from "./lib/betterAuth";
 import { fail, ok } from "./lib/response";
+import { listMemberships, resolveActiveWorkspaceId } from "./lib/workspace";
 import { requireAuth } from "./middleware/auth";
 import { loginGuard, loginRateLimit } from "./middleware/loginGuard";
 import { rateLimit } from "./middleware/rateLimit";
@@ -27,6 +28,7 @@ import { roleRoutes } from "./routes/roles";
 import { settingRoutes } from "./routes/settings";
 import { shiftRoutes } from "./routes/shifts";
 import { userRoutes } from "./routes/users";
+import { workspaceRoutes } from "./routes/workspaces";
 import type { AppEnv } from "./types";
 
 export interface CreateAppOptions {
@@ -38,6 +40,30 @@ export interface CreateAppOptions {
 	middleware?: MiddlewareHandler<AppEnv>[];
 	/** Called after all core routes are mounted: add host routes here. */
 	routes?: (app: Hono<AppEnv>) => void;
+}
+
+/** Adds `session.activeWorkspaceId` (resolved: stored choice, else the only membership, else null) to a get-session answer; everything else is untouched. */
+async function withActiveWorkspace(d1: D1Database, res: Response) {
+	if (!res.ok) return res;
+	const body = await res
+		.clone()
+		.json<{
+			session?: { activeWorkspaceId?: string | null };
+			user?: { id?: string };
+		} | null>()
+		.catch(() => null);
+	if (!body?.session || !body.user?.id) return res;
+	body.session.activeWorkspaceId = resolveActiveWorkspaceId(
+		await listMemberships(d1, body.user.id),
+		body.session.activeWorkspaceId,
+	);
+	const headers = new Headers(res.headers);
+	headers.delete("content-length");
+	return new Response(JSON.stringify(body), {
+		status: res.status,
+		statusText: res.statusText,
+		headers,
+	});
 }
 
 export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
@@ -63,6 +89,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 				"Content-Type",
 				"Authorization",
 				"Idempotency-Key",
+				"X-Workspace-Id",
 				"cf-turnstile-response",
 			],
 			exposeHeaders: ["Retry-After"],
@@ -238,6 +265,9 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 		) {
 			logLoginFailed(c);
 		}
+		if (c.req.method === "GET" && c.req.path === "/api/auth/get-session") {
+			return withActiveWorkspace(c.env.DB, res);
+		}
 		return res;
 	});
 
@@ -249,6 +279,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 		const me: Me = { id, name, email, role, roleId, permissions, isSuperAdmin };
 		return ok(c, me);
 	});
+	app.route("/api/v1/workspaces", workspaceRoutes);
 	app.route("/api/v1/users", userRoutes);
 	app.route("/api/v1/roles", roleRoutes);
 	app.route("/api/v1/categories", categoryRoutes);

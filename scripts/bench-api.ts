@@ -67,6 +67,8 @@ async function login(): Promise<string> {
 		headers: {
 			...baseHeaders,
 			...spoofIp(),
+			// Staging TURNSTILE_SECRET is the always-pass test secret (docs/security.md); local ignores it.
+			"cf-turnstile-response": "XXXX.DUMMY.TOKEN.XXXX",
 			"Content-Type": "application/json",
 		},
 		body: JSON.stringify({ email: EMAIL, password: PASSWORD }),

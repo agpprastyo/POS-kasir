@@ -10,8 +10,9 @@ import { hashPassword } from "better-auth/crypto";
 import { and, eq, exists, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
 import { diffPermissions, logActivity } from "../lib/activity";
+import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { created, fail, ok } from "../lib/response";
 import {
 	holdsAllPermissions,
@@ -52,7 +53,7 @@ type RoleRef = { id: string; name: string; permissions: Permission[] };
 
 /** Resolve `roleId` (preferred) or legacy `role` name to a role row; null if unknown. */
 async function resolveRole(
-	db: ReturnType<typeof createDb>,
+	db: WorkspaceDb,
 	input: { roleId?: string; role?: string },
 ): Promise<RoleRef | null> {
 	const roleColumns = {
@@ -90,7 +91,7 @@ const TARGET_FORBIDDEN =
 	"Forbidden: cannot manage a user whose role has permissions you do not hold";
 
 userRoutes.get("/", requirePermission("user.view"), async (c) => {
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const rows = await db
 		.select(publicUser)
 		.from(schema.user)
@@ -99,7 +100,7 @@ userRoutes.get("/", requirePermission("user.view"), async (c) => {
 });
 
 userRoutes.get("/:id", requirePermission("user.view"), async (c) => {
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [found] = await db
 		.select(publicUser)
 		.from(schema.user)
@@ -117,7 +118,7 @@ userRoutes.post("/", requirePermission("user.manage"), async (c) => {
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 	const { password, roleId, role, ...fields } = parsed.data;
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const resolved = await resolveRole(db, { roleId, role });
 	if (!resolved) return fail(c, "Invalid role", 400);
 	// Only a super admin may create another super admin (#129).
@@ -191,7 +192,7 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 	const changes = rest;
 	const actor: AuthUser = c.get("user");
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [found] = await db
 		.select({
 			id: schema.user.id,
@@ -331,7 +332,7 @@ userRoutes.post(
 		if (currentUser?.id === id) {
 			return fail(c, "Cannot toggle your own status", 400);
 		}
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		const [found] = await db
 			.select({
 				id: schema.user.id,
@@ -378,7 +379,7 @@ userRoutes.delete("/:id", requirePermission("user.manage"), async (c) => {
 	if (currentUser?.id === id) {
 		return fail(c, "Cannot delete your own account", 400);
 	}
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [found] = await db
 		.select({
 			id: schema.user.id,

@@ -10,9 +10,10 @@ import {
 } from "@pos-kasir/shared";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { getCachedJson, setCachedJson } from "../lib/cache";
+import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { fail, ok } from "../lib/response";
 import { uploadAsset, validateImageUpload } from "../lib/storage";
 import { requireAuth, requirePermission } from "../middleware/auth";
@@ -22,7 +23,7 @@ export const settingRoutes = new Hono<AppEnv>();
 
 settingRoutes.use("*", requireAuth);
 
-async function readSetting(db: ReturnType<typeof createDb>, key: string) {
+async function readSetting(db: WorkspaceDb, key: string) {
 	const [row] = await db
 		.select()
 		.from(schema.settings)
@@ -52,7 +53,7 @@ settingRoutes.get("/branding", async (c) => {
 	);
 	if (cached) return ok(c, cached);
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [row] = await db
 		.select()
 		.from(schema.settings)
@@ -78,7 +79,7 @@ settingRoutes.put(
 		if (!parsed.success) return fail(c, "Invalid branding payload", 400);
 		const body = parsed.data;
 
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		const fields = changedKeys(await readSetting(db, "branding"), body);
 		const serialized = JSON.stringify(body);
 		await db
@@ -143,7 +144,7 @@ settingRoutes.get("/printer", async (c) => {
 	);
 	if (cached) return ok(c, cached);
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [row] = await db
 		.select()
 		.from(schema.settings)
@@ -169,7 +170,7 @@ settingRoutes.put(
 		if (!parsed.success) return fail(c, "Invalid printer settings", 400);
 		const body = parsed.data;
 
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		const fields = changedKeys(await readSetting(db, "printer"), body);
 		const serialized = JSON.stringify(body);
 		await db
@@ -198,7 +199,7 @@ settingRoutes.get(
 	"/backup",
 	requirePermission("settings.manage"),
 	async (c) => {
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		const [row] = await db
 			.select()
 			.from(schema.settings)
@@ -229,7 +230,7 @@ settingRoutes.put(
 		if (!parsed.success) return fail(c, "Invalid backup settings", 400);
 		const body: BackupSettings = parsed.data;
 
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		const fields = changedKeys(
 			{ ...DEFAULT_BACKUP_SETTINGS, ...(await readSetting(db, "backup")) },
 			body,

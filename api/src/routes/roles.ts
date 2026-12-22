@@ -9,8 +9,9 @@ import {
 import { and, eq, notExists } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
 import { diffPermissions, logActivity } from "../lib/activity";
+import { createWorkspaceDb } from "../lib/db";
 import { created, fail, ok } from "../lib/response";
 import {
 	holdsAllPermissions,
@@ -45,7 +46,7 @@ roleRoutes.get("/permissions", requirePermission("role.manage"), (c) =>
 );
 
 roleRoutes.get("/", requirePermission("role.manage"), async (c) => {
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const rows = await db.select().from(schema.roles);
 	return ok(c, rows.map(toRole));
 });
@@ -68,7 +69,7 @@ roleRoutes.post("/", requirePermission("role.manage"), async (c) => {
 	}
 	const uniquePerms = [...new Set(perms)];
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const id = crypto.randomUUID();
 	try {
 		await db.insert(schema.roles).values({
@@ -103,7 +104,7 @@ roleRoutes.put("/:id", requirePermission("role.manage"), async (c) => {
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 	const changes = parsed.data;
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [found] = await db
 		.select()
 		.from(schema.roles)
@@ -175,7 +176,7 @@ roleRoutes.put("/:id", requirePermission("role.manage"), async (c) => {
 
 roleRoutes.delete("/:id", requirePermission("role.manage"), async (c) => {
 	const id = c.req.param("id");
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [found] = await db
 		.select()
 		.from(schema.roles)

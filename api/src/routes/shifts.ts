@@ -8,8 +8,9 @@ import {
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
 import { logActivity } from "../lib/activity";
+import { createWorkspaceDb } from "../lib/db";
 import { created, fail, ok } from "../lib/response";
 import { requireAuth } from "../middleware/auth";
 import type { AppEnv } from "../types";
@@ -38,7 +39,7 @@ export const expectedCashSql = sql<number>`starting_cash
 
 shiftRoutes.get("/current", async (c) => {
 	const user = c.get("user");
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [shift]: Shift[] = await db
 		.select()
 		.from(schema.shifts)
@@ -55,7 +56,7 @@ shiftRoutes.post("/start", async (c) => {
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 	const body = parsed.data;
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 
 	const [existing] = await db
 		.select()
@@ -100,7 +101,7 @@ shiftRoutes.post("/end", async (c) => {
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 	const body = parsed.data;
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 
 	const [shift] = await db
 		.select()
@@ -155,7 +156,7 @@ shiftRoutes.post("/cash-transaction", async (c) => {
 	}
 	const body = parsed.data;
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [shift] = await db
 		.select()
 		.from(schema.shifts)

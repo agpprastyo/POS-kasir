@@ -5,8 +5,9 @@ import {
 } from "@pos-kasir/shared";
 import { count, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
 import { logActivity } from "../lib/activity";
+import { createWorkspaceDb } from "../lib/db";
 import { created, fail, ok } from "../lib/response";
 import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
@@ -29,13 +30,13 @@ export const categoryRoutes = new Hono<AppEnv>();
 categoryRoutes.use("*", requireAuth);
 
 categoryRoutes.get("/", async (c) => {
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const rows: Category[] = await db.select().from(schema.categories);
 	return ok(c, rows);
 });
 
 categoryRoutes.get("/count", async (c) => {
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [result] = await db.select({ total: count() }).from(schema.categories);
 	const data: CategoryCount = { count: result?.total ?? 0 };
 	return ok(c, data);
@@ -46,7 +47,7 @@ categoryRoutes.post("/", requirePermission("category.write"), async (c) => {
 	const parsed = categoryCreate.safeParse(body);
 	if (!parsed.success) return fail(c, "Invalid category", 400);
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	let inserted: Category | undefined;
 	try {
 		[inserted] = await db
@@ -73,7 +74,7 @@ categoryRoutes.post("/", requirePermission("category.write"), async (c) => {
 
 categoryRoutes.get("/:id", requirePermission("category.write"), async (c) => {
 	const id = Number(c.req.param("id"));
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [cat]: Category[] = await db
 		.select()
 		.from(schema.categories)
@@ -89,7 +90,7 @@ categoryRoutes.put("/:id", requirePermission("category.write"), async (c) => {
 	const parsed = categoryCreate.safeParse(body);
 	if (!parsed.success) return fail(c, "Invalid category", 400);
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	let updated: Category | undefined;
 	try {
 		[updated] = await db
@@ -121,7 +122,7 @@ categoryRoutes.delete(
 	requirePermission("category.write"),
 	async (c) => {
 		const id = Number(c.req.param("id"));
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		let deleted: { id: number } | undefined;
 		try {
 			[deleted] = await db

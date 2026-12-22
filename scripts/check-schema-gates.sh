@@ -9,6 +9,9 @@
 #   bare-matcher:<path>:<count>       `.toBeNull;` style matcher never called, in api/test (#423)
 # Not baselined (always fails): raw `INSERT INTO user (` in api/test outside api/test/helpers/ and
 # migration-*.test.ts (pre-RBAC schema); use seedUser from api/test/helpers/seed.ts (#395).
+# Also never baselined: `createDb(` in api/src/routes/*.ts (except health.ts and auth.ts); routes
+# use createWorkspaceDb(c) from api/src/lib/db.ts so every query is workspace-scoped (#529).
+# Run locally: sh scripts/check-schema-gates.sh
 # Usage: scripts/check-schema-gates.sh [--self-test]
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 MONETARY='price|cost|amount|total|cash'
@@ -16,7 +19,7 @@ MONETARY='price|cost|amount|total|cash'
 if [ "$1" = "--self-test" ]; then
 	t=$(mktemp -d) || exit 2
 	trap 'rm -rf "$t"' EXIT
-	mkdir -p "$t/api/src/db" "$t/api/drizzle" "$t/api/test" "$t/scripts"
+	mkdir -p "$t/api/src/db" "$t/api/src/routes" "$t/api/drizzle" "$t/api/test" "$t/scripts"
 	schema="$t/api/src/db/schema.ts"
 	sql="$t/api/drizzle/0000.sql"
 	testf="$t/api/test/a.test.ts"
@@ -59,6 +62,15 @@ if [ "$1" = "--self-test" ]; then
 	echo '.prepare("INSERT INTO user (id) VALUES (?)")' >"$t/api/test/migration-over-data.test.ts"
 	run || { echo "self-test: exempt raw user insert rejected" >&2; exit 1; }
 	rm -rf "$t/api/test/helpers" "$t/api/test/migration-over-data.test.ts"
+	clean
+	echo 'const db = createDb(c.env.DB);' >"$t/api/src/routes/orders.ts"
+	run && { echo "self-test: createDb in route not rejected" >&2; exit 1; }
+	rm "$t/api/src/routes/orders.ts"
+	for f in health auth; do echo 'const db = createDb(c.env.DB);' >"$t/api/src/routes/$f.ts"; done
+	echo 'const db = createWorkspaceDb(c);' >"$t/api/src/routes/orders.ts"
+	run || { echo "self-test: exempt/scoped route rejected" >&2; exit 1; }
+	rm -rf "$t/api/src/routes"
+	mkdir -p "$t/api/src/routes"
 	clean
 	printf '%s\n' 'index("idx_dup").on(t.a),' 'index("idx_dup").on(t.b),' 'costPrice: real("cost_price"),' >"$schema"
 	echo 'setTimeout(r, 1);' >"$testf"
@@ -109,6 +121,9 @@ trap 'rm -rf "$tmp"' EXIT
 rawuser=$(grep -rniE 'insert[[:space:]]+into[[:space:]]+[`"]?user[`"]?[[:space:]]*\(' api/test --include='*.ts' 2>/dev/null |
 	grep -vE '^api/test/(helpers/|migration-[^/]*\.test\.ts:)' || true)
 
+# Routes must go through createWorkspaceDb(c); health (no domain data) and auth are exempt.
+rawdb=$(grep -nE '\bcreateDb\(' api/src/routes/*.ts 2>/dev/null | grep -vE '^api/src/routes/(health|auth)\.ts:' || true)
+
 sed 's/[[:space:]]*#.*$//; s/[[:space:]]*$//' "$basefile" | grep -v '^$' | sort -u >"$tmp/base"
 sed -n 's/:\([0-9][0-9]*\)$//p' "$tmp/base" | uniq -d >"$tmp/dupbase"
 fail=0
@@ -126,6 +141,11 @@ fi
 if [ -n "$rawuser" ]; then
 	echo "::error::raw INSERT INTO user ( in api/test; use seedUser from api/test/helpers/seed.ts (#395):" >&2
 	echo "$rawuser" >&2
+	fail=1
+fi
+if [ -n "$rawdb" ]; then
+	echo "::error::createDb( in api/src/routes; use createWorkspaceDb(c) from api/src/lib/db.ts (#529):" >&2
+	echo "$rawdb" >&2
 	fail=1
 fi
 stale=$(comm -13 "$tmp/actual" "$tmp/base")

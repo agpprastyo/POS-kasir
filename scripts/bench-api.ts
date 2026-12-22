@@ -3,7 +3,8 @@
  *   bun scripts/bench-api.ts
  * Env: BENCH_URL (default http://localhost:8787), BENCH_ORIGIN (Origin header, derived from BENCH_URL),
  * BENCH_CLIENTS (10), BENCH_ITERATIONS (30), BENCH_DELAY_MS (0, sleep per client between iterations),
- * CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET (Cloudflare Access service token, staging).
+ * CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET (Cloudflare Access service token, staging),
+ * E2E_ADMIN_PASSWORD (demo admin password if rotated, default passwordrahasia).
  * Percentiles use successful requests only. Exit 1 when a p95 passes perf/api-budget.json, any request
  * fails, or any request got HTTP 429 (rate-limited run: latency not representative).
  */
@@ -17,7 +18,7 @@ const CLIENTS = Number(process.env.BENCH_CLIENTS ?? 10);
 const ITERATIONS = Number(process.env.BENCH_ITERATIONS ?? 30);
 const DELAY_MS = Number(process.env.BENCH_DELAY_MS ?? 0);
 const EMAIL = "admin@example.com";
-const PASSWORD = "passwordrahasia";
+const PASSWORD = process.env.E2E_ADMIN_PASSWORD || "passwordrahasia";
 const PREFIX = "E2E-";
 
 // The run writes data (orders, a product): only local or staging, never production.

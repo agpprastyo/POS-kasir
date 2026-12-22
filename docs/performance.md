@@ -196,6 +196,20 @@ Keamanan data:
 - Secara lokal skrip mengirim `CF-Connecting-IP` acak per request agar rate limit 120 req/60 s per IP tidak ikut terukur. Di staging header itu ditimpa edge Cloudflare, sehingga rate limit akan muncul sebagai error 429; naikkan limit staging atau pakai aturan khusus sebelum mengukur di sana.
 - DB lokal makin besar tiap run (`/reports/sales` dan `/reports/dashboard-summary` membaca semua order lunas): hapus `api/.wrangler/state` untuk baseline yang sebanding.
 
+### Menjalankan di CI (staging, #516)
+
+Workflow `.github/workflows/bench-api.yml` ("Bench API (staging)") menjalankan `scripts/bench-api.ts` terhadap `https://staging-api-lokakas.agprastyo.com` dengan batas `perf/api-budget.json`. Tidak jalan per PR: hanya `workflow_dispatch` dan jadwal mingguan (Senin 02:17 UTC). Jalankan manual:
+
+```sh
+gh workflow run bench-api.yml --ref <branch>      # opsional: -f iterations=30 -f delay_ms=3000
+gh run watch
+```
+
+- 1 klien (`BENCH_CLIENTS=1`) dan `BENCH_DELAY_MS=3000` (input `delay_ms`): satu iterasi = 5 request, jadi di bawah rate limit 120 req/60 s dan login 10/60 s. Jangan menurunkan `delay_ms` tanpa alasan; run kena HTTP 429 gagal (latensi tidak representatif).
+- Secret sama dengan job `smoke-staging` (tidak ada secret baru): `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`, `E2E_ADMIN_PASSWORD` (environment `staging`), `CF_BOTFIGHT_TOKEN` (repo). Bot Fight Mode dimatikan lewat `scripts/cf-botfight.sh off` sebelum bench dan dipulihkan lewat step `if: always()`; `concurrency: cf-bfm-toggle` dibagi dengan job smoke. Detail dan risiko: `docs/operations.md`.
+- Data: satu produk `E2E-bench-*` (soft-delete di akhir) dan order lunas; shift dibuka hanya bila belum ada dan ditutup lagi. Skrip menolak host selain `localhost` atau `staging-*`.
+- Hasil: tabel di Job Summary run (nilai p95 vs kolom "p95 target", status ok/FAIL) dan artifact `bench-api-<run_id>` (`bench-api-results.md`, simpan 30 hari). Artifact hanya terbaca anggota repo; isinya hanya angka latensi, tanpa token atau password. Job gagal (exit 1) bila p95 melewati batas, ada request gagal, atau ada HTTP 429.
+
 ### Baseline (lab, `wrangler dev` lokal, Linux 12 core, DB seed bersih, 10 klien x 30 iterasi)
 
 | Endpoint | Request | p50 (ms) | p95 (ms) | p99 (ms) | Throughput (req/s) | Error | Target p95 (ms) | Status |

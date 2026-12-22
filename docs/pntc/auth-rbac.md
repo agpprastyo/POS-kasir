@@ -93,6 +93,10 @@ after sign-in to know which menus and routes to show. Permissions are read fresh
 | AUTH-N79 | Negative | `/me` fails with something other than 401 | `GET /api/v1/me` answers `500`, `429` or `403` while `get-session` succeeds | Session query still succeeds, `permissions` is empty (shared pages only); a `401` from `/me` signs the user out |
 | AUTH-P35 | Positive | `user.manage` alone reads the role list | Role with `user.manage` only calls `GET /api/v1/roles` | `200` with all roles; `POST`/`PUT`/`DELETE /roles` and `GET /roles/permissions` answer `403` |
 | AUTH-N78 | Negative | No role access without either permission | Role with `user.view` / `report.view` calls `GET /api/v1/roles` | `403` |
+| AUTH-P32 | Positive | Super admin creates a role in the web | Super admin opens `/id/roles`, `Tambah Peran`, enters a name, ticks permissions from the fixed list | `POST /roles` carries exactly the ticked permissions; the role appears in the table |
+| AUTH-N75 | Negative | Super admin role is not editable in the web | Super admin opens `/id/roles` | `super_admin` row has no edit/delete; built-in `cashier` has edit but no delete |
+| AUTH-N77 | Negative | `/roles` without `role.manage` | Role without `role.manage` opens `/id/roles` | Redirects to `/id/forbidden`, session kept |
+| AUTH-P36 | Positive | User form lists custom roles for `user.manage` without `role.manage` | Signed-in user with `user.manage` only opens the user form in the web | Custom roles appear next to the built-in ones; the roles page stays hidden |
 | AUTH-P22 | Positive | Users table labels `super_admin` and custom roles | Users list with a `super_admin` user and a custom-role user | Badge shows the translated `Super Admin` (id + en) and the custom role name as is, never a raw `users.roles.*` key |
 
 ## Bearer token for native clients (#507)

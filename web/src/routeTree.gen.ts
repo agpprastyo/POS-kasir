@@ -17,6 +17,7 @@ import { Route as LocaleDashboardIndexRouteImport } from './routes/$locale/_dash
 import { Route as LocaleDashboardUsersRouteImport } from './routes/$locale/_dashboard.users'
 import { Route as LocaleDashboardTransactionsRouteImport } from './routes/$locale/_dashboard.transactions'
 import { Route as LocaleDashboardSettingsRouteImport } from './routes/$locale/_dashboard.settings'
+import { Route as LocaleDashboardRolesRouteImport } from './routes/$locale/_dashboard.roles'
 import { Route as LocaleDashboardReportsRouteImport } from './routes/$locale/_dashboard.reports'
 import { Route as LocaleDashboardPromotionsRouteImport } from './routes/$locale/_dashboard.promotions'
 import { Route as LocaleDashboardProductRouteImport } from './routes/$locale/_dashboard.product'
@@ -66,6 +67,11 @@ const LocaleDashboardTransactionsRoute =
 const LocaleDashboardSettingsRoute = LocaleDashboardSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => LocaleDashboardRoute,
+} as any)
+const LocaleDashboardRolesRoute = LocaleDashboardRolesRouteImport.update({
+  id: '/roles',
+  path: '/roles',
   getParentRoute: () => LocaleDashboardRoute,
 } as any)
 const LocaleDashboardReportsRoute = LocaleDashboardReportsRouteImport.update({
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/$locale/product': typeof LocaleDashboardProductRoute
   '/$locale/promotions': typeof LocaleDashboardPromotionsRoute
   '/$locale/reports': typeof LocaleDashboardReportsRoute
+  '/$locale/roles': typeof LocaleDashboardRolesRoute
   '/$locale/settings': typeof LocaleDashboardSettingsRoute
   '/$locale/transactions': typeof LocaleDashboardTransactionsRoute
   '/$locale/users': typeof LocaleDashboardUsersRoute
@@ -156,6 +163,7 @@ export interface FileRoutesByTo {
   '/$locale/product': typeof LocaleDashboardProductRoute
   '/$locale/promotions': typeof LocaleDashboardPromotionsRoute
   '/$locale/reports': typeof LocaleDashboardReportsRoute
+  '/$locale/roles': typeof LocaleDashboardRolesRoute
   '/$locale/settings': typeof LocaleDashboardSettingsRoute
   '/$locale/transactions': typeof LocaleDashboardTransactionsRoute
   '/$locale/users': typeof LocaleDashboardUsersRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/$locale/_dashboard/product': typeof LocaleDashboardProductRoute
   '/$locale/_dashboard/promotions': typeof LocaleDashboardPromotionsRoute
   '/$locale/_dashboard/reports': typeof LocaleDashboardReportsRoute
+  '/$locale/_dashboard/roles': typeof LocaleDashboardRolesRoute
   '/$locale/_dashboard/settings': typeof LocaleDashboardSettingsRoute
   '/$locale/_dashboard/transactions': typeof LocaleDashboardTransactionsRoute
   '/$locale/_dashboard/users': typeof LocaleDashboardUsersRoute
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/$locale/product'
     | '/$locale/promotions'
     | '/$locale/reports'
+    | '/$locale/roles'
     | '/$locale/settings'
     | '/$locale/transactions'
     | '/$locale/users'
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/$locale/product'
     | '/$locale/promotions'
     | '/$locale/reports'
+    | '/$locale/roles'
     | '/$locale/settings'
     | '/$locale/transactions'
     | '/$locale/users'
@@ -235,6 +246,7 @@ export interface FileRouteTypes {
     | '/$locale/_dashboard/product'
     | '/$locale/_dashboard/promotions'
     | '/$locale/_dashboard/reports'
+    | '/$locale/_dashboard/roles'
     | '/$locale/_dashboard/settings'
     | '/$locale/_dashboard/transactions'
     | '/$locale/_dashboard/users'
@@ -304,6 +316,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/$locale/settings'
       preLoaderRoute: typeof LocaleDashboardSettingsRouteImport
+      parentRoute: typeof LocaleDashboardRoute
+    }
+    '/$locale/_dashboard/roles': {
+      id: '/$locale/_dashboard/roles'
+      path: '/roles'
+      fullPath: '/$locale/roles'
+      preLoaderRoute: typeof LocaleDashboardRolesRouteImport
       parentRoute: typeof LocaleDashboardRoute
     }
     '/$locale/_dashboard/reports': {
@@ -388,6 +407,7 @@ interface LocaleDashboardRouteChildren {
   LocaleDashboardProductRoute: typeof LocaleDashboardProductRoute
   LocaleDashboardPromotionsRoute: typeof LocaleDashboardPromotionsRoute
   LocaleDashboardReportsRoute: typeof LocaleDashboardReportsRoute
+  LocaleDashboardRolesRoute: typeof LocaleDashboardRolesRoute
   LocaleDashboardSettingsRoute: typeof LocaleDashboardSettingsRoute
   LocaleDashboardTransactionsRoute: typeof LocaleDashboardTransactionsRoute
   LocaleDashboardUsersRoute: typeof LocaleDashboardUsersRoute
@@ -405,6 +425,7 @@ const LocaleDashboardRouteChildren: LocaleDashboardRouteChildren = {
   LocaleDashboardProductRoute: LocaleDashboardProductRoute,
   LocaleDashboardPromotionsRoute: LocaleDashboardPromotionsRoute,
   LocaleDashboardReportsRoute: LocaleDashboardReportsRoute,
+  LocaleDashboardRolesRoute: LocaleDashboardRolesRoute,
   LocaleDashboardSettingsRoute: LocaleDashboardSettingsRoute,
   LocaleDashboardTransactionsRoute: LocaleDashboardTransactionsRoute,
   LocaleDashboardUsersRoute: LocaleDashboardUsersRoute,

@@ -103,7 +103,8 @@
 		"account": "Akun",
 		"activity_logs": "Log Aktivitas",
 		"customers": "Pelanggan",
-		"resize": "Ubah lebar sidebar"
+		"resize": "Ubah lebar sidebar",
+		"roles": "Peran"
 	},
 	"transactions": {
 		"title": "Transaksi",
@@ -962,5 +963,49 @@
 		"previous": "Sebelumnya",
 		"next": "Selanjutnya",
 		"page_info": "Halaman {{current}} dari {{total}}"
+	},
+	"roles": {
+		"title": "Peran",
+		"description": "Buat peran dan atur apa yang boleh dilakukan tiap peran.",
+		"add_button": "Tambah Peran",
+		"system": "Bawaan",
+		"all_permissions": "Semua izin",
+		"permission_count_one": "{{count}} izin",
+		"permission_count_other": "{{count}} izin",
+		"table": {
+			"name": "Peran",
+			"permissions": "Izin",
+			"actions": "Aksi"
+		},
+		"form": {
+			"title_create": "Peran Baru",
+			"title_edit": "Ubah Peran",
+			"description": "Pilih izin yang dimiliki peran ini.",
+			"name": "Nama peran",
+			"permissions": "Izin"
+		},
+		"delete_title": "Hapus peran?",
+		"delete_warning": "Peran yang masih punya pengguna tidak bisa dihapus.",
+		"messages": {
+			"create_success": "Peran dibuat",
+			"update_success": "Peran diperbarui",
+			"delete_success": "Peran dihapus",
+			"failed": "Gagal menyimpan peran"
+		},
+		"permissions": {
+			"product.write": "Tambah dan ubah produk",
+			"product.delete": "Hapus dan pulihkan produk",
+			"category.write": "Kelola kategori",
+			"customer.write": "Tambah dan ubah pelanggan",
+			"promotion.write": "Kelola promosi",
+			"order.cancel": "Batalkan pesanan terbayar",
+			"order.refund": "Refund pesanan",
+			"report.view": "Lihat laporan",
+			"user.view": "Lihat pengguna",
+			"user.manage": "Tambah, ubah, dan nonaktifkan pengguna",
+			"role.manage": "Kelola peran",
+			"settings.manage": "Kelola pengaturan dan cadangan",
+			"activity_log.view": "Lihat log aktivitas"
+		}
 	}
 }

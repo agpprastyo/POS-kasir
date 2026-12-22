@@ -77,7 +77,7 @@ export const RBAC_RULES: Record<string, Need> = {
 	"PUT /users/{id}": "user.manage",
 	"DELETE /users/{id}": "user.manage",
 	"POST /users/{id}/toggle-status": "user.manage",
-	"GET /roles": "role.manage",
+	"GET /roles": ["role.manage", "user.manage"],
 	"GET /roles/permissions": "role.manage",
 	"POST /roles": "role.manage",
 	"PUT /roles/{id}": "role.manage",

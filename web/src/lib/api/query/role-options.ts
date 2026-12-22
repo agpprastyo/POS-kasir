@@ -13,9 +13,8 @@ const builtinOptions: RoleOption[] = Object.keys(builtinRolePermissions)
 	.map((name) => ({ id: `role-${name}`, name }));
 
 /**
- * Roles a user can be given. Needs `GET /roles` (role.manage); without it only the
- * built-in roles are offered.
- * ponytail: custom roles for a user.manage holder without role.manage need an API list they may read; ask the owner.
+ * Roles a user can be given. `GET /roles` needs role.manage or user.manage; without either
+ * (a user.view holder filtering the list) only the built-in roles are offered.
  */
 export function useRoleOptions(): RoleOption[] {
 	const { data, isAllowed } = useRolesQuery();

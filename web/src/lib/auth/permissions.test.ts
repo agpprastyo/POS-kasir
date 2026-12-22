@@ -21,9 +21,9 @@ const ALL = [
 ];
 
 describe("canAccessRoute (built-in presets)", () => {
-	it("admin reaches every known route", () => {
+	it("admin reaches everything except role management", () => {
 		for (const r of Object.keys(ROUTE_PERMISSIONS)) {
-			expect(canAccessRoute({ role: "admin" }, r)).toBe(true);
+			expect(canAccessRoute({ role: "admin" }, r)).toBe(r !== "/$locale/roles");
 		}
 	});
 
@@ -40,7 +40,7 @@ describe("canAccessRoute (built-in presets)", () => {
 		for (const r of ALL) {
 			expect(canAccessRoute({ role: "cashier" }, r)).toBe(true);
 		}
-		for (const r of [...MANAGER_UP, ...ADMIN_ONLY]) {
+		for (const r of [...MANAGER_UP, ...ADMIN_ONLY, "/$locale/roles"]) {
 			expect(canAccessRoute({ role: "cashier" }, r)).toBe(false);
 		}
 	});
@@ -77,9 +77,15 @@ describe("canAccessRoute (custom role)", () => {
 	it("an empty role keeps only the shared routes", () => {
 		const u = gated([]);
 		for (const r of ALL) expect(canAccessRoute(u, r)).toBe(true);
-		for (const r of [...MANAGER_UP, ...ADMIN_ONLY]) {
+		for (const r of [...MANAGER_UP, ...ADMIN_ONLY, "/$locale/roles"]) {
 			expect(canAccessRoute(u, r)).toBe(false);
 		}
+	});
+
+	it("role.manage opens role management only", () => {
+		const u = gated(["role.manage"]);
+		expect(canAccessRoute(u, "/$locale/roles")).toBe(true);
+		expect(canAccessRoute(u, "/$locale/users")).toBe(false);
 	});
 });
 

@@ -157,3 +157,79 @@ describe("customer validation", () => {
 		);
 	});
 });
+
+describe("customers search", () => {
+	let mgr = "";
+	const list = async (qs: string) => {
+		const res = await SELF.fetch(`${API}/customers${qs}`, {
+			headers: { Cookie: mgr },
+		});
+		return {
+			res,
+			rows: ((await res.json()) as { data: { id: string; name: string }[] })
+				.data,
+		};
+	};
+	const add = (id: string, name: string, phone: string, createdAt: string) =>
+		db()
+			.prepare(
+				"INSERT INTO customers (id, name, phone, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+			)
+			.bind(id, name, phone, createdAt, createdAt)
+			.run();
+
+	beforeAll(async () => {
+		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
+		mgr = await seedAndSignIn("mgr-cust-q", "manager", { name: "m" });
+		await add("s1", "Budi Santoso", "087811110001", "2099-01-01T00:00:01Z");
+		await add("s2", "Wandi Kusuma", "087811110002", "2099-01-01T00:00:02Z");
+		await add("s3", "ANDINI Putri", "081200000003", "2099-01-01T00:00:03Z");
+		await add("s4", "100% Fresh", "081200000004", "2099-01-01T00:00:04Z");
+		await add("s5", "Under_score", "081200000005", "2099-01-01T00:00:05Z");
+	});
+
+	// PNTC: CUST-P02
+	it("CUST-P02 q matches phone or partial name, ordered, limit respected", async () => {
+		const phone = await list("?q=0878111");
+		expect(phone.res.status).toBe(200);
+		expect(phone.rows.map((r) => r.id)).toEqual(["s1", "s2"]);
+		const name = await list("?q=ndi");
+		expect(name.rows.map((r) => r.id)).toEqual(["s3", "s2"]);
+		const limited = await list("?q=0878111&limit=1");
+		expect(limited.rows.map((r) => r.id)).toEqual(["s1"]);
+		const byId = await SELF.fetch(`${API}/customers/s1`, {
+			headers: { Cookie: mgr },
+		});
+		expect(byId.status).toBe(200);
+	});
+
+	// PNTC: CUST-N06
+	it("CUST-N06 short q recent list, limit clamped, no match empty, wildcards literal", async () => {
+		const short = await list("?q=a");
+		expect(short.res.status).toBe(200);
+		expect(short.rows.slice(0, 5).map((r) => r.id)).toEqual([
+			"s5",
+			"s4",
+			"s3",
+			"s2",
+			"s1",
+		]);
+		const small = await list("?q=a&limit=2");
+		expect(small.rows).toHaveLength(2);
+		const filler = Array.from(
+			{ length: 101 },
+			(_, i) =>
+				`INSERT INTO customers (id, name) VALUES ('f${i}', 'Filler ${i}')`,
+		);
+		await db().batch(filler.map((sql) => db().prepare(sql)));
+		expect((await list("?limit=1000")).rows).toHaveLength(100);
+		expect((await list("")).rows.length).toBeGreaterThan(100);
+		expect((await list("?q=zzzz")).rows).toEqual([]);
+		expect((await list("?q=%25%25")).rows).toEqual([]);
+		expect((await list("?q=0%25")).rows.map((r) => r.id)).toEqual(["s4"]);
+		expect((await list("?q=r_s")).rows.map((r) => r.id)).toEqual(["s5"]);
+		expect((await list("?q=%5C%5C")).rows).toEqual([]);
+		const bad = await list("?limit=0");
+		expect(bad.res.status).toBe(400);
+	});
+});

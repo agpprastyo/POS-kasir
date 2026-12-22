@@ -1,9 +1,10 @@
 import {
 	type Customer,
 	customerCreate,
+	customersQuery,
 	customerUpdate,
 } from "@pos-kasir/shared";
-import { eq } from "drizzle-orm";
+import { asc, desc, eq, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { createDb, schema } from "../db";
@@ -25,8 +26,37 @@ export const customerRoutes = new Hono<AppEnv>();
 customerRoutes.use("*", requireAuth);
 
 customerRoutes.get("/", async (c) => {
+	const parsed = customersQuery.safeParse(c.req.query());
+	if (!parsed.success)
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+	const { q, limit } = parsed.data;
 	const db = createDb(c.env.DB);
-	const rows: Customer[] = await db.select().from(schema.customers);
+	// Neither q nor limit: legacy answer (every customer).
+	if (q === undefined && limit === undefined) {
+		const rows: Customer[] = await db.select().from(schema.customers);
+		return ok(c, rows);
+	}
+	// ponytail: LIKE '%x%' scans the table; fine for thousands of rows, add FTS when it grows.
+	const search = q && q.length >= 2;
+	const like = search ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : "";
+	const rows: Customer[] = await db
+		.select()
+		.from(schema.customers)
+		.where(
+			search
+				? or(
+						...[schema.customers.name, schema.customers.phone].map(
+							(col) => sql`${col} like ${like} escape '\\'`,
+						),
+					)
+				: undefined,
+		)
+		.orderBy(
+			...(search
+				? [asc(schema.customers.name), asc(schema.customers.id)]
+				: [desc(schema.customers.createdAt), desc(schema.customers.id)]),
+		)
+		.limit(limit ?? 50);
 	return ok(c, rows);
 });
 

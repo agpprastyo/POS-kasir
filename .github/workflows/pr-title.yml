@@ -3,7 +3,7 @@ name: PR Title
 # Only new/edited PRs run this check, so old PRs with Indonesian titles are exempt.
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, edited, synchronize, reopened, milestoned, demilestoned]
 
 permissions:
   contents: read
@@ -19,5 +19,17 @@ jobs:
           re='^(feat|fix|chore|docs|refactor|perf|test|ci|build|style|revert)(\([a-z0-9,._-]+\))?!?: .+'
           if [[ ! "$TITLE" =~ $re ]]; then
             echo "::error::PR title must follow Conventional Commits in English, e.g. 'fix(web): handle empty cart'. Got: $TITLE"
+            exit 1
+          fi
+
+  check-milestone:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a milestone
+        env:
+          MILESTONE: ${{ github.event.pull_request.milestone.title }}
+        run: |
+          if [[ -z "$MILESTONE" ]]; then
+            echo "::error::PR has no milestone. Set one (e.g. the current vX.Y.Z) in the sidebar; this check re-runs automatically."
             exit 1
           fi

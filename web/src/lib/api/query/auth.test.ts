@@ -203,6 +203,34 @@ describe("logout without an answer (issue 546)", () => {
 		expect(toast.error).not.toHaveBeenCalled();
 	});
 
+	it("PNTC: OFFL-P09 a pending sign-out that never answers is cut after 5 s: the loader gets a 401 and the marker stays", async () => {
+		const { run } = await setup();
+		localStorage.setItem("pendingSignOut", "1");
+		const ctrl = new AbortController();
+		const timeout = vi
+			.spyOn(AbortSignal, "timeout")
+			.mockReturnValue(ctrl.signal);
+		// Lie-fi: no answer until the signal aborts.
+		m.post.mockImplementation(
+			(_u: string, _b: unknown, cfg?: { signal?: AbortSignal }) =>
+				new Promise((_, reject) =>
+					cfg?.signal?.addEventListener("abort", () =>
+						reject(new HttpError("Network Error")),
+					),
+				),
+		);
+		const loader = run();
+		const settled = vi.fn();
+		void loader.catch(settled);
+		await vi.waitFor(() => expect(m.post).toHaveBeenCalledTimes(1));
+		expect(timeout).toHaveBeenCalledWith(5000);
+		expect(settled).not.toHaveBeenCalled();
+
+		ctrl.abort();
+		await expect(loader).rejects.toMatchObject({ response: { status: 401 } });
+		expect(localStorage.getItem("pendingSignOut")).toBe("1");
+	});
+
 	it("PNTC: OFFL-N22 a server error on /sign-out still shows the error toast", async () => {
 		await setup();
 		const { HttpError } = await import("../http");

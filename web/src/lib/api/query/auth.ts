@@ -35,6 +35,7 @@ function mapBetterAuthUser(user: any): UserProfile {
 // A logout whose /sign-out got no answer (offline) leaves the httpOnly cookie valid on the server. This
 // device-level marker (no secrets) makes the app act logged out and retries /sign-out until it lands (#498).
 const PENDING_SIGN_OUT = "pendingSignOut";
+const SIGN_OUT_TIMEOUT_MS = 5000;
 const hasPendingSignOut = () => {
 	try {
 		return localStorage.getItem(PENDING_SIGN_OUT) === "1";
@@ -51,14 +52,13 @@ const setPendingSignOut = (on: boolean) => {
 	}
 };
 
-const SIGN_OUT_TIMEOUT_MS = 5000;
-
 let flushing: Promise<boolean> | undefined;
 /** Ends the server session an offline logout left alive. True when nothing is pending any more. */
 export function flushPendingSignOut(): Promise<boolean> {
 	if (!hasPendingSignOut()) return Promise.resolve(true);
+	// Same 5 s cut as the logout call: the /login loader awaits this, lie-fi must not hang it (#546).
 	flushing ??= authHttp
-		.post("/sign-out", {})
+		.post("/sign-out", {}, { signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS) })
 		.then(
 			() => true,
 			// 401 = the session is already gone

@@ -48,6 +48,9 @@ export const useCatalogCachedAt = (key: string) =>
 		() => 0,
 	);
 
+// Bumped by clearCatalogCache: a request in flight at logout must not write its result back afterwards (#546).
+let generation = 0;
+
 const canStore = () => typeof indexedDB !== "undefined";
 
 function open(): Promise<IDBDatabase> {
@@ -119,6 +122,7 @@ export async function adjustStock(
 
 /** Drops every cached catalog entry (logout, docs/offline-mode.md security table). */
 export async function clearCatalogCache(): Promise<void> {
+	generation++;
 	ages.clear();
 	for (const l of listeners) l();
 	if (!canStore()) return;
@@ -140,10 +144,11 @@ export async function withCatalogCache<T>(
 	fn: () => Promise<T>,
 	maxAgeMs?: number,
 ): Promise<T> {
+	const started = generation;
 	try {
 		const v = await fn();
 		clearAge(key);
-		void write({ key, v, at: Date.now() });
+		if (started === generation) void write({ key, v, at: Date.now() });
 		return v;
 	} catch (e) {
 		if ((e as { response?: unknown } | null)?.response) throw e;

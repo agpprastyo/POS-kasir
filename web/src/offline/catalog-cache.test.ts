@@ -125,3 +125,25 @@ describe("catalog cache (offline stage 2)", () => {
 		expect(result.current).toBe(0);
 	});
 });
+
+describe("clear wins over a request in flight (issue 546)", () => {
+	it("PNTC: OFFL-N21 a result that resolves after clearCatalogCache is not written back", async () => {
+		const store = installFakeIdb();
+		const { withCatalogCache, clearCatalogCache } = await load();
+		let resolve!: (v: string) => void;
+		const inflight = withCatalogCache(
+			"session",
+			() => new Promise<string>((r) => (resolve = r)),
+		);
+		await clearCatalogCache();
+		resolve("late");
+		// The caller still gets its data; only the stored copy is dropped.
+		await expect(inflight).resolves.toBe("late");
+		await new Promise((r) => setTimeout(r, 0));
+		expect(store.has("session")).toBe(false);
+
+		// A request started after the clear stores normally.
+		await withCatalogCache("session", async () => "fresh");
+		await vi.waitFor(() => expect(store.has("session")).toBe(true));
+	});
+});

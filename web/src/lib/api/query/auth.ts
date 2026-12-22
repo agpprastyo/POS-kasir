@@ -4,6 +4,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { isNetworkError } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { authHttp } from "../../api/client.ts";
@@ -49,6 +50,8 @@ const setPendingSignOut = (on: boolean) => {
 		// private mode: nothing to persist, the next online logout still works
 	}
 };
+
+const SIGN_OUT_TIMEOUT_MS = 5000;
 
 let flushing: Promise<boolean> | undefined;
 /** Ends the server session an offline logout left alive. True when nothing is pending any more. */
@@ -173,7 +176,12 @@ export const useLogoutMutation = () => {
 		networkMode: "always",
 		mutationFn: async () => {
 			try {
-				const res = await authHttp.post("/sign-out", {});
+				// Lie-fi (Wi-Fi without internet) has no fetch timeout: give up after 5 s, the marker below retries (#546).
+				const res = await authHttp.post(
+					"/sign-out",
+					{},
+					{ signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS) },
+				);
 				setPendingSignOut(false);
 				return res.data;
 			} catch (e) {
@@ -190,6 +198,8 @@ export const useLogoutMutation = () => {
 			await qc.invalidateQueries({ queryKey: ["auth", "me"] });
 		},
 		onError: (error: HttpError<ApiErrorResponse>) => {
+			// No answer (offline, timeout): the local logout still succeeds, nothing to report (#546).
+			if (isNetworkError(error)) return;
 			const msg = error.response?.data?.error || "Unknown error";
 			toast.error(i18n.t("auth.logout_failed", { message: msg }));
 		},

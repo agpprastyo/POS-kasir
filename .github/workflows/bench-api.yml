@@ -2,6 +2,9 @@ name: Bench API (staging)
 
 # On demand + weekly, never per PR (#516). Writes E2E-bench-* data to staging only (bench-api.ts refuses other hosts).
 on:
+  push:
+    branches: [ci/516-bench-api-workflow]
+    paths: [.github/workflows/bench-api.yml]
   workflow_dispatch:
     inputs:
       iterations:
@@ -22,6 +25,7 @@ permissions:
 
 jobs:
   bench:
+    if: github.event_name != 'push'
     name: Bench API (staging)
     runs-on: ubuntu-latest
     environment: staging

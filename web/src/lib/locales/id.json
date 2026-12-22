@@ -718,7 +718,10 @@
 		},
 		"refund_success": "Order berhasil direfund",
 		"select_customer": "Pilih Pelanggan",
-		"walk_in": "Umum/Walk-in",
+		"walk_in": "Pelanggan umum (walk-in)",
+		"customer_search": "Cari nama atau telepon...",
+		"customer_none": "Pelanggan tidak ditemukan.",
+		"customer_add": "Tambah pelanggan baru",
 		"errors": {
 			"stock_empty": "Stok produk habis",
 			"load_failed": "Gagal memuat info produk",

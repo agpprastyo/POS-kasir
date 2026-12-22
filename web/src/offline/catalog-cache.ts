@@ -101,6 +101,9 @@ async function write<T>(entry: Entry<T>): Promise<void> {
 	}
 }
 
+/** Last stored payload for `key` (no age marker, no staleness check), or undefined. */
+export const readCatalog = async <T>(key: string) => (await read<T>(key))?.v;
+
 /** Lowers the cached stock after an offline sale (display only; the server stays the source of truth). */
 export async function adjustStock(
 	items: { productId: string; quantity: number }[],

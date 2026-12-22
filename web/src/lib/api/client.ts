@@ -124,7 +124,8 @@ export const printerApi = {
 	settingsPrinterDiscoverGet: () => ax.get("/settings/printer/discover"),
 };
 export const customersApi = {
-	customersGet: () => ax.get("/customers"),
+	customersGet: (params?: { q?: string; limit?: number }) =>
+		ax.get("/customers", { params }),
 	customersIdGet: (id: string) => ax.get(`/customers/${e(id)}`),
 	customersIdDelete: (id: string) => ax.delete(`/customers/${e(id)}`),
 };

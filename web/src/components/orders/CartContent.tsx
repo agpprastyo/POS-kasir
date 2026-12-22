@@ -1,13 +1,7 @@
-import { Minus, Plus, ShoppingCart, Trash2, User } from "lucide-react";
+import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { CustomerPicker } from "@/components/orders/CustomerPicker";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Product, ProductOptionView } from "@/lib/api/query/products";
 import type { UiOrderType } from "@/lib/api/types";
@@ -23,8 +17,6 @@ interface CartContentProps {
 	cart: CartItem[];
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	t: any;
-	// biome-ignore lint/suspicious/noExplicitAny: legacy any
-	customers: any[];
 	selectedCustomerId: string | null;
 	setSelectedCustomerId: (id: string | null) => void;
 	selectedOrderType: UiOrderType;
@@ -39,7 +31,6 @@ interface CartContentProps {
 export function CartContent({
 	cart,
 	t,
-	customers,
 	selectedCustomerId,
 	setSelectedCustomerId,
 	selectedOrderType,
@@ -63,31 +54,11 @@ export function CartContent({
 			</div>
 
 			<div className="mx-4 mt-4 space-y-3 shrink-0">
-				<Select
-					value={selectedCustomerId || "walk_in"}
-					onValueChange={(v) =>
-						setSelectedCustomerId(v === "walk_in" ? null : v)
-					}
-				>
-					<SelectTrigger className="w-full data-[size=default]:h-11">
-						<div className="flex items-center gap-2 truncate">
-							<User className="h-4 w-4 shrink-0" />
-							<SelectValue
-								placeholder={t("order.select_customer", "Walk-in Customer")}
-							/>
-						</div>
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="walk_in">
-							{t("order.walk_in", "Walk-in Customer")}
-						</SelectItem>
-						{customers.map((c) => (
-							<SelectItem key={c.id} value={c.id!}>
-								{c.name}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
+				<CustomerPicker
+					t={t}
+					selectedCustomerId={selectedCustomerId}
+					onSelect={setSelectedCustomerId}
+				/>
 
 				<Tabs
 					value={selectedOrderType}

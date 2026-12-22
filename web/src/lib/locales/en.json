@@ -723,7 +723,10 @@
 		},
 		"refund_success": "Order refunded successfully",
 		"select_customer": "Select Customer",
-		"walk_in": "Walk-in",
+		"walk_in": "Walk-in customer",
+		"customer_search": "Search name or phone...",
+		"customer_none": "No customer found.",
+		"customer_add": "Add new customer",
 		"errors": {
 			"stock_empty": "Product out of stock",
 			"load_failed": "Failed to load product info",

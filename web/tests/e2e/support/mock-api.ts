@@ -275,6 +275,10 @@ export type MockApi = {
 	signOutCalls: number;
 	orders: Map<string, MockOrder>;
 	createOrderBodies: unknown[];
+	/** query string of every `GET /customers` */
+	customerQueries: Record<string, string>[];
+	/** rows created by `POST /customers` */
+	customerPosts: { id: string; name: string }[];
 	createOrderHeaders: Record<string, string>[];
 	payManualBodies: unknown[];
 	applyPromotionBodies: unknown[];
@@ -293,6 +297,14 @@ export type MockApi = {
 	/** `POST /shifts/start|end` bodies as received (even the rejected ones) */
 	shiftCalls: { path: string; body: unknown }[];
 };
+
+// Mirrors `customerCreate` in shared/src/customers.ts.
+const customerSchema = z.object({
+	name: z.string().min(1),
+	phone: z.string().optional(),
+	email: z.email().optional(),
+	address: z.string().optional(),
+});
 
 const validationError = (route: Route, error: z.ZodError) =>
 	route.fulfill({
@@ -378,6 +390,8 @@ export async function mockApi(
 		createOrderCalls: 0,
 		signOutCalls: 0,
 		createOrderBodies: [],
+		customerQueries: [],
+		customerPosts: [],
 		createOrderHeaders: [],
 		payManualBodies: [],
 		applyPromotionBodies: [],
@@ -499,8 +513,43 @@ export async function mockApi(
 		}
 		if (path === "/payment-methods")
 			return json(route, { data: PAYMENT_METHODS });
+		if (path === "/customers" && method === "POST") {
+			const parsed = customerSchema.safeParse(req.postDataJSON());
+			if (!parsed.success) return validationError(route, parsed.error);
+			const row = {
+				id: `c-new-${state.customerPosts.length + 1}`,
+				phone: null,
+				email: null,
+				address: null,
+				points: 0,
+				createdAt: "2026-01-01T00:00:00Z",
+				updatedAt: "2026-01-01T00:00:00Z",
+				...parsed.data,
+			};
+			state.customerPosts.push(row);
+			opts.customers = [row, ...(opts.customers ?? [])];
+			return json(route, { data: row }, 201);
+		}
 		if (path === "/customers") {
-			return json(route, { data: opts.customers ?? [] });
+			// Mirrors GET /customers (#572): `q` >= 2 chars filters name/phone, `limit` caps, no params = all.
+			const sp = new URL(req.url()).searchParams;
+			state.customerQueries.push(Object.fromEntries(sp));
+			const q = (sp.get("q") ?? "").trim().toLowerCase();
+			const limit = Math.min(Number(sp.get("limit") ?? 0) || 1e9, 100);
+			let rows = (opts.customers ?? []) as Record<string, string | null>[];
+			if (q.length >= 2)
+				rows = rows.filter((c) =>
+					`${c.name} ${c.phone ?? ""}`.toLowerCase().includes(q),
+				);
+			return json(route, { data: rows.slice(0, limit) });
+		}
+		if (method === "GET" && path.startsWith("/customers/")) {
+			const row = ((opts.customers ?? []) as { id: string }[]).find(
+				(c) => `/customers/${c.id}` === path,
+			);
+			return row
+				? json(route, { data: row })
+				: json(route, { message: "Customer not found" }, 404);
 		}
 		if (path === "/activity-logs/users") {
 			// Mirrors the Worker: id, name, email only; `q` matches name or email; default limit 20.

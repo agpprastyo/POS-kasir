@@ -15,7 +15,9 @@ import { useRBAC } from "@/lib/auth/rbac";
 import { toast } from "@/lib/toast";
 import { customersApi, http } from "../../api/client.ts";
 import {
+	asArray,
 	type CustomerView,
+	matches,
 	toCustomer,
 	toCustomerList,
 	unwrap,
@@ -58,13 +60,91 @@ export const useCustomersListQuery = (params?: CustomersListParams) => {
 	return { ...query, isAllowed };
 };
 
+/** Device-cache key of the picker's recent rows (`Customer` views); the management page owns `customers` (raw full list). */
+const RECENT_KEY = "customers-recent";
+
+/** Rows the order-page picker asks for (API default 50, max 100); also the offline cache size. */
+export const CUSTOMER_PICKER_LIMIT = 20;
+
+// --- QUERY: picker search (/api/v1/customers?q=&limit=) ---
+// Under ["customers","list"] so a create/update/delete refreshes it. `q` < 2 chars = recent list.
+export const customerSearchQueryOptions = (term: string) => {
+	const q = term.trim().length >= 2 ? term.trim() : "";
+	return queryOptions<Customer[], HttpError<ErrorEnvelope>>({
+		queryKey: ["customers", "list", "picker", q],
+		// Offline the default networkMode pauses the fetch, so the cache fallback would never run.
+		networkMode: "always",
+		placeholderData: keepPreviousData,
+		queryFn: async () => {
+			const cache = await import("@/offline/catalog-cache");
+			const fetchRows = async () =>
+				(
+					asArray(
+						unwrap(
+							await customersApi.customersGet({
+								q: q || undefined,
+								limit: CUSTOMER_PICKER_LIMIT,
+							}),
+						),
+					) as Parameters<typeof toCustomer>[0][]
+				).map(toCustomer);
+			// Only the recent N are stored, never a search result or the full list.
+			if (!q) return cache.withCatalogCache(RECENT_KEY, fetchRows);
+			try {
+				return await fetchRows();
+			} catch (e) {
+				if ((e as { response?: unknown } | null)?.response) throw e;
+				const [recent, picked] = await Promise.all([
+					cache.readCatalog<Customer[]>(RECENT_KEY),
+					cache.readCatalog<Customer>("customer-selected"),
+				]);
+				if (!recent && !picked) throw e;
+				const rows = new Map(
+					[...(recent ?? []), ...(picked ? [picked] : [])].map((c) => [
+						c.id,
+						c,
+					]),
+				);
+				return [...rows.values()].filter((c) => matches(q, c.name, c.phone));
+			}
+		},
+	});
+};
+
+export const useCustomerSearchQuery = (term: string) => {
+	const { canAccessApi } = useRBAC();
+	return useQuery({
+		...customerSearchQueryOptions(term),
+		enabled: canAccessApi("GET", "/customers"),
+	});
+};
+
 // --- QUERY: Get Customer By ID (/api/v1/customers/{id}) ---
+// Also the picker's "selected customer outside the results": the last one is cached on the device,
+// offline it falls back to that or to the recent list.
 export const customerDetailQueryOptions = (id: string) =>
 	queryOptions<Customer, HttpError<ErrorEnvelope>>({
 		queryKey: ["customers", "detail", id],
+		networkMode: "always",
 		queryFn: async () => {
-			const res = await customersApi.customersIdGet(id);
-			return toCustomer(unwrap(res));
+			const cache = await import("@/offline/catalog-cache");
+			const fromRecent = async (e: unknown) => {
+				const hit = (await cache.readCatalog<Customer[]>(RECENT_KEY))?.find(
+					(r) => r.id === id,
+				);
+				if (!hit) throw e;
+				return hit;
+			};
+			try {
+				const c = await cache.withCatalogCache("customer-selected", async () =>
+					toCustomer(unwrap(await customersApi.customersIdGet(id))),
+				);
+				// Offline, the cached "selected" entry may be an earlier pick.
+				return c.id === id ? c : await fromRecent(new Error("Network Error"));
+			} catch (e) {
+				if ((e as { response?: unknown } | null)?.response) throw e;
+				return fromRecent(e);
+			}
 		},
 		enabled: !!id,
 	});

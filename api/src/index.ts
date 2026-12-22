@@ -124,8 +124,25 @@ app.on(["POST", "GET"], "/api/auth/*", async (c) => {
 		}
 	}
 
+	// Native ID-token sign-in (#554): a client with no Origin/Referer/Sec-Fetch-* is not a browser (browsers always send one on POST), but a cookie-jar HTTP client may attach a stale
+	// session cookie, which makes Better Auth demand an Origin (403 MISSING_OR_NULL_ORIGIN). The route needs no cookie, so drop it; any browser-like request keeps the full check.
+	let req = c.req.raw;
+	const h = req.headers;
+	if (
+		c.req.path === "/api/auth/sign-in/social" &&
+		h.has("cookie") &&
+		!h.has("origin") &&
+		!h.has("referer") &&
+		!h.has("sec-fetch-site") &&
+		!h.has("sec-fetch-mode") &&
+		!h.has("sec-fetch-dest")
+	) {
+		const headers = new Headers(h);
+		headers.delete("cookie");
+		req = new Request(req, { headers });
+	}
 	const auth = createAuth(c.env);
-	const res = await auth.handler(c.req.raw);
+	const res = await auth.handler(req);
 	if (isSignUp && bootstrapClaimed) {
 		if (res.ok) {
 			const body: { user?: { id?: string } } | null = await res

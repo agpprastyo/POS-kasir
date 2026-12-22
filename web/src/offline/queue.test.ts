@@ -19,7 +19,7 @@ const h = vi.hoisted(() => ({
 	toast: vi.fn(),
 }));
 vi.mock("../lib/api/client", () => ({
-	authAxiosInstance: { get: h.get },
+	authHttp: { get: h.get },
 	loginPath: () => "/id/login",
 }));
 vi.mock("./sync", () => ({ syncOutbox: h.sync }));

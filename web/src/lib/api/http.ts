@@ -30,6 +30,14 @@ export type Cfg = {
 // biome-ignore lint/suspicious/noExplicitAny: response bodies are untyped, like axios' default
 export type Http = ReturnType<typeof createHttp<any>>;
 
+// axios param serialization: Date -> ISO string, plain object -> JSON, arrays handled by the caller as `k[]`.
+const param = (v: unknown) =>
+	v instanceof Date
+		? v.toISOString()
+		: typeof v === "object"
+			? JSON.stringify(v)
+			: String(v);
+
 export function createHttp<D>(
 	baseURL: string,
 	onError?: (error: HttpError) => void,
@@ -43,7 +51,12 @@ export function createHttp<D>(
 	): Promise<{ data: T } & HttpResponse<T>> {
 		const qs = new URLSearchParams();
 		for (const [k, v] of Object.entries(cfg?.params ?? {}))
-			if (v != null) qs.append(k, String(v));
+			if (Array.isArray(v))
+				for (const i of v) {
+					if (i != null) qs.append(`${k}[]`, param(i));
+				}
+			else if (v != null) qs.append(k, param(v));
+		const target = `${base}/${url.replace(/^\/+/, "")}`;
 		const headers: Record<string, string> = {
 			Accept: "application/json, text/plain, */*",
 			...cfg?.headers,
@@ -61,7 +74,7 @@ export function createHttp<D>(
 		let res: Response;
 		try {
 			res = await fetch(
-				`${base}/${url.replace(/^\/+/, "")}${qs.size ? `?${qs}` : ""}`,
+				qs.size ? `${target}${target.includes("?") ? "&" : "?"}${qs}` : target,
 				{
 					method,
 					headers,
@@ -73,7 +86,12 @@ export function createHttp<D>(
 		} catch {
 			return fail(new HttpError("Network Error", undefined, { url }));
 		}
-		const text = await res.text();
+		let text: string;
+		try {
+			text = await res.text();
+		} catch {
+			return fail(new HttpError("Network Error", undefined, { url }));
+		}
 		let data: unknown = text;
 		try {
 			data = JSON.parse(text);

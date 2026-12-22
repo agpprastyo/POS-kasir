@@ -5,7 +5,7 @@ import type {
 	PrinterSettings,
 } from "@pos-kasir/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { axiosInstance, printerApi } from "@/lib/api/client";
+import { http, printerApi } from "@/lib/api/client";
 import { useRBAC } from "@/lib/auth/rbac";
 
 export const brandingSettingsQueryKey = ["branding-settings"];
@@ -18,9 +18,7 @@ export function useBrandingSettingsQuery() {
 		queryKey: brandingSettingsQueryKey,
 		queryFn: async () => {
 			const res =
-				await axiosInstance.get<Envelope<BrandingSettings>>(
-					"/settings/branding",
-				);
+				await http.get<Envelope<BrandingSettings>>("/settings/branding");
 			return res.data.data;
 		},
 		staleTime: Infinity,
@@ -37,7 +35,7 @@ export function useUpdateBrandingSettingsMutation() {
 
 	const mutation = useMutation({
 		mutationFn: async (data: BrandingSettings) => {
-			const res = await axiosInstance.put<Envelope<BrandingSettings>>(
+			const res = await http.put<Envelope<BrandingSettings>>(
 				"/settings/branding",
 				data,
 			);
@@ -60,7 +58,7 @@ export function useUpdateLogoMutation() {
 		mutationFn: async (file: File) => {
 			const form = new FormData();
 			form.append("logo", file);
-			const res = await axiosInstance.post<Envelope<LogoUpload>>(
+			const res = await http.post<Envelope<LogoUpload>>(
 				"/settings/branding/logo",
 				form,
 			);
@@ -81,7 +79,7 @@ export function usePrinterSettingsQuery() {
 		queryKey: printerSettingsQueryKey,
 		queryFn: async () => {
 			const res =
-				await axiosInstance.get<Envelope<PrinterSettings>>("/settings/printer");
+				await http.get<Envelope<PrinterSettings>>("/settings/printer");
 			return res.data.data;
 		},
 		enabled: isAllowed,
@@ -96,7 +94,7 @@ export function useUpdatePrinterSettingsMutation() {
 
 	const mutation = useMutation({
 		mutationFn: async (data: PrinterSettings) => {
-			const res = await axiosInstance.put<Envelope<PrinterSettings>>(
+			const res = await http.put<Envelope<PrinterSettings>>(
 				"/settings/printer",
 				data,
 			);

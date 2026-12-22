@@ -41,7 +41,7 @@ export type SyncOptions = {
 	sessionStillValid?: () => Promise<boolean>;
 };
 
-// No 401 redirect (unlike axiosInstance): a dead session must keep the queue.
+// No 401 redirect (unlike the `http` client): a dead session must keep the queue.
 const defaultHttp = createHttp(BASE_PATH);
 
 type Body = { message?: string; data?: Record<string, unknown> };

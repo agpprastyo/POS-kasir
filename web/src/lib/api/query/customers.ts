@@ -13,7 +13,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useRBAC } from "@/lib/auth/rbac";
 import { toast } from "@/lib/toast";
-import { axiosInstance, customersApi } from "../../api/client.ts";
+import { customersApi, http } from "../../api/client.ts";
 import {
 	type CustomerView,
 	toCustomer,
@@ -90,7 +90,7 @@ export const useCreateCustomerMutation = () => {
 		...useMutation({
 			mutationKey: ["customers", "create"],
 			mutationFn: async (body: CustomerCreate) => {
-				const res = await axiosInstance.post("/customers", body);
+				const res = await http.post("/customers", body);
 				return toCustomer(unwrap(res));
 			},
 			onSuccess: async () => {
@@ -122,7 +122,7 @@ export const useUpdateCustomerMutation = () => {
 				id: string;
 				body: CustomerUpdate;
 			}) => {
-				const res = await axiosInstance.put(
+				const res = await http.put(
 					`/customers/${encodeURIComponent(id)}`,
 					body,
 				);

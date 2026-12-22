@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { authAxiosInstance, loginPath } from "../lib/api/client";
+import { authHttp, loginPath } from "../lib/api/client";
 import type { HttpError } from "../lib/api/http";
 import i18n from "../lib/i18n";
 import { toast } from "../lib/toast";
@@ -81,12 +81,12 @@ export async function promptRelogin(userId = knownUser): Promise<boolean> {
 let timer: ReturnType<typeof setTimeout> | undefined;
 let inflight: Promise<void> | undefined;
 
-/** Signed-in user id, or undefined without a session. Not axiosInstance: a dead session must not redirect, the queue stays. */
+/** Signed-in user id, or undefined without a session. Not the redirecting `http` client: a dead session must not redirect, the queue stays. */
 async function sessionUserId(): Promise<string | undefined> {
 	const ctl = new AbortController();
 	const t = setTimeout(() => ctl.abort(), SESSION_TIMEOUT_MS);
 	try {
-		const res = await authAxiosInstance.get("/get-session", {
+		const res = await authHttp.get("/get-session", {
 			signal: ctl.signal,
 		});
 		return res.data?.user?.id as string | undefined;

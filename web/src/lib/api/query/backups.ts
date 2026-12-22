@@ -1,6 +1,6 @@
 import type { BackupInfo, BackupSettings, Envelope } from "@pos-kasir/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { axiosInstance } from "@/lib/api/client";
+import { http } from "@/lib/api/client";
 
 const backupsQueryKey = ["backups"];
 const backupSettingsQueryKey = ["backup-settings"];
@@ -10,21 +10,20 @@ export const useBackupsQuery = () =>
 	useQuery({
 		queryKey: backupsQueryKey,
 		queryFn: async () =>
-			(await axiosInstance.get<Envelope<BackupInfo[]>>("/backups")).data.data,
+			(await http.get<Envelope<BackupInfo[]>>("/backups")).data.data,
 	});
 
 export const useBackupSettingsQuery = () =>
 	useQuery({
 		queryKey: backupSettingsQueryKey,
 		queryFn: async () =>
-			(await axiosInstance.get<Envelope<BackupSettings>>("/settings/backup"))
-				.data.data,
+			(await http.get<Envelope<BackupSettings>>("/settings/backup")).data.data,
 	});
 
 export function useRunBackupMutation() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: () => axiosInstance.post("/backups/run", {}),
+		mutationFn: () => http.post("/backups/run", {}),
 		onSuccess: () =>
 			queryClient.invalidateQueries({ queryKey: backupsQueryKey }),
 	});
@@ -33,8 +32,7 @@ export function useRunBackupMutation() {
 export function useUpdateBackupSettingsMutation() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: (data: BackupSettings) =>
-			axiosInstance.put("/settings/backup", data),
+		mutationFn: (data: BackupSettings) => http.put("/settings/backup", data),
 		onSuccess: () =>
 			queryClient.invalidateQueries({ queryKey: backupSettingsQueryKey }),
 	});

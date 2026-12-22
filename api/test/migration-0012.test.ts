@@ -75,10 +75,12 @@ describe("AUTH-P39 migration 0012 over data (#540)", () => {
 			db()
 				.prepare("INSERT INTO workspaces (id, name) VALUES ('w3', 'W3')")
 				.run(),
-		).resolves.toBeTruthy();
+		).rejects.toThrow(/slug is required/);
 		await expect(
 			db()
-				.prepare("INSERT INTO workspaces (id, name) VALUES ('w4', 'W4')")
+				.prepare(
+					"INSERT INTO workspaces (id, name, slug) VALUES ('w4', 'W4', 'w2')",
+				)
 				.run(),
 		).rejects.toThrow(/UNIQUE/);
 	});

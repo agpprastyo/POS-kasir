@@ -3,7 +3,7 @@
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { builtinRolePermissions, type Permission } from "@pos-kasir/shared";
 import { describe, expect, it } from "vitest";
-import indexSrc from "../src/index.ts?raw";
+import appSrc from "../src/app.ts?raw";
 import { seedAndSignIn } from "./helpers/seed";
 
 type TestEnv = Env & {
@@ -17,7 +17,7 @@ const ORIGIN = "http://localhost:8787";
 const SLOW = 30_000;
 
 // Route tables are enumerated from the real sub-apps (`.routes`) and the mount paths
-// parsed from src/index.ts, so a new route cannot slip in unlisted.
+// parsed from src/app.ts, so a new route cannot slip in unlisted.
 const mods = import.meta.glob<Record<string, unknown>>("../src/routes/*.ts", {
 	eager: true,
 });
@@ -27,7 +27,7 @@ for (const m of Object.values(mods))
 		if (v && typeof v === "object" && "routes" in v)
 			subApps.set(name, v as Sub);
 
-const mounts = [...indexSrc.matchAll(/app\.route\("([^"]+)", (\w+)\)/g)].map(
+const mounts = [...appSrc.matchAll(/app\.route\("([^"]+)", (\w+)\)/g)].map(
 	(m) => [m[1] as string, m[2] as string] as const,
 );
 
@@ -49,7 +49,7 @@ const PUBLIC = new Set([
 	"GET /assets/*", // legacy asset path
 	"POST /api/v1/orders/midtrans-notification", // webhook, verified by SHA-512 signature_key
 ]);
-// Handlers registered directly on `app` in index.ts (Better Auth, public by design).
+// Handlers registered directly on `app` in app.ts (Better Auth, public by design).
 const DIRECT_ON_APP = [
 	'app.post("/api/auth/sign-in/email"',
 	'app.post("/api/auth/sign-in/social"',
@@ -164,14 +164,14 @@ const send = (key: string, cookie?: string) => {
 const protectedRoutes = [...registered].filter((k) => !PUBLIC.has(k)).sort();
 
 describe("route auth coverage (#393)", () => {
-	it("enumerates every router mounted in index.ts and no stray app handlers", () => {
+	it("enumerates every router mounted in app.ts and no stray app handlers", () => {
 		expect(mounts.length).toBeGreaterThan(0);
 		for (const [, name] of mounts) expect(subApps.has(name), name).toBe(true);
 		const direct =
-			indexSrc.match(/^app\.(get|post|put|patch|delete|all|on)\(.*$/gm) ?? [];
+			appSrc.match(/^\s*app\.(get|post|put|patch|delete|all|on)\(.*$/gm) ?? [];
 		for (const line of direct)
 			expect(
-				DIRECT_ON_APP.some((p) => line.startsWith(p)),
+				DIRECT_ON_APP.some((p) => line.trim().startsWith(p)),
 				`new handler registered directly on app: ${line}`,
 			).toBe(true);
 		for (const p of PUBLIC)

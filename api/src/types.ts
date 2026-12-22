@@ -31,5 +31,7 @@ export interface AppEnv {
 	Bindings: WorkerEnv;
 	Variables: {
 		user: AuthUser;
+		/** Set only when `createApp({ featureResolver })` is used. */
+		features?: Record<string, boolean>;
 	};
 }

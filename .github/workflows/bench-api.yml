@@ -78,7 +78,7 @@ jobs:
           {
             echo "## API bench (staging): value vs limit"
             echo
-            echo "Limits: \`perf/api-budget.json\` (p95 target column, error rate 0%). Percentiles use successful requests only."
+            echo "Limits: \`perf/api-budget.json\`, compared with net p95 (raw p95 minus runner-to-edge RTT), error rate 0%."
             echo
             cat bench-api-results.md
           } >> "$GITHUB_STEP_SUMMARY"

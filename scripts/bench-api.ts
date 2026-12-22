@@ -5,8 +5,10 @@
  * BENCH_CLIENTS (10), BENCH_ITERATIONS (30), BENCH_DELAY_MS (0, sleep per client between iterations),
  * CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET (Cloudflare Access service token, staging),
  * E2E_ADMIN_PASSWORD (demo admin password if rotated, default passwordrahasia).
- * Percentiles use successful requests only. Exit 1 when a p95 passes perf/api-budget.json, any request
- * fails, or any request got HTTP 429 (rate-limited run: latency not representative).
+ * Percentiles use successful requests only. RTT = p50 of 10 GET /healthz (sleeping BENCH_DELAY_MS between).
+ * "Net p95" = p95 - RTT x sequential requests of the flow (1; checkout = 2), so a runner far from the edge
+ * is not charged for internet latency. perf/api-budget.json is compared with net p95. Exit 1 when a net p95
+ * passes it, any request fails, or any request got HTTP 429 (rate-limited run: latency not representative).
  */
 import budget from "../perf/api-budget.json";
 
@@ -113,6 +115,8 @@ const [PRODUCTS, CHECKOUT, SALES, DASHBOARD] = names as [
 	string,
 	string,
 ];
+// Sequential HTTP requests per sample (checkout = POST /orders + POST /orders/:id/pay/manual).
+const requestsPerSample: Record<string, number> = { [CHECKOUT]: 2 };
 // ms holds successful requests only; failures are counted per HTTP status ("network" = no response).
 const samples = new Map<string, { ms: number[]; errors: Map<string, number> }>(
 	names.map((n) => [n, { ms: [], errors: new Map() }]),
@@ -177,7 +181,21 @@ async function client(cookie: string, productId: string) {
 const pct = (sorted: number[], p: number) =>
 	sorted[Math.max(0, Math.ceil((p / 100) * sorted.length) - 1)] ?? 0;
 
+async function measureRtt(): Promise<number> {
+	const ms: number[] = [];
+	for (let i = 0; i < 10; i++) {
+		const t0 = performance.now();
+		const res = await fetch(`${BASE}/healthz`, { headers: baseHeaders });
+		await res.arrayBuffer();
+		if (!res.ok) throw new Error(`RTT probe failed: HTTP ${res.status}`);
+		ms.push(performance.now() - t0);
+		if (DELAY_MS > 0) await new Promise((r) => setTimeout(r, DELAY_MS));
+	}
+	return pct(ms.sort((a, b) => a - b), 50);
+}
+
 async function main() {
+	const rtt = await measureRtt();
 	const cookies = await Promise.all(Array.from({ length: CLIENTS }, login));
 	const admin = caller(cookies[0] as string);
 
@@ -224,11 +242,12 @@ async function main() {
 		const limit = budget.p95Ms[name as keyof typeof budget.p95Ms];
 		const errors = [...s.errors.values()].reduce((a, b) => a + b, 0);
 		const errRate = (errors / (s.ms.length + errors)) * 100;
-		const bad = p95 > limit || errRate > budget.maxErrorRate;
+		const net = Math.max(0, p95 - rtt * (requestsPerSample[name] ?? 1));
+		const bad = net > limit || errRate > budget.maxErrorRate;
 		failed ||= bad;
 		rateLimited ||= s.errors.has("429");
 		rows.push(
-			`| ${name} | ${s.ms.length} | ${pct(sorted, 50).toFixed(0)} | ${p95.toFixed(0)} | ${pct(sorted, 99).toFixed(0)} | ${(s.ms.length / elapsed).toFixed(1)} | ${errRate.toFixed(1)}% (${errors}) | ${limit} | ${bad ? "FAIL" : "ok"} |`,
+			`| ${name} | ${s.ms.length} | ${pct(sorted, 50).toFixed(0)} | ${p95.toFixed(0)} | ${net.toFixed(0)} | ${pct(sorted, 99).toFixed(0)} | ${(s.ms.length / elapsed).toFixed(1)} | ${errRate.toFixed(1)}% (${errors}) | ${limit} | ${bad ? "FAIL" : "ok"} |`,
 		);
 		if (errors > 0) {
 			const parts = [...s.errors].map(([k, n]) =>
@@ -241,12 +260,17 @@ async function main() {
 		`Benchmark API: ${BASE}, ${CLIENTS} clients x ${ITERATIONS} iterations, delay ${DELAY_MS} ms, ${elapsed.toFixed(1)} s\n`,
 	);
 	console.log(
-		"| Endpoint | Requests (ok) | p50 (ms) | p95 (ms) | p99 (ms) | Throughput (ok req/s) | Errors | p95 target (ms) | Status |",
+		"| Endpoint | Requests (ok) | p50 (ms) | p95 raw (ms) | net p95 (ms) | p99 (ms) | Throughput (ok req/s) | Errors | net p95 limit (ms) | Status |",
 	);
-	console.log("|---|---:|---:|---:|---:|---:|---:|---:|---|");
+	console.log("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|");
+	console.log(
+		`| RTT (p50, 10x GET /healthz) | 10 | ${rtt.toFixed(0)} | - | - | - | - | - | - | info |`,
+	);
 	console.log(rows.join("\n"));
 	if (breakdown.length) console.log(`\n${breakdown.join("\n")}`);
-	console.log("\nPercentiles use successful requests only.");
+	console.log(
+		`\nRTT = ${rtt.toFixed(0)} ms. Net p95 = raw p95 - RTT x sequential requests (checkout 2, others 1); the limit applies to net p95. Percentiles use successful requests only.`,
+	);
 	if (rateLimited) {
 		console.error(
 			"\nWARNING: run was rate-limited (HTTP 429). Latency is not representative. Lower BENCH_CLIENTS or set BENCH_DELAY_MS (e.g. BENCH_CLIENTS=2 BENCH_DELAY_MS=1000), or raise the staging limit.",

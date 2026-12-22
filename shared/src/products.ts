@@ -36,11 +36,13 @@ export const productOptionCreate = z.object({
 	additionalPrice: z.number().int().nonnegative().optional(),
 });
 
-/** Query `GET /products`. Tanpa `page`/`limit`: semua produk aktif (respons lama). `barcode`: cocok persis. */
+/** Query `GET /products`. Tanpa `page`/`limit`: semua produk aktif (respons lama). `barcode`: cocok persis. `search`: nama/barcode/SKU (LIKE, tanpa beda huruf). `category_id`: kategori. */
 export const productsQuery = z.object({
 	page: z.coerce.number().int().min(1).optional(),
 	limit: z.coerce.number().int().min(1).max(100).optional(),
 	barcode: z.string().trim().min(1).max(64).optional(),
+	search: z.string().trim().min(1).max(100).optional(),
+	category_id: z.coerce.number().int().min(1).optional(),
 });
 
 /** Baris produk di respons `GET/POST/PATCH /products` (kolom tabel `products`). */

@@ -219,7 +219,7 @@ describe("logout without an answer (issue 546)", () => {
 					),
 				),
 		);
-		const loader = run();
+		const loader = Promise.resolve(run());
 		const settled = vi.fn();
 		void loader.catch(settled);
 		await vi.waitFor(() => expect(m.post).toHaveBeenCalledTimes(1));

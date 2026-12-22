@@ -8,12 +8,14 @@ import {
 } from "@pos-kasir/shared";
 import { and, eq, notExists } from "drizzle-orm";
 import { Hono } from "hono";
+import { createMiddleware } from "hono/factory";
 import * as z from "zod";
 import { schema } from "../db";
 import { diffPermissions, logActivity } from "../lib/activity";
 import { createWorkspaceDb } from "../lib/db";
 import { created, fail, ok } from "../lib/response";
 import {
+	hasPermission,
 	holdsAllPermissions,
 	requireAuth,
 	requirePermission,
@@ -45,7 +47,22 @@ roleRoutes.get("/permissions", requirePermission("role.manage"), (c) =>
 	ok(c, [...permissions]),
 );
 
-roleRoutes.get("/", requirePermission("role.manage"), async (c) => {
+// The user form needs the role list: user.manage may read it, only role.manage may change it (#357).
+const canListRoles = createMiddleware<AppEnv>(async (c, next) => {
+	const user = c.get("user");
+	if (
+		!hasPermission(user, "role.manage") &&
+		!hasPermission(user, "user.manage")
+	)
+		return fail(
+			c,
+			"Forbidden: requires role.manage or user.manage permission",
+			403,
+		);
+	await next();
+});
+
+roleRoutes.get("/", canListRoles, async (c) => {
 	const db = createWorkspaceDb(c);
 	const rows = await db.select().from(schema.roles).orderBy(schema.roles.id);
 	return ok(c, rows.map(toRole));

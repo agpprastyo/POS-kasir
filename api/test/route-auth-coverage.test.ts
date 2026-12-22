@@ -54,11 +54,13 @@ const DIRECT_ON_APP = [
 	'app.post("/api/auth/sign-in/email"',
 	'app.post("/api/auth/sign-in/social"',
 	'app.on(["POST", "GET"], "/api/auth/*"',
+	// Own permissions of the signed-in user; `requireAuth` only (#357).
+	'app.get("/api/v1/me", requireAuth',
 ];
 
 // Required permission per route. "any" = every signed-in role (cashier included), so
 // widening or narrowing a permission shows up as a diff here.
-const REQUIRED: Record<string, Permission | "any"> = {
+const REQUIRED: Record<string, Permission | readonly Permission[] | "any"> = {
 	"GET /api/v1/payment-methods": "any",
 	"GET /api/v1/activity-logs": "activity_log.view",
 	"GET /api/v1/activity-logs/users": "activity_log.view",
@@ -72,7 +74,7 @@ const REQUIRED: Record<string, Permission | "any"> = {
 	"DELETE /api/v1/users/:id": "user.manage",
 
 	"GET /api/v1/roles/permissions": "role.manage",
-	"GET /api/v1/roles": "role.manage",
+	"GET /api/v1/roles": ["role.manage", "user.manage"],
 	"POST /api/v1/roles": "role.manage",
 	"PUT /api/v1/roles/:id": "role.manage",
 	"DELETE /api/v1/roles/:id": "role.manage",
@@ -215,7 +217,8 @@ describe("route auth coverage (#393)", () => {
 				await Promise.all(
 					Object.entries(REQUIRED).map(async ([key, need]) => {
 						if (need !== "any")
-							expect(cashierPerms, `${key} needs ${need}`).not.toContain(need);
+							for (const p of [need].flat())
+								expect(cashierPerms, `${key} needs ${p}`).not.toContain(p);
 						const { status } = await send(key, cookie);
 						return (
 							need === "any"

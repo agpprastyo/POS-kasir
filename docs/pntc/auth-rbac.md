@@ -55,6 +55,8 @@ check. Built-in roles `admin`/`manager`/`cashier` are system roles (editable, no
 permission sets match the previous role behaviour; existing `admin` users become `super_admin` in
 the migration. Web-side permission gating is stage 2 (#357).
 
+`GET /api/v1/roles` is readable with `role.manage` or `user.manage` (the user form needs the role list); create, update and delete stay `role.manage` only, and `GET /api/v1/roles/permissions` stays `role.manage`.
+
 | ID | Type | Scenario | Input / Steps | Expected Result |
 | --- | --- | --- | --- | --- |
 | AUTH-P16 | Positive | Bootstrap first user | Empty `user` table; `POST /api/auth/sign-up/email` with valid name/email/password | `200`; user row has `role = super_admin`, `role_id = role-super-admin`; can sign in and call `GET /roles` (`200`, 4 system roles) |
@@ -79,6 +81,8 @@ the migration. Web-side permission gating is stage 2 (#357).
 | AUTH-N71 | Negative | Assigning a role cannot orphan `user.role_id` (#513) | The target role is deleted between `resolveRole` and the write, for `PUT /users/:id` (`roleId`) and `POST /users` (statement-level race); plus unraced assign still works | Both routes `400 Invalid role`: user keeps the old role / is not created (no account row either), no user with a missing role; unraced `PUT` `200`, `POST` `201` |
 | AUTH-N72 | Negative | Bootstrap cleanup failure keeps the original error (#513) | First sign-up succeeds, the `super_admin` promotion write fails, and the cleanup `DB.batch` also fails | `500` from the promotion error; both errors logged with `console.error` |
 | AUTH-N73 | Negative | Sign-up without `user.id` releases the claim (#513) | Empty `user` table; sign-up returns `200` but the body has no `user.id` | `bootstrap_claimed` released, so bootstrap is not closed forever |
+| AUTH-P35 | Positive | `user.manage` alone reads the role list | Role with `user.manage` only calls `GET /api/v1/roles` | `200` with all roles; `POST`/`PUT`/`DELETE /roles` and `GET /roles/permissions` answer `403` |
+| AUTH-N78 | Negative | No role access without either permission | Role with `user.view` / `report.view` calls `GET /api/v1/roles` | `403` |
 | AUTH-P22 | Positive | Users table labels `super_admin` and custom roles | Users list with a `super_admin` user and a custom-role user | Badge shows the translated `Super Admin` (id + en) and the custom role name as is, never a raw `users.roles.*` key |
 
 ## Bearer token for native clients (#507)

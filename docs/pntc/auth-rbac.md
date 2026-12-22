@@ -60,6 +60,8 @@ the migration. Web menus, buttons and routes are gated by permission, not role n
 after sign-in to know which menus and routes to show. Permissions are read fresh from the role row on every call.
 `/api/auth/get-session` and `/api/v1/users` keep their current shape.
 
+`GET /api/v1/roles` is readable with `role.manage` or `user.manage` (the user form needs the role list); create, update and delete stay `role.manage` only, and `GET /api/v1/roles/permissions` stays `role.manage`.
+
 | ID | Type | Scenario | Input / Steps | Expected Result |
 | --- | --- | --- | --- | --- |
 | AUTH-P16 | Positive | Bootstrap first user | Empty `user` table; `POST /api/auth/sign-up/email` with valid name/email/password | `200`; user row has `role = super_admin`, `role_id = role-super-admin`; can sign in and call `GET /roles` (`200`, 4 system roles) |
@@ -89,6 +91,8 @@ after sign-in to know which menus and routes to show. Permissions are read fresh
 | AUTH-P34 | Positive | Own permissions via `/me` | Signed-in user (custom role, and `super_admin`) calls `GET /api/v1/me` | `200` with exactly the own role name, `roleId`, `permissions`, `isSuperAdmin`; `/auth/get-session` has no new fields |
 | AUTH-N76 | Negative | `/me` without a session | `GET /api/v1/me` with no cookie | `401` |
 | AUTH-N79 | Negative | `/me` fails with something other than 401 | `GET /api/v1/me` answers `500`, `429` or `403` while `get-session` succeeds | Session query still succeeds, `permissions` is empty (shared pages only); a `401` from `/me` signs the user out |
+| AUTH-P35 | Positive | `user.manage` alone reads the role list | Role with `user.manage` only calls `GET /api/v1/roles` | `200` with all roles; `POST`/`PUT`/`DELETE /roles` and `GET /roles/permissions` answer `403` |
+| AUTH-N78 | Negative | No role access without either permission | Role with `user.view` / `report.view` calls `GET /api/v1/roles` | `403` |
 | AUTH-P22 | Positive | Users table labels `super_admin` and custom roles | Users list with a `super_admin` user and a custom-role user | Badge shows the translated `Super Admin` (id + en) and the custom role name as is, never a raw `users.roles.*` key |
 
 ## Bearer token for native clients (#507)

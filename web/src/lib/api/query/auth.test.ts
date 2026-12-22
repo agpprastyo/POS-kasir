@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { toast } from "@/lib/toast";
 import { HttpError } from "../http";
 
 const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock("../../api/client.ts", () => ({
 	authHttp: { get: m.get, post: m.post },
 }));
-let mutation: { mutationFn?: () => Promise<unknown> } = {};
+let mutation: {
+	mutationFn?: () => Promise<unknown>;
+	onError?: (e: unknown) => void;
+} = {};
 vi.mock("@tanstack/react-query", async (orig) => ({
 	...(await orig<typeof import("@tanstack/react-query")>()),
 	useMutation: (o: typeof mutation) => {
@@ -87,6 +91,8 @@ async function setup() {
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+	vi.mocked(toast.error).mockClear();
 	m.get.mockReset();
 	m.post.mockReset();
 	localStorage.clear();
@@ -124,6 +130,13 @@ describe("meQueryOptions session cache (issue 498)", () => {
 			await expect(run()).rejects.toMatchObject({ response: { status } });
 			expect(store.has("session")).toBe(true);
 		}
+	});
+
+	it("PNTC: OFFL-N16 a real 401 answer from get-session clears the device cache", async () => {
+		const { run, store } = await setup();
+		answer(401);
+		await expect(run()).rejects.toMatchObject({ response: { status: 401 } });
+		expect(store.size).toBe(0);
 	});
 
 	it("PNTC: OFFL-N18 a session stored longer than the 24 h limit is not served offline and is deleted", async () => {
@@ -172,5 +185,58 @@ describe("meQueryOptions session cache (issue 498)", () => {
 		await vi.waitFor(() =>
 			expect(localStorage.getItem("pendingSignOut")).toBeNull(),
 		);
+	});
+});
+
+describe("logout without an answer (issue 546)", () => {
+	it("PNTC: OFFL-P09 /sign-out gives up after 5 s, leaves the marker, and shows no error toast", async () => {
+		const { logout } = await setup();
+		// resetModules gave auth.ts a fresh HttpError class: isNetworkError needs the same one.
+		const { HttpError } = await import("../http");
+		const timeout = vi.spyOn(AbortSignal, "timeout");
+		m.post.mockRejectedValue(new HttpError("Network Error"));
+		const err = await logout().catch((e) => e);
+		expect(timeout).toHaveBeenCalledWith(5000);
+		expect(m.post.mock.calls[0][2].signal).toBeInstanceOf(AbortSignal);
+		expect(localStorage.getItem("pendingSignOut")).toBe("1");
+		mutation.onError?.(err);
+		expect(toast.error).not.toHaveBeenCalled();
+	});
+
+	it("PNTC: OFFL-P09 a pending sign-out that never answers is cut after 5 s: the loader gets a 401 and the marker stays", async () => {
+		const { run } = await setup();
+		localStorage.setItem("pendingSignOut", "1");
+		const ctrl = new AbortController();
+		const timeout = vi
+			.spyOn(AbortSignal, "timeout")
+			.mockReturnValue(ctrl.signal);
+		// Lie-fi: no answer until the signal aborts.
+		m.post.mockImplementation(
+			(_u: string, _b: unknown, cfg?: { signal?: AbortSignal }) =>
+				new Promise((_, reject) =>
+					cfg?.signal?.addEventListener("abort", () =>
+						reject(new HttpError("Network Error")),
+					),
+				),
+		);
+		const loader = Promise.resolve(run());
+		const settled = vi.fn();
+		void loader.catch(settled);
+		await vi.waitFor(() => expect(m.post).toHaveBeenCalledTimes(1));
+		expect(timeout).toHaveBeenCalledWith(5000);
+		expect(settled).not.toHaveBeenCalled();
+
+		ctrl.abort();
+		await expect(loader).rejects.toMatchObject({ response: { status: 401 } });
+		expect(localStorage.getItem("pendingSignOut")).toBe("1");
+	});
+
+	it("PNTC: OFFL-N22 a server error on /sign-out still shows the error toast", async () => {
+		await setup();
+		const { HttpError } = await import("../http");
+		mutation.onError?.(
+			new HttpError("x", { status: 500, data: { error: "boom" }, headers: {} }),
+		);
+		expect(toast.error).toHaveBeenCalledTimes(1);
 	});
 });

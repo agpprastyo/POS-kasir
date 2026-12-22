@@ -4,6 +4,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { isNetworkError } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { authHttp } from "../../api/client.ts";
@@ -34,6 +35,7 @@ function mapBetterAuthUser(user: any): UserProfile {
 // A logout whose /sign-out got no answer (offline) leaves the httpOnly cookie valid on the server. This
 // device-level marker (no secrets) makes the app act logged out and retries /sign-out until it lands (#498).
 const PENDING_SIGN_OUT = "pendingSignOut";
+const SIGN_OUT_TIMEOUT_MS = 5000;
 const hasPendingSignOut = () => {
 	try {
 		return localStorage.getItem(PENDING_SIGN_OUT) === "1";
@@ -54,8 +56,9 @@ let flushing: Promise<boolean> | undefined;
 /** Ends the server session an offline logout left alive. True when nothing is pending any more. */
 export function flushPendingSignOut(): Promise<boolean> {
 	if (!hasPendingSignOut()) return Promise.resolve(true);
+	// Same 5 s cut as the logout call: the /login loader awaits this, lie-fi must not hang it (#546).
 	flushing ??= authHttp
-		.post("/sign-out", {})
+		.post("/sign-out", {}, { signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS) })
 		.then(
 			() => true,
 			// 401 = the session is already gone
@@ -173,7 +176,12 @@ export const useLogoutMutation = () => {
 		networkMode: "always",
 		mutationFn: async () => {
 			try {
-				const res = await authHttp.post("/sign-out", {});
+				// Lie-fi (Wi-Fi without internet) has no fetch timeout: give up after 5 s, the marker below retries (#546).
+				const res = await authHttp.post(
+					"/sign-out",
+					{},
+					{ signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS) },
+				);
 				setPendingSignOut(false);
 				return res.data;
 			} catch (e) {
@@ -190,6 +198,8 @@ export const useLogoutMutation = () => {
 			await qc.invalidateQueries({ queryKey: ["auth", "me"] });
 		},
 		onError: (error: HttpError<ApiErrorResponse>) => {
+			// No answer (offline, timeout): the local logout still succeeds, nothing to report (#546).
+			if (isNetworkError(error)) return;
 			const msg = error.response?.data?.error || "Unknown error";
 			toast.error(i18n.t("auth.logout_failed", { message: msg }));
 		},

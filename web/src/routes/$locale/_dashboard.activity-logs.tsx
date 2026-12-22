@@ -7,34 +7,13 @@ import { ActivityLogsTable } from "@/components/activity-logs/ActivityLogsTable"
 import { ListArea, prefetchList } from "@/components/ListArea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+	ACTIVITY_ACTIONS,
+	ACTIVITY_ENTITIES,
 	type ActivityLogsSearch,
 	activityLogsListQueryOptions,
 } from "@/lib/api/query/activity-logs";
 import { guardRoute } from "@/lib/auth/route-guard";
 import { numSearch, optEnumSearch, strSearch } from "@/lib/searchParams";
-
-// ponytail: mirrors shared activityAction/activityEntity enums; validateSearch
-// stays zod-free so the enums don't pull zod into the initial chunk.
-const ACTIONS = [
-	"CREATE",
-	"UPDATE",
-	"DELETE",
-	"CANCEL",
-	"PROCESS_PAYMENT",
-	"LOGIN_SUCCESS",
-	"LOGIN_FAILED",
-] as const;
-const ENTITIES = [
-	"PRODUCT",
-	"CATEGORY",
-	"CANCELLATION_REASON",
-	"PROMOTION",
-	"ORDER",
-	"USER",
-	"CUSTOMER",
-	"SETTINGS",
-	"SHIFT",
-] as const;
 
 export const Route = createFileRoute("/$locale/_dashboard/activity-logs")({
 	validateSearch: (search): ActivityLogsSearch => {
@@ -59,8 +38,8 @@ export const Route = createFileRoute("/$locale/_dashboard/activity-logs")({
 			start_date: strSearch(search.start_date),
 			end_date: strSearch(search.end_date),
 			user_id: strSearch(search.user_id),
-			entity_type: optEnumSearch(entity, ENTITIES),
-			action_type: optEnumSearch(action, ACTIONS),
+			entity_type: optEnumSearch(entity, ACTIVITY_ENTITIES),
+			action_type: optEnumSearch(action, ACTIVITY_ACTIONS),
 		};
 	},
 	loaderDeps: ({ search }) => search,

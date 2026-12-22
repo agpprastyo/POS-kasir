@@ -867,7 +867,9 @@
 			"USER": "User",
 			"CUSTOMER": "Customer",
 			"SETTINGS": "Settings",
-			"SHIFT": "Shift"
+			"SHIFT": "Shift",
+			"ROLE": "Role",
+			"BACKUP": "Backup"
 		}
 	},
 	"category": {

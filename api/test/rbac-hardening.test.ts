@@ -5,7 +5,7 @@ import {
 	env,
 	waitOnExecutionContext,
 } from "cloudflare:test";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { seedAndSignIn, seedUser } from "./helpers/seed";
 
@@ -75,6 +75,21 @@ const activityDetails = async (entityId: string) => {
 		.first<{ details: string }>();
 	return JSON.parse(row?.details ?? "null");
 };
+
+const signUpOwner = (e: object) =>
+	fetchApp(
+		`${BASE}/api/auth/sign-up/email`,
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json", Origin: ORIGIN },
+			body: JSON.stringify({
+				name: "Owner",
+				email: "owner@example.com",
+				password: "password123",
+			}),
+		},
+		e,
+	);
 
 /** DB whose matching statements first run `hook` on execution (simulates a concurrent write). */
 function hookedDb(match: RegExp, hook: () => Promise<unknown>) {
@@ -260,6 +275,110 @@ describe("RBAC hardening (#398)", () => {
 		);
 	});
 
+	// PNTC: AUTH-N71
+	it("AUTH-N71 PUT/POST /users assign the role in one conditional statement: a role deleted mid-assign is rejected", async () => {
+		const sup = await seedAndSignIn("sup", "super_admin", {
+			roleId: "role-super-admin",
+		});
+		await seedUser("racer", "cashier", { roleId: "role-cashier" });
+		const orphans = () =>
+			db()
+				.prepare(
+					"SELECT count(*) AS n FROM user u LEFT JOIN roles r ON r.id = u.role_id WHERE r.id IS NULL",
+				)
+				.first<{ n: number }>();
+		const dropRole = () =>
+			db().prepare("DELETE FROM roles WHERE id = 'role-race'").run();
+
+		// PUT: the role is deleted right before the UPDATE runs
+		await mkRole("role-race", []);
+		let injected = false;
+		const racingPut = hookedDb(/^update "user"/i, async () => {
+			if (injected) return;
+			injected = true;
+			await dropRole();
+		});
+		const put = await fetchApp(
+			`${BASE}/api/v1/users/racer`,
+			{
+				method: "PUT",
+				headers: {
+					Cookie: sup,
+					Origin: ORIGIN,
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify({ roleId: "role-race" }),
+			},
+			{ ...testEnv, DB: racingPut },
+		);
+		expect(injected).toBe(true);
+		expect(put.status).toBe(400);
+		expect(await userRow("racer")).toMatchObject({ role_id: "role-cashier" });
+
+		// POST: the role is deleted right before the INSERT batch runs
+		await mkRole("role-race", []);
+		let droppedOnPost = false;
+		const racingPost = new Proxy(db(), {
+			get(t, prop) {
+				if (prop === "batch")
+					return async (stmts: D1PreparedStatement[]) => {
+						droppedOnPost = true;
+						await dropRole();
+						return t.batch(stmts);
+					};
+				const v = Reflect.get(t, prop, t);
+				return typeof v === "function" ? v.bind(t) : v;
+			},
+		});
+		const post = await fetchApp(
+			`${BASE}/api/v1/users`,
+			{
+				method: "POST",
+				headers: {
+					Cookie: sup,
+					Origin: ORIGIN,
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify({
+					name: "New",
+					email: "new@example.com",
+					password: "password123",
+					roleId: "role-race",
+				}),
+			},
+			{ ...testEnv, DB: racingPost },
+		);
+		expect(droppedOnPost).toBe(true);
+		expect(post.status).toBe(400);
+		expect(
+			await db()
+				.prepare("SELECT id FROM user WHERE email = 'new@example.com'")
+				.first(),
+		).toBeNull();
+		expect(
+			await db()
+				.prepare(
+					"SELECT id FROM account WHERE password IS NOT NULL AND user_id NOT IN (SELECT id FROM user)",
+				)
+				.first(),
+		).toBeNull();
+		expect(await orphans()).toEqual({ n: 0 });
+
+		// unraced assignment still works
+		await mkRole("role-race", []);
+		expect(
+			(await call("PUT", "/users/racer", sup, { roleId: "role-race" })).status,
+		).toBe(200);
+		const ok = await call("POST", "/users", sup, {
+			name: "New",
+			email: "new@example.com",
+			password: "password123",
+			roleId: "role-race",
+		});
+		expect(ok.status).toBe(201);
+		expect(await orphans()).toEqual({ n: 0 });
+	});
+
 	// PNTC: AUTH-N39
 	it("AUTH-N39 failed first-user promotion releases the bootstrap claim", async () => {
 		const failing = new Proxy(db(), {
@@ -274,22 +393,7 @@ describe("RBAC hardening (#398)", () => {
 				return typeof v === "function" ? v.bind(t) : v;
 			},
 		});
-		const signUp = (email: string, e: object) =>
-			fetchApp(
-				`${BASE}/api/auth/sign-up/email`,
-				{
-					method: "POST",
-					headers: { "Content-Type": "application/json", Origin: ORIGIN },
-					body: JSON.stringify({
-						name: "Owner",
-						email,
-						password: "password123",
-					}),
-				},
-				e,
-			);
-
-		const bad = await signUp("owner@example.com", { ...testEnv, DB: failing });
+		const bad = await signUpOwner({ ...testEnv, DB: failing });
 		expect(bad.status).toBe(500);
 		expect(
 			await db().prepare("SELECT count(*) AS n FROM user").first(),
@@ -301,12 +405,61 @@ describe("RBAC hardening (#398)", () => {
 		).toBeNull();
 
 		// bootstrap can be retried and promotes normally
-		const retry = await signUp("owner@example.com", testEnv);
+		const retry = await signUpOwner(testEnv);
 		expect(retry.status).toBe(200);
 		expect(
 			await db()
 				.prepare("SELECT role_id FROM user WHERE email = 'owner@example.com'")
 				.first(),
 		).toEqual({ role_id: "role-super-admin" });
+	});
+
+	// PNTC: AUTH-N72
+	it("AUTH-N72 failed bootstrap cleanup keeps the promotion error and logs both", async () => {
+		const failing = new Proxy(db(), {
+			get(t, prop) {
+				if (prop === "batch")
+					return async () => {
+						throw new Error("batch down");
+					};
+				if (prop === "prepare")
+					return (sql: string) => {
+						if (/^update "user" set "role"/i.test(sql))
+							throw new Error("promotion down");
+						return t.prepare(sql);
+					};
+				const v = Reflect.get(t, prop, t);
+				return typeof v === "function" ? v.bind(t) : v;
+			},
+		});
+		const logged: string[] = [];
+		const spy = vi.spyOn(console, "error").mockImplementation((...a) => {
+			logged.push(a.map((x) => (x instanceof Error ? x.message : x)).join(" "));
+		});
+		try {
+			const res = await signUpOwner({ ...testEnv, DB: failing });
+			expect(res.status).toBe(500);
+		} finally {
+			spy.mockRestore();
+		}
+		expect(logged.join("\n")).toContain("promotion down");
+		expect(logged.join("\n")).toContain("batch down");
+	});
+
+	// PNTC: AUTH-N73
+	it("AUTH-N73 sign-up that succeeds without user.id releases the bootstrap claim", async () => {
+		const spy = vi
+			.spyOn(Response.prototype, "json")
+			.mockResolvedValueOnce({} as never);
+		try {
+			expect((await signUpOwner(testEnv)).status).toBe(200);
+		} finally {
+			spy.mockRestore();
+		}
+		expect(
+			await db()
+				.prepare("SELECT key FROM settings WHERE key = 'bootstrap_claimed'")
+				.first(),
+		).toBeNull();
 	});
 });

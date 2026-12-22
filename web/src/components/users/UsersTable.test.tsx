@@ -32,4 +32,17 @@ describe("UsersTable role badge", () => {
 		expect(screen.getByText("Kepala Gudang")).toBeTruthy();
 		expect(screen.queryByText(/users\.roles/)).toBeNull();
 	});
+
+	// PNTC: AUTH-P31
+	it("AUTH-P31 shows a custom role named like an i18n expression verbatim", () => {
+		render(
+			<UsersTable
+				users={[user("$t(users.table.role)"), user("{{x}}")]}
+				t={i18n.getFixedT("en")}
+				renderActions={() => null}
+			/>,
+		);
+		expect(screen.getByText("$t(users.table.role)")).toBeTruthy();
+		expect(screen.getByText("{{x}}")).toBeTruthy();
+	});
 });

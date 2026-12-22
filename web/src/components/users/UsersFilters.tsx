@@ -1,4 +1,3 @@
-import { userRole } from "@pos-kasir/shared";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -8,6 +7,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { roleLabel, useRoleOptions } from "@/lib/api/query/role-options";
 
 interface UsersFiltersProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -25,6 +25,7 @@ export function UsersFilters({
 	role,
 	onRoleChange,
 }: UsersFiltersProps) {
+	const roleOptions = useRoleOptions();
 	return (
 		<div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
 			<div className="flex flex-1 items-center gap-2">
@@ -44,15 +45,11 @@ export function UsersFilters({
 					</SelectTrigger>
 					<SelectContent>
 						<SelectItem value="all">{t("users.role_all")}</SelectItem>
-						<SelectItem value={userRole.enum.admin}>
-							{t("users.roles.admin")}
-						</SelectItem>
-						<SelectItem value={userRole.enum.manager}>
-							{t("users.roles.manager")}
-						</SelectItem>
-						<SelectItem value={userRole.enum.cashier}>
-							{t("users.roles.cashier")}
-						</SelectItem>
+						{roleOptions.map((r) => (
+							<SelectItem key={r.id} value={r.name}>
+								{roleLabel(t, r.name)}
+							</SelectItem>
+						))}
 					</SelectContent>
 				</Select>
 			</div>

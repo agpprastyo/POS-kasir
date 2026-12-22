@@ -54,6 +54,8 @@ const DIRECT_ON_APP = [
 	'app.post("/api/auth/sign-in/email"',
 	'app.post("/api/auth/sign-in/social"',
 	'app.on(["POST", "GET"], "/api/auth/*"',
+	// Own permissions of the signed-in user; `requireAuth` only (#357).
+	'app.get("/api/v1/me", requireAuth',
 ];
 
 // Required permission per route. "any" = every signed-in role (cashier included), so

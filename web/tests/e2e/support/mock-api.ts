@@ -1,4 +1,5 @@
 import type { Page, Route } from "@playwright/test";
+import { builtinRolePermissions as BUILTIN } from "@pos-kasir/shared";
 import { z } from "zod";
 
 export type Role = "admin" | "manager" | "cashier";
@@ -343,6 +344,8 @@ export async function mockApi(
 	page: Page,
 	opts: {
 		signedInAs?: Role;
+		/** Session user as `/get-session` returns it (role name + permissions); API guards still follow `signedInAs`. */
+		sessionUser?: { role: string; permissions?: string[] };
 		promotions?: unknown[];
 		orders?: unknown[];
 		customers?: unknown[];
@@ -443,7 +446,13 @@ export async function mockApi(
 			if (!session) return json(route, null);
 			const u = USERS[session];
 			return json(route, {
-				user: { id: `u-${u.role}`, email: u.email, name: u.name, role: u.role },
+				user: {
+					id: `u-${u.role}`,
+					email: u.email,
+					name: u.name,
+					role: u.role,
+					...opts.sessionUser,
+				},
 			});
 		}
 		if (path === "/sign-in/email") {
@@ -605,6 +614,21 @@ export async function mockApi(
 				total: rows.length,
 				page,
 				limit,
+			});
+		}
+		if (path === "/me") {
+			const u = USERS[session];
+			const s = opts.sessionUser;
+			return json(route, {
+				data: {
+					id: `u-${u.role}`,
+					name: u.name,
+					email: u.email,
+					role: s?.role ?? u.role,
+					roleId: `role-${s?.role ?? u.role}`,
+					permissions: s?.permissions ?? BUILTIN[u.role],
+					isSuperAdmin: (s?.role ?? u.role) === "super_admin",
+				},
 			});
 		}
 		if (path === "/users" && method === "GET") {

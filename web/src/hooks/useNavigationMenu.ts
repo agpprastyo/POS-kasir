@@ -11,6 +11,7 @@ import {
 	Users,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import type { AccessUser } from "@/lib/auth/access";
 import { canAccessRoute } from "@/lib/auth/permissions";
 
 export type DashboardMenuItem = {
@@ -20,7 +21,7 @@ export type DashboardMenuItem = {
 	to: string;
 };
 
-export function useNavigationMenu(userRole?: string) {
+export function useNavigationMenu(user?: AccessUser | null) {
 	const { t } = useTranslation();
 
 	const menuItems: DashboardMenuItem[] = [
@@ -82,7 +83,7 @@ export function useNavigationMenu(userRole?: string) {
 	];
 
 	const filteredMenu = menuItems.filter((item) =>
-		canAccessRoute(userRole, item.to),
+		canAccessRoute(user, item.to),
 	);
 
 	return { menuItems, filteredMenu };

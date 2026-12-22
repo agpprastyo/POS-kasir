@@ -8,6 +8,7 @@ import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { PageHeader } from "@/components/ui/page-header";
 import { meQueryOptions, useMeQuery } from "@/lib/api/query/auth";
 import { useCashierDetailQuery } from "@/lib/api/query/reports";
+import { hasPermission } from "@/lib/auth/access";
 import { canAccessRoute } from "@/lib/auth/permissions";
 import { formatDate, formatRupiah } from "@/lib/utils";
 
@@ -18,8 +19,8 @@ export const Route = createFileRoute("/$locale/_dashboard/reports_/$userId")({
 	beforeLoad: async ({ context, params }) => {
 		const user = await context.queryClient.ensureQueryData(meQueryOptions());
 		const allowed =
-			canAccessRoute(user?.role, "/$locale/reports/$userId") &&
-			(user?.role !== "cashier" || params.userId === user?.id);
+			canAccessRoute(user, "/$locale/reports/$userId") &&
+			(hasPermission(user, "report.view") || params.userId === user?.id);
 		if (!allowed) {
 			throw redirect({
 				to: "/$locale/forbidden",
@@ -50,7 +51,7 @@ function CashierDetailPage() {
 		dateRange.start,
 		dateRange.end,
 	);
-	const isCashier = me?.role === "cashier";
+	const isCashier = !hasPermission(me, "report.view");
 	return (
 		<div className="flex flex-col gap-4">
 			<Button

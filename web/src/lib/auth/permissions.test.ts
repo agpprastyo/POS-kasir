@@ -1,5 +1,7 @@
+import { permissions } from "@pos-kasir/shared";
 import { describe, expect, it } from "vitest";
-import { canAccessRoute, ROUTE_ROLES } from "./permissions";
+import { hasPermission } from "./access";
+import { canAccessRoute, ROUTE_PERMISSIONS } from "./permissions";
 
 const ADMIN_ONLY = ["/$locale/activity-logs"];
 const MANAGER_UP = [
@@ -15,42 +17,88 @@ const ALL = [
 	"/$locale/transactions",
 	"/$locale/customers",
 	"/$locale/account",
+	"/$locale/reports/$userId",
 ];
 
-describe("canAccessRoute", () => {
-	it("admin reaches every route", () => {
-		for (const r of Object.keys(ROUTE_ROLES)) {
-			expect(canAccessRoute("admin", r)).toBe(true);
+describe("canAccessRoute (built-in presets)", () => {
+	it("admin reaches every known route", () => {
+		for (const r of Object.keys(ROUTE_PERMISSIONS)) {
+			expect(canAccessRoute({ role: "admin" }, r)).toBe(true);
 		}
 	});
 
 	it("manager reaches everything except admin-only routes", () => {
 		for (const r of [...ALL, ...MANAGER_UP]) {
-			expect(canAccessRoute("manager", r)).toBe(true);
+			expect(canAccessRoute({ role: "manager" }, r)).toBe(true);
 		}
-		for (const r of ADMIN_ONLY)
-			expect(canAccessRoute("manager", r)).toBe(false);
+		for (const r of ADMIN_ONLY) {
+			expect(canAccessRoute({ role: "manager" }, r)).toBe(false);
+		}
 	});
 
 	it("cashier reaches only shared routes", () => {
-		for (const r of ALL) expect(canAccessRoute("cashier", r)).toBe(true);
+		for (const r of ALL) {
+			expect(canAccessRoute({ role: "cashier" }, r)).toBe(true);
+		}
 		for (const r of [...MANAGER_UP, ...ADMIN_ONLY]) {
-			expect(canAccessRoute("cashier", r)).toBe(false);
+			expect(canAccessRoute({ role: "cashier" }, r)).toBe(false);
 		}
 	});
 
-	it("super_admin reaches every known route (stage-1 web)", () => {
-		for (const r of Object.keys(ROUTE_ROLES)) {
-			expect(canAccessRoute("super_admin", r)).toBe(true);
+	it("super_admin reaches every known route and nothing unknown", () => {
+		for (const r of Object.keys(ROUTE_PERMISSIONS)) {
+			expect(canAccessRoute({ role: "super_admin" }, r)).toBe(true);
 		}
-		expect(canAccessRoute("super_admin", "/$locale/nope")).toBe(false);
+		expect(canAccessRoute({ role: "super_admin" }, "/$locale/nope")).toBe(
+			false,
+		);
 	});
 
-	it("denies missing, unknown role and unknown route", () => {
+	it("denies missing user, unknown role and unknown route", () => {
 		expect(canAccessRoute(undefined, "/$locale")).toBe(false);
 		expect(canAccessRoute(null, "/$locale")).toBe(false);
-		expect(canAccessRoute("guest", "/$locale")).toBe(false);
-		expect(canAccessRoute("admin", "/$locale/nope")).toBe(false);
-		expect(canAccessRoute("guest", "/$locale/order")).toBe(false);
+		expect(canAccessRoute({ role: "guest" }, "/$locale/order")).toBe(true);
+		expect(canAccessRoute({ role: "guest" }, "/$locale/users")).toBe(false);
+		expect(canAccessRoute({ role: "admin" }, "/$locale/nope")).toBe(false);
+	});
+});
+
+describe("canAccessRoute (custom role)", () => {
+	const gated = (p: string[]) => ({ role: "kustom", permissions: p });
+
+	it("opens only the routes its permissions allow", () => {
+		const u = gated(["report.view"]);
+		expect(canAccessRoute(u, "/$locale/reports")).toBe(true);
+		expect(canAccessRoute(u, "/$locale/product")).toBe(false);
+		expect(canAccessRoute(u, "/$locale/users")).toBe(false);
+		expect(canAccessRoute(u, "/$locale/order")).toBe(true);
+	});
+
+	it("an empty role keeps only the shared routes", () => {
+		const u = gated([]);
+		for (const r of ALL) expect(canAccessRoute(u, r)).toBe(true);
+		for (const r of [...MANAGER_UP, ...ADMIN_ONLY]) {
+			expect(canAccessRoute(u, r)).toBe(false);
+		}
+	});
+});
+
+describe("hasPermission", () => {
+	it("super_admin holds every permission, a custom role only its own", () => {
+		for (const p of permissions) {
+			expect(hasPermission({ role: "super_admin" }, p)).toBe(true);
+			expect(hasPermission({ role: "kustom", permissions: [] }, p)).toBe(false);
+		}
+		expect(
+			hasPermission({ role: "kustom", permissions: ["order.refund"] }, [
+				"order.cancel",
+				"order.refund",
+			]),
+		).toBe(true);
+	});
+
+	it("any needs a signed-in user", () => {
+		expect(hasPermission(null, "any")).toBe(false);
+		expect(hasPermission({ role: "kustom" }, "any")).toBe(true);
 	});
 });

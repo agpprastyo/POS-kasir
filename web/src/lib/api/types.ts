@@ -1,5 +1,3 @@
-import type { UserRole } from "@pos-kasir/shared";
-
 /** UI order type; the API calls `takeaway` `take_away` (see `toCreateOrderPayload`). */
 export type UiOrderType = "dine_in" | "takeaway";
 
@@ -10,7 +8,9 @@ export type UserProfile = {
 	email?: string;
 	id?: string;
 	is_active?: boolean;
-	role?: UserRole;
+	/** Role name from the session (can be a custom name). */
+	role?: string;
+	permissions?: string[];
 	updated_at?: string;
 	username?: string;
 };

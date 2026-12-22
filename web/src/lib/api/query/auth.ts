@@ -1,13 +1,15 @@
+import type { Me } from "@pos-kasir/shared";
 import {
 	queryOptions,
 	useMutation,
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { unwrap } from "@/lib/api/adapters";
 import { isNetworkError } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { authHttp } from "../../api/client.ts";
+import { authHttp, http } from "../../api/client.ts";
 import { HttpError } from "../http";
 import type {
 	ApiErrorResponse,
@@ -97,6 +99,11 @@ export const meQueryOptions = () =>
 				return await withCatalogCache(
 					"session",
 					async () => {
+						// Parallel with /me; its outcome is read only once the session says someone is signed in.
+						const mePromise = http
+							.get("/me")
+							.then((r) => unwrap(r) as Me | undefined)
+							.catch((e: HttpError) => e);
 						const res = await authHttp.get("/get-session");
 						// Only JSON is a verdict: Better Auth answers `null` when signed out. Anything else (portal HTML) is no answer.
 						if (typeof res.data !== "object")
@@ -111,7 +118,20 @@ export const meQueryOptions = () =>
 								data: { error: "Unauthorized" },
 							});
 						}
-						return mapBetterAuthUser(user);
+						const profile = mapBetterAuthUser(user);
+						// `/me` is the source of the role name and permissions (read fresh from the role row); the session only has the legacy role column.
+						const me = await mePromise;
+						if (me instanceof Error) {
+							const status = (me as HttpError).response?.status;
+							// 401 = signed out. An answer without a verdict (network, portal HTML) falls back to the device copy.
+							if (status === 401 || status === undefined) throw me;
+							// 5xx / 429 / 403: keep the session, show only the shared pages (default deny).
+							profile.permissions = [];
+							return profile;
+						}
+						if (me?.role) profile.role = me.role;
+						profile.permissions = me?.permissions ?? [];
+						return profile;
 					},
 					CATALOG_STALE_MS,
 				);

@@ -8,6 +8,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { roleLabel } from "@/lib/api/query/role-options";
 import type { User } from "@/lib/api/query/user";
 
 interface UsersTableProps {
@@ -63,10 +64,7 @@ export function UsersTable({ users, t, renderActions }: UsersTableProps) {
 								</TableCell>
 								<TableCell>
 									<Badge variant="outline" className="capitalize">
-										{t(`users.roles.${user.role}`, {
-											defaultValue: user.role,
-											skipInterpolation: true,
-										})}
+										{roleLabel(t, user.role ?? "")}
 									</Badge>
 								</TableCell>
 								<TableCell>

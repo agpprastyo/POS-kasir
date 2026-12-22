@@ -93,7 +93,7 @@ function DashboardLayout() {
 		}
 	};
 
-	const { filteredMenu } = useNavigationMenu(auth.user?.role);
+	const { filteredMenu } = useNavigationMenu(auth.user);
 
 	return (
 		<div

@@ -1,3 +1,4 @@
+import type { Me } from "@pos-kasir/shared";
 import { eq } from "drizzle-orm";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
@@ -8,7 +9,8 @@ import {
 	BLOCKED_AUTH_PREFIX,
 	createAuth,
 } from "./lib/betterAuth";
-import { fail } from "./lib/response";
+import { fail, ok } from "./lib/response";
+import { requireAuth } from "./middleware/auth";
 import { loginGuard, loginRateLimit } from "./middleware/loginGuard";
 import { rateLimit } from "./middleware/rateLimit";
 import { backupRoutes } from "./routes/backups";
@@ -241,6 +243,12 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 
 	app.route("/", healthRoutes);
 	app.route("/", miscRoutes);
+	app.get("/api/v1/me", requireAuth, (c) => {
+		const { id, name, email, role, roleId, permissions, isSuperAdmin } =
+			c.get("user");
+		const me: Me = { id, name, email, role, roleId, permissions, isSuperAdmin };
+		return ok(c, me);
+	});
 	app.route("/api/v1/users", userRoutes);
 	app.route("/api/v1/roles", roleRoutes);
 	app.route("/api/v1/categories", categoryRoutes);

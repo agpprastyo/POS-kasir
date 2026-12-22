@@ -6,7 +6,7 @@ const ok = {
 	username: "ani",
 	email: "a@b.co",
 	password: "secret1",
-	role: "cashier",
+	roleId: "role-cashier",
 };
 
 describe("userFormSchema", () => {
@@ -22,9 +22,9 @@ describe("userFormSchema", () => {
 		);
 	});
 
-	it("rejects unknown role; password optional on edit", () => {
+	it("rejects empty roleId; password optional on edit", () => {
 		expect(
-			userFormSchema(msg, false).safeParse({ ...ok, role: "root" }).success,
+			userFormSchema(msg, false).safeParse({ ...ok, roleId: "" }).success,
 		).toBe(false);
 		expect(
 			userFormSchema(msg, true).safeParse({ ...ok, password: "" }).success,

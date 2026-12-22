@@ -18,7 +18,7 @@ Covers Better Auth sign-in/sign-out, session persistence, and role-based access 
 | AUTH-N07 | Negative | API returns `403` while page loads | Role passes the UI guard but API answers `403` | Friendly "Akses Ditolak" page (route errors) or toast (queries/mutations) instead of the raw `Request failed with status code 403` |
 | AUTH-N08 | Negative | `cashier` lands on dashboard / transactions | `cashier` opens `/id` and `/id/transactions` | No request to manager-only endpoints (`/reports/*`, `/users`); report widgets and the user filter are hidden; no `403` toast |
 | AUTH-N09 | Negative | Burst of `403` responses | Several API calls return `403` at once | A single "tidak memiliki izin" toast (fixed toast id), not one per request |
-| AUTH-N10 | Negative | Unknown role or unlisted API key | Role not in `admin`/`manager`/`cashier`, or API call missing from `rbacRules.ts` | Route guard redirects to `/id/forbidden`; `hasApiAccess` returns `false` (default deny) |
+| AUTH-N10 | Negative | Role without the needed permission, or API call not in `rbacRules.ts` | Signed-in user whose permissions lack the one a route/menu needs (an unknown or custom role without a list holds none), or an API call missing from `rbacRules.ts` | Route guard redirects to `/id/forbidden`; `hasApiAccess` returns `false` (default deny). Routes open to every signed-in user (`"any"`, e.g. `/id/order`) stay open; the API (`requireAuth`) still answers `403` for a role that does not exist |
 | AUTH-P06 | Positive | Login with valid Turnstile token | `TURNSTILE_SECRET` set; `POST /api/auth/sign-in/email` with header `cf-turnstile-response` accepted by siteverify | Request reaches Better Auth (not blocked) |
 | AUTH-P07 | Positive | Login without Turnstile configured | `TURNSTILE_SECRET` unset (self-host, local dev); no `cf-turnstile-response` header | Request passes through; siteverify is not called |
 | AUTH-P08 | Positive | Login limiter unavailable | `LOGIN_LIMITER` binding missing or `limit()` throws | Request is allowed (fail open) and the error is logged without the IP |
@@ -53,7 +53,12 @@ Covers Better Auth sign-in/sign-out, session persistence, and role-based access 
 Access is gated by permission (`requirePermission`), not role name. `super_admin` passes every
 check. Built-in roles `admin`/`manager`/`cashier` are system roles (editable, not deletable) whose
 permission sets match the previous role behaviour; existing `admin` users become `super_admin` in
-the migration. Web-side permission gating is stage 2 (#357).
+the migration. Web menus, buttons and routes are gated by permission, not role name (#357); the web reads the permission list from one function (`web/src/lib/auth/access.ts`).
+
+`GET /api/v1/me` (any signed-in user, `requireAuth` only) returns the caller's own
+`{ id, name, email, role, roleId, permissions, isSuperAdmin }` in the usual envelope. The web calls it
+after sign-in to know which menus and routes to show. Permissions are read fresh from the role row on every call.
+`/api/auth/get-session` and `/api/v1/users` keep their current shape.
 
 | ID | Type | Scenario | Input / Steps | Expected Result |
 | --- | --- | --- | --- | --- |
@@ -79,6 +84,11 @@ the migration. Web-side permission gating is stage 2 (#357).
 | AUTH-N71 | Negative | Assigning a role cannot orphan `user.role_id` (#513) | The target role is deleted between `resolveRole` and the write, for `PUT /users/:id` (`roleId`) and `POST /users` (statement-level race); plus unraced assign still works | Both routes `400 Invalid role`: user keeps the old role / is not created (no account row either), no user with a missing role; unraced `PUT` `200`, `POST` `201` |
 | AUTH-N72 | Negative | Bootstrap cleanup failure keeps the original error (#513) | First sign-up succeeds, the `super_admin` promotion write fails, and the cleanup `DB.batch` also fails | `500` from the promotion error; both errors logged with `console.error` |
 | AUTH-N73 | Negative | Sign-up without `user.id` releases the claim (#513) | Empty `user` table; sign-up returns `200` but the body has no `user.id` | `bootstrap_claimed` released, so bootstrap is not closed forever |
+| AUTH-P33 | Positive | User in a custom role sees only permitted menus | Sign in with a role holding only `product.write` | Sidebar shows `Ringkasan`, `Kasir`, `Transaksi`, `Pelanggan`, `Akun`, `Produk`; `Laporan`, `Pengguna`, `Pengaturan`, `Promosi`, `Log Aktivitas` hidden |
+| AUTH-N74 | Negative | Route without its permission | Role without `user.view` / `report.view` opens `/id/users` / `/id/reports` | Redirects to `/id/forbidden`, session kept |
+| AUTH-P34 | Positive | Own permissions via `/me` | Signed-in user (custom role, and `super_admin`) calls `GET /api/v1/me` | `200` with exactly the own role name, `roleId`, `permissions`, `isSuperAdmin`; `/auth/get-session` has no new fields |
+| AUTH-N76 | Negative | `/me` without a session | `GET /api/v1/me` with no cookie | `401` |
+| AUTH-N79 | Negative | `/me` fails with something other than 401 | `GET /api/v1/me` answers `500`, `429` or `403` while `get-session` succeeds | Session query still succeeds, `permissions` is empty (shared pages only); a `401` from `/me` signs the user out |
 | AUTH-P22 | Positive | Users table labels `super_admin` and custom roles | Users list with a `super_admin` user and a custom-role user | Badge shows the translated `Super Admin` (id + en) and the custom role name as is, never a raw `users.roles.*` key |
 
 ## Bearer token for native clients (#507)

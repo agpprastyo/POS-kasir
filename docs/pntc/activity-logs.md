@@ -39,6 +39,7 @@ Covers activity log coverage, `GET /activity-logs` paging, filters and text sear
 | LOG-W05 | Positive | Filter change resets page | On page 3, change any filter | URL goes to `page=1`; pager recomputed from the filtered `total` |
 | LOG-W06 | Positive | Date range | `start_date` / `end_date` in URL | Request sends `from` / `to` (`YYYY-MM-DD`, whole UTC day) |
 | LOG-W09 | Positive | Server search | Type `ENT-119` in the search box on page 3 | Request carries `search=ENT-119`; URL goes to `page=1`; only matching rows, also from pages not loaded before (no client-side filtering) |
+| LOG-W17 | Positive | Action filter DOWNLOAD (#475) | Pick action `Unduh` (`Download` in `en`) | URL has `action_type=DOWNLOAD`; request sends `actionType=DOWNLOAD`; only those rows; row and drawer badge read the label, not raw `DOWNLOAD` (same keys: `activity_logs.actions.*` in `id` and `en`, list `ACTIVITY_ACTIONS` matches the shared enum) |
 | LOG-W10 | Negative | Search without match | `?search=zzz-none` | "Tidak ada hasil." row |
 | LOG-W07 | Negative | Empty result | No rows (or a filter that matches none) | "Tidak ada hasil." row; pager "Halaman 1 dari 1" |
 | LOG-W08 | Negative | Server `400` | `GET /activity-logs` answers `400 Validation error` | Exactly one error toast; no raw crash page |

@@ -848,6 +848,7 @@
 			"UPDATE": "Ubah",
 			"DELETE": "Hapus",
 			"CANCEL": "Batal",
+			"DOWNLOAD": "Unduh",
 			"PROCESS_PAYMENT": "Proses pembayaran",
 			"LOGIN_SUCCESS": "Login berhasil",
 			"LOGIN_FAILED": "Login gagal"

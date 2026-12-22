@@ -853,6 +853,7 @@
 			"UPDATE": "Update",
 			"DELETE": "Delete",
 			"CANCEL": "Cancel",
+			"DOWNLOAD": "Download",
 			"PROCESS_PAYMENT": "Process payment",
 			"LOGIN_SUCCESS": "Login success",
 			"LOGIN_FAILED": "Login failed"

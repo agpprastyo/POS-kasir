@@ -21,6 +21,7 @@ export const ACTIVITY_ACTIONS: ActivityAction[] = [
 	"UPDATE",
 	"DELETE",
 	"CANCEL",
+	"DOWNLOAD",
 	"PROCESS_PAYMENT",
 	"LOGIN_SUCCESS",
 	"LOGIN_FAILED",

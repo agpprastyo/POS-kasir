@@ -85,7 +85,7 @@ settingRoutes.put(
 			.insert(schema.settings)
 			.values({ key: "branding", value: serialized })
 			.onConflictDoUpdate({
-				target: schema.settings.key,
+				target: [schema.settings.workspaceId, schema.settings.key],
 				set: { value: serialized, updatedAt: new Date().toISOString() },
 			});
 
@@ -176,7 +176,7 @@ settingRoutes.put(
 			.insert(schema.settings)
 			.values({ key: "printer", value: serialized })
 			.onConflictDoUpdate({
-				target: schema.settings.key,
+				target: [schema.settings.workspaceId, schema.settings.key],
 				set: { value: serialized, updatedAt: new Date().toISOString() },
 			});
 
@@ -239,7 +239,7 @@ settingRoutes.put(
 			.insert(schema.settings)
 			.values({ key: "backup", value: serialized })
 			.onConflictDoUpdate({
-				target: schema.settings.key,
+				target: [schema.settings.workspaceId, schema.settings.key],
 				set: { value: serialized, updatedAt: new Date().toISOString() },
 			});
 		if (fields.length)

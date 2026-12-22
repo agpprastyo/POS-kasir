@@ -45,6 +45,13 @@ export function CustomerPicker({
 	const selected =
 		rows.find((c) => c.id === selectedCustomerId) ?? detail.data ?? undefined;
 
+	const triggerText = selectedCustomerId
+		? selected
+			? label(selected)
+			: t("order.select_customer")
+		: t("order.walk_in");
+	const settled = !search.isFetching && !search.isError && rows.length === 0;
+
 	const pick = (c: Customer | null) => {
 		onSelect(c?.id ?? null);
 		setOpen(false);
@@ -64,18 +71,12 @@ export function CustomerPicker({
 						type="button"
 						role="combobox"
 						aria-expanded={open}
-						aria-label={t("order.select_customer")}
+						aria-label={`${t("order.select_customer")}: ${triggerText}`}
 						className="flex h-11 w-full items-center justify-between gap-2 rounded-sharp border border-input bg-input/20 px-2 py-1.5 text-left text-sm/relaxed outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-input/30"
 					>
 						<span className="flex min-w-0 items-center gap-2">
 							<User className="h-4 w-4 shrink-0" />
-							<span className="truncate">
-								{selectedCustomerId
-									? selected
-										? label(selected)
-										: selectedCustomerId
-									: t("order.walk_in")}
-							</span>
+							<span className="truncate">{triggerText}</span>
 						</span>
 						<ChevronDown aria-hidden className="size-3.5 shrink-0 opacity-50" />
 					</button>
@@ -89,6 +90,7 @@ export function CustomerPicker({
 							value={term}
 							onValueChange={setTerm}
 							placeholder={t("order.customer_search")}
+							aria-label={t("order.customer_search")}
 						/>
 						<CommandList>
 							<CommandGroup>
@@ -106,27 +108,35 @@ export function CustomerPicker({
 									</CommandItem>
 								))}
 							</CommandGroup>
-							{!search.isFetching && rows.length === 0 && (
+							{search.isError && (
+								<p
+									role="alert"
+									className="py-3 text-center text-sm text-destructive"
+								>
+									{t("common.error.load_failed", {
+										message: search.error.message,
+									})}
+								</p>
+							)}
+							{settled && (
 								<p className="py-3 text-center text-sm text-muted-foreground">
 									{t("order.customer_none")}
 								</p>
 							)}
-							{!search.isFetching &&
-								rows.length === 0 &&
-								canAccessApi("POST", "/customers") && (
-									<CommandGroup>
-										<CommandItem
-											value="add_new"
-											onSelect={() => {
-												setOpen(false);
-												setAdding(true);
-											}}
-										>
-											<Plus />
-											{t("order.customer_add")}
-										</CommandItem>
-									</CommandGroup>
-								)}
+							{settled && canAccessApi("POST", "/customers") && (
+								<CommandGroup>
+									<CommandItem
+										value="add_new"
+										onSelect={() => {
+											setOpen(false);
+											setAdding(true);
+										}}
+									>
+										<Plus />
+										{t("order.customer_add")}
+									</CommandItem>
+								</CommandGroup>
+							)}
 						</CommandList>
 					</Command>
 				</PopoverContent>

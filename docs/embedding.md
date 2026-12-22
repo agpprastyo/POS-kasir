@@ -59,6 +59,6 @@ The API owns the tables created by `api/drizzle/*.sql`. The host must not alter 
 Every authenticated request runs in one workspace, chosen by `requireAuth` in this order: `X-Workspace-Id` header (must be a membership, else `403`), the session's `active_workspace_id` (set by `POST /api/v1/workspaces/switch`), the user's only membership. Several memberships and no choice: `403`. Error bodies carry `details.code`: `WORKSPACE_NOT_MEMBER`, `WORKSPACE_REQUIRED`, `NO_WORKSPACE`. Permissions are read from the user's role in that workspace (`workspace_members.role_id`).
 
 - `GET /api/v1/workspaces` lists `{id, name, slug, role}`; `GET /api/auth/get-session` adds `session.activeWorkspaceId` (resolved value, `null` when none). The header is allowed by CORS.
-- Host code in routes must use `createWorkspaceDb(c)` (after `requireAuth`) from `api/src/lib/db.ts`; it throws when the workspace is unset.
+- Host code outside the core routes must use `createWorkspaceDb(c)` (after `requireAuth`) or `createWorkspaceDbFor(db, workspaceId)` from `api/src/lib/db.ts`; both throw when the workspace is unset. `scripts/check-schema-gates.sh` rejects `createDb(` elsewhere in `api/src`.
 - Migration 0012 makes every existing user a member of `default` and installs triggers that keep that one membership in step with `user.role_id`, so host writers that only know `user` stay consistent. Memberships of other workspaces are written by the host explicitly. This API creates no workspace besides `default`.
 

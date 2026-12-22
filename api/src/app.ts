@@ -2,13 +2,14 @@ import type { Me } from "@pos-kasir/shared";
 import { eq } from "drizzle-orm";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
-import { createDb, schema } from "./db";
+import { schema } from "./db";
 import { logActivity, logLoginFailed } from "./lib/activity";
 import {
 	BLOCKED_AUTH_PATHS,
 	BLOCKED_AUTH_PREFIX,
 	createAuth,
 } from "./lib/betterAuth";
+import { createWorkspaceDbFor, DEFAULT_WORKSPACE_ID } from "./lib/db";
 import { fail, ok } from "./lib/response";
 import { listMemberships, resolveActiveWorkspaceId } from "./lib/workspace";
 import { requireAuth } from "./middleware/auth";
@@ -40,6 +41,30 @@ export interface CreateAppOptions {
 	middleware?: MiddlewareHandler<AppEnv>[];
 	/** Called after all core routes are mounted: add host routes here. */
 	routes?: (app: Hono<AppEnv>) => void;
+}
+
+// Instance-wide flag: always lives in the `default` workspace, whichever workspace the new user later joins.
+const releaseBootstrapClaim = (d1: D1Database) =>
+	d1
+		.prepare(
+			"DELETE FROM settings WHERE workspace_id = ? AND key = 'bootstrap_claimed'",
+		)
+		.bind(DEFAULT_WORKSPACE_ID)
+		.run();
+
+/** Workspace a sign-in is logged under: the user's only membership, else `default` if a member, else any. */
+async function loginWorkspaceId(d1: D1Database, userId: string) {
+	try {
+		const ms = await listMemberships(d1, userId);
+		return (
+			resolveActiveWorkspaceId(ms) ??
+			ms.find((m) => m.workspaceId === DEFAULT_WORKSPACE_ID)?.workspaceId ??
+			ms[0]?.workspaceId ??
+			DEFAULT_WORKSPACE_ID
+		);
+	} catch {
+		return DEFAULT_WORKSPACE_ID;
+	}
 }
 
 /** Adds `session.activeWorkspaceId` (resolved: stored choice, else the only membership, else null) to a get-session answer; everything else is untouched. */
@@ -167,8 +192,10 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 		let bootstrapClaimed = false;
 		if (isSignUp) {
 			const claim = await c.env.DB.prepare(
-				"INSERT OR IGNORE INTO settings (key, value, updated_at) SELECT 'bootstrap_claimed', '1', datetime('now') WHERE NOT EXISTS (SELECT 1 FROM user)",
-			).run();
+				"INSERT OR IGNORE INTO settings (workspace_id, key, value, updated_at) SELECT ?, 'bootstrap_claimed', '1', datetime('now') WHERE NOT EXISTS (SELECT 1 FROM user)",
+			)
+				.bind(DEFAULT_WORKSPACE_ID)
+				.run();
 			bootstrapClaimed = claim.meta.changes === 1;
 			if (!bootstrapClaimed) {
 				return fail(c, "Registration is closed", 403);
@@ -203,7 +230,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 				const userId = body?.user?.id;
 				if (userId) {
 					try {
-						await createDb(c.env.DB)
+						await createWorkspaceDbFor(c.env.DB, DEFAULT_WORKSPACE_ID)
 							.update(schema.user)
 							.set({ role: "super_admin", roleId: "role-super-admin" })
 							.where(eq(schema.user.id, userId));
@@ -214,8 +241,8 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 							await c.env.DB.batch([
 								c.env.DB.prepare("DELETE FROM user WHERE id = ?").bind(userId),
 								c.env.DB.prepare(
-									"DELETE FROM settings WHERE key = 'bootstrap_claimed'",
-								),
+									"DELETE FROM settings WHERE workspace_id = ? AND key = 'bootstrap_claimed'",
+								).bind(DEFAULT_WORKSPACE_ID),
 							]);
 						} catch (cleanupErr) {
 							// the promotion error stays the one the caller sees
@@ -226,15 +253,11 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 					}
 				} else {
 					// Sign-up succeeded without a user id: nothing to promote, release the claim.
-					await c.env.DB.prepare(
-						"DELETE FROM settings WHERE key = 'bootstrap_claimed'",
-					).run();
+					await releaseBootstrapClaim(c.env.DB);
 				}
 			} else {
 				// Sign-up rejected (e.g. validation): release the claim so bootstrap can retry.
-				await c.env.DB.prepare(
-					"DELETE FROM settings WHERE key = 'bootstrap_claimed'",
-				).run();
+				await releaseBootstrapClaim(c.env.DB);
 			}
 		}
 		const isSignIn =
@@ -253,6 +276,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 					entity: "USER",
 					entityId: userId,
 					userId,
+					workspaceId: await loginWorkspaceId(c.env.DB, userId),
 				});
 			}
 		}
@@ -263,7 +287,8 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 			isSignIn &&
 			(res.status === 401 || (isSocial && res.status === 403))
 		) {
-			logLoginFailed(c);
+			// ponytail: no user yet, so failed logins are logged in `default`; per-workspace login auditing needs the workspace in the sign-in request.
+			logLoginFailed(c, DEFAULT_WORKSPACE_ID);
 		}
 		if (c.req.method === "GET" && c.req.path === "/api/auth/get-session") {
 			return withActiveWorkspace(c.env.DB, res);

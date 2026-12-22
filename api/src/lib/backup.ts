@@ -5,8 +5,9 @@ import {
 	DEFAULT_BACKUP_SETTINGS,
 } from "@pos-kasir/shared";
 import { eq } from "drizzle-orm";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
 import { encryptBackup } from "./backupCrypto";
+import { createWorkspaceDbFor, DEFAULT_WORKSPACE_ID } from "./db";
 
 export const BACKUP_KINDS: BackupKind[] = ["daily", "weekly", "monthly"];
 const BATCH_SIZE = 500;
@@ -295,7 +296,8 @@ export async function pruneBackups(
 
 /** Retensi dari tabel `settings` key `backup`; baris kosong/rusak = default. */
 export async function readBackupSettings(db: D1Database) {
-	const [row] = await createDb(db)
+	// ponytail: backups are instance-wide until per-workspace backup (#541), so retention is read from the `default` workspace.
+	const [row] = await createWorkspaceDbFor(db, DEFAULT_WORKSPACE_ID)
 		.select()
 		.from(schema.settings)
 		.where(eq(schema.settings.key, "backup"))
@@ -336,7 +338,7 @@ export async function logBackupFailure(
 	err: unknown,
 ): Promise<void> {
 	try {
-		await createDb(db)
+		await createWorkspaceDbFor(db, DEFAULT_WORKSPACE_ID)
 			.insert(schema.activityLogs)
 			.values({
 				id: crypto.randomUUID(),

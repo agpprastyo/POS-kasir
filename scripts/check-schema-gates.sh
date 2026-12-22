@@ -9,8 +9,10 @@
 #   bare-matcher:<path>:<count>       `.toBeNull;` style matcher never called, in api/test (#423)
 # Not baselined (always fails): raw `INSERT INTO user (` in api/test outside api/test/helpers/ and
 # migration-*.test.ts (pre-RBAC schema); use seedUser from api/test/helpers/seed.ts (#395).
-# Also never baselined: `createDb(` in api/src/routes/*.ts (except health.ts and auth.ts); routes
-# use createWorkspaceDb(c) from api/src/lib/db.ts so every query is workspace-scoped (#529).
+# Also never baselined: `createDb(` anywhere in api/src/**/*.ts except the allowlist below; callers
+# use createWorkspaceDb(c) / createWorkspaceDbFor(d1, id) from api/src/lib/db.ts so every query is
+# workspace-scoped (#529, #540). Allowlist: db/, lib/db.ts, lib/betterAuth.ts (auth tables),
+# lib/workspace.ts (memberships decide the workspace), routes/health.ts, cron.ts (instance-wide jobs).
 # Run locally: sh scripts/check-schema-gates.sh
 # Usage: scripts/check-schema-gates.sh [--self-test]
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
@@ -19,7 +21,7 @@ MONETARY='price|cost|amount|total|cash'
 if [ "$1" = "--self-test" ]; then
 	t=$(mktemp -d) || exit 2
 	trap 'rm -rf "$t"' EXIT
-	mkdir -p "$t/api/src/db" "$t/api/src/routes" "$t/api/drizzle" "$t/api/test" "$t/scripts"
+	mkdir -p "$t/api/src/db" "$t/api/src/routes" "$t/api/src/lib" "$t/api/src/middleware" "$t/api/drizzle" "$t/api/test" "$t/scripts"
 	schema="$t/api/src/db/schema.ts"
 	sql="$t/api/drizzle/0000.sql"
 	testf="$t/api/test/a.test.ts"
@@ -66,9 +68,15 @@ if [ "$1" = "--self-test" ]; then
 	echo 'const db = createDb(c.env.DB);' >"$t/api/src/routes/orders.ts"
 	run && { echo "self-test: createDb in route not rejected" >&2; exit 1; }
 	rm "$t/api/src/routes/orders.ts"
-	for f in health auth; do echo 'const db = createDb(c.env.DB);' >"$t/api/src/routes/$f.ts"; done
+	echo 'const db = createDb(c.env.DB);' >"$t/api/src/lib/activity.ts"
+	run && { echo "self-test: createDb in lib not rejected" >&2; exit 1; }
+	rm "$t/api/src/lib/activity.ts"
+	echo 'const db = createDb(c.env.DB);' >"$t/api/src/middleware/auth.ts"
+	run && { echo "self-test: createDb in middleware not rejected" >&2; exit 1; }
+	rm "$t/api/src/middleware/auth.ts"
+	for f in routes/health cron lib/db lib/betterAuth lib/workspace db/index; do echo 'const db = createDb(c.env.DB);' >"$t/api/src/$f.ts"; done
 	echo 'const db = createWorkspaceDb(c);' >"$t/api/src/routes/orders.ts"
-	run || { echo "self-test: exempt/scoped route rejected" >&2; exit 1; }
+	run || { echo "self-test: allowlisted/scoped caller rejected" >&2; exit 1; }
 	rm -rf "$t/api/src/routes"
 	mkdir -p "$t/api/src/routes"
 	clean
@@ -121,8 +129,8 @@ trap 'rm -rf "$tmp"' EXIT
 rawuser=$(grep -rniE 'insert[[:space:]]+into[[:space:]]+[`"]?user[`"]?[[:space:]]*\(' api/test --include='*.ts' 2>/dev/null |
 	grep -vE '^api/test/(helpers/|migration-[^/]*\.test\.ts:)' || true)
 
-# Routes must go through createWorkspaceDb(c); health (no domain data) and auth are exempt.
-rawdb=$(grep -nE '\bcreateDb\(' api/src/routes/*.ts 2>/dev/null | grep -vE '^api/src/routes/(health|auth)\.ts:' || true)
+# Everything in api/src goes through createWorkspaceDb / createWorkspaceDbFor, except the allowlist (see header).
+rawdb=$(grep -rnE '\bcreateDb\(' api/src --include='*.ts' 2>/dev/null | grep -vE '^api/src/(db/|cron\.ts:|lib/(db|betterAuth|workspace)\.ts:|routes/health\.ts:)' || true)
 
 sed 's/[[:space:]]*#.*$//; s/[[:space:]]*$//' "$basefile" | grep -v '^$' | sort -u >"$tmp/base"
 sed -n 's/:\([0-9][0-9]*\)$//p' "$tmp/base" | uniq -d >"$tmp/dupbase"
@@ -144,7 +152,7 @@ if [ -n "$rawuser" ]; then
 	fail=1
 fi
 if [ -n "$rawdb" ]; then
-	echo "::error::createDb( in api/src/routes; use createWorkspaceDb(c) from api/src/lib/db.ts (#529):" >&2
+	echo "::error::createDb( in api/src outside the allowlist; use createWorkspaceDb(c) or createWorkspaceDbFor(d1, workspaceId) from api/src/lib/db.ts (#529, #540):" >&2
 	echo "$rawdb" >&2
 	fail=1
 fi

@@ -52,7 +52,7 @@ This Client ID is what you set as `GOOGLE_CLIENT_ID` in [step 5](#5-set-the-work
 Needed so Google lets the app request tokens. It does not change the token `aud`.
 
 1. *Credentials → Create credentials → OAuth client ID → Android*. Name: `lokakas-android-debug`.
-2. Package name: `id.agprastyo.lokakas`.
+2. Package name: `com.agprastyo.lokakas`.
 3. SHA-1 certificate fingerprint. One Android client holds one fingerprint, so create one client per signing key.
 
 Debug keystore:

@@ -176,8 +176,8 @@ describe("workspace session scoping (#540)", () => {
 		).toBe(400);
 	});
 
-	// PNTC: AUTH-P35
-	it("AUTH-P35 permissions come from the role in the active workspace", async () => {
+	// PNTC: AUTH-P42
+	it("AUTH-P42 permissions come from the role in the active workspace", async () => {
 		// default role is cashier (no user.view); make ws-b role a user viewer
 		await run(
 			"UPDATE roles SET permissions = '[\"user.view\"]' WHERE id = 'role-b-cashier'",

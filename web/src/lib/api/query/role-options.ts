@@ -1,6 +1,10 @@
 import { builtinRolePermissions, SUPER_ADMIN_ROLE } from "@pos-kasir/shared";
 import { useRolesQuery } from "./roles";
 
+/** Label for a role name: translated for built-in roles, shown as typed for custom ones (a dot in a custom name must not become an i18n path). */
+export const roleLabel = (t: (k: string) => string, name: string) =>
+	name in builtinRolePermissions ? t(`users.roles.${name}`) : name;
+
 export type RoleOption = { id: string; name: string };
 
 // ids of the built-in rows seeded by migration 0007_rbac.sql

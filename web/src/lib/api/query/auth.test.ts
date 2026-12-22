@@ -105,6 +105,40 @@ afterEach(() => {
 });
 
 describe("meQueryOptions session cache (issue 498)", () => {
+	it("PNTC: AUTH-N79 a /me failure other than 401 keeps the session with no permissions", async () => {
+		for (const status of [500, 429, 403]) {
+			const { run } = await setup();
+			m.me.mockRejectedValue(
+				new HttpError("failed", { status, data: {}, headers: {} }),
+			);
+			await expect(run()).resolves.toMatchObject({
+				role: "cashier",
+				permissions: [],
+			});
+		}
+	});
+
+	it("PNTC: AUTH-N79 a 401 from /me still signs the user out", async () => {
+		const { run } = await setup();
+		m.me.mockRejectedValue(
+			new HttpError("failed", { status: 401, data: {}, headers: {} }),
+		);
+		await expect(run()).rejects.toMatchObject({ response: { status: 401 } });
+	});
+
+	it("asks /me and get-session at the same time", async () => {
+		const { run } = await setup();
+		let release: (v: unknown) => void = () => {};
+		m.get.mockReset();
+		m.me.mockReset();
+		m.get.mockReturnValue(new Promise((r) => (release = r)));
+		m.me.mockResolvedValue(me);
+		const pending = run();
+		await vi.waitFor(() => expect(m.me).toHaveBeenCalledTimes(1));
+		release({ data: session });
+		await expect(pending).resolves.toMatchObject({ role: "Staf Gudang" });
+	});
+
 	it("takes role name and permissions from /me, and serves them offline", async () => {
 		const { run, user } = await setup();
 		expect(user).toMatchObject({

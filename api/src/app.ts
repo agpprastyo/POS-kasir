@@ -1,3 +1,4 @@
+import type { Me } from "@pos-kasir/shared";
 import { eq } from "drizzle-orm";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
@@ -245,7 +246,8 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 	app.get("/api/v1/me", requireAuth, (c) => {
 		const { id, name, email, role, roleId, permissions, isSuperAdmin } =
 			c.get("user");
-		return ok(c, { id, name, email, role, roleId, permissions, isSuperAdmin });
+		const me: Me = { id, name, email, role, roleId, permissions, isSuperAdmin };
+		return ok(c, me);
 	});
 	app.route("/api/v1/users", userRoutes);
 	app.route("/api/v1/roles", roleRoutes);

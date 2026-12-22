@@ -18,7 +18,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select.tsx";
 import { userFormSchema } from "@/components/users/formSchema";
-import { useRoleOptions } from "@/lib/api/query/role-options";
+import { roleLabel, useRoleOptions } from "@/lib/api/query/role-options";
 import {
 	type User,
 	useCreateUserMutation,
@@ -246,10 +246,7 @@ export function UserFormDialog({
 											<SelectContent>
 												{roleOptions.map((r) => (
 													<SelectItem key={r.id} value={r.id}>
-														{t(`users.roles.${r.name}`, {
-															defaultValue: r.name,
-															skipInterpolation: true,
-														})}
+														{roleLabel(t, r.name)}
 													</SelectItem>
 												))}
 											</SelectContent>

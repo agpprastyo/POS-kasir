@@ -70,4 +70,44 @@ describe("GET /api/v1/me (#357)", () => {
 		expect(body.user).not.toHaveProperty("permissions");
 		expect(body.user).not.toHaveProperty("isSuperAdmin");
 	});
+
+	it("AUTH-P34 permissions are read fresh: editing the role shows up on the next call", async () => {
+		await mkRole("role-fresh", ["product.write"]);
+		const cookie = await seedAndSignIn("fresh", "fresh", {
+			roleId: "role-fresh",
+		});
+		const read = async () =>
+			(
+				(await (await get("/api/v1/me", cookie)).json()) as {
+					data: { permissions: string[] };
+				}
+			).data.permissions;
+		expect(await read()).toEqual(["product.write"]);
+		await (env as Env).DB.prepare(
+			"UPDATE roles SET permissions = ? WHERE id = 'role-fresh'",
+		)
+			.bind(JSON.stringify(["report.view"]))
+			.run();
+		expect(await read()).toEqual(["report.view"]);
+	});
+
+	it("AUTH-N76 a deactivated account gets 403", async () => {
+		const cookie = await seedAndSignIn("gone", "cashier");
+		await (env as Env).DB.prepare(
+			"UPDATE user SET is_active = 0 WHERE id = 'gone'",
+		).run();
+		expect((await get("/api/v1/me", cookie)).status).toBe(403);
+	});
+
+	it("AUTH-N76 a user whose role row is gone gets 403", async () => {
+		await mkRole("role-temp", []);
+		const cookie = await seedAndSignIn("orphan", "temp", {
+			roleId: "role-temp",
+		});
+		await (env as Env).DB.prepare("PRAGMA foreign_keys = OFF").run();
+		await (env as Env).DB.prepare(
+			"DELETE FROM roles WHERE id = 'role-temp'",
+		).run();
+		expect((await get("/api/v1/me", cookie)).status).toBe(403);
+	});
 });

@@ -7,7 +7,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { useRoleOptions } from "@/lib/api/query/role-options";
+import { roleLabel, useRoleOptions } from "@/lib/api/query/role-options";
 
 interface UsersFiltersProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -47,10 +47,7 @@ export function UsersFilters({
 						<SelectItem value="all">{t("users.role_all")}</SelectItem>
 						{roleOptions.map((r) => (
 							<SelectItem key={r.id} value={r.name}>
-								{t(`users.roles.${r.name}`, {
-									defaultValue: r.name,
-									skipInterpolation: true,
-								})}
+								{roleLabel(t, r.name)}
 							</SelectItem>
 						))}
 					</SelectContent>

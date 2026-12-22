@@ -1,3 +1,4 @@
+import type { Me } from "@pos-kasir/shared";
 import {
 	queryOptions,
 	useMutation,
@@ -98,6 +99,11 @@ export const meQueryOptions = () =>
 				return await withCatalogCache(
 					"session",
 					async () => {
+						// Parallel with /me; its outcome is read only once the session says someone is signed in.
+						const mePromise = http
+							.get("/me")
+							.then((r) => unwrap(r) as Me | undefined)
+							.catch((e: HttpError) => e);
 						const res = await authHttp.get("/get-session");
 						// Only JSON is a verdict: Better Auth answers `null` when signed out. Anything else (portal HTML) is no answer.
 						if (typeof res.data !== "object")
@@ -114,9 +120,15 @@ export const meQueryOptions = () =>
 						}
 						const profile = mapBetterAuthUser(user);
 						// `/me` is the source of the role name and permissions (read fresh from the role row); the session only has the legacy role column.
-						const me = unwrap(await http.get("/me")) as
-							| { role?: string; roleId?: string; permissions?: string[] }
-							| undefined;
+						const me = await mePromise;
+						if (me instanceof Error) {
+							const status = (me as HttpError).response?.status;
+							// 401 = signed out. An answer without a verdict (network, portal HTML) falls back to the device copy.
+							if (status === 401 || status === undefined) throw me;
+							// 5xx / 429 / 403: keep the session, show only the shared pages (default deny).
+							profile.permissions = [];
+							return profile;
+						}
 						if (me?.role) profile.role = me.role;
 						profile.permissions = me?.permissions ?? [];
 						return profile;

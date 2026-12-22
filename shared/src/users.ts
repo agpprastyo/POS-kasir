@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Permission } from "./permissions";
 
 /**
  * Nama role bawaan lama. Dipertahankan selama transisi tahap 1 (#356):
@@ -53,6 +54,17 @@ export const userUpdate = z
 
 /** Data `POST /users/:id/toggle-status`. */
 export const userToggle = z.object({ id: z.string(), isActive: z.boolean() });
+
+/** Respons `GET /me`: data diri sendiri. Tipe saja (tanpa zod) supaya chunk pertama web tetap kecil. */
+export type Me = {
+	id: string;
+	name: string;
+	email: string;
+	role: string;
+	roleId: string;
+	permissions: Permission[];
+	isSuperAdmin: boolean;
+};
 
 export type User = z.infer<typeof user>;
 export type UserToggle = z.infer<typeof userToggle>;

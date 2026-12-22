@@ -119,31 +119,27 @@ export function CartContent({
 									<div
 										key={`${item.product.id}-${item.variant?.id || "base"}`}
 										data-testid="cart-line"
-										className="flex gap-3 bg-background p-3 rounded-none border group"
+										className="flex h-22 items-center gap-3 bg-background p-2 rounded-none border group"
 									>
-										<div className="h-12 w-12 rounded-none bg-muted overflow-hidden shrink-0">
-											{item.product.image_url && (
+										{item.product.image_url && (
+											<div className="h-12 w-12 rounded-none bg-muted overflow-hidden shrink-0">
 												<img
 													src={item.product.image_url}
 													className="h-full w-full object-cover"
 												/>
-											)}
-										</div>
-										<div className="flex-1 min-w-0 flex flex-col justify-between">
-											<div className="flex justify-between items-start gap-1">
-												<div className="min-w-0">
-													<span className="font-medium text-sm truncate leading-tight block">
-														{item.product.name}
+											</div>
+										)}
+										<div className="flex-1 min-w-0 h-full flex flex-col justify-between">
+											<div className="flex items-baseline gap-2 min-w-0">
+												<span className="font-medium text-sm truncate leading-tight min-w-0">
+													{item.product.name}
+												</span>
+												{item.variant && (
+													<span className="text-sm text-muted-foreground truncate shrink-[3] max-w-[40%]">
+														{item.variant.name}
 													</span>
-													{item.variant && (
-														<span className="text-sm text-muted-foreground block truncate">
-															{item.variant.name} (+
-															{formatRupiah(item.variant.additional_price || 0)}
-															)
-														</span>
-													)}
-												</div>
-												<span className="shrink-0 whitespace-nowrap text-sm font-bold ml-1 font-mono">
+												)}
+												<span className="ml-auto shrink-0 whitespace-nowrap text-sm font-bold font-mono">
 													{formatRupiah(
 														((item.product.price || 0) +
 															(item.variant?.additional_price || 0)) *
@@ -151,17 +147,17 @@ export function CartContent({
 													)}
 												</span>
 											</div>
-											<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mt-1">
-												<div className="text-sm text-muted-foreground font-mono">
+											<div className="flex flex-nowrap items-center justify-between gap-2">
+												<div className="min-w-0 truncate whitespace-nowrap text-sm text-muted-foreground font-mono">
 													{formatRupiah(
 														(item.product.price || 0) +
 															(item.variant?.additional_price || 0),
 													)}{" "}
 													x {item.quantity}
 												</div>
-												<div className="flex items-center gap-1">
+												<div className="flex shrink-0 flex-nowrap items-center">
 													<Button
-														variant="ghost"
+														variant="outline"
 														size="icon"
 														className="h-11 w-11 rounded-none"
 														onClick={(e) => {
@@ -179,7 +175,6 @@ export function CartContent({
 														{item.quantity}
 													</span>
 													<Button
-														variant="ghost"
 														size="icon"
 														className="h-11 w-11 rounded-none"
 														onClick={(e) => {
@@ -196,7 +191,7 @@ export function CartContent({
 													<Button
 														variant="ghost"
 														size="icon"
-														className="h-11 w-11 rounded-none text-destructive hover:text-destructive hover:bg-destructive/10"
+														className="h-11 w-11 rounded-none text-muted-foreground hover:text-destructive hover:bg-destructive/10"
 														onClick={(e) => {
 															e.stopPropagation();
 															removeFromCart(
@@ -205,7 +200,7 @@ export function CartContent({
 															);
 														}}
 													>
-														<Trash2 className="h-4 w-4" />
+														<Trash2 className="h-3.5 w-3.5" />
 													</Button>
 												</div>
 											</div>

@@ -56,3 +56,35 @@ describe("CartContent checkout button", () => {
 		expect(btn.disabled).toBe(true);
 	});
 });
+
+describe("CartContent cart line", () => {
+	const long = {
+		product: {
+			id: "p",
+			name: "Kopi Susu Gula Aren Extra Shot Oat Milk Large Panas",
+			price: 8500,
+		},
+		variant: { id: "v", name: "Large Iced", additional_price: 1000 },
+		quantity: 12,
+	};
+
+	// PNTC: ORD-P22
+	it("keeps one fixed-height nowrap layout with long name, variant and qty >= 10", () => {
+		renderCart([long as never]);
+		const line = screen.getByTestId("cart-line");
+		expect(line.className).toContain("h-22");
+		expect(line.querySelector(".flex-wrap")).toBeNull();
+		expect(
+			screen.getAllByRole("button").filter((b) => line.contains(b)),
+		).toHaveLength(3);
+	});
+
+	// PNTC: ORD-N28
+	it("renders no image box when the product has no image", () => {
+		renderCart([long as never]);
+		expect(screen.getByTestId("cart-line").querySelector("img")).toBeNull();
+		expect(
+			screen.getByTestId("cart-line").querySelector(".bg-muted"),
+		).toBeNull();
+	});
+});

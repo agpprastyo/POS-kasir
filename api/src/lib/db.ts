@@ -1,9 +1,16 @@
-import { and, type Column, eq, type SQL } from "drizzle-orm";
+import { and, type Column, eq, type SQL, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { createDb } from "../db";
 import type { AppEnv } from "../types";
 
 export const DEFAULT_WORKSPACE_ID = "default";
+
+/**
+ * Insertion order (`rowid`) of a table. Adding `workspace_id` to a predicate makes SQLite
+ * walk a `(workspace_id, ...)` index, so a list without ORDER BY silently changes order;
+ * pass this to `orderBy` to keep the pre-workspace order (integer-id tables can use `id`).
+ */
+export const byRowid = (table: object) => sql`${table}.rowid`;
 
 type Fn = (...args: unknown[]) => unknown;
 type Hooks = Record<string, (call: Fn, args: unknown[]) => unknown>;
@@ -32,13 +39,16 @@ type Where = { where(cond: SQL | undefined): unknown };
  *
  * Only the table in `from()`/`update()`/`delete()` is scoped; joined tables are matched by
  * id, which is unique across workspaces. Raw `sql` fragments and `insert().select()` are
- * not rewritten: add `workspace_id = ${db.workspaceId}` there.
+ * not rewritten: add `workspace_id = ${db.workspaceId}` there. `insert().select()` on a
+ * scoped table throws; use `db.insertSelect()` and select `workspace_id` yourself.
  *
  * The workspace comes from `c.get("workspaceId")` (single injection point, set by
- * `requireAuth`; session-based selection is #540) and falls back to `default`.
+ * `requireAuth`; session-based selection is #540). Fail closed: a route outside
+ * `requireAuth` must `c.set("workspaceId", ...)` itself, else this throws.
  */
 export function createWorkspaceDb(c: Context<AppEnv>) {
-	const workspaceId = c.get("workspaceId") ?? DEFAULT_WORKSPACE_ID;
+	const workspaceId = c.get("workspaceId");
+	if (!workspaceId) throw new Error("workspaceId not set on request context");
 	const raw = createDb(c.env.DB);
 	const scopeOf = (table: unknown) => {
 		const col = (table as Table).workspaceId;
@@ -64,6 +74,13 @@ export function createWorkspaceDb(c: Context<AppEnv>) {
 			})) as typeof raw.select,
 		insert: ((table: unknown) =>
 			hook(Reflect.apply(raw.insert, raw, [table]) as object, {
+				select: (call, args) => {
+					if ((table as Table).workspaceId)
+						throw new Error(
+							"insert().select() is unscoped: use db.insertSelect()",
+						);
+					return call(...args);
+				},
 				values: (call, [rows]) =>
 					call(
 						!(table as Table).workspaceId
@@ -82,6 +99,12 @@ export function createWorkspaceDb(c: Context<AppEnv>) {
 				Reflect.apply(raw.delete, raw, [table]) as Where,
 				table,
 			)) as typeof raw.delete,
+		/** Unscoped `INSERT ... SELECT`; the query must produce `workspace_id` (= `db.workspaceId`) itself. */
+		insertSelect: ((table: Parameters<typeof raw.insert>[0], query: SQL) =>
+			raw.insert(table).select(query)) as (
+			table: Parameters<typeof raw.insert>[0],
+			query: SQL,
+		) => ReturnType<ReturnType<typeof raw.insert>["select"]>,
 		batch: raw.batch.bind(raw),
 	};
 }

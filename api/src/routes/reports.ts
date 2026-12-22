@@ -30,7 +30,7 @@ import {
 } from "drizzle-orm";
 import { Hono } from "hono";
 import { schema } from "../db";
-import { createWorkspaceDb } from "../lib/db";
+import { byRowid, createWorkspaceDb } from "../lib/db";
 import { fail, ok } from "../lib/response";
 import {
 	hasPermission,
@@ -339,7 +339,8 @@ reportRoutes.get("/low-stock", async (c) => {
 				isNull(schema.products.deletedAt),
 				lte(schema.products.stock, threshold),
 			),
-		);
+		)
+		.orderBy(byRowid(schema.products));
 	return ok(c, rows);
 });
 
@@ -348,7 +349,9 @@ reportRoutes.get("/sales", async (c) => {
 	const rows: Order[] = await db
 		.select()
 		.from(schema.orders)
-		.where(eq(schema.orders.status, "paid"));
+		.where(eq(schema.orders.status, "paid"))
+		// Old plan walked idx_orders_status_created_at: created_at, then rowid.
+		.orderBy(schema.orders.createdAt, byRowid(schema.orders));
 	return ok(c, rows);
 });
 

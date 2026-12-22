@@ -14,7 +14,7 @@ import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
 import { logActivity } from "../lib/activity";
-import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
+import { byRowid, createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { created, fail, ok } from "../lib/response";
 import { deleteAsset, uploadAsset, validateImageUpload } from "../lib/storage";
 import { requireAuth, requirePermission } from "../middleware/auth";
@@ -92,7 +92,8 @@ productRoutes.get("/", async (c) => {
 		const rows: Product[] = await db
 			.select()
 			.from(schema.products)
-			.where(where);
+			.where(where)
+			.orderBy(byRowid(schema.products));
 		return ok(c, rows);
 	}
 	const page = parsed.data.page ?? 1;
@@ -127,7 +128,8 @@ productRoutes.get("/trash", requirePermission("product.delete"), async (c) => {
 	const rows: Product[] = await db
 		.select()
 		.from(schema.products)
-		.where(isNotNull(schema.products.deletedAt));
+		.where(isNotNull(schema.products.deletedAt))
+		.orderBy(byRowid(schema.products));
 	return ok(c, rows);
 });
 
@@ -220,11 +222,10 @@ productRoutes.patch("/:id", requirePermission("product.write"), async (c) => {
 			[updated] = await update;
 		} else {
 			// History row first: reads pre-update stock, inserts nothing if unchanged or product missing.
-			const history = db
-				.insert(schema.stockHistory)
-				.select(
-					sql`SELECT ${crypto.randomUUID()}, workspace_id, id, ${c.get("user").id}, ${newStock} - stock, stock, ${newStock}, 'Manual adjustment', datetime('now') FROM products WHERE id = ${id} AND workspace_id = ${db.workspaceId} AND deleted_at IS NULL AND stock != ${newStock}`,
-				);
+			const history = db.insertSelect(
+				schema.stockHistory,
+				sql`SELECT ${crypto.randomUUID()}, workspace_id, id, ${c.get("user").id}, ${newStock} - stock, stock, ${newStock}, 'Manual adjustment', datetime('now') FROM products WHERE id = ${id} AND workspace_id = ${db.workspaceId} AND deleted_at IS NULL AND stock != ${newStock}`,
+			);
 			[, [updated]] = await db.batch([history, update]);
 		}
 	} catch (e) {

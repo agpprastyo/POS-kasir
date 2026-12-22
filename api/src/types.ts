@@ -31,7 +31,7 @@ export interface AppEnv {
 	Bindings: WorkerEnv;
 	Variables: {
 		user: AuthUser;
-		/** Workspace for this request; `createWorkspaceDb` defaults to `default` when unset (#529). #540 sets it from the session. */
+		/** Workspace for this request; `createWorkspaceDb` throws when unset (#529). `requireAuth` sets it; #540 sources it from the session. */
 		workspaceId?: string;
 		/** Set only when `createApp({ featureResolver })` is used. */
 		features?: Record<string, boolean>;

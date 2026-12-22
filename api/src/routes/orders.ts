@@ -17,7 +17,7 @@ import { schema } from "../db";
 import type { OrderSyncEvent } from "../durable-objects/OrderSyncDO";
 import { logActivity } from "../lib/activity";
 import { getCachedJson } from "../lib/cache";
-import { createWorkspaceDb } from "../lib/db";
+import { createWorkspaceDb, DEFAULT_WORKSPACE_ID } from "../lib/db";
 import { buildEscPosReceipt } from "../lib/escpos";
 import { created, fail, ok } from "../lib/response";
 import { hasPermission, requireAuth } from "../middleware/auth";
@@ -71,6 +71,9 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 		return fail(c, "Invalid Midtrans signature", 403);
 	}
 
+	// ponytail: public route, no session, so the workspace is pinned to `default`; #540 must
+	// resolve it from the order/merchant reference before a second workspace exists.
+	c.set("workspaceId", DEFAULT_WORKSPACE_ID);
 	const db = createWorkspaceDb(c);
 	const [order] = await db
 		.select()

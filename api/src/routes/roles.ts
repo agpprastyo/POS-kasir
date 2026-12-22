@@ -47,7 +47,7 @@ roleRoutes.get("/permissions", requirePermission("role.manage"), (c) =>
 
 roleRoutes.get("/", requirePermission("role.manage"), async (c) => {
 	const db = createWorkspaceDb(c);
-	const rows = await db.select().from(schema.roles);
+	const rows = await db.select().from(schema.roles).orderBy(schema.roles.id);
 	return ok(c, rows.map(toRole));
 });
 

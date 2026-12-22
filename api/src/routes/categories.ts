@@ -31,7 +31,10 @@ categoryRoutes.use("*", requireAuth);
 
 categoryRoutes.get("/", async (c) => {
 	const db = createWorkspaceDb(c);
-	const rows: Category[] = await db.select().from(schema.categories);
+	const rows: Category[] = await db
+		.select()
+		.from(schema.categories)
+		.orderBy(schema.categories.id);
 	return ok(c, rows);
 });
 

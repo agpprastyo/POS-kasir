@@ -34,7 +34,10 @@ customerRoutes.get("/", async (c) => {
 	const db = createWorkspaceDb(c);
 	// Neither q nor limit: legacy answer (every customer).
 	if (q === undefined && limit === undefined) {
-		const rows: Customer[] = await db.select().from(schema.customers);
+		const rows: Customer[] = await db
+			.select()
+			.from(schema.customers)
+			.orderBy(schema.customers.id);
 		return ok(c, rows);
 	}
 	// ponytail: LIKE '%x%' scans the table; fine for thousands of rows, add FTS when it grows.

@@ -25,7 +25,8 @@ miscRoutes.get("/api/v1/payment-methods", requireAuth, async (c) => {
 	const rows = await db
 		.select()
 		.from(schema.paymentMethods)
-		.where(eq(schema.paymentMethods.isActive, true));
+		.where(eq(schema.paymentMethods.isActive, true))
+		.orderBy(schema.paymentMethods.id);
 	return ok(c, rows);
 });
 

@@ -1,11 +1,12 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
-import { applyD1Migrations, env } from "cloudflare:test";
+import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { eq } from "drizzle-orm";
 import type { Context } from "hono";
 import { beforeAll, describe, expect, it } from "vitest";
 import { schema } from "../src/db";
 import { createWorkspaceDb } from "../src/lib/db";
 import type { AppEnv } from "../src/types";
+import { seedAndSignIn } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -101,5 +102,23 @@ describe("createWorkspaceDb (#529)", () => {
 			.select()
 			.from(schema.workspaces);
 		expect(rows.map((r) => r.id).sort()).toEqual(["default", "ws-a", "ws-b"]);
+	});
+
+	it("unordered list routes keep id order (workspace index must not reorder them)", async () => {
+		await d1().exec(
+			"INSERT INTO payment_methods (id, name, is_active) VALUES (1, 'Z', 1), (2, 'M', 1), (3, 'A', 1)",
+		);
+		const cookie = await seedAndSignIn("ws-order", "manager", { name: "m" });
+		const res = await SELF.fetch(
+			"http://localhost:8787/api/v1/payment-methods",
+			{
+				headers: { Cookie: cookie },
+			},
+		);
+		const { data } = (await res.json()) as { data: { id: number }[] };
+		const ids = data.map((m) => m.id);
+		expect(ids).toEqual([1, 2, 3]);
+
+		expect(ids).toEqual([...ids].sort((a, b) => a - b));
 	});
 });

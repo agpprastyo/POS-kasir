@@ -39,7 +39,8 @@ cancellationReasonRoutes.get("/", async (c) => {
 	const rows = await db
 		.select()
 		.from(reasons)
-		.where(all ? undefined : eq(reasons.isActive, true));
+		.where(all ? undefined : eq(reasons.isActive, true))
+		.orderBy(reasons.id);
 	return ok(c, rows);
 });
 

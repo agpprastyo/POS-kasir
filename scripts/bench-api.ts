@@ -9,6 +9,8 @@
  * "Net p95" = p95 - RTT x sequential requests of the flow (1; checkout = 2), so a runner far from the edge
  * is not charged for internet latency. perf/api-budget.json is compared with net p95. Exit 1 when a net p95
  * passes it, any request fails, or any request got HTTP 429 (rate-limited run: latency not representative).
+ * BENCH_INFO_ONLY=1 (CI, runner far from staging): those misses become `::warning::` + status "over limit (info)",
+ * exit 0; still exit 1 when an endpoint got no successful request (bench could not run) or on script errors.
  */
 import budget from "../perf/api-budget.json";
 
@@ -19,6 +21,7 @@ const BASE = (process.env.BENCH_URL ?? "http://localhost:8787").replace(
 const CLIENTS = Number(process.env.BENCH_CLIENTS ?? 10);
 const ITERATIONS = Number(process.env.BENCH_ITERATIONS ?? 30);
 const DELAY_MS = Number(process.env.BENCH_DELAY_MS ?? 0);
+const INFO_ONLY = process.env.BENCH_INFO_ONLY === "1";
 const EMAIL = "admin@example.com";
 const PASSWORD = process.env.E2E_ADMIN_PASSWORD || "passwordrahasia";
 const PREFIX = "E2E-";
@@ -232,6 +235,7 @@ async function main() {
 
 	let failed = false;
 	let rateLimited = false;
+	let noData = false;
 	const rows: string[] = [];
 	const breakdown: string[] = [];
 	for (const name of names) {
@@ -245,9 +249,15 @@ async function main() {
 		const net = Math.max(0, p95 - rtt * (requestsPerSample[name] ?? 1));
 		const bad = net > limit || errRate > budget.maxErrorRate;
 		failed ||= bad;
+		noData ||= s.ms.length === 0;
+		if (bad && INFO_ONLY) {
+			console.error(
+				`::warning::${name}: net p95 ${net.toFixed(0)} ms (raw ${p95.toFixed(0)}) vs limit ${limit} ms, errors ${errRate.toFixed(1)}% (informational)`,
+			);
+		}
 		rateLimited ||= s.errors.has("429");
 		rows.push(
-			`| ${name} | ${s.ms.length} | ${pct(sorted, 50).toFixed(0)} | ${p95.toFixed(0)} | ${net.toFixed(0)} | ${pct(sorted, 99).toFixed(0)} | ${(s.ms.length / elapsed).toFixed(1)} | ${errRate.toFixed(1)}% (${errors}) | ${limit} | ${bad ? "FAIL" : "ok"} |`,
+			`| ${name} | ${s.ms.length} | ${pct(sorted, 50).toFixed(0)} | ${p95.toFixed(0)} | ${net.toFixed(0)} | ${pct(sorted, 99).toFixed(0)} | ${(s.ms.length / elapsed).toFixed(1)} | ${errRate.toFixed(1)}% (${errors}) | ${limit} | ${bad ? (INFO_ONLY ? "over limit (info)" : "FAIL") : "ok"} |`,
 		);
 		if (errors > 0) {
 			const parts = [...s.errors].map(([k, n]) =>
@@ -269,12 +279,17 @@ async function main() {
 	console.log(rows.join("\n"));
 	if (breakdown.length) console.log(`\n${breakdown.join("\n")}`);
 	console.log(
-		`\nRTT = ${rtt.toFixed(0)} ms. Net p95 = raw p95 - RTT x sequential requests (checkout 2, others 1); the limit applies to net p95. Percentiles use successful requests only.`,
+		`\nRTT = ${rtt.toFixed(0)} ms. Net p95 = raw p95 - RTT x sequential requests (checkout 2, others 1); the limit applies to net p95.${INFO_ONLY ? " Informational only: the runner is far from Asia staging, numbers are for trend; release decisions use the local Asia bench." : ""} Percentiles use successful requests only.`,
 	);
 	if (rateLimited) {
 		console.error(
 			"\nWARNING: run was rate-limited (HTTP 429). Latency is not representative. Lower BENCH_CLIENTS or set BENCH_DELAY_MS (e.g. BENCH_CLIENTS=2 BENCH_DELAY_MS=1000), or raise the staging limit.",
 		);
+	}
+	if (INFO_ONLY) {
+		if (rateLimited) console.error("::warning::run was rate-limited (HTTP 429), informational");
+		if (noData) process.exit(1);
+		return;
 	}
 	if (failed || rateLimited) process.exit(1);
 }

@@ -57,6 +57,7 @@ jobs:
       - name: Bench API (staging, 1 client)
         env:
           BENCH_URL: https://staging-api-lokakas.agprastyo.com
+          BENCH_INFO_ONLY: "1"
           BENCH_CLIENTS: "1"
           BENCH_ITERATIONS: ${{ inputs.iterations || '30' }}
           BENCH_DELAY_MS: ${{ inputs.delay_ms || '3000' }}
@@ -78,7 +79,7 @@ jobs:
           {
             echo "## API bench (staging): value vs limit"
             echo
-            echo "Limits: \`perf/api-budget.json\`, compared with net p95 (raw p95 minus runner-to-edge RTT), error rate 0%."
+            echo "**Informational only.** The runner (westus2) is far from Asia staging: numbers are for trend; release decisions use the local Asia bench (docs/performance.md). Limits: \`perf/api-budget.json\`, compared with net p95 (raw p95 minus RTT x sequential requests); a miss shows as \"over limit (info)\" and a warning, the job stays green."
             echo
             cat bench-api-results.md
           } >> "$GITHUB_STEP_SUMMARY"

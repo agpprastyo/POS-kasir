@@ -302,6 +302,36 @@ describe("conflicts", () => {
 		expect(left.some((e) => e.clientOrderId === e3.clientOrderId)).toBe(false);
 	});
 
+	it("pay 409 SHIFT_REQUIRED => rejected conflict entry kept with the server order, queue continues", async () => {
+		// PNTC: SHF-N10
+		await q(T1);
+		await q(T2);
+		const srv = fakeServer({
+			before: (c) =>
+				c.url === "/orders/srv-1/pay/manual"
+					? new HttpError("Open a shift before accepting cash payment", {
+							status: 409,
+							data: {
+								success: false,
+								message: "Open a shift before accepting cash payment",
+								details: { code: "SHIFT_REQUIRED" },
+							},
+							headers: {},
+						})
+					: undefined,
+		});
+		expect(await run(srv)).toMatchObject({ synced: 1, conflicts: 1 });
+		const [left] = await list();
+		expect(left).toMatchObject({
+			state: "conflict",
+			serverOrderId: "srv-1",
+			conflict: {
+				reason: "rejected",
+				detail: "Open a shift before accepting cash payment",
+			},
+		});
+	});
+
 	it("pay 400 'paid' + matching order => done; mismatch => conflict", async () => {
 		await q(T1);
 		const srv = fakeServer();

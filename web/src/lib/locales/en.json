@@ -729,6 +729,7 @@
 			"load_failed": "Failed to load product info",
 			"insufficient_stock": "Insufficient stock",
 			"cash_insufficient": "Cash insufficient!",
+			"shift_required": "Open a shift before accepting cash payment",
 			"select_payment": "Please select a payment method",
 			"apply_promotion": "Failed to apply promotion"
 		},

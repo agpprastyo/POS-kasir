@@ -606,8 +606,16 @@ describe("POST /orders attaches the session user's own open shift (#414)", () =>
 			.bind(id)
 			.first<{ status: string; m: number | null; s: string | null }>();
 
-	it("SHF-N10 cash without any open shift: 409 SHIFT_REQUIRED for every role, order stays open; the same key retries fine after opening a shift", async () => {
+	const stockOf = async () =>
+		(
+			await db()
+				.prepare("SELECT stock FROM products WHERE id = 'p414'")
+				.first<{ stock: number }>()
+		)?.stock;
+
+	it("SHF-N10 cash without any open shift: 409 SHIFT_REQUIRED for every role, order stays open and stock unchanged; the same key retries fine after opening a shift", async () => {
 		const o = await openOrder(b, "k489-b1");
+		const stockBefore = await stockOf();
 		for (const [who, key] of [
 			[b, "k489-b1-pay"],
 			[mgr429, "k489-b1-mgr"],
@@ -624,6 +632,7 @@ describe("POST /orders attaches the session user's own open shift (#414)", () =>
 			});
 		}
 		expect(await orderRow(o)).toEqual({ status: "open", m: null, s: null });
+		expect(await stockOf()).toBe(stockBefore);
 		const sb = await start(b);
 		await payCash(b, o, "k489-b1-pay");
 		expect(await shiftOf(o)).toBe(sb);

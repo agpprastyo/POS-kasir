@@ -30,7 +30,7 @@ async function waitForShell(page: Page) {
 
 /** Catalog cache keys after an online cashier visit with one product opened (session and shift included, #498). */
 const CATALOG_KEYS = [
-	"customers",
+	"customers-recent",
 	"payment-methods",
 	"product-p-1",
 	"products",

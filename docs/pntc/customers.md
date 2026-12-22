@@ -25,5 +25,5 @@ Searchable combobox on `/order` over `GET /customers?q=&limit=` (#572). Automate
 | CPICK-P04 | Positive | Offline search filters the cached recent set | Open the picker online (recent N cached), go offline, type part of a cached name | Matching cached customers listed, no error page |
 | CPICK-N01 | Negative | No match shows the empty state | Type `zzzz` | `Pelanggan tidak ditemukan.` and the `Tambah pelanggan baru` row (hidden without `POST /customers` access) |
 | CPICK-N02 | Negative | q shorter than 2 chars | Type `a` | No `q` sent; recent list shown, not filtered |
-| CPICK-N03 | Negative | Offline cache stays small | Search online with a term, then look at the device cache | Only the recent `limit` customers and the selected one are stored; search results and the full list are not |
+| CPICK-N03 | Negative | Offline cache stays small | Search online with a term, then look at the device cache | Only the recent `limit` customers (`customers-recent`) and the selected one (`customer-selected`) are stored; search results are not, and the management page's full-list entry (`customers`) is neither read nor overwritten |
 | CPICK-N04 | Negative | Server answer is not masked offline | `GET /customers` answers `500` while a cached set exists | Error surfaces; cached rows are not served |

@@ -60,6 +60,9 @@ export const useCustomersListQuery = (params?: CustomersListParams) => {
 	return { ...query, isAllowed };
 };
 
+/** Device-cache key of the picker's recent rows (`Customer` views); the management page owns `customers` (raw full list). */
+const RECENT_KEY = "customers-recent";
+
 /** Rows the order-page picker asks for (API default 50, max 100); also the offline cache size. */
 export const CUSTOMER_PICKER_LIMIT = 20;
 
@@ -86,13 +89,13 @@ export const customerSearchQueryOptions = (term: string) => {
 					) as Parameters<typeof toCustomer>[0][]
 				).map(toCustomer);
 			// Only the recent N are stored, never a search result or the full list.
-			if (!q) return cache.withCatalogCache("customers", fetchRows);
+			if (!q) return cache.withCatalogCache(RECENT_KEY, fetchRows);
 			try {
 				return await fetchRows();
 			} catch (e) {
 				if ((e as { response?: unknown } | null)?.response) throw e;
 				const [recent, picked] = await Promise.all([
-					cache.readCatalog<Customer[]>("customers"),
+					cache.readCatalog<Customer[]>(RECENT_KEY),
 					cache.readCatalog<Customer>("customer-selected"),
 				]);
 				if (!recent && !picked) throw e;
@@ -126,7 +129,7 @@ export const customerDetailQueryOptions = (id: string) =>
 		queryFn: async () => {
 			const cache = await import("@/offline/catalog-cache");
 			const fromRecent = async (e: unknown) => {
-				const hit = (await cache.readCatalog<Customer[]>("customers"))?.find(
+				const hit = (await cache.readCatalog<Customer[]>(RECENT_KEY))?.find(
 					(r) => r.id === id,
 				);
 				if (!hit) throw e;

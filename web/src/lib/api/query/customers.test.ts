@@ -36,6 +36,7 @@ import {
 	CUSTOMER_PICKER_LIMIT,
 	customerDetailQueryOptions,
 	customerSearchQueryOptions,
+	customersListQueryOptions,
 } from "./customers";
 
 const row = (id: string, name: string, phone: string | null = null) => ({
@@ -106,8 +107,8 @@ describe("customer picker queries", () => {
 		await fetchQ(customerSearchQueryOptions("bud") as never);
 		expect([...m.store.keys()]).toEqual([]);
 		await fetchQ(customerSearchQueryOptions("") as never);
-		expect([...m.store.keys()]).toEqual(["customers"]);
-		expect(m.store.get("customers")).toHaveLength(1);
+		expect([...m.store.keys()]).toEqual(["customers-recent"]);
+		expect(m.store.get("customers-recent")).toHaveLength(1);
 	});
 
 	it("PNTC: CPICK-N04 a server answer is never masked with cached rows", async () => {
@@ -132,5 +133,29 @@ describe("customer picker queries", () => {
 		await expect(
 			new QueryClient().fetchQuery(customerDetailQueryOptions("c-x") as never),
 		).rejects.toThrow("Network Error");
+	});
+
+	it("PNTC: CPICK-N03 picker and management page keep separate device cache entries", async () => {
+		const full = [row("c-1", "Budi"), row("c-2", "Sari"), row("c-3", "Dewi")];
+		m.customersGet.mockResolvedValueOnce(ok(full));
+		await new QueryClient().fetchQuery(customersListQueryOptions() as never);
+		expect(m.store.get("customers")).toEqual(full);
+
+		m.customersGet.mockResolvedValueOnce(ok([full[0]]));
+		await fetchQ(customerSearchQueryOptions("") as never);
+		// Raw rows of the full list survive; the picker wrote its own views.
+		expect(m.store.get("customers")).toEqual(full);
+		expect(m.store.get("customers-recent")).toMatchObject([{ id: "c-1" }]);
+
+		// And the other way round: the management page does not clobber the picker's set.
+		m.customersGet.mockResolvedValueOnce(ok(full));
+		await new QueryClient().fetchQuery(customersListQueryOptions() as never);
+		expect(m.store.get("customers-recent")).toHaveLength(1);
+
+		// Offline picker search sees only its own recent set, not the full list.
+		m.customersGet.mockRejectedValue(down());
+		expect(
+			names(await fetchQ(customerSearchQueryOptions("sa") as never)),
+		).toEqual([]);
 	});
 });

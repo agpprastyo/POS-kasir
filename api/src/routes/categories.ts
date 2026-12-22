@@ -18,7 +18,9 @@ const causeMessage = (e: unknown) => {
 
 // Drizzle wraps D1 errors and puts bound params in `message`; match the driver error in `cause` only.
 const isNameConflict = (e: unknown) =>
-	/UNIQUE constraint failed: categories\.name/.test(causeMessage(e));
+	/UNIQUE constraint failed: categories\.workspace_id, categories\.name/.test(
+		causeMessage(e),
+	);
 const isFkConflict = (e: unknown) =>
 	/FOREIGN KEY constraint failed/.test(causeMessage(e));
 

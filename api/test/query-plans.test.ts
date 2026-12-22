@@ -47,7 +47,7 @@ const cases: [string, string, string][] = [
 	[
 		"idempotency_keys.created_at",
 		"DELETE FROM idempotency_keys WHERE created_at < ?",
-		"idx_idempotency_keys_created_at",
+		"idx_idempotency_keys_ws_created_at",
 	],
 	[
 		"session.user_id",

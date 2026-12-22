@@ -23,7 +23,7 @@ export const CASH_METHOD_ID = 1;
 // Drizzle wraps D1 errors and puts bound params in `message`; match the driver error in `cause` only.
 export const isOpenShiftConflict = (e: unknown) => {
 	const src = e instanceof Error && e.cause ? e.cause : e;
-	return /UNIQUE constraint failed: shifts\.user_id/.test(
+	return /UNIQUE constraint failed: shifts\.workspace_id, shifts\.user_id/.test(
 		src instanceof Error ? src.message : String(src),
 	);
 };

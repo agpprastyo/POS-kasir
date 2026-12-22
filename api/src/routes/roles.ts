@@ -35,7 +35,7 @@ const toRole = (r: RoleRow): Role => ({
 // Drizzle wraps D1 errors and puts bound params in `message`; match the driver error in `cause` only.
 const isNameConflict = (e: unknown) => {
 	const src = e instanceof Error && e.cause ? e.cause : e;
-	return /UNIQUE constraint failed: roles\.name/.test(
+	return /UNIQUE constraint failed: roles\.workspace_id, roles\.name/.test(
 		src instanceof Error ? src.message : String(src),
 	);
 };

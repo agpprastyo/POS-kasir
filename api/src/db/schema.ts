@@ -14,18 +14,39 @@ const timestamp = () =>
 const updatedTimestamp = () =>
 	text("updated_at").notNull().default(sql`(datetime('now'))`);
 
-/** Custom RBAC roles (#129). `permissions` holds names from the fixed list in `shared/`. */
-export const roles = sqliteTable("roles", {
+// ponytail: no FK to workspaces(id): D1 remote keeps foreign_keys ON and rejects
+// ADD COLUMN ... REFERENCES with a non-NULL default (see 0007); the app enforces it.
+const workspaceId = () => text("workspace_id").notNull().default("default");
+
+/** Tenant root (#539). Every domain row belongs to one; migration 0011 seeds `default`. */
+export const workspaces = sqliteTable("workspaces", {
 	id: text("id").primaryKey(),
-	name: text("name").notNull().unique(),
-	permissions: text("permissions", { mode: "json" })
-		.$type<string[]>()
-		.notNull()
-		.default([]),
-	isSystem: integer("is_system", { mode: "boolean" }).notNull().default(false),
+	name: text("name").notNull(),
 	createdAt: timestamp(),
 	updatedAt: updatedTimestamp(),
 });
+
+/** Custom RBAC roles (#129). `permissions` holds names from the fixed list in `shared/`. */
+export const roles = sqliteTable(
+	"roles",
+	{
+		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
+		name: text("name").notNull(),
+		permissions: text("permissions", { mode: "json" })
+			.$type<string[]>()
+			.notNull()
+			.default([]),
+		isSystem: integer("is_system", { mode: "boolean" })
+			.notNull()
+			.default(false),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [
+		uniqueIndex("uq_roles_workspace_name").on(table.workspaceId, table.name),
+	],
+);
 
 // Better Auth core tables (with POS role & active status)
 // ponytail: `role` (name) is the legacy column kept in sync with `roleId` for the
@@ -103,18 +124,29 @@ export const verification = sqliteTable("verification", {
 	updatedAt: integer("updated_at", { mode: "timestamp_ms" }),
 });
 
-export const categories = sqliteTable("categories", {
-	id: integer("id").primaryKey({ autoIncrement: true }),
-	name: text("name").notNull().unique(),
-	description: text("description"),
-	createdAt: timestamp(),
-	updatedAt: updatedTimestamp(),
-});
+export const categories = sqliteTable(
+	"categories",
+	{
+		id: integer("id").primaryKey({ autoIncrement: true }),
+		workspaceId: workspaceId(),
+		name: text("name").notNull(),
+		description: text("description"),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [
+		uniqueIndex("uq_categories_workspace_name").on(
+			table.workspaceId,
+			table.name,
+		),
+	],
+);
 
 export const products = sqliteTable(
 	"products",
 	{
 		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
 		name: text("name").notNull(),
 		categoryId: integer("category_id").references(() => categories.id),
 		imageUrl: text("image_url"),
@@ -129,8 +161,8 @@ export const products = sqliteTable(
 	},
 	(table) => [
 		index("idx_products_deleted_at").on(table.deletedAt),
-		uniqueIndex("uq_products_barcode").on(table.barcode),
-		uniqueIndex("uq_products_sku").on(table.sku),
+		uniqueIndex("uq_products_ws_barcode").on(table.workspaceId, table.barcode),
+		uniqueIndex("uq_products_ws_sku").on(table.workspaceId, table.sku),
 	],
 );
 
@@ -138,6 +170,7 @@ export const productOptions = sqliteTable(
 	"product_options",
 	{
 		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
 		productId: text("product_id")
 			.notNull()
 			.references(() => products.id, { onDelete: "cascade" }),
@@ -158,6 +191,7 @@ export const stockHistory = sqliteTable(
 	"stock_history",
 	{
 		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
 		productId: text("product_id")
 			.notNull()
 			.references(() => products.id),
@@ -171,27 +205,48 @@ export const stockHistory = sqliteTable(
 	(table) => [index("idx_stock_history_product_id").on(table.productId)],
 );
 
-export const paymentMethods = sqliteTable("payment_methods", {
-	id: integer("id").primaryKey({ autoIncrement: true }),
-	name: text("name").notNull().unique(),
-	isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
-	createdAt: timestamp(),
-	updatedAt: updatedTimestamp(),
-});
+export const paymentMethods = sqliteTable(
+	"payment_methods",
+	{
+		id: integer("id").primaryKey({ autoIncrement: true }),
+		workspaceId: workspaceId(),
+		name: text("name").notNull(),
+		isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [
+		uniqueIndex("uq_payment_methods_workspace_name").on(
+			table.workspaceId,
+			table.name,
+		),
+	],
+);
 
-export const cancellationReasons = sqliteTable("cancellation_reasons", {
-	id: integer("id").primaryKey({ autoIncrement: true }),
-	reason: text("reason").notNull().unique(),
-	description: text("description"),
-	isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
-	createdAt: timestamp(),
-	updatedAt: updatedTimestamp(),
-});
+export const cancellationReasons = sqliteTable(
+	"cancellation_reasons",
+	{
+		id: integer("id").primaryKey({ autoIncrement: true }),
+		workspaceId: workspaceId(),
+		reason: text("reason").notNull(),
+		description: text("description"),
+		isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [
+		uniqueIndex("uq_cancellation_reasons_workspace_reason").on(
+			table.workspaceId,
+			table.reason,
+		),
+	],
+);
 
 export const promotions = sqliteTable(
 	"promotions",
 	{
 		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
 		name: text("name").notNull(),
 		description: text("description"),
 		discountType: text("discount_type", {
@@ -210,21 +265,32 @@ export const promotions = sqliteTable(
 	(table) => [index("idx_promotions_deleted_at").on(table.deletedAt)],
 );
 
-export const customers = sqliteTable("customers", {
-	id: text("id").primaryKey(),
-	name: text("name").notNull(),
-	phone: text("phone").unique(),
-	email: text("email"),
-	address: text("address"),
-	points: integer("points").notNull().default(0),
-	createdAt: timestamp(),
-	updatedAt: updatedTimestamp(),
-});
+export const customers = sqliteTable(
+	"customers",
+	{
+		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
+		name: text("name").notNull(),
+		phone: text("phone"),
+		email: text("email"),
+		address: text("address"),
+		points: integer("points").notNull().default(0),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [
+		uniqueIndex("uq_customers_workspace_phone").on(
+			table.workspaceId,
+			table.phone,
+		),
+	],
+);
 
 export const shifts = sqliteTable(
 	"shifts",
 	{
 		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
 		userId: text("user_id")
 			.notNull()
 			.references(() => user.id),
@@ -242,8 +308,8 @@ export const shifts = sqliteTable(
 	},
 	(table) => [
 		index("idx_shifts_user_status").on(table.userId, table.status),
-		uniqueIndex("uq_shifts_one_open_per_user")
-			.on(table.userId)
+		uniqueIndex("uq_shifts_ws_one_open_per_user")
+			.on(table.workspaceId, table.userId)
 			.where(sql`status = 'open'`),
 	],
 );
@@ -252,6 +318,7 @@ export const cashTransactions = sqliteTable(
 	"cash_transactions",
 	{
 		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
 		shiftId: text("shift_id")
 			.notNull()
 			.references(() => shifts.id),
@@ -271,7 +338,8 @@ export const orders = sqliteTable(
 	"orders",
 	{
 		id: text("id").primaryKey(),
-		orderNumber: text("order_number").notNull().unique(),
+		workspaceId: workspaceId(),
+		orderNumber: text("order_number").notNull(),
 		userId: text("user_id").references(() => user.id),
 		customerId: text("customer_id").references(() => customers.id),
 		shiftId: text("shift_id").references(() => shifts.id),
@@ -306,8 +374,12 @@ export const orders = sqliteTable(
 	(table) => [
 		index("idx_orders_status_created_at").on(table.status, table.createdAt),
 		index("idx_orders_shift_id").on(table.shiftId),
-		uniqueIndex("uq_orders_client_order_id")
-			.on(table.clientOrderId)
+		uniqueIndex("uq_orders_workspace_order_number").on(
+			table.workspaceId,
+			table.orderNumber,
+		),
+		uniqueIndex("uq_orders_ws_client_order_id")
+			.on(table.workspaceId, table.clientOrderId)
 			.where(sql`client_order_id IS NOT NULL`),
 	],
 );
@@ -316,6 +388,7 @@ export const orderItems = sqliteTable(
 	"order_items",
 	{
 		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
 		orderId: text("order_id")
 			.notNull()
 			.references(() => orders.id, { onDelete: "cascade" }),
@@ -337,6 +410,7 @@ export const orderItemOptions = sqliteTable(
 	"order_item_options",
 	{
 		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
 		orderItemId: text("order_item_id")
 			.notNull()
 			.references(() => orderItems.id, { onDelete: "cascade" }),
@@ -354,6 +428,7 @@ export const orderItemOptions = sqliteTable(
 export const idempotencyKeys = sqliteTable(
 	"idempotency_keys",
 	{
+		workspaceId: workspaceId(),
 		userId: text("user_id").notNull(),
 		route: text("route").notNull(),
 		key: text("key").notNull(),
@@ -366,21 +441,29 @@ export const idempotencyKeys = sqliteTable(
 		requestHash: text("request_hash"),
 	},
 	(table) => [
-		primaryKey({ columns: [table.userId, table.route, table.key] }),
-		index("idx_idempotency_keys_created_at").on(table.createdAt),
+		primaryKey({
+			columns: [table.workspaceId, table.userId, table.route, table.key],
+		}),
+		index("idx_idempotency_keys_ws_created_at").on(table.createdAt),
 	],
 );
 
-export const settings = sqliteTable("settings", {
-	key: text("key").primaryKey(),
-	value: text("value").notNull(),
-	updatedAt: updatedTimestamp(),
-});
+export const settings = sqliteTable(
+	"settings",
+	{
+		workspaceId: workspaceId(),
+		key: text("key").notNull(),
+		value: text("value").notNull(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [primaryKey({ columns: [table.workspaceId, table.key] })],
+);
 
 export const activityLogs = sqliteTable(
 	"activity_logs",
 	{
 		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
 		userId: text("user_id").references(() => user.id),
 		actionType: text("action_type").notNull(),
 		entityType: text("entity_type").notNull(),

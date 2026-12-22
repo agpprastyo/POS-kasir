@@ -15,7 +15,7 @@ import type { AppEnv } from "../types";
 // Drizzle wraps D1 errors and puts bound params in `message`; match the driver error in `cause` only.
 const isPhoneConflict = (e: unknown) => {
 	const src = e instanceof Error && e.cause ? e.cause : e;
-	return /UNIQUE constraint failed: customers\.phone/.test(
+	return /UNIQUE constraint failed: customers\.workspace_id, customers\.phone/.test(
 		src instanceof Error ? src.message : String(src),
 	);
 };

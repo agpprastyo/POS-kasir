@@ -13,10 +13,11 @@ import {
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
 import type { OrderSyncEvent } from "../durable-objects/OrderSyncDO";
 import { logActivity } from "../lib/activity";
 import { getCachedJson } from "../lib/cache";
+import { createWorkspaceDb, DEFAULT_WORKSPACE_ID } from "../lib/db";
 import { buildEscPosReceipt } from "../lib/escpos";
 import { created, fail, ok } from "../lib/response";
 import { hasPermission, requireAuth } from "../middleware/auth";
@@ -70,7 +71,10 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 		return fail(c, "Invalid Midtrans signature", 403);
 	}
 
-	const db = createDb(c.env.DB);
+	// ponytail: public route, no session, so the workspace is pinned to `default`; #540 must
+	// resolve it from the order/merchant reference before a second workspace exists.
+	c.set("workspaceId", DEFAULT_WORKSPACE_ID);
+	const db = createWorkspaceDb(c);
 	const [order] = await db
 		.select()
 		.from(schema.orders)
@@ -148,7 +152,7 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const { clientOrderId } = parsed.data;
 
 	// Same clientOrderId resent (e.g. Idempotency-Key expired): return the existing order.
@@ -332,7 +336,7 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 				orderNumber,
 				userId: user.id,
 				customerId: parsed.data.customerId,
-				shiftId: sql`(SELECT id FROM shifts WHERE user_id = ${user.id} AND status = 'open' LIMIT 1)`,
+				shiftId: sql`(SELECT id FROM shifts WHERE user_id = ${user.id} AND workspace_id = ${db.workspaceId} AND status = 'open' LIMIT 1)`,
 				type: parsed.data.type,
 				status: "open",
 				grossTotal,
@@ -394,7 +398,7 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 });
 
 orderRoutes.get("/", async (c) => {
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const rows: Order[] = await db
 		.select()
 		.from(schema.orders)
@@ -405,7 +409,7 @@ orderRoutes.get("/", async (c) => {
 
 orderRoutes.get("/:id", async (c) => {
 	const id = c.req.param("id");
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [order] = await db
 		.select()
 		.from(schema.orders)
@@ -478,7 +482,7 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 	const { promotionId } = parsed.data;
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	// One roundtrip for order, lines and promotion.
 	const reads = [
 		db.select().from(schema.orders).where(eq(schema.orders.id, id)).limit(1),
@@ -608,11 +612,11 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const now = new Date().toISOString();
 	const methodId = parsed.data.paymentMethodId ?? 1;
 	// Payer's own open shift, else the creation shift if still open, else NULL.
-	const payShift = sql`coalesce((SELECT id FROM shifts WHERE user_id = ${c.get("user").id} AND status = 'open'), ${keepOpenShift})`;
+	const payShift = sql`coalesce((SELECT id FROM shifts WHERE user_id = ${c.get("user").id} AND workspace_id = ${db.workspaceId} AND status = 'open'), ${keepOpenShift})`;
 	// Cash needs a drawer (#489): same guarded UPDATE, so it cannot race /shifts/end.
 	const needsShift = methodId === CASH_METHOD_ID;
 	// Happy path is one guarded UPDATE (status, cash >= total, change computed in SQL).
@@ -705,7 +709,7 @@ orderRoutes.post("/:id/pay/midtrans", async (c) => {
 	}
 
 	const id = c.req.param("id");
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [order] = await db
 		.select()
 		.from(schema.orders)
@@ -777,7 +781,7 @@ orderRoutes.post("/:id/update-status", async (c) => {
 		}
 	}
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [existing] = await db
 		.select()
 		.from(schema.orders)
@@ -831,7 +835,7 @@ orderRoutes.post("/:id/cancel", async (c) => {
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 	const body = parsed.data;
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	if (body.cancellationReasonId !== undefined) {
 		const [reason] = await db
 			.select({ id: schema.cancellationReasons.id })
@@ -936,7 +940,7 @@ orderRoutes.post("/:id/cancel", async (c) => {
  */
 orderRoutes.get("/:id/print-data", async (c) => {
 	const id = c.req.param("id");
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [order] = await db
 		.select()
 		.from(schema.orders)

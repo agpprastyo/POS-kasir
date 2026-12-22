@@ -7,8 +7,9 @@ import {
 import { asc, desc, eq, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
 import { logActivity } from "../lib/activity";
+import { createWorkspaceDb } from "../lib/db";
 import { created, fail, ok } from "../lib/response";
 import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
@@ -30,10 +31,13 @@ customerRoutes.get("/", async (c) => {
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 	const { q, limit } = parsed.data;
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	// Neither q nor limit: legacy answer (every customer).
 	if (q === undefined && limit === undefined) {
-		const rows: Customer[] = await db.select().from(schema.customers);
+		const rows: Customer[] = await db
+			.select()
+			.from(schema.customers)
+			.orderBy(schema.customers.id);
 		return ok(c, rows);
 	}
 	// ponytail: LIKE '%x%' scans the table; fine for thousands of rows, add FTS when it grows.
@@ -66,7 +70,7 @@ customerRoutes.post("/", requirePermission("customer.write"), async (c) => {
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	let inserted: Customer | undefined;
 	try {
 		[inserted] = await db
@@ -89,7 +93,7 @@ customerRoutes.post("/", requirePermission("customer.write"), async (c) => {
 });
 
 customerRoutes.get("/:id", async (c) => {
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [customer]: Customer[] = await db
 		.select()
 		.from(schema.customers)
@@ -105,7 +109,7 @@ customerRoutes.put("/:id", requirePermission("customer.write"), async (c) => {
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	let updated: Customer | undefined;
 	try {
 		[updated] = await db

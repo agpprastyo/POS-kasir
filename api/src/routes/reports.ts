@@ -29,7 +29,8 @@ import {
 	sum,
 } from "drizzle-orm";
 import { Hono } from "hono";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
+import { byRowid, createWorkspaceDb } from "../lib/db";
 import { fail, ok } from "../lib/response";
 import {
 	hasPermission,
@@ -83,7 +84,7 @@ reportRoutes.get("/cashier-performance", async (c) => {
 	);
 	const me = c.get("user");
 	const ownOnly = !hasPermission(me, "report.view");
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const o = schema.orders;
 	const countOf = (status: string) =>
 		sql<number>`coalesce(sum(case when ${o.status} = ${status} then 1 else 0 end), 0)`;
@@ -191,7 +192,7 @@ reportRoutes.get("/cashier-performance/:userId", async (c) => {
 		return fail(c, "Forbidden: cashier can only view their own detail", 403);
 	const { startDate, endDate } = parsed.data;
 	const { start, end } = jakartaRange(startDate, endDate);
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const o = schema.orders;
 	const [target] = await db
 		.select({ id: schema.user.id, username: schema.user.name })
@@ -299,7 +300,7 @@ reportRoutes.get("/cashier-performance/:userId", async (c) => {
 reportRoutes.use("*", requirePermission("report.view"));
 
 reportRoutes.get("/dashboard-summary", async (c) => {
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [sales] = await db
 		.select({
 			totalOrders: count(),
@@ -329,7 +330,7 @@ reportRoutes.get("/low-stock", async (c) => {
 		Number.isFinite(rawThreshold) && rawThreshold >= 0
 			? Math.floor(rawThreshold)
 			: 10;
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const rows: Product[] = await db
 		.select()
 		.from(schema.products)
@@ -338,16 +339,19 @@ reportRoutes.get("/low-stock", async (c) => {
 				isNull(schema.products.deletedAt),
 				lte(schema.products.stock, threshold),
 			),
-		);
+		)
+		.orderBy(byRowid(schema.products));
 	return ok(c, rows);
 });
 
 reportRoutes.get("/sales", async (c) => {
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const rows: Order[] = await db
 		.select()
 		.from(schema.orders)
-		.where(eq(schema.orders.status, "paid"));
+		.where(eq(schema.orders.status, "paid"))
+		// Old plan walked idx_orders_status_created_at: created_at, then rowid.
+		.orderBy(schema.orders.createdAt, byRowid(schema.orders));
 	return ok(c, rows);
 });
 
@@ -359,7 +363,7 @@ reportRoutes.get("/products", async (c) => {
 		parsed.data.startDate,
 		parsed.data.endDate,
 	);
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const quantity = sum(schema.orderItems.quantity);
 	const rows = await db
 		.select({
@@ -392,7 +396,7 @@ reportRoutes.get("/payment-methods", async (c) => {
 		parsed.data.startDate,
 		parsed.data.endDate,
 	);
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const sales = sum(schema.orders.netTotal);
 	const rows = await db
 		.select({
@@ -428,7 +432,7 @@ reportRoutes.get("/cancellations", async (c) => {
 		parsed.data.startDate,
 		parsed.data.endDate,
 	);
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const cancelled = count();
 	const rows = await db
 		.select({
@@ -470,7 +474,7 @@ reportRoutes.get("/profit-summary", async (c) => {
 		return fail(c, "Invalid date range", 400, parsed.error.issues);
 	const { startDate, endDate } = parsed.data;
 	const { start, end } = jakartaRange(startDate, endDate);
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const day = sql<string>`date(${orderTime}, '+7 hours')`;
 	const sales = await db
 		.select({
@@ -531,7 +535,7 @@ reportRoutes.get("/profit-products", async (c) => {
 		parsed.data.startDate,
 		parsed.data.endDate,
 	);
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const revenue = sum(schema.orderItems.netSubtotal);
 	const rows = await db
 		.select({
@@ -575,7 +579,7 @@ reportRoutes.get("/promotions", async (c) => {
 		parsed.data.startDate,
 		parsed.data.endDate,
 	);
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const discount = sum(schema.orders.discountAmount);
 	const rows = await db
 		.select({
@@ -617,7 +621,7 @@ reportRoutes.get("/shift-summary", async (c) => {
 		parsed.data.startDate,
 		parsed.data.endDate,
 	);
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const s = schema.shifts;
 	const rows = await db
 		.select({

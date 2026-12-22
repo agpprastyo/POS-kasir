@@ -6,7 +6,8 @@ import { and, desc, eq, getTableColumns, gte, lte, or, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import * as z from "zod";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
+import { createWorkspaceDb } from "../lib/db";
 import { fail, ok } from "../lib/response";
 import { getAsset } from "../lib/storage";
 import { requireAuth, requirePermission } from "../middleware/auth";
@@ -20,11 +21,12 @@ const activityLogUsersQuery = z.object({
 export const miscRoutes = new Hono<AppEnv>();
 
 miscRoutes.get("/api/v1/payment-methods", requireAuth, async (c) => {
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const rows = await db
 		.select()
 		.from(schema.paymentMethods)
-		.where(eq(schema.paymentMethods.isActive, true));
+		.where(eq(schema.paymentMethods.isActive, true))
+		.orderBy(schema.paymentMethods.id);
 	return ok(c, rows);
 });
 
@@ -64,7 +66,7 @@ miscRoutes.get(
 			from ? gte(logs.createdAt, from) : undefined,
 			to ? lte(logs.createdAt, to) : undefined,
 		);
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		const [rows, [count]] = await Promise.all([
 			db
 				.select({ ...getTableColumns(logs), userName: schema.user.name })
@@ -105,7 +107,7 @@ miscRoutes.get(
 			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 		const { q, limit } = parsed.data;
 		const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		const rows = await db
 			.select({
 				id: schema.user.id,

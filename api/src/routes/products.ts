@@ -12,8 +12,9 @@ import {
 import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
 import { logActivity } from "../lib/activity";
+import { byRowid, createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { created, fail, ok } from "../lib/response";
 import { deleteAsset, uploadAsset, validateImageUpload } from "../lib/storage";
 import { requireAuth, requirePermission } from "../middleware/auth";
@@ -21,7 +22,7 @@ import type { AppEnv } from "../types";
 
 export const productRoutes = new Hono<AppEnv>();
 
-async function categoryExists(db: ReturnType<typeof createDb>, id: number) {
+async function categoryExists(db: WorkspaceDb, id: number) {
 	const [row] = await db
 		.select({ id: schema.categories.id })
 		.from(schema.categories)
@@ -36,7 +37,7 @@ const causeMessage = (e: unknown) => {
 	return src instanceof Error ? src.message : String(src);
 };
 const codeConflict = async (
-	db: ReturnType<typeof createDb>,
+	db: WorkspaceDb,
 	e: unknown,
 	codes: { barcode?: string | null; sku?: string | null },
 ) => {
@@ -67,7 +68,7 @@ productRoutes.get("/", async (c) => {
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 	const { barcode, search, category_id: categoryId } = parsed.data;
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	// ponytail: LIKE '%x%' scans the table; fine for a small catalog, add FTS when it grows.
 	const like = search ? `%${search.replace(/[\\%_]/g, "\\$&")}%` : "";
 	const where = and(
@@ -91,7 +92,8 @@ productRoutes.get("/", async (c) => {
 		const rows: Product[] = await db
 			.select()
 			.from(schema.products)
-			.where(where);
+			.where(where)
+			.orderBy(byRowid(schema.products));
 		return ok(c, rows);
 	}
 	const page = parsed.data.page ?? 1;
@@ -122,11 +124,12 @@ productRoutes.get("/", async (c) => {
 });
 
 productRoutes.get("/trash", requirePermission("product.delete"), async (c) => {
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const rows: Product[] = await db
 		.select()
 		.from(schema.products)
-		.where(isNotNull(schema.products.deletedAt));
+		.where(isNotNull(schema.products.deletedAt))
+		.orderBy(byRowid(schema.products));
 	return ok(c, rows);
 });
 
@@ -136,7 +139,7 @@ productRoutes.post("/", requirePermission("product.write"), async (c) => {
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const { categoryId } = parsed.data;
 	if (categoryId !== undefined && !(await categoryExists(db, categoryId)))
 		return fail(c, "Category not found", 400);
@@ -173,7 +176,7 @@ productRoutes.post("/", requirePermission("product.write"), async (c) => {
 
 productRoutes.get("/:id", async (c) => {
 	const id = c.req.param("id");
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [product] = await db
 		.select()
 		.from(schema.products)
@@ -203,7 +206,7 @@ productRoutes.patch("/:id", requirePermission("product.write"), async (c) => {
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const { categoryId } = parsed.data;
 	if (categoryId !== undefined && !(await categoryExists(db, categoryId)))
 		return fail(c, "Category not found", 400);
@@ -219,11 +222,10 @@ productRoutes.patch("/:id", requirePermission("product.write"), async (c) => {
 			[updated] = await update;
 		} else {
 			// History row first: reads pre-update stock, inserts nothing if unchanged or product missing.
-			const history = db
-				.insert(schema.stockHistory)
-				.select(
-					sql`SELECT ${crypto.randomUUID()}, workspace_id, id, ${c.get("user").id}, ${newStock} - stock, stock, ${newStock}, 'Manual adjustment', datetime('now') FROM products WHERE id = ${id} AND deleted_at IS NULL AND stock != ${newStock}`,
-				);
+			const history = db.insertSelect(
+				schema.stockHistory,
+				sql`SELECT ${crypto.randomUUID()}, workspace_id, id, ${c.get("user").id}, ${newStock} - stock, stock, ${newStock}, 'Manual adjustment', datetime('now') FROM products WHERE id = ${id} AND workspace_id = ${db.workspaceId} AND deleted_at IS NULL AND stock != ${newStock}`,
+			);
 			[, [updated]] = await db.batch([history, update]);
 		}
 	} catch (e) {
@@ -244,7 +246,7 @@ productRoutes.patch("/:id", requirePermission("product.write"), async (c) => {
 
 productRoutes.delete("/:id", requirePermission("product.delete"), async (c) => {
 	const id = c.req.param("id");
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [deleted] = await db
 		.update(schema.products)
 		.set({ deletedAt: new Date().toISOString() })
@@ -260,7 +262,7 @@ productRoutes.post(
 	requirePermission("product.delete"),
 	async (c) => {
 		const id = c.req.param("id");
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		const [restored]: Product[] = await db
 			.update(schema.products)
 			.set({ deletedAt: null, updatedAt: new Date().toISOString() })
@@ -290,7 +292,7 @@ productRoutes.post(
 		const validationError = validateImageUpload(file);
 		if (validationError) return fail(c, validationError, 400);
 
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		const [exists] = await db
 			.select({ id: schema.products.id })
 			.from(schema.products)
@@ -337,7 +339,7 @@ productRoutes.get(
 	requirePermission("product.write"),
 	async (c) => {
 		const id = c.req.param("id");
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		const rows: StockHistory[] = await db
 			.select()
 			.from(schema.stockHistory)
@@ -359,7 +361,7 @@ productRoutes.post(
 			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 		const body = parsed.data;
 
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		const [product] = await db
 			.select({ id: schema.products.id })
 			.from(schema.products)

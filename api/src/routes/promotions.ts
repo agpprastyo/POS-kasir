@@ -7,8 +7,9 @@ import {
 import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
 import { logActivity } from "../lib/activity";
+import { createWorkspaceDb } from "../lib/db";
 import { created, fail, ok } from "../lib/response";
 import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
@@ -18,7 +19,7 @@ export const promotionRoutes = new Hono<AppEnv>();
 promotionRoutes.use("*", requireAuth);
 
 promotionRoutes.get("/", async (c) => {
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const rows: Promotion[] = await db
 		.select()
 		.from(schema.promotions)
@@ -32,7 +33,7 @@ promotionRoutes.post("/", requirePermission("promotion.write"), async (c) => {
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [inserted]: Promotion[] = await db
 		.insert(schema.promotions)
 		.values({ id: crypto.randomUUID(), ...parsed.data })
@@ -55,7 +56,7 @@ promotionRoutes.put("/:id", requirePermission("promotion.write"), async (c) => {
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
 	const id = c.req.param("id");
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const [existing] = await db
 		.select()
 		.from(schema.promotions)
@@ -95,7 +96,7 @@ promotionRoutes.delete(
 	requirePermission("promotion.write"),
 	async (c) => {
 		const id = c.req.param("id");
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		const [deleted] = await db
 			.update(schema.promotions)
 			.set({ deletedAt: new Date().toISOString() })

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
 import { createDb, schema } from "../db";
 import { createAuth } from "../lib/betterAuth";
+import { DEFAULT_WORKSPACE_ID } from "../lib/db";
 import { fail } from "../lib/response";
 import type { AppEnv, AuthUser, Permission } from "../types";
 
@@ -44,6 +45,8 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
 		return fail(c, "Forbidden: invalid user role", 403);
 	}
 
+	// Single injection point for the request workspace; #540 replaces this with the session's active workspace.
+	c.set("workspaceId", DEFAULT_WORKSPACE_ID);
 	c.set("user", {
 		id: session.user.id,
 		name: session.user.name,

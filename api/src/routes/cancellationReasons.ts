@@ -1,8 +1,9 @@
 import { and, count, eq, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
 import { logActivity } from "../lib/activity";
+import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { created, fail, ok } from "../lib/response";
 import {
 	hasPermission,
@@ -34,19 +35,16 @@ cancellationReasonRoutes.get("/", async (c) => {
 	const all = c.req.query("all") === "1";
 	if (all && !hasPermission(c.get("user"), "settings.manage"))
 		return fail(c, "Forbidden: requires settings.manage permission", 403);
-	const db = createDb(c.env.DB);
+	const db = createWorkspaceDb(c);
 	const rows = await db
 		.select()
 		.from(reasons)
-		.where(all ? undefined : eq(reasons.isActive, true));
+		.where(all ? undefined : eq(reasons.isActive, true))
+		.orderBy(reasons.id);
 	return ok(c, rows);
 });
 
-const duplicate = async (
-	db: ReturnType<typeof createDb>,
-	name: string,
-	exceptId?: number,
-) => {
+const duplicate = async (db: WorkspaceDb, name: string, exceptId?: number) => {
 	const [row] = await db
 		.select({ id: reasons.id })
 		.from(reasons)
@@ -67,10 +65,10 @@ cancellationReasonRoutes.post(
 		const parsed = reasonSchema.safeParse(await c.req.json().catch(() => null));
 		if (!parsed.success)
 			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
-		if (await duplicate(createDb(c.env.DB), parsed.data.reason))
+		if (await duplicate(createWorkspaceDb(c), parsed.data.reason))
 			return fail(c, "Cancellation reason already exists", 409);
 
-		const [inserted] = await createDb(c.env.DB)
+		const [inserted] = await createWorkspaceDb(c)
 			.insert(reasons)
 			.values({
 				reason: parsed.data.reason,
@@ -98,10 +96,10 @@ cancellationReasonRoutes.put(
 		const parsed = reasonSchema.safeParse(await c.req.json().catch(() => null));
 		if (!parsed.success)
 			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
-		if (await duplicate(createDb(c.env.DB), parsed.data.reason, id))
+		if (await duplicate(createWorkspaceDb(c), parsed.data.reason, id))
 			return fail(c, "Cancellation reason already exists", 409);
 
-		const [updated] = await createDb(c.env.DB)
+		const [updated] = await createWorkspaceDb(c)
 			.update(reasons)
 			.set({
 				reason: parsed.data.reason,
@@ -128,7 +126,7 @@ cancellationReasonRoutes.delete(
 	requirePermission("settings.manage"),
 	async (c) => {
 		const id = Number(c.req.param("id"));
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDb(c);
 		const [existing] = await db
 			.select()
 			.from(reasons)

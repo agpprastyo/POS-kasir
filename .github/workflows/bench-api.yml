@@ -1,6 +1,6 @@
 name: Bench API (staging)
 
-# On demand + weekly, never per PR (#516). Writes E2E-bench-* data to staging only (bench-api.ts refuses other hosts).
+# On demand only (no schedule: BFM is zone-wide, an unattended window would expose production), never per PR (#516). Dispatch only when no deploy is running (docs/operations.md). Writes E2E-bench-* data to staging only (bench-api.ts refuses other hosts).
 on:
   workflow_dispatch:
     inputs:
@@ -14,8 +14,6 @@ on:
         required: false
         default: "3000"
         type: string
-  schedule:
-    - cron: "17 2 * * 1"
 
 permissions:
   contents: read

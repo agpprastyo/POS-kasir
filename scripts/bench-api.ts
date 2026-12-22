@@ -29,9 +29,11 @@ const PREFIX = "E2E-";
 // The run writes data (orders, a product): only local or staging, never production.
 const { hostname } = new URL(BASE);
 const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
-if (!isLocal && !hostname.startsWith("staging-")) {
+const isStaging =
+	hostname.startsWith("staging-") && hostname.endsWith(".agprastyo.com");
+if (!isLocal && !isStaging) {
 	console.error(
-		`Refusing BENCH_URL=${BASE}: benchmark writes test data, only localhost or a staging-* host is allowed.`,
+		`Refusing BENCH_URL=${BASE}: benchmark writes test data, only localhost or a staging-*.agprastyo.com host is allowed.`,
 	);
 	process.exit(2);
 }
@@ -198,7 +200,8 @@ async function measureRtt(): Promise<number> {
 }
 
 async function main() {
-	const rtt = await measureRtt();
+	// Local: no internet hop, nothing to subtract.
+	const rtt = isLocal ? 0 : await measureRtt();
 	const cookies = await Promise.all(Array.from({ length: CLIENTS }, login));
 	const admin = caller(cookies[0] as string);
 
@@ -229,8 +232,18 @@ async function main() {
 		await Promise.all(cookies.map((c) => client(c, productId)));
 		elapsed = (performance.now() - t0) / 1000;
 	} finally {
-		if (openedShift) await admin("POST", "/shifts/end", {});
-		await admin("DELETE", `/products/${productId}`);
+		const cleanup = async (what: string, run: () => Promise<Response>) => {
+			try {
+				const res = await run();
+				if (!res.ok) console.error(`::warning::cleanup ${what} failed: HTTP ${res.status}`);
+			} catch (err) {
+				console.error(`::warning::cleanup ${what} failed: ${String(err)}`);
+			}
+		};
+		if (openedShift) await cleanup("shift end", () => admin("POST", "/shifts/end", {}));
+		await cleanup(`product ${PREFIX}bench DELETE`, () =>
+			admin("DELETE", `/products/${productId}`),
+		);
 	}
 
 	let failed = false;
@@ -257,7 +270,7 @@ async function main() {
 		}
 		rateLimited ||= s.errors.has("429");
 		rows.push(
-			`| ${name} | ${s.ms.length} | ${pct(sorted, 50).toFixed(0)} | ${p95.toFixed(0)} | ${net.toFixed(0)} | ${pct(sorted, 99).toFixed(0)} | ${(s.ms.length / elapsed).toFixed(1)} | ${errRate.toFixed(1)}% (${errors}) | ${limit} | ${bad ? (INFO_ONLY ? "over limit (info)" : "FAIL") : "ok"} |`,
+			`| ${name} | ${s.ms.length} | ${pct(sorted, 50).toFixed(0)} | ${p95.toFixed(0)} | ${net.toFixed(0)} | ${pct(sorted, 99).toFixed(0)} | ${(s.ms.length / elapsed).toFixed(1)} | ${errRate.toFixed(1)}% (${errors}) | ${limit} | ${bad ? (INFO_ONLY ? (errors > 0 ? "errors (info)" : "over limit (info)") : "FAIL") : "ok"} |`,
 		);
 		if (errors > 0) {
 			const parts = [...s.errors].map(([k, n]) =>
@@ -274,7 +287,7 @@ async function main() {
 	);
 	console.log("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|");
 	console.log(
-		`| RTT (p50, 10x GET /healthz) | 10 | ${rtt.toFixed(0)} | - | - | - | - | - | - | info |`,
+		`| RTT (p50, 10x GET /healthz) | ${isLocal ? 0 : 10} | ${isLocal ? "n/a (local)" : rtt.toFixed(0)} | - | - | - | - | - | - | info |`,
 	);
 	console.log(rows.join("\n"));
 	if (breakdown.length) console.log(`\n${breakdown.join("\n")}`);

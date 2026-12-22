@@ -1,0 +1,91 @@
+name: Bench API (staging)
+
+# On demand only (no schedule: BFM is zone-wide, an unattended window would expose production), never per PR (#516). Dispatch only when no deploy is running (docs/operations.md). Writes E2E-bench-* data to staging only (bench-api.ts refuses other hosts).
+on:
+  workflow_dispatch:
+    inputs:
+      iterations:
+        description: "Iterations per client"
+        required: false
+        default: "30"
+        type: string
+      delay_ms:
+        description: "Sleep per iteration (ms). 5 req/iteration, rate limit 120/60 s: keep >= 3000 with 1 client"
+        required: false
+        default: "3000"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: Bench API (staging)
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 20
+    concurrency:
+      group: cf-bfm-toggle
+      cancel-in-progress: false
+    steps:
+      - name: Check Cloudflare Access service token
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          if [ -z "$CF_ACCESS_CLIENT_ID" ] || [ -z "$CF_ACCESS_CLIENT_SECRET" ]; then
+            echo "::error::GitHub secrets CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET (Cloudflare Access service token) are not set. Setup: docs/operations.md (#198)."
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.5"
+
+      - name: Bot Fight Mode OFF (#453)
+        id: bfm
+        env:
+          CF_BOTFIGHT_TOKEN: ${{ secrets.CF_BOTFIGHT_TOKEN }}
+        run: bash scripts/cf-botfight.sh off
+
+      - name: Bench API (staging, 1 client)
+        env:
+          BENCH_URL: https://staging-api-lokakas.agprastyo.com
+          BENCH_INFO_ONLY: "1"
+          BENCH_CLIENTS: "1"
+          BENCH_ITERATIONS: ${{ inputs.iterations || '30' }}
+          BENCH_DELAY_MS: ${{ inputs.delay_ms || '3000' }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+        shell: bash
+        run: bun scripts/bench-api.ts 2>&1 | tee bench-api-results.md
+
+      - name: Bot Fight Mode restore ON (#453)
+        if: always() && steps.bfm.outputs.enabled == 'true'
+        env:
+          CF_BOTFIGHT_TOKEN: ${{ secrets.CF_BOTFIGHT_TOKEN }}
+        run: bash scripts/cf-botfight.sh on
+
+      - name: Job summary
+        if: always() && hashFiles('bench-api-results.md') != ''
+        run: |
+          {
+            echo "## API bench (staging): value vs limit"
+            echo
+            echo "**Informational only.** The runner (westus2) is far from Asia staging: numbers are for trend; release decisions use the local Asia bench (docs/performance.md). Limits: \`perf/api-budget.json\`, compared with net p95 (raw p95 minus RTT x sequential requests); a miss shows as \"over limit (info)\" and a warning, the job stays green."
+            echo
+            cat bench-api-results.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload bench results
+        if: always() && hashFiles('bench-api-results.md') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-api-${{ github.run_id }}
+          path: bench-api-results.md
+          retention-days: 30

@@ -3,9 +3,14 @@
  *   bun scripts/bench-api.ts
  * Env: BENCH_URL (default http://localhost:8787), BENCH_ORIGIN (Origin header, derived from BENCH_URL),
  * BENCH_CLIENTS (10), BENCH_ITERATIONS (30), BENCH_DELAY_MS (0, sleep per client between iterations),
- * CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET (Cloudflare Access service token, staging).
- * Percentiles use successful requests only. Exit 1 when a p95 passes perf/api-budget.json, any request
- * fails, or any request got HTTP 429 (rate-limited run: latency not representative).
+ * CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET (Cloudflare Access service token, staging),
+ * E2E_ADMIN_PASSWORD (demo admin password if rotated, default passwordrahasia).
+ * Percentiles use successful requests only. RTT = p50 of 10 GET /healthz (sleeping BENCH_DELAY_MS between).
+ * "Net p95" = p95 - RTT x sequential requests of the flow (1; checkout = 2), so a runner far from the edge
+ * is not charged for internet latency. perf/api-budget.json is compared with net p95. Exit 1 when a net p95
+ * passes it, any request fails, or any request got HTTP 429 (rate-limited run: latency not representative).
+ * BENCH_INFO_ONLY=1 (CI, runner far from staging): those misses become `::warning::` + status "over limit (info)",
+ * exit 0; still exit 1 when an endpoint got no successful request (bench could not run) or on script errors.
  */
 import budget from "../perf/api-budget.json";
 
@@ -16,16 +21,19 @@ const BASE = (process.env.BENCH_URL ?? "http://localhost:8787").replace(
 const CLIENTS = Number(process.env.BENCH_CLIENTS ?? 10);
 const ITERATIONS = Number(process.env.BENCH_ITERATIONS ?? 30);
 const DELAY_MS = Number(process.env.BENCH_DELAY_MS ?? 0);
+const INFO_ONLY = process.env.BENCH_INFO_ONLY === "1";
 const EMAIL = "admin@example.com";
-const PASSWORD = "passwordrahasia";
+const PASSWORD = process.env.E2E_ADMIN_PASSWORD || "passwordrahasia";
 const PREFIX = "E2E-";
 
 // The run writes data (orders, a product): only local or staging, never production.
 const { hostname } = new URL(BASE);
 const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
-if (!isLocal && !hostname.startsWith("staging-")) {
+const isStaging =
+	hostname.startsWith("staging-") && hostname.endsWith(".agprastyo.com");
+if (!isLocal && !isStaging) {
 	console.error(
-		`Refusing BENCH_URL=${BASE}: benchmark writes test data, only localhost or a staging-* host is allowed.`,
+		`Refusing BENCH_URL=${BASE}: benchmark writes test data, only localhost or a staging-*.agprastyo.com host is allowed.`,
 	);
 	process.exit(2);
 }
@@ -66,6 +74,8 @@ async function login(): Promise<string> {
 		headers: {
 			...baseHeaders,
 			...spoofIp(),
+			// Staging TURNSTILE_SECRET is the always-pass test secret (docs/security.md); local ignores it.
+			"cf-turnstile-response": "XXXX.DUMMY.TOKEN.XXXX",
 			"Content-Type": "application/json",
 		},
 		body: JSON.stringify({ email: EMAIL, password: PASSWORD }),
@@ -110,6 +120,8 @@ const [PRODUCTS, CHECKOUT, SALES, DASHBOARD] = names as [
 	string,
 	string,
 ];
+// Sequential HTTP requests per sample (checkout = POST /orders + POST /orders/:id/pay/manual).
+const requestsPerSample: Record<string, number> = { [CHECKOUT]: 2 };
 // ms holds successful requests only; failures are counted per HTTP status ("network" = no response).
 const samples = new Map<string, { ms: number[]; errors: Map<string, number> }>(
 	names.map((n) => [n, { ms: [], errors: new Map() }]),
@@ -174,7 +186,22 @@ async function client(cookie: string, productId: string) {
 const pct = (sorted: number[], p: number) =>
 	sorted[Math.max(0, Math.ceil((p / 100) * sorted.length) - 1)] ?? 0;
 
+async function measureRtt(): Promise<number> {
+	const ms: number[] = [];
+	for (let i = 0; i < 10; i++) {
+		const t0 = performance.now();
+		const res = await fetch(`${BASE}/healthz`, { headers: baseHeaders });
+		await res.arrayBuffer();
+		if (!res.ok) throw new Error(`RTT probe failed: HTTP ${res.status}`);
+		ms.push(performance.now() - t0);
+		if (DELAY_MS > 0) await new Promise((r) => setTimeout(r, DELAY_MS));
+	}
+	return pct(ms.sort((a, b) => a - b), 50);
+}
+
 async function main() {
+	// Local: no internet hop, nothing to subtract.
+	const rtt = isLocal ? 0 : await measureRtt();
 	const cookies = await Promise.all(Array.from({ length: CLIENTS }, login));
 	const admin = caller(cookies[0] as string);
 
@@ -205,12 +232,23 @@ async function main() {
 		await Promise.all(cookies.map((c) => client(c, productId)));
 		elapsed = (performance.now() - t0) / 1000;
 	} finally {
-		if (openedShift) await admin("POST", "/shifts/end", {});
-		await admin("DELETE", `/products/${productId}`);
+		const cleanup = async (what: string, run: () => Promise<Response>) => {
+			try {
+				const res = await run();
+				if (!res.ok) console.error(`::warning::cleanup ${what} failed: HTTP ${res.status}`);
+			} catch (err) {
+				console.error(`::warning::cleanup ${what} failed: ${String(err)}`);
+			}
+		};
+		if (openedShift) await cleanup("shift end", () => admin("POST", "/shifts/end", {}));
+		await cleanup(`product ${PREFIX}bench DELETE`, () =>
+			admin("DELETE", `/products/${productId}`),
+		);
 	}
 
 	let failed = false;
 	let rateLimited = false;
+	let noData = false;
 	const rows: string[] = [];
 	const breakdown: string[] = [];
 	for (const name of names) {
@@ -221,11 +259,18 @@ async function main() {
 		const limit = budget.p95Ms[name as keyof typeof budget.p95Ms];
 		const errors = [...s.errors.values()].reduce((a, b) => a + b, 0);
 		const errRate = (errors / (s.ms.length + errors)) * 100;
-		const bad = p95 > limit || errRate > budget.maxErrorRate;
+		const net = Math.max(0, p95 - rtt * (requestsPerSample[name] ?? 1));
+		const bad = net > limit || errRate > budget.maxErrorRate;
 		failed ||= bad;
+		noData ||= s.ms.length === 0;
+		if (bad && INFO_ONLY) {
+			console.error(
+				`::warning::${name}: net p95 ${net.toFixed(0)} ms (raw ${p95.toFixed(0)}) vs limit ${limit} ms, errors ${errRate.toFixed(1)}% (informational)`,
+			);
+		}
 		rateLimited ||= s.errors.has("429");
 		rows.push(
-			`| ${name} | ${s.ms.length} | ${pct(sorted, 50).toFixed(0)} | ${p95.toFixed(0)} | ${pct(sorted, 99).toFixed(0)} | ${(s.ms.length / elapsed).toFixed(1)} | ${errRate.toFixed(1)}% (${errors}) | ${limit} | ${bad ? "FAIL" : "ok"} |`,
+			`| ${name} | ${s.ms.length} | ${pct(sorted, 50).toFixed(0)} | ${p95.toFixed(0)} | ${net.toFixed(0)} | ${pct(sorted, 99).toFixed(0)} | ${(s.ms.length / elapsed).toFixed(1)} | ${errRate.toFixed(1)}% (${errors}) | ${limit} | ${bad ? (INFO_ONLY ? (errors > 0 ? "errors (info)" : "over limit (info)") : "FAIL") : "ok"} |`,
 		);
 		if (errors > 0) {
 			const parts = [...s.errors].map(([k, n]) =>
@@ -238,16 +283,26 @@ async function main() {
 		`Benchmark API: ${BASE}, ${CLIENTS} clients x ${ITERATIONS} iterations, delay ${DELAY_MS} ms, ${elapsed.toFixed(1)} s\n`,
 	);
 	console.log(
-		"| Endpoint | Requests (ok) | p50 (ms) | p95 (ms) | p99 (ms) | Throughput (ok req/s) | Errors | p95 target (ms) | Status |",
+		"| Endpoint | Requests (ok) | p50 (ms) | p95 raw (ms) | net p95 (ms) | p99 (ms) | Throughput (ok req/s) | Errors | net p95 limit (ms) | Status |",
 	);
-	console.log("|---|---:|---:|---:|---:|---:|---:|---:|---|");
+	console.log("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|");
+	console.log(
+		`| RTT (p50, 10x GET /healthz) | ${isLocal ? 0 : 10} | ${isLocal ? "n/a (local)" : rtt.toFixed(0)} | - | - | - | - | - | - | info |`,
+	);
 	console.log(rows.join("\n"));
 	if (breakdown.length) console.log(`\n${breakdown.join("\n")}`);
-	console.log("\nPercentiles use successful requests only.");
+	console.log(
+		`\nRTT = ${rtt.toFixed(0)} ms. Net p95 = raw p95 - RTT x sequential requests (checkout 2, others 1); the limit applies to net p95.${INFO_ONLY ? " Informational only: the runner is far from Asia staging, numbers are for trend; release decisions use the local Asia bench." : ""} Percentiles use successful requests only.`,
+	);
 	if (rateLimited) {
 		console.error(
 			"\nWARNING: run was rate-limited (HTTP 429). Latency is not representative. Lower BENCH_CLIENTS or set BENCH_DELAY_MS (e.g. BENCH_CLIENTS=2 BENCH_DELAY_MS=1000), or raise the staging limit.",
 		);
+	}
+	if (INFO_ONLY) {
+		if (rateLimited) console.error("::warning::run was rate-limited (HTTP 429), informational");
+		if (noData) process.exit(1);
+		return;
 	}
 	if (failed || rateLimited) process.exit(1);
 }

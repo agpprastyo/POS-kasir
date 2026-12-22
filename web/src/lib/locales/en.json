@@ -841,6 +841,10 @@
 			"copied": "Details copied",
 			"copy_failed": "Could not copy details"
 		},
+		"column_menu": {
+			"label": "Columns",
+			"reset": "Reset columns"
+		},
 		"columns": {
 			"date": "Date",
 			"user": "User",

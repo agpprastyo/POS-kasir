@@ -4,9 +4,15 @@ import i18n from "i18next";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { ActivityLogRow } from "@/lib/api/query/activity-logs";
 import { loadLocale } from "@/lib/i18n";
-import { ActivityLogsTable } from "./ActivityLogsTable";
+import {
+	ACTIVITY_LOG_COLUMNS_KEY,
+	ActivityLogsTable,
+} from "./ActivityLogsTable";
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	localStorage.clear();
+});
 beforeAll(() => loadLocale("en"));
 
 const row = (id: string, actionType: string): ActivityLogRow =>
@@ -35,5 +41,35 @@ describe("ActivityLogsTable action cell", () => {
 		expect(screen.getByText("Download")).toBeTruthy();
 		expect(screen.queryByText("DOWNLOAD")).toBeNull();
 		expect(screen.getByText("SOMETHING_NEW")).toBeTruthy();
+	});
+});
+
+describe("ActivityLogsTable column visibility", () => {
+	const renderTable = (logs: ActivityLogRow[] = []) =>
+		render(
+			<ActivityLogsTable
+				t={i18n.getFixedT("en")}
+				logs={logs}
+				page={1}
+				totalPages={1}
+				onPageChange={() => {}}
+			/>,
+		);
+
+	// PNTC: LOG-W18
+	it("LOG-W18 stored hidden column is not rendered, empty row spans the rest", () => {
+		localStorage.setItem(ACTIVITY_LOG_COLUMNS_KEY, '["entity"]');
+		const { container } = renderTable();
+		expect(screen.queryByText("Entity")).toBeNull();
+		expect(screen.getByText("Date")).toBeTruthy();
+		expect(container.querySelector("td")?.getAttribute("colspan")).toBe("4");
+	});
+
+	// PNTC: LOG-N16
+	it("LOG-N16 corrupt storage shows every column", () => {
+		localStorage.setItem(ACTIVITY_LOG_COLUMNS_KEY, "{not json");
+		renderTable();
+		for (const h of ["Date", "User", "Action", "Entity", "Details"])
+			expect(screen.getByText(h)).toBeTruthy();
 	});
 });

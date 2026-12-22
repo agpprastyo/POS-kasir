@@ -836,6 +836,10 @@
 			"copied": "Detail disalin",
 			"copy_failed": "Gagal menyalin detail"
 		},
+		"column_menu": {
+			"label": "Kolom",
+			"reset": "Reset kolom"
+		},
 		"columns": {
 			"date": "Tanggal",
 			"user": "Pengguna",

@@ -36,6 +36,7 @@ export const ACTIVITY_ENTITIES: ActivityEntity[] = [
 	"CUSTOMER",
 	"SETTINGS",
 	"SHIFT",
+	"ROLE",
 	"BACKUP",
 ];
 

@@ -46,11 +46,13 @@ function loginSet(api: Api) {
 // (devtools are dev-only), recharts' d3-scale namespace (only band/linear/point are reachable: no
 // `scale` prop is set; their d3-interpolate/d3-format/d3-color deps are stubbed), normalize-wheel's browser sniffing (react-easy-crop reads only pixelY).
 // ponytail: build-only stubs keyed on exact module paths; drop one when its dependency version
-// changes shape (the build fails loudly on a missing export) or when upstream tree-shakes it.
+// changes shape or when upstream tree-shakes it. Loud failure is enforced, not assumed: slimDeps
+// throws on any Rollup MISSING_EXPORT (a stub missing a name) and on a stub that matched no module
+// (stale regex), so a dependency bump breaks the build instead of compiling to `(void 0)()`.
 const STUBS: [RegExp, string][] = [
 	[
 		/\/zod\/v4\/core\/json-schema-processors\.js$/,
-		"const f=()=>{throw new Error('toJSONSchema is not bundled')};export const toJSONSchema=f,allProcessors={},stringProcessor=f,numberProcessor=f;",
+		"const f=()=>{throw new Error('toJSONSchema is not bundled')};export const toJSONSchema=f,allProcessors={},aggregateChecks=f,stringProcessor=f,numberProcessor=f,booleanProcessor=f,bigintProcessor=f,symbolProcessor=f,nullProcessor=f,undefinedProcessor=f,voidProcessor=f,neverProcessor=f,anyProcessor=f,unknownProcessor=f,dateProcessor=f,enumProcessor=f,literalProcessor=f,nanProcessor=f,templateLiteralProcessor=f,fileProcessor=f,successProcessor=f,customProcessor=f,functionProcessor=f,transformProcessor=f,mapProcessor=f,setProcessor=f,arrayProcessor=f,objectProcessor=f,unionProcessor=f,intersectionProcessor=f,tupleProcessor=f,recordProcessor=f,nullableProcessor=f,nonoptionalProcessor=f,defaultProcessor=f,prefaultProcessor=f,catchProcessor=f,pipeProcessor=f,readonlyProcessor=f,promiseProcessor=f,optionalProcessor=f,lazyProcessor=f;",
 	],
 	[
 		/\/zod\/v4\/core\/to-json-schema\.js$/,
@@ -173,10 +175,19 @@ const STUBS: [RegExp, string][] = [
 const ZOD_FORMATS =
 	/^ {4}(?:url|jwt|emoji|guid|uuid|uuidv[467]|nanoid|cuid2?|ulid|base64(?:url)?|xid|ksuid|ipv[46]|cidrv[46]|e164|datetime|date|time|duration|lowercase|uppercase)\(params\) \{\n {8}return this\.check\([^\n]*\);\n {4}\},\n/gm;
 function slimDeps(): Plugin {
+	const used = new Set<RegExp>();
 	return {
 		name: "slim-deps",
 		apply: "build",
 		enforce: "pre",
+		buildEnd(error) {
+			if (error) return;
+			const stale = STUBS.filter(([re]) => !used.has(re)).map(([re]) => re);
+			if (stale.length)
+				this.error(
+					`slim-deps: stubs matched no module (dependency moved or changed?): ${stale.join(", ")}`,
+				);
+		},
 		resolveId(source) {
 			if (source === "decimal.js-light")
 				return fileURLToPath(
@@ -184,7 +195,9 @@ function slimDeps(): Plugin {
 				);
 		},
 		load(id) {
-			return STUBS.find(([re]) => re.test(id))?.[1];
+			const stub = STUBS.find(([re]) => re.test(id));
+			if (stub) used.add(stub[0]);
+			return stub?.[1];
 		},
 		transform(code, id) {
 			if (/\/zod\/v4\/classic\/schemas\.js$/.test(id))
@@ -263,6 +276,11 @@ const config = defineConfig({
 			format: { comments: false },
 		},
 		rollupOptions: {
+			onwarn(warning, warn) {
+				if (warning.code === "MISSING_EXPORT")
+					throw new Error(`${warning.message} (incomplete build stub?)`);
+				warn(warning);
+			},
 			output: {
 				manualChunks: (id, api) => {
 					if (id.includes("node_modules")) {

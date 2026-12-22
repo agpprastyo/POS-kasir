@@ -14,7 +14,7 @@ import {
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { axiosInstance, usersApi } from "../../api/client.ts";
+import { http, usersApi } from "../../api/client.ts";
 import { toUser, toUserList, type UserView, unwrap } from "../adapters";
 import type { HttpError } from "../http";
 
@@ -83,7 +83,7 @@ export const useCreateUserMutation = () => {
 		...useMutation({
 			mutationKey: ["users", "create"],
 			mutationFn: async (body: UserCreate) => {
-				const res = await axiosInstance.post("/users", body);
+				const res = await http.post("/users", body);
 				return toUser(unwrap(res));
 			},
 			onSuccess: async () => {
@@ -108,10 +108,7 @@ export const useUpdateUserMutation = () => {
 		...useMutation({
 			mutationKey: ["users", "update"],
 			mutationFn: async ({ id, body }: { id: string; body: UserUpdate }) => {
-				const res = await axiosInstance.put(
-					`/users/${encodeURIComponent(id)}`,
-					body,
-				);
+				const res = await http.put(`/users/${encodeURIComponent(id)}`, body);
 				return toUser(unwrap(res));
 			},
 			onSuccess: async (data) => {

@@ -4,7 +4,7 @@ import { HttpError } from "../http";
 
 const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock("../../api/client.ts", () => ({
-	authAxiosInstance: { get: m.get, post: m.post },
+	authHttp: { get: m.get, post: m.post },
 }));
 let mutation: { mutationFn?: () => Promise<unknown> } = {};
 vi.mock("@tanstack/react-query", async (orig) => ({

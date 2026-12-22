@@ -14,7 +14,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useRBAC } from "@/lib/auth/rbac";
 import { toast } from "@/lib/toast";
-import { axiosInstance, categoriesApi, productsApi } from "../../api/client";
+import { categoriesApi, http, productsApi } from "../../api/client";
 import {
 	asArray,
 	type Pagination,
@@ -118,7 +118,7 @@ export const useCreateProductMutation = () => {
 	>({
 		mutationKey: ["products", "create"],
 		mutationFn: async (body) => {
-			const res = await axiosInstance.post("/products", body);
+			const res = await http.post("/products", body);
 			return unwrap(res);
 		},
 		onSuccess: () => {
@@ -148,10 +148,7 @@ export const useUpdateProductMutation = () => {
 	>({
 		mutationKey: ["products", "update"],
 		mutationFn: async ({ id, body }) => {
-			const res = await axiosInstance.patch(
-				`/products/${encodeURIComponent(id)}`,
-				body,
-			);
+			const res = await http.patch(`/products/${encodeURIComponent(id)}`, body);
 			return unwrap(res);
 		},
 		onSuccess: (_, { id }) => {
@@ -250,7 +247,7 @@ export const useCreateProductOptionMutation = () => {
 	>({
 		mutationKey: ["products", "create-option"],
 		mutationFn: async ({ productId, body }) => {
-			const res = await axiosInstance.post(
+			const res = await http.post(
 				`/products/${encodeURIComponent(productId)}/options`,
 				body,
 			);

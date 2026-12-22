@@ -6,7 +6,7 @@ let options: { queryFn?: () => Promise<unknown> } = {};
 let mutation: { mutationFn?: (v: never) => Promise<unknown> } = {};
 
 vi.mock("@/lib/api/client", () => ({
-	axiosInstance: { get: m.get, put: m.put, post: m.post },
+	http: { get: m.get, put: m.put, post: m.post },
 	printerApi: {},
 }));
 vi.mock("@/lib/auth/rbac", () => ({

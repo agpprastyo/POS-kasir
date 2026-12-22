@@ -12,7 +12,7 @@ import {
 } from "@tanstack/react-query";
 import { useRBAC } from "@/lib/auth/rbac";
 import { utc } from "../adapters";
-import { axiosInstance } from "../client";
+import { http } from "../client";
 
 // Local copies of the shared enum values: importing the zod schemas here would
 // pull zod into the initial chunk (this module is loaded by a route loader).
@@ -84,10 +84,9 @@ export const activityLogsListQueryOptions = (search: ActivityLogsSearch) =>
 		retryOnMount: false,
 		placeholderData: keepPreviousData,
 		queryFn: async () => {
-			const res = await axiosInstance.get<ActivityLogsResponse>(
-				"/activity-logs",
-				{ params: toParams(search) },
-			);
+			const res = await http.get<ActivityLogsResponse>("/activity-logs", {
+				params: toParams(search),
+			});
 			const { data, total, limit } = res.data;
 			const logs = data.map((l: ActivityLog) => ({
 				...l,
@@ -118,10 +117,9 @@ export const activityLogUsersQueryOptions = (q: string) =>
 		staleTime: 30_000,
 		queryFn: async () =>
 			(
-				await axiosInstance.get<{ data: ActivityLogUser[] }>(
-					"/activity-logs/users",
-					{ params: { q: q || undefined, limit: 20 } },
-				)
+				await http.get<{ data: ActivityLogUser[] }>("/activity-logs/users", {
+					params: { q: q || undefined, limit: 20 },
+				})
 			).data.data,
 	});
 

@@ -13,7 +13,7 @@ export const loginPath = () => {
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: response bodies are untyped, like axios' default
-export const axiosInstance = createHttp<any>(BASE_PATH, (error) => {
+export const http = createHttp<any>(BASE_PATH, (error) => {
 	if (
 		error.response?.status === 401 &&
 		!window.location.pathname.includes("/login") &&
@@ -30,10 +30,10 @@ export const axiosInstance = createHttp<any>(BASE_PATH, (error) => {
 });
 
 // biome-ignore lint/suspicious/noExplicitAny: response bodies are untyped, like axios' default
-export const authAxiosInstance = createHttp<any>(AUTH_BASE_PATH);
+export const authHttp = createHttp<any>(AUTH_BASE_PATH);
 
 const e = encodeURIComponent;
-const ax = axiosInstance;
+const ax = http;
 
 export const usersApi = {
 	usersGet: () => ax.get("/users"),

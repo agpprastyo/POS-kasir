@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query";
 import i18n from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { authAxiosInstance } from "../../api/client.ts";
+import { authHttp } from "../../api/client.ts";
 import { HttpError } from "../http";
 import type {
 	ApiErrorResponse,
@@ -54,7 +54,7 @@ let flushing: Promise<boolean> | undefined;
 /** Ends the server session an offline logout left alive. True when nothing is pending any more. */
 export function flushPendingSignOut(): Promise<boolean> {
 	if (!hasPendingSignOut()) return Promise.resolve(true);
-	flushing ??= authAxiosInstance
+	flushing ??= authHttp
 		.post("/sign-out", {})
 		.then(
 			() => true,
@@ -94,7 +94,7 @@ export const meQueryOptions = () =>
 				return await withCatalogCache(
 					"session",
 					async () => {
-						const res = await authAxiosInstance.get("/get-session");
+						const res = await authHttp.get("/get-session");
 						// Only JSON is a verdict: Better Auth answers `null` when signed out. Anything else (portal HTML) is no answer.
 						if (typeof res.data !== "object")
 							throw new HttpError("Network Error", undefined, {
@@ -139,7 +139,7 @@ export const useLoginMutation = () => {
 	>({
 		mutationKey: ["auth", "login"],
 		mutationFn: async (body) => {
-			const res = await authAxiosInstance.post(
+			const res = await authHttp.post(
 				"/sign-in/email",
 				{ email: body.email, password: body.password },
 				body.turnstileToken
@@ -173,7 +173,7 @@ export const useLogoutMutation = () => {
 		networkMode: "always",
 		mutationFn: async () => {
 			try {
-				const res = await authAxiosInstance.post("/sign-out", {});
+				const res = await authHttp.post("/sign-out", {});
 				setPendingSignOut(false);
 				return res.data;
 			} catch (e) {
@@ -209,7 +209,7 @@ export const useUpdateAvatarMutation = () => {
 				reader.onerror = () => reject(reader.error);
 				reader.readAsDataURL(file);
 			});
-			const res = await authAxiosInstance.post("/update-user", {
+			const res = await authHttp.post("/update-user", {
 				image: dataUrl,
 			});
 			return mapBetterAuthUser(res.data?.user ?? res.data);
@@ -235,7 +235,7 @@ export const useUpdatePasswordMutation = () => {
 	>({
 		mutationKey: ["auth", "update-password"],
 		mutationFn: async (payload) => {
-			const res = await authAxiosInstance.post("/change-password", {
+			const res = await authHttp.post("/change-password", {
 				// biome-ignore lint/suspicious/noExplicitAny: legacy any
 				currentPassword:
 					// biome-ignore lint/suspicious/noExplicitAny: legacy any

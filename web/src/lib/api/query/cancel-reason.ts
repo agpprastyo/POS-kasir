@@ -6,7 +6,7 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { unwrap } from "@/lib/api/adapters";
-import { axiosInstance, cancellationReasonsApi } from "@/lib/api/client.ts";
+import { cancellationReasonsApi, http } from "@/lib/api/client.ts";
 import { apiErrorMessage } from "@/lib/api/errors";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
@@ -47,7 +47,7 @@ export const cancellationReasonsManageQueryOptions = (all: boolean) =>
 		queryKey: ["cancellation-reasons", all ? "all" : "active"],
 		queryFn: async () =>
 			unwrap(
-				await axiosInstance.get("/cancellation-reasons", {
+				await http.get("/cancellation-reasons", {
 					params: all ? { all: 1 } : undefined,
 				}),
 			),
@@ -80,10 +80,10 @@ export const useCancellationReasonMutation = () => {
 		mutationFn: async (v) =>
 			unwrap(
 				v.kind === "delete"
-					? await axiosInstance.delete(`/cancellation-reasons/${v.id}`)
+					? await http.delete(`/cancellation-reasons/${v.id}`)
 					: v.id
-						? await axiosInstance.put(`/cancellation-reasons/${v.id}`, v.body)
-						: await axiosInstance.post("/cancellation-reasons", v.body),
+						? await http.put(`/cancellation-reasons/${v.id}`, v.body)
+						: await http.post("/cancellation-reasons", v.body),
 			),
 		onSuccess: (data, v) => {
 			qc.invalidateQueries({ queryKey: ["cancellation-reasons"] });

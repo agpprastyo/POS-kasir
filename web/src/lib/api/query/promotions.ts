@@ -14,7 +14,7 @@ import {
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { axiosInstance, ordersApi } from "../../api/client";
+import { http, ordersApi } from "../../api/client";
 import {
 	asArray,
 	type OrderDetail,
@@ -41,7 +41,7 @@ export const promotionsListQueryOptions = (params?: PromotionsListParams) =>
 	queryOptions<PagedPromotionResponse, HttpError<ErrorEnvelope>>({
 		queryKey: ["promotions", "list", params],
 		queryFn: async () => {
-			const res = await axiosInstance.get("/promotions");
+			const res = await http.get("/promotions");
 			const { items, pagination } = paginate(
 				asArray(unwrap(res)) as Promotion[],
 				params,
@@ -102,7 +102,7 @@ export const useCreatePromotionMutation = () => {
 	>({
 		mutationKey: ["promotions", "create"],
 		mutationFn: async (body) => {
-			const res = await axiosInstance.post("/promotions", body);
+			const res = await http.post("/promotions", body);
 			return res.data?.data;
 		},
 		onSuccess: () => {
@@ -133,10 +133,7 @@ export const useUpdatePromotionMutation = () => {
 	>({
 		mutationKey: ["promotions", "update"],
 		mutationFn: async ({ id, body }) => {
-			const res = await axiosInstance.put(
-				`/promotions/${encodeURIComponent(id)}`,
-				body,
-			);
+			const res = await http.put(`/promotions/${encodeURIComponent(id)}`, body);
 			return res.data?.data;
 		},
 		onSuccess: () => {
@@ -167,9 +164,7 @@ export const useDeletePromotionMutation = () => {
 	>({
 		mutationKey: ["promotions", "delete"],
 		mutationFn: async (id) => {
-			const res = await axiosInstance.delete(
-				`/promotions/${encodeURIComponent(id)}`,
-			);
+			const res = await http.delete(`/promotions/${encodeURIComponent(id)}`);
 			return unwrap(res);
 		},
 		onSuccess: () => {

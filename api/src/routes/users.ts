@@ -7,7 +7,7 @@ import {
 	userUpdate,
 } from "@pos-kasir/shared";
 import { hashPassword } from "better-auth/crypto";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, exists, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { createDb, schema } from "../db";
@@ -146,27 +146,19 @@ userRoutes.post("/", requirePermission("user.manage"), async (c) => {
 
 	const id = crypto.randomUUID();
 	const now = new Date();
+	// No FK on user.role_id: a role deleted after resolveRole must fail the insert, so the user row
+	// is INSERT..SELECT guarded on the role existing, and the account row on that user existing.
+	const t = now.getTime();
 	try {
-		await db.batch([
-			db.insert(schema.user).values({
-				id,
-				...fields,
-				role: resolved.name,
-				roleId: resolved.id,
-				emailVerified: true,
-				createdAt: now,
-				updatedAt: now,
-			}),
-			db.insert(schema.account).values({
-				id: crypto.randomUUID(),
-				accountId: id,
-				providerId: "credential",
-				userId: id,
-				password: await hashPassword(password),
-				createdAt: now,
-				updatedAt: now,
-			}),
+		const [inserted] = await c.env.DB.batch([
+			c.env.DB.prepare(
+				"INSERT INTO user (id, name, email, email_verified, role, role_id, created_at, updated_at) SELECT ?, ?, ?, 1, ?, id, ?, ? FROM roles WHERE id = ?",
+			).bind(id, fields.name, fields.email, resolved.name, t, t, resolved.id),
+			c.env.DB.prepare(
+				"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) SELECT ?, ?, 'credential', id, ?, ?, ? FROM user WHERE id = ?",
+			).bind(crypto.randomUUID(), id, await hashPassword(password), t, t, id),
 		]);
+		if (inserted?.meta.changes !== 1) return fail(c, "Invalid role", 400);
 	} catch (e) {
 		// concurrent insert of the same email passes the check above; the UNIQUE index decides
 		if (isEmailConflict(e)) return fail(c, "Email already registered", 409);
@@ -277,7 +269,20 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 				...(resolved ? { roleId: resolved.id, role: resolved.name } : {}),
 				updatedAt: new Date(),
 			})
-			.where(eq(schema.user.id, id))
+			.where(
+				and(
+					eq(schema.user.id, id),
+					// No FK on user.role_id: a role deleted since resolveRole must not be assigned.
+					resolved
+						? exists(
+								db
+									.select({ id: schema.roles.id })
+									.from(schema.roles)
+									.where(eq(schema.roles.id, resolved.id)),
+							)
+						: undefined,
+				),
+			)
 			.returning({
 				id: schema.user.id,
 				name: schema.user.name,
@@ -287,7 +292,12 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 				isActive: schema.user.isActive,
 				createdAt: schema.user.createdAt,
 			});
-		if (!updated) return fail(c, "User not found", 404);
+		// the user was found above and is never hard-deleted, so with a role in play the guard failed
+		if (!updated) {
+			return resolved
+				? fail(c, "Invalid role", 400)
+				: fail(c, "User not found", 404);
+		}
 		logActivity(c, {
 			action: "UPDATE",
 			entity: "USER",

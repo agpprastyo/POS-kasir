@@ -181,14 +181,25 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 					} catch (e) {
 						// Promotion failed: drop the unpromoted first user (account/session cascade) and
 						// release the claim in one batch, so bootstrap can be retried.
-						await c.env.DB.batch([
-							c.env.DB.prepare("DELETE FROM user WHERE id = ?").bind(userId),
-							c.env.DB.prepare(
-								"DELETE FROM settings WHERE key = 'bootstrap_claimed'",
-							),
-						]);
+						try {
+							await c.env.DB.batch([
+								c.env.DB.prepare("DELETE FROM user WHERE id = ?").bind(userId),
+								c.env.DB.prepare(
+									"DELETE FROM settings WHERE key = 'bootstrap_claimed'",
+								),
+							]);
+						} catch (cleanupErr) {
+							// the promotion error stays the one the caller sees
+							console.error("bootstrap promotion failed", e);
+							console.error("bootstrap cleanup failed", cleanupErr);
+						}
 						throw e;
 					}
+				} else {
+					// Sign-up succeeded without a user id: nothing to promote, release the claim.
+					await c.env.DB.prepare(
+						"DELETE FROM settings WHERE key = 'bootstrap_claimed'",
+					).run();
 				}
 			} else {
 				// Sign-up rejected (e.g. validation): release the claim so bootstrap can retry.

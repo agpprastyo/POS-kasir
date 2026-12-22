@@ -5,6 +5,7 @@ import {
 	Package,
 	Receipt,
 	Settings,
+	ShieldCheck,
 	ShoppingCart,
 	Tag,
 	User as UserIcon,
@@ -74,6 +75,11 @@ export function useNavigationMenu(user?: AccessUser | null) {
 			label: t("sidebar.account"),
 			icon: UserIcon,
 			to: "/$locale/account",
+		},
+		{
+			label: t("sidebar.roles"),
+			icon: ShieldCheck,
+			to: "/$locale/roles",
 		},
 		{
 			label: t("sidebar.activity_logs"),

@@ -15,6 +15,7 @@ export const ROUTE_PERMISSIONS: Record<string, Need> = {
 	// without report.view only the own detail opens (guard also compares the path id to the session user)
 	"/$locale/reports/$userId": "any",
 	"/$locale/activity-logs": "activity_log.view",
+	"/$locale/roles": "role.manage",
 };
 
 export function canAccessRoute(

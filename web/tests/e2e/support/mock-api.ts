@@ -260,6 +260,13 @@ type MockReason = {
 };
 
 export type MockApi = {
+	roles: {
+		id: string;
+		name: string;
+		permissions: string[];
+		isSystem: boolean;
+	}[];
+	roleBodies: { method: string; name: string; permissions: string[] }[];
 	/** every cancellation-reason POST/PUT/DELETE that reached the handler */
 	reasonCalls: { method: string; id?: number; body?: unknown }[];
 	reasons: MockReason[];
@@ -374,6 +381,16 @@ export async function mockApi(
 		Object.entries(opts.stockHistory ?? {}).map(([k, v]) => [k, [...v]]),
 	);
 	const state: MockApi = {
+		roles: [
+			{
+				id: "role-super-admin",
+				name: "super_admin",
+				permissions: [],
+				isSystem: true,
+			},
+			{ id: "role-cashier", name: "cashier", permissions: [], isSystem: true },
+		],
+		roleBodies: [],
 		reasonCalls: [],
 		reasons: [
 			{ id: 1, reason: "Salah pesan", description: null, isActive: true },
@@ -629,6 +646,36 @@ export async function mockApi(
 					permissions: s?.permissions ?? BUILTIN[u.role],
 					isSuperAdmin: (s?.role ?? u.role) === "super_admin",
 				},
+			});
+		}
+		if (path === "/roles/permissions") return json(route, { data: [] });
+		if (path.startsWith("/roles")) {
+			const id = path.split("/")[2];
+			if (method === "GET") return json(route, { data: state.roles });
+			if (method === "DELETE") {
+				state.roles = state.roles.filter((r) => r.id !== id);
+				return json(route, { success: true, data: null });
+			}
+			const body = req.postDataJSON() as {
+				name: string;
+				permissions: string[];
+			};
+			state.roleBodies.push({ method, ...body });
+			if (method === "POST") {
+				const row = {
+					id: `role-${state.roles.length + 1}`,
+					isSystem: false,
+					...body,
+				};
+				state.roles.push(row);
+				return json(route, { success: true, data: row }, 201);
+			}
+			state.roles = state.roles.map((r) =>
+				r.id === id ? { ...r, ...body } : r,
+			);
+			return json(route, {
+				success: true,
+				data: state.roles.find((r) => r.id === id),
 			});
 		}
 		if (path === "/users" && method === "GET") {

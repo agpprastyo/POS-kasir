@@ -19,6 +19,16 @@ export function apiErrorMessage(error: unknown): string | undefined {
 		: undefined;
 }
 
+/** Machine code from the error envelope (`details.code`), e.g. `SHIFT_REQUIRED`. */
+export function apiErrorCode(error: unknown): string | undefined {
+	const code = (
+		(error as { response?: { data?: unknown } } | null)?.response?.data as {
+			details?: { code?: unknown } | null;
+		} | null
+	)?.details?.code;
+	return typeof code === "string" ? code : undefined;
+}
+
 /** Request never reached the server (offline, DNS, refused): HttpError without a response. */
 export const isNetworkError = (error: unknown): boolean =>
 	error instanceof HttpError && !error.response;

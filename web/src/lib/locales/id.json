@@ -724,6 +724,7 @@
 			"load_failed": "Gagal memuat info produk",
 			"insufficient_stock": "Stok tidak mencukupi",
 			"cash_insufficient": "Uang tunai kurang!",
+			"shift_required": "Buka shift terlebih dahulu sebelum menerima pembayaran tunai",
 			"select_payment": "Pilih metode pembayaran",
 			"apply_promotion": "Gagal menerapkan promosi"
 		},

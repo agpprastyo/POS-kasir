@@ -12,7 +12,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { isNetworkError } from "@/lib/api/errors";
+import { apiErrorCode, isNetworkError } from "@/lib/api/errors";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -154,7 +154,10 @@ export const useConfirmManualPaymentMutation = () => {
 		},
 		onError: (error) => {
 			const msg =
-				error.response?.data?.message || "Gagal konfirmasi pembayaran manual";
+				apiErrorCode(error) === "SHIFT_REQUIRED"
+					? i18n.t("order.errors.shift_required")
+					: error.response?.data?.message ||
+						"Gagal konfirmasi pembayaran manual";
 			toast.error(msg);
 		},
 	});

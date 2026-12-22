@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiErrorMessage, isForbiddenError } from "./errors";
+import { apiErrorCode, apiErrorMessage, isForbiddenError } from "./errors";
 
 describe("isForbiddenError", () => {
 	it("detects axios-style and plain 403", () => {
@@ -20,5 +20,19 @@ describe("apiErrorMessage", () => {
 		expect(apiErrorMessage({ response: { data } })).toBe("Validation error");
 		expect(apiErrorMessage({ response: { data: "x" } })).toBeUndefined();
 		expect(apiErrorMessage(null)).toBeUndefined();
+	});
+});
+
+describe("apiErrorCode", () => {
+	it("reads details.code from the error envelope", () => {
+		const data = { success: false, message: "m", details: { code: "X" } };
+		expect(apiErrorCode({ response: { data } })).toBe("X");
+		expect(
+			apiErrorCode({ response: { data: { details: {} } } }),
+		).toBeUndefined();
+		expect(
+			apiErrorCode({ response: { data: { details: null } } }),
+		).toBeUndefined();
+		expect(apiErrorCode(null)).toBeUndefined();
 	});
 });

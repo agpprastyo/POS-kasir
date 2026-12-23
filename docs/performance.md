@@ -267,3 +267,17 @@ Hanya 1 dari 6 run sesudah di bawah 600 ms (run itu terjadi saat mesin idle); ta
 - Satu klien saja (`BENCH_CLIENTS=1`, 100 iterasi, sebelum dan sesudah): checkout p50 sekitar 40 ms, p95 66-76 ms. Latensi ~10x lipat hanya muncul dengan 10 klien bersamaan, jadi sisa waktu adalah antrean pada satu isolat `wrangler dev`/miniflare (satu proses workerd, SQLite lokal serial) dan CPU, bukan jumlah query. Query yang dibuang sudah murah di D1 lokal, sehingga penghematannya kecil dibanding antrean.
 - Per request masih ada autentikasi better-auth (`createAuth` membangun instance baru dan membaca sesi + user dari D1 pada setiap request, termasuk dua kali per checkout) serta hashing body, klaim, dan simpan hasil idempotency (2 query D1 dan 1 SHA-256 per request, dua request per checkout). Itu di luar berkas yang boleh diubah di tugas ini.
 - Langkah lanjutan yang disarankan: `session.cookieCache` better-auth (menghapus 2 query per request, kandidat terbesar), dan ukur ulang di staging D1 nyata (angka lokal bukan D1).
+
+## Pangkas bundle web (#580)
+
+Refs #580. Titik awal: master ae9cb05b (JS awal 159,16 KB, JS total 411,44 KB, 97,0% batas).
+
+- `DateRangePicker` memakai dua `<input type="date">` + preset; `react-day-picker`, `date-fns` dan stub `slimDeps`-nya hilang (komponen `calendar.tsx` dihapus).
+- `ScrollArea` Radix diganti `overflow-y-auto` di `CartContent`/`ProductGrid`.
+- Stub recharts baru: `JavascriptAnimate` (grafik langsung render frame akhir), `Trapezoid`, `Cross`, `Symbols` (hanya ikon legenda `square`), `Label`/`LabelList`, `util/Events` (`eventemitter3`, `syncId`), `react-is`; stub zod `memoizer`. Pola terlarang ditambahkan ke `src/lib/build-stubs.test.ts`.
+- 7 kunci locale tak terpakai dihapus.
+
+| Metrik (gzip KB) | Sebelum | Sesudah | Batas lama | Batas baru |
+|---|---|---|---|---|
+| JS awal | 159,16 | 159,15 | 168,5 | 168,5 |
+| JS total | 411,44 | 384,21 | 424,1 | 385,2 |

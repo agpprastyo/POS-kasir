@@ -1,11 +1,8 @@
-import { endOfDay, format, startOfDay, subDays } from "date-fns";
-import { enUS as localeEn, id as localeId } from "date-fns/locale";
 import { Calendar as CalendarIcon, Check } from "lucide-react";
 import * as React from "react";
-import type { DateRange } from "react-day-picker";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
+import { Input } from "@/components/ui/input";
 import {
 	Popover,
 	PopoverContent,
@@ -18,50 +15,30 @@ interface DateRangePickerProps extends React.HTMLAttributes<HTMLDivElement> {
 	onDateChange: (date: { from: string; to: string }) => void;
 }
 
+// Local YYYY-MM-DD, `daysAgo` days before today.
+const ymd = (daysAgo = 0) => {
+	const d = new Date();
+	d.setDate(d.getDate() - daysAgo);
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
 export function DateRangePicker({
 	className,
 	id = "date",
 	date,
 	onDateChange,
 }: DateRangePickerProps) {
-	const { t, i18n } = useTranslation();
-	const currentLocale = i18n.language === "id" ? localeId : localeEn;
-
+	const { t } = useTranslation();
 	const [isOpen, setIsOpen] = React.useState(false);
-
-	const [internalDate, setInternalDate] = React.useState<DateRange | undefined>(
-		{
-			from: date.from ? new Date(date.from) : undefined,
-			to: date.to ? new Date(date.to) : undefined,
-		},
-	);
+	const [draft, setDraft] = React.useState(date);
 
 	React.useEffect(() => {
-		if (!isOpen) {
-			setInternalDate({
-				from: date.from ? new Date(date.from) : undefined,
-				to: date.to ? new Date(date.to) : undefined,
-			});
-		}
+		if (!isOpen) setDraft(date);
 	}, [date, isOpen]);
 
-	const formatDateString = (d?: Date) => {
-		if (!d) return "";
-		// Format to YYYY-MM-DD for consistency
-		return format(d, "yyyy-MM-dd");
-	};
-
-	const parseDateString = (d?: Date) => {
-		if (!d) return "";
-		return formatDate(d);
-	};
-
-	const handleApply = (newRange?: DateRange) => {
-		if (newRange?.from && newRange?.to) {
-			onDateChange({
-				from: formatDateString(newRange.from),
-				to: formatDateString(newRange.to),
-			});
+	const handleApply = (range: { from: string; to: string }) => {
+		if (range.from && range.to) {
+			onDateChange(range);
 			setIsOpen(false);
 		}
 	};
@@ -69,31 +46,19 @@ export function DateRangePicker({
 	const presets = [
 		{
 			label: t("reports.date_ranges.today", "Today"),
-			getValue: () => {
-				const today = new Date();
-				return { from: startOfDay(today), to: endOfDay(today) };
-			},
+			value: { from: ymd(), to: ymd() },
 		},
 		{
 			label: t("reports.date_ranges.yesterday", "Yesterday"),
-			getValue: () => {
-				const yesterday = subDays(new Date(), 1);
-				return { from: startOfDay(yesterday), to: endOfDay(yesterday) };
-			},
+			value: { from: ymd(1), to: ymd(1) },
 		},
 		{
 			label: t("reports.date_ranges.last_7_days", "Last 7 Days"),
-			getValue: () => {
-				const today = new Date();
-				return { from: startOfDay(subDays(today, 6)), to: endOfDay(today) };
-			},
+			value: { from: ymd(6), to: ymd() },
 		},
 		{
 			label: t("reports.date_ranges.last_30_days", "Last 30 Days"),
-			getValue: () => {
-				const today = new Date();
-				return { from: startOfDay(subDays(today, 29)), to: endOfDay(today) };
-			},
+			value: { from: ymd(29), to: ymd() },
 		},
 	];
 
@@ -113,11 +78,10 @@ export function DateRangePicker({
 						{date?.from ? (
 							date.to ? (
 								<>
-									{parseDateString(new Date(date.from))} -{" "}
-									{parseDateString(new Date(date.to))}
+									{formatDate(date.from)} - {formatDate(date.to)}
 								</>
 							) : (
-								parseDateString(new Date(date.from))
+								formatDate(date.from)
 							)
 						) : (
 							<span>{t("common.pick_date_range", "Pick a date range")}</span>
@@ -137,43 +101,45 @@ export function DateRangePicker({
 									size="sm"
 									className="justify-start text-sm font-normal"
 									onClick={() => {
-										const value = preset.getValue();
-										setInternalDate(value);
-										handleApply(value);
+										setDraft(preset.value);
+										handleApply(preset.value);
 									}}
 								>
 									{preset.label}
 								</Button>
 							))}
 						</div>
-						<div className="p-3">
-							<Calendar
-								initialFocus
-								mode="range"
-								defaultMonth={internalDate?.from}
-								selected={internalDate}
-								onSelect={(range) => setInternalDate(range)}
-								numberOfMonths={2}
-								locale={currentLocale}
-							/>
-							<div className="mt-4 flex justify-end gap-2 border-t pt-4">
+						<div className="flex flex-col gap-3 p-3">
+							<label className="grid gap-1 text-sm">
+								{t("common.date_from", "From")}
+								<Input
+									type="date"
+									value={draft.from}
+									max={draft.to || undefined}
+									onChange={(e) => setDraft({ ...draft, from: e.target.value })}
+								/>
+							</label>
+							<label className="grid gap-1 text-sm">
+								{t("common.date_to", "To")}
+								<Input
+									type="date"
+									value={draft.to}
+									min={draft.from || undefined}
+									onChange={(e) => setDraft({ ...draft, to: e.target.value })}
+								/>
+							</label>
+							<div className="mt-1 flex justify-end gap-2 border-t pt-4">
 								<Button
 									variant="outline"
 									size="sm"
-									onClick={() => {
-										setIsOpen(false);
-										setInternalDate({
-											from: date.from ? new Date(date.from) : undefined,
-											to: date.to ? new Date(date.to) : undefined,
-										});
-									}}
+									onClick={() => setIsOpen(false)}
 								>
 									{t("common.cancel", "Cancel")}
 								</Button>
 								<Button
 									size="sm"
-									onClick={() => handleApply(internalDate)}
-									disabled={!internalDate?.from || !internalDate?.to}
+									onClick={() => handleApply(draft)}
+									disabled={!draft.from || !draft.to || draft.from > draft.to}
 								>
 									<Check className="mr-2 h-4 w-4" />
 									{t("common.apply", "Apply")}

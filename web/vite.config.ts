@@ -76,53 +76,48 @@ const STUBS: [RegExp, string][] = [
 		/\/d3-interpolate\/src\/index\.js$/,
 		"const n=(a,b)=>(a=+a,b=+b,t=>a*(1-t)+b*t),r=(a,b)=>(a=+a,b=+b,t=>Math.round(a*(1-t)+b*t));export{n as interpolate,n as interpolateNumber,r as interpolateRound};export const piecewise=()=>{throw new Error('piecewise is not bundled')};",
 	],
-	// react-day-picker builds TZDate only when its `timeZone` prop is set; Calendar never sets it.
+	// Charts render their final frame at once (no bar/pie entry animation): the easing/tween engine is dead weight.
 	[
-		/\/@date-fns\/tz\/index\.js$/,
-		"export class TZDate extends Date{static tz(){throw new Error('timeZone is not bundled')}constructor(...a){if(typeof a[a.length-1]=='string')throw new Error('timeZone is not bundled');super(...a)}}",
+		/\/recharts\/es6\/animation\/JavascriptAnimate\.js$/,
+		"export function JavascriptAnimate({children}){return children(1)}",
 	],
-	// The pickers only format dates (format/localize/formatLong); locale parse and relative-time
-	// tables are never reached.
+	// Only Bar/Pie charts render: Trapezoid (Funnel/custom bar shape) and Cross (Scatter cursor) never run.
 	[
-		/\/date-fns\/locale\/(en-US|id)\/_lib\/(match|formatDistance|formatRelative)\.js$/,
-		"export const match={},formatDistance=()=>'',formatRelative=()=>'';",
+		/\/recharts\/es6\/shape\/Trapezoid\.js$/,
+		"const f=()=>{throw new Error('recharts Trapezoid is not bundled')};export const defaultTrapezoidProps={},Trapezoid=f;",
 	],
-	// No recursive zod schemas (z.lazy/getters) exist: the cycle-aware memoizer is dead weight.
+	[
+		/\/recharts\/es6\/shape\/Cross\.js$/,
+		"export const Cross=()=>{throw new Error('recharts Cross is not bundled')};",
+	],
+	// Symbols (Legend icon) only draws iconType="square"; other d3 symbol shapes never run.
+	[
+		/\/recharts\/es6\/shape\/Symbols\.js$/,
+		"export const Symbols=({size=64,fill,cx,cy,className})=>{if(typeof cx!='number'||typeof cy!='number')return null;const h=size/2;return React.createElement('path',{className:'recharts-symbols '+(className||''),fill,transform:'translate('+cx+', '+cy+')',d:'M'+-h+','+-h+'h'+size+'v'+size+'h'+-size+'z'})};import * as React from 'react';",
+	],
+	// recharts only calls react-is isFragment (ReactUtils).
+	[
+		/\/react-is\/(cjs\/react-is\.production\.js|index\.js)$/,
+		"export const isFragment=e=>!!e&&e.type===Symbol.for('react.fragment');",
+	],
+	// eventemitter3 only serves recharts `syncId` chart sync, which no chart sets.
+	[
+		/\/recharts\/es6\/util\/Events\.js$/,
+		"const n=()=>{};export const eventCenter={on:n,off:n,emit:n},TOOLTIP_SYNC_EVENT='recharts.syncEvent.tooltip',BRUSH_SYNC_EVENT='recharts.syncEvent.brush';",
+	],
+	// zod's cycle memoizer only serves recursive schemas (z.lazy/z.json), which no schema uses.
 	[
 		/\/zod\/v4\/core\/memoizer\.js$/,
-		"export class $ZodCyclicError extends Error{}export const memoizer=()=>undefined,isRecursiveSchema=()=>false,isBackEdge=()=>false;",
+		"export class $ZodCyclicError extends Error{}export const isRecursiveSchema=()=>false,memoizer=()=>undefined,isBackEdge=()=>false;",
 	],
-	// format() is only called with y/M/L/d/E/c tokens (picker values, DayPicker labels incl. PPPP); an unknown
-	// token throws in format.js. The Q/w/h/... formatters and their week-year helpers drop out.
+	// Axis `label`, Bar/Pie `label` objects with `position`, <Label>/<LabelList> are never used (Pie custom label fns render via PieLabels).
 	[
-		/\/date-fns\/_lib\/format\/formatters\.js$/,
-		"import{lightFormatters as l}from'./lightFormatters.js';import{addLeadingZeros as z}from'../addLeadingZeros.js';const W=t=>t.length<4?'abbreviated':t.length==5?'narrow':t.length==6?'short':'wide';const D=(d,t,o,c)=>o.day(d.getDay(),{width:W(t),context:c});const M=(c)=>(d,t,o)=>{const m=d.getMonth();return t.length<3?l.M(d,t.length==1?'M':'MM'):o.month(m,{width:t.length==3?'abbreviated':t.length==5?'narrow':'wide',context:c})};export const formatters={y:l.y,d:(d,t,o)=>t=='do'?o.ordinalNumber(d.getDate(),{unit:'date'}):l.d(d,t),M:M('formatting'),L:M('standalone'),E:(d,t,o)=>D(d,t,o,'formatting'),c:(d,t,o,p)=>{const k=(d.getDay()-p.weekStartsOn+8)%7||7;return t=='c'?String(k):t=='cc'?z(k,2):D(d,t,o,'standalone')}};",
-	],
-	// DayPicker `animate` is never set, `noonSafe`/`timeZone` are never set, only mode="range" is used.
-	[
-		/\/react-day-picker\/dist\/esm\/useAnimation\.js$/,
-		"export function useAnimation(){}",
+		/\/recharts\/es6\/component\/Label\.js$/,
+		"const P=({children})=>children,N=()=>null;export const CartesianLabelContextProvider=P,PolarLabelContextProvider=P,CartesianLabelFromLabelProp=N,PolarLabelFromLabelProp=N,Label=()=>{throw new Error('recharts Label is not bundled')},isLabelContentAFunction=c=>typeof c=='function',defaultLabelProps={},usePolarLabelContext=()=>null;",
 	],
 	[
-		/\/react-day-picker\/dist\/esm\/noonDateLib\.js$/,
-		"export function createNoonOverrides(){throw new Error('noonSafe is not bundled')}",
-	],
-	[
-		/\/react-day-picker\/dist\/esm\/utils\/convertMatchersToTimeZone\.js$/,
-		"export const convertMatchersToTimeZone=m=>m;",
-	],
-	[
-		/\/react-day-picker\/dist\/esm\/selection\/use(Multi|Single)\.js$/,
-		"export function useMulti(){};export function useSingle(){}",
-	],
-	// Month/year dropdowns (captionLayout) are never enabled.
-	[
-		/\/date-fns\/eachYearOfInterval\.js$/,
-		"export const eachYearOfInterval=()=>{throw new Error('date-fns dropdown helper is not bundled')};",
-	],
-	[
-		/\/date-fns\/eachMonthOfInterval\.js$/,
-		"export const eachMonthOfInterval=()=>{throw new Error('date-fns dropdown helper is not bundled')};",
+		/\/recharts\/es6\/component\/LabelList\.js$/,
+		"const P=({children})=>children;export const CartesianLabelListContextProvider=P,PolarLabelListContextProvider=P,LabelListFromLabelProp=()=>null,LabelList=()=>{throw new Error('recharts LabelList is not bundled')};",
 	],
 	// recharts only reaches es-toolkit/compat get/sortBy/uniqBy/range/isPlainObject/throttle (throttle
 	// only for ResponsiveContainer `debounce` > 0, never set). Small stand-ins skip the lodash-compat

@@ -18,7 +18,6 @@
 		"previous": "Previous",
 		"next": "Next",
 		"page_info": "Page {{current}} of {{total}}",
-		"restore": "Restore",
 		"print": "Print",
 		"open_menu": "Open menu",
 		"language_placeholder": "Language",
@@ -61,6 +60,8 @@
 		},
 		"pick_date_range": "Pick a date range",
 		"apply": "Apply",
+		"date_from": "From",
+		"date_to": "To",
 		"searching": "Searching...",
 		"connected": "Connected",
 		"disconnected": "Disconnected",
@@ -93,7 +94,6 @@
 	"sidebar": {
 		"summary": "Summary",
 		"pos": "POS",
-		"date": "Date",
 		"transactions": "Transactions",
 		"product": "Product",
 		"promotions": "Promotions",
@@ -171,7 +171,6 @@
 			"view_reports": "View Full Reports",
 			"sales_trend": "Sales Trend (Last 30 Days)",
 			"top_products": "Top Products",
-			"revenue": "Revenue",
 			"payment_distribution": "Payment Methods"
 		},
 		"stats": {
@@ -184,7 +183,6 @@
 		"total_orders": "Total Orders",
 		"active_cashiers": "Active Cashiers",
 		"total_products": "Total Products",
-		"sales": "Sales",
 		"brand_name": "LokaKas"
 	},
 	"reports": {
@@ -240,7 +238,6 @@
 			"title": "Cancellation Report",
 			"description": "Analysis of cancelled orders and reasons.",
 			"reason": "Reason",
-			"date": "Date",
 			"count": "Total Count"
 		},
 		"profit": {
@@ -833,10 +830,8 @@
 			"user_label": "Filter by user"
 		},
 		"table": {
-			"details": "Details",
 			"id_prefix": "ID:",
-			"view": "View details",
-			"empty": "No activity logs found."
+			"view": "View details"
 		},
 		"drawer": {
 			"title": "Log details",

@@ -1,7 +1,6 @@
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { CustomerPicker } from "@/components/orders/CustomerPicker";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Product, ProductOptionView } from "@/lib/api/query/products";
 import type { UiOrderType } from "@/lib/api/types";
@@ -77,7 +76,7 @@ export function CartContent({
 			</div>
 
 			<div className="flex-1 min-h-0">
-				<ScrollArea className="h-full [&_[data-slot=scroll-area-viewport]>div]:block!">
+				<div className="h-full overflow-y-auto">
 					<div className="p-4">
 						<div className="flex flex-col gap-3">
 							{cart.length === 0 ? (
@@ -181,7 +180,7 @@ export function CartContent({
 							)}
 						</div>
 					</div>
-				</ScrollArea>
+				</div>
 			</div>
 
 			<div className="p-4 border-t bg-muted/20 space-y-4 shrink-0 mt-auto">

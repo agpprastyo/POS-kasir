@@ -5,7 +5,6 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import type { Product } from "@/lib/api/query/products";
 import { ProductCard } from "../products/ProductCard";
 
@@ -26,7 +25,7 @@ export function ProductGrid({
 	t,
 }: ProductGridProps) {
 	return (
-		<ScrollArea className="h-full">
+		<div className="h-full overflow-y-auto">
 			<div className="p-4">
 				<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 min-[1440px]:grid-cols-4 min-[1700px]:grid-cols-5 gap-4 pb-4">
 					{inStockProducts.map((product) => (
@@ -74,7 +73,6 @@ export function ProductGrid({
 					</div>
 				)}
 			</div>
-			<ScrollBar orientation="vertical" />
-		</ScrollArea>
+		</div>
 	);
 }

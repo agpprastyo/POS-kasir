@@ -120,7 +120,9 @@ describe("EXPLAIN QUERY PLAN uses indexes (#360)", () => {
 	for (const [name, sql, index] of workspaceCases) {
 		it(`${name}: uses the composite index`, async () => {
 			const p = await plan(sql);
-			expect(p).toMatch(new RegExp(`SEARCH .*USING (COVERING )?INDEX ${index}`));
+			expect(p).toMatch(
+				new RegExp(`SEARCH .*USING (COVERING )?INDEX ${index}`),
+			);
 			expect(p).not.toMatch(/\bSCAN\b/);
 		});
 	}

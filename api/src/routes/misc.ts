@@ -7,7 +7,11 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
-import { createWorkspaceDb, orderSyncName } from "../lib/db";
+import {
+	createWorkspaceDb,
+	DEFAULT_WORKSPACE_ID,
+	orderSyncName,
+} from "../lib/db";
 import { fail, ok } from "../lib/response";
 import { getAsset } from "../lib/storage";
 import { requireAuth, requirePermission } from "../middleware/auth";
@@ -146,7 +150,12 @@ export const PUBLIC_ASSET_PREFIXES = ["products/", "branding/"];
 
 const serveAsset = async (c: Context<AppEnv>) => {
 	const key = c.req.path.replace(/^(\/api\/v1)?\/assets\//, "");
-	if (!PUBLIC_ASSET_PREFIXES.some((p) => key.startsWith(p)))
+	// `workspaces/<id>/` is a namespace, not a public prefix: what follows it must be one.
+	const ns = /^workspaces\/([\w-]+)\//.exec(key);
+	// `default` is never namespaced (its keys keep the pre-workspace form), so no alias for it
+	if (ns?.[1] === DEFAULT_WORKSPACE_ID) return fail(c, "Asset not found", 404);
+	const rest = ns ? key.slice(ns[0].length) : key;
+	if (!PUBLIC_ASSET_PREFIXES.some((p) => rest.startsWith(p)))
 		return fail(c, "Asset not found", 404);
 	const obj = await getAsset(c.env.R2, key);
 	if (!obj) return fail(c, "Asset not found", 404);

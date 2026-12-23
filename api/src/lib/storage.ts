@@ -1,3 +1,5 @@
+import { DEFAULT_WORKSPACE_ID } from "./db";
+
 const ALLOWED_IMAGE_TYPES = new Set([
 	"image/jpeg",
 	"image/png",
@@ -16,16 +18,27 @@ export function validateImageUpload(file: File): string | null {
 	return null;
 }
 
+/** `default` keeps the pre-workspace key (old objects stay readable, URLs unchanged); other workspaces live under `workspaces/<id>/`. */
+export const assetKey = (workspaceId: string | undefined, key: string) => {
+	if (!workspaceId) throw new Error("workspaceId not set on request context");
+	return workspaceId === DEFAULT_WORKSPACE_ID
+		? key
+		: `workspaces/${workspaceId}/${key}`;
+};
+
+/** Stores `key` in the workspace's namespace; returns the stored (full) key and its public URL. */
 export async function uploadAsset(
 	r2: R2Bucket,
+	workspaceId: string | undefined,
 	key: string,
 	body: ArrayBuffer | ReadableStream,
 	contentType: string,
-): Promise<string> {
-	await r2.put(key, body, {
+): Promise<{ key: string; url: string }> {
+	const full = assetKey(workspaceId, key);
+	await r2.put(full, body, {
 		httpMetadata: { contentType },
 	});
-	return `/api/v1/assets/${key}`;
+	return { key: full, url: `/api/v1/assets/${full}` };
 }
 
 export async function getAsset(

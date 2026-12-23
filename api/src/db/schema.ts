@@ -192,6 +192,7 @@ export const products = sqliteTable(
 	},
 	(table) => [
 		index("idx_products_deleted_at").on(table.deletedAt),
+		index("idx_products_ws_deleted_at").on(table.workspaceId, table.deletedAt),
 		uniqueIndex("uq_products_ws_barcode").on(table.workspaceId, table.barcode),
 		uniqueIndex("uq_products_ws_sku").on(table.workspaceId, table.sku),
 	],
@@ -404,6 +405,11 @@ export const orders = sqliteTable(
 	},
 	(table) => [
 		index("idx_orders_status_created_at").on(table.status, table.createdAt),
+		index("idx_orders_ws_status_created_at").on(
+			table.workspaceId,
+			table.status,
+			table.createdAt,
+		),
 		index("idx_orders_shift_id").on(table.shiftId),
 		uniqueIndex("uq_orders_workspace_order_number").on(
 			table.workspaceId,

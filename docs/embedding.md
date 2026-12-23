@@ -38,10 +38,13 @@ const app = createApp({
 ```
 
 - Keys: `FEATURE_KEYS` (`reports.export`, `reports.advanced`, `rbac.custom_roles`, `backup.restore`, `activity_log`) and `LIMIT_KEYS` (`products`, `users`). Unknown keys are ignored.
-- The resolver runs lazily, at most once per request, only when a helper is used after `requireAuth` set the workspace. It never runs for unauthenticated requests. It is separate from the pre-auth `featureResolver`, which is unchanged.
-- A resolver that throws, returns a non-object or takes longer than 2 seconds fails open to the defaults; one log line without request or user data is written.
 - Helpers (exported from `embed.ts`): `can(c, key)` (default `true`), `limitOf(c, key)` (default `undefined`), `requireFeature(key)` (middleware), `assertWithinLimit(c, key, currentCount)` (returns a `Response` or `null`).
-- Denial is always `403`, never `401`: `details.code` is `feature_disabled` (with `details.feature`) or `limit_reached` (with `details.limit`). A limit denies when `currentCount >= limit`.
+- **Ordering rule:** mount `requireFeature` and call `can`, `limitOf`, `assertWithinLimit` only AFTER `requireAuth` (the step that sets `workspaceId`). Before it, every helper returns the allow-all defaults. When `workspaceFeatures` is set and a helper runs before `workspaceId` exists, one error line with the route path is logged per request.
+- The resolver runs lazily, at most once per request, and only once `workspaceId` is set (by `requireAuth`, by the Midtrans webhook, or by host middleware). It is separate from the pre-auth `featureResolver`, which is unchanged.
+- Fail open: a resolver that throws, returns a non-object (including `null`) or takes longer than 2 seconds yields the defaults, so during a resolver outage denied flags and limits are not enforced. One log line with the opaque workspace id and a reason (`timeout`, `throw`, `invalid result`) is written, no request or user data. A hung resolver call is not cancelled.
+- Flags: only the boolean `false` denies; `0`, `null` or `"false"` allow.
+- Limits: a request is denied when `currentCount >= limit`. `0` denies everything, including a count of 0; negative values deny everything; `Infinity` never denies; `NaN` and non-numbers are ignored (unlimited). `Infinity` does not survive JSON: a stored value becomes `null`, which means unlimited.
+- Denial is always `403`, never `401`: `details.code` is `feature_disabled` (with `details.feature`) or `limit_reached` (with `details.limit`).
 - Never gated: offline mode, checkout, shifts, order history.
 - Core routes do not use the helpers yet; they will be wired in later stages of #543.
 

@@ -156,6 +156,8 @@ const REQUIRED: Record<string, Permission | readonly Permission[] | "any"> = {
 	"GET /api/v1/backups": "settings.manage",
 	"POST /api/v1/backups/run": "settings.manage",
 	"GET /api/v1/backups/:kind/:date/download": "settings.manage",
+	"GET /api/v1/workspace-backup/export": "settings.manage",
+	"POST /api/v1/workspace-backup/restore": "settings.manage",
 };
 
 const split = (key: string) => {

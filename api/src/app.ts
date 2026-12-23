@@ -29,6 +29,7 @@ import { roleRoutes } from "./routes/roles";
 import { settingRoutes } from "./routes/settings";
 import { shiftRoutes } from "./routes/shifts";
 import { userRoutes } from "./routes/users";
+import { workspaceBackupRoutes } from "./routes/workspaceBackup";
 import { workspaceRoutes } from "./routes/workspaces";
 import type { AppEnv } from "./types";
 
@@ -317,6 +318,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 	app.route("/api/v1/reports", reportRoutes);
 	app.route("/api/v1/settings", settingRoutes);
 	app.route("/api/v1/backups", backupRoutes);
+	app.route("/api/v1/workspace-backup", workspaceBackupRoutes);
 
 	routes?.(app);
 

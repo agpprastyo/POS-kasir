@@ -2,6 +2,7 @@ import { WORKSPACE_HEADER } from "@pos-kasir/shared";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { createAuth } from "../lib/betterAuth";
+import { DEFAULT_WORKSPACE_ID } from "../lib/db";
 import { fail } from "../lib/response";
 import { listMemberships, pickMembership } from "../lib/workspace";
 import type { AppEnv, AuthUser, Permission } from "../types";
@@ -93,3 +94,20 @@ export function requirePermission(permission: Permission) {
 		await next();
 	});
 }
+
+/** Instance-wide features (backups hold the whole database): only the `default` workspace, i.e. the instance admin, may use them. Per-workspace backup is #541. */
+export const requireInstanceWorkspace = createMiddleware<AppEnv>(
+	async (c, next) => {
+		if (c.get("workspaceId") !== DEFAULT_WORKSPACE_ID) {
+			return fail(
+				c,
+				"Forbidden: instance-wide feature, default workspace only",
+				403,
+				{
+					code: "INSTANCE_ONLY",
+				},
+			);
+		}
+		await next();
+	},
+);

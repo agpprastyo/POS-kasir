@@ -1,6 +1,6 @@
-# PNTC: Auth & RBAC (`admin`, `manager`, `cashier`)
+# PNTC: Auth & RBAC (custom roles and permissions)
 
-Covers Better Auth sign-in/sign-out, session persistence, and role-based access control.
+Covers Better Auth sign-in/sign-out, session persistence, and permission-based access control with built-in (`super_admin`, `admin`, `manager`, `cashier`) and custom roles.
 
 | ID | Type | Scenario | Input / Steps | Expected Result |
 | --- | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ Covers Better Auth sign-in/sign-out, session persistence, and role-based access 
 
 `PUT /users/:id` has no password field: there is no admin password reset yet. It also works on deactivated users (needed to fix a user before reactivating).
 
-## Custom RBAC (#129, stage 1 API: #356)
+## Custom RBAC (#129, stage 1 API: #356, web: #357, docs: #358)
 
 Access is gated by permission (`requirePermission`), not role name. `super_admin` passes every
 check. Built-in roles `admin`/`manager`/`cashier` are system roles (editable, not deletable) whose
@@ -60,6 +60,21 @@ the migration. Web menus, buttons and routes are gated by permission, not role n
 after sign-in to know which menus and routes to show. Permissions are read fresh from the role row on every call.
 `/api/auth/get-session` and `/api/v1/users` keep their current shape.
 
+The legacy `user.role` column no longer exists (dropped by migration `0014_drop_user_role.sql`, #609). A user's role is `user.role_id` -> `roles.name`, and the active workspace membership decides the role. The auth answers `sign-in/email`, `sign-in/social`, `sign-up/email` and `get-session` still carry `user.role` (the role name from the membership), so existing clients keep working; new code reads `GET /api/v1/me` instead.
+
+Web access map (`ROUTE_PERMISSIONS` in `web/src/lib/auth/permissions.ts`; menus use the same map, so a hidden menu and a forbidden route always agree). `super_admin` opens everything; a route marked `any` is open to every signed-in user; a user without the permission is redirected to `/id/forbidden`, the session is kept.
+
+| Route | Needs (any one) |
+| --- | --- |
+| `/id`, `/id/order`, `/id/transactions`, `/id/customers`, `/id/account` | `any` |
+| `/id/product` | `product.write`, `product.delete` |
+| `/id/promotions` | `promotion.write` |
+| `/id/settings` | `settings.manage`, `category.write` |
+| `/id/users` | `user.view` |
+| `/id/reports` | `report.view` (`/id/reports/<own id>` is `any`) |
+| `/id/activity-logs` | `activity_log.view` |
+| `/id/roles` | `role.manage` |
+
 `GET /api/v1/roles` is readable with `role.manage` or `user.manage` (the user form needs the role list); create, update and delete stay `role.manage` only, and `GET /api/v1/roles/permissions` stays `role.manage`.
 
 | ID | Type | Scenario | Input / Steps | Expected Result |
@@ -70,7 +85,7 @@ after sign-in to know which menus and routes to show. Permissions are read fresh
 | AUTH-N29 | Negative | Non-super `user.manage` cannot grant super admin | User whose role has `user.manage` (not super admin); `POST /users` with `roleId = role-super-admin` | `403`; creating a normal user with the same session still works (`201`) |
 | AUTH-P17 | Positive | Custom role allows only its permissions | Super admin creates role with `["product.write"]` and a user in it; `POST /api/v1/products` | `201`; user can still read products (`GET /api/v1/products` `200`) |
 | AUTH-N30 | Negative | Custom role blocked outside its permissions | Same product.write user calls `DELETE /api/v1/products/:id`; a user in a role with `[]` permissions calls `POST /api/v1/products` | `403` in both cases |
-| AUTH-P18 | Positive | Role management lifecycle | Super admin: create custom role, `PUT /roles/:id` rename, `DELETE /roles/:id` while unassigned | `201` / `200` / `200`; renamed role also updates the legacy `users.role` name of its users |
+| AUTH-P18 | Positive | Role management lifecycle | Super admin: create custom role, `PUT /roles/:id` rename, `DELETE /roles/:id` while unassigned | `201` / `200` / `200`; the role name lives only in `roles` (users no longer carry a copy, so a rename has nothing else to update) |
 | AUTH-N31 | Negative | System/in-use roles cannot be deleted; super admin role cannot be edited | `DELETE /roles/role-cashier`; `DELETE /roles/<id of role with users>`; `PUT /roles/role-super-admin` | `403` system role / `409` role in use / `403` super admin role |
 | AUTH-N32 | Negative | Roles API needs `role.manage` | Cashier session; `GET /roles`, `GET /roles/permissions`, `POST /roles` | `403` in all cases |
 | AUTH-P19 | Positive | Concurrent bootstrap sign-ups make exactly one super admin | Empty `user` table; two concurrent `POST /api/auth/sign-up/email`; a rejected (invalid) sign-up first | Invalid attempt releases the bootstrap claim; exactly one of the concurrent pair gets `200` (the other `403`), and exactly one `role-super-admin` user exists |
@@ -164,5 +179,5 @@ Better Auth `socialProviders.google`, ID-token path only (`POST /api/auth/sign-i
 | AUTH-N68 | Negative | Web requests keep the origin/CSRF check on the social route | `POST /api/auth/sign-in/social` with a session cookie and `Origin: https://evil.example.com`, `Origin: null`, `Referer: https://evil.example.com/x`, or only one of `Sec-Fetch-Site` (`cross-site` or `same-origin`), `Sec-Fetch-Mode`, `Sec-Fetch-Dest` | `403` each: `INVALID_ORIGIN` for the evil `Origin`/`Referer`, `MISSING_OR_NULL_ORIGIN` otherwise |
 | AUTH-N69 | Negative | Cookie stripping is limited to the social route | `POST /api/auth/sign-in/email` with a session cookie and no `Origin` | `403` `MISSING_OR_NULL_ORIGIN` |
 | AUTH-N70 | Negative | Bypass matches only the exact social path | `POST /api/auth/sign-in/social/` (trailing slash) with a session cookie and no `Origin` | Not bypassed: cookie kept, route not served (`404`) |
-| AUTH-P50 | Positive | Migration 0014 drops legacy `user.role` over data (#357) | DB at 0013 with users carrying `role` + `role_id` (one `role_id` pointing at a deleted role); apply 0014 | Column `role` gone; every user keeps a valid `role_id` (dangling one re-mapped from the legacy name); `workspace_members` in `default` matches `role_id` |
-| AUTH-P51 | Positive | Legacy-role users still sign in after 0014 (#357) | Same data after 0014; sign in and `GET /api/v1/me` | `role` name (resolved from `roles`), `roleId` and permissions unchanged; API/mobile response shape unchanged |
+| AUTH-P50 | Positive | Migration 0014 drops legacy `user.role` over data (#357) | DB at 0013 with users carrying `role` + `role_id` (one `role_id` pointing at a deleted role); apply 0014 | Column `role` gone (migration is irreversible: restore from a D1 backup or Time Travel); every user keeps a valid `role_id` (dangling one re-mapped from the legacy name: `super_admin`/`admin`/`manager`, anything else `cashier`); `workspace_members` in `default` matches `role_id` |
+| AUTH-P51 | Positive | Legacy-role users still sign in after 0014 (#357) | Same data after 0014; sign in and `GET /api/v1/me` | `user.role` in the sign-in answer and `role` in `/me` carry the role name resolved from `roles`; `roleId` and permissions unchanged; API/mobile response shape unchanged |

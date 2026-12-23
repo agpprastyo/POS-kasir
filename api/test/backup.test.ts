@@ -519,6 +519,32 @@ describe("scheduled D1 backup to R2", () => {
 		});
 	});
 
+	// PNTC: BKP-P11
+	it("BKP-P11 backup stays instance-wide: retention comes from `default` and the failure log lands in `default`, whatever other workspaces hold", async () => {
+		await db()
+			.prepare(
+				"INSERT OR IGNORE INTO workspaces (id, name, slug) VALUES ('ws-bk', 'Backup B', 'bk')",
+			)
+			.run();
+		await db()
+			.prepare(
+				"INSERT OR REPLACE INTO settings (workspace_id, key, value) VALUES ('ws-bk', 'backup', '{\"daily\":1,\"weekly\":1,\"monthly\":1}')",
+			)
+			.run();
+		expect(await readBackupSettings(db())).toEqual({
+			daily: 7,
+			weekly: 4,
+			monthly: 12,
+		});
+		await logBackupFailure(db(), "daily", "2026-09-09", new Error("boom"));
+		const row = await db()
+			.prepare(
+				"SELECT workspace_id FROM activity_logs WHERE entity_id = 'backups/daily/2026-09-09.sql.gz.enc'",
+			)
+			.first<{ workspace_id: string }>();
+		expect(row?.workspace_id).toBe("default");
+	});
+
 	it("BKP-P05 HTTP: admin lists, runs, and downloads; manager/cashier are forbidden; bad input rejected", async () => {
 		// Route langsung + fake R2 (SELF + R2 asli merusak isolated storage).
 		const req = (

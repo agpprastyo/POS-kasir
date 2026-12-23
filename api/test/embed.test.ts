@@ -19,9 +19,15 @@ const mockEnv = {
 describe("createApp (#553)", () => {
 	it("exposes a stable embed surface", () => {
 		expect(Object.keys(embed).sort()).toEqual([
+			"FEATURE_KEYS",
+			"LIMIT_KEYS",
 			"OrderSyncDO",
+			"assertWithinLimit",
+			"can",
 			"createApp",
 			"handleScheduled",
+			"limitOf",
+			"requireFeature",
 		]);
 		expect(worker.scheduled).toBe(embed.handleScheduled);
 	});

@@ -108,6 +108,8 @@ export const readCatalog = async <T>(key: string) => (await read<T>(key))?.v;
 export async function adjustStock(
 	items: { productId: string; quantity: number }[],
 ): Promise<void> {
+	// Same guard as withCatalogCache: a clear between read and write must not resurrect entries (#577).
+	const started = generation;
 	const list = await read<{ products: { id: string; stock: number }[] }>(
 		"products",
 	);
@@ -117,10 +119,10 @@ export async function adjustStock(
 		const d = await read<{ stock?: number }>(`product-${i.productId}`);
 		if (d) {
 			d.v.stock = Math.max(0, (d.v.stock ?? 0) - i.quantity);
-			await write(d);
+			if (started === generation) await write(d);
 		}
 	}
-	if (list) await write(list);
+	if (list && started === generation) await write(list);
 }
 
 /** Drops every cached catalog entry (logout, docs/offline-mode.md security table). */

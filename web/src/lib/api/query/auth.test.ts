@@ -294,6 +294,25 @@ describe("logout without an answer (issue 546)", () => {
 		expect(localStorage.getItem("pendingSignOut")).toBe("1");
 	});
 
+	it("PNTC: OFFL-N24 a 200 text/html /sign-out (captive portal) keeps the marker and is no answer", async () => {
+		const { logout, flush } = await setup();
+		const { HttpError } = await import("../http");
+		m.post.mockResolvedValue({ data: "<html>portal</html>" });
+		const err = await logout().catch((e) => e);
+		expect(err).toBeInstanceOf(HttpError);
+		expect(localStorage.getItem("pendingSignOut")).toBe("1");
+		mutation.onError?.(err);
+		expect(toast.error).not.toHaveBeenCalled();
+
+		// The retry sees the same portal: still pending, not "signed out".
+		await expect(flush()).resolves.toBe(false);
+		expect(localStorage.getItem("pendingSignOut")).toBe("1");
+
+		m.post.mockResolvedValue({ data: { success: true } });
+		await expect(flush()).resolves.toBe(true);
+		expect(localStorage.getItem("pendingSignOut")).toBeNull();
+	});
+
 	it("PNTC: OFFL-N22 a server error on /sign-out still shows the error toast", async () => {
 		await setup();
 		const { HttpError } = await import("../http");

@@ -54,13 +54,24 @@ const setPendingSignOut = (on: boolean) => {
 	}
 };
 
+// Only JSON is an answer: a captive portal's 200 HTML must neither count as signed out nor clear the marker (#577).
+const postSignOut = async () => {
+	const res = await authHttp.post(
+		"/sign-out",
+		{},
+		{ signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS) },
+	);
+	if (typeof res.data !== "object")
+		throw new HttpError("Network Error", undefined, { url: "/sign-out" });
+	return res;
+};
+
 let flushing: Promise<boolean> | undefined;
 /** Ends the server session an offline logout left alive. True when nothing is pending any more. */
 export function flushPendingSignOut(): Promise<boolean> {
 	if (!hasPendingSignOut()) return Promise.resolve(true);
 	// Same 5 s cut as the logout call: the /login loader awaits this, lie-fi must not hang it (#546).
-	flushing ??= authHttp
-		.post("/sign-out", {}, { signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS) })
+	flushing ??= postSignOut()
 		.then(
 			() => true,
 			// 401 = the session is already gone
@@ -201,11 +212,7 @@ export const useLogoutMutation = () => {
 		mutationFn: async () => {
 			try {
 				// Lie-fi (Wi-Fi without internet) has no fetch timeout: give up after 5 s, the marker below retries (#546).
-				const res = await authHttp.post(
-					"/sign-out",
-					{},
-					{ signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS) },
-				);
+				const res = await postSignOut();
 				setPendingSignOut(false);
 				return res.data;
 			} catch (e) {

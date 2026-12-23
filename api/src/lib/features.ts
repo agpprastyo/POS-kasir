@@ -24,23 +24,43 @@ export type WorkspaceFeaturesResolver = (
 ) => WorkspaceFeatures | Promise<WorkspaceFeatures>;
 
 const RESOLVER_TIMEOUT_MS = 2000;
-const DEFAULTS: WorkspaceFeatures = {};
+const DEFAULTS: WorkspaceFeatures = Object.freeze({});
+
+const TIMEOUT = Symbol("timeout");
+const INVALID = Symbol("invalid result");
 
 /** Resolved once per request, only when a helper runs after `requireAuth` set `workspaceId`; any failure falls back to defaults. */
 function load(c: Context<AppEnv>): Promise<WorkspaceFeatures> {
 	const cached = c.get("workspaceFeaturesMemo");
 	if (cached) return cached;
 	const resolver = c.get("workspaceFeaturesResolver");
+	if (!resolver) return Promise.resolve(DEFAULTS);
 	const workspaceId = c.get("workspaceId");
-	if (!resolver || !workspaceId) return Promise.resolve(DEFAULTS);
+	if (!workspaceId) {
+		// A helper ran before requireAuth: it answers allow-all, so surface the misordering once per request.
+		if (!c.get("workspaceFeaturesWarned")) {
+			c.set("workspaceFeaturesWarned", true);
+			console.error(
+				`workspaceFeatures helper used before workspaceId was set; allow-all defaults (path=${c.req.path})`,
+			);
+		}
+		return Promise.resolve(DEFAULTS);
+	}
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const timeout = new Promise<never>((_, reject) => {
-		timer = setTimeout(() => reject(new Error("timeout")), RESOLVER_TIMEOUT_MS);
+		timer = setTimeout(() => reject(TIMEOUT), RESOLVER_TIMEOUT_MS);
 	});
 	const memo = Promise.race([(async () => resolver(workspaceId, c))(), timeout])
-		.then((r) => (r && typeof r === "object" ? r : DEFAULTS))
-		.catch(() => {
-			console.error("workspaceFeatures resolver failed; using defaults");
+		.then((r): WorkspaceFeatures => {
+			if (r && typeof r === "object") return r;
+			throw INVALID;
+		})
+		.catch((e) => {
+			const reason =
+				e === TIMEOUT ? "timeout" : e === INVALID ? "invalid result" : "throw";
+			console.error(
+				`workspaceFeatures resolver failed; using defaults (workspace=${workspaceId} reason=${reason})`,
+			);
 			return DEFAULTS;
 		})
 		.finally(() => clearTimeout(timer));

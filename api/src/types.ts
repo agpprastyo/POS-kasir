@@ -45,5 +45,7 @@ export interface AppEnv {
 		workspaceFeaturesResolver?: WorkspaceFeaturesResolver;
 		/** Per-request memo of the resolved `WorkspaceFeatures` (`lib/features.ts`). */
 		workspaceFeaturesMemo?: Promise<WorkspaceFeatures>;
+		/** Set once a helper ran before `workspaceId` was set (misorder log, `lib/features.ts`). */
+		workspaceFeaturesWarned?: boolean;
 	};
 }

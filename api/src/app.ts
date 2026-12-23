@@ -10,7 +10,7 @@ import {
 	createAuth,
 } from "./lib/betterAuth";
 import { createWorkspaceDbFor, DEFAULT_WORKSPACE_ID } from "./lib/db";
-import type { WorkspaceFeatures } from "./lib/features";
+import type { WorkspaceFeaturesResolver } from "./lib/features";
 import { fail, ok } from "./lib/response";
 import { listMemberships, resolveActiveWorkspaceId } from "./lib/workspace";
 import { requireAuth } from "./middleware/auth";
@@ -40,10 +40,7 @@ export interface CreateAppOptions {
 		c: Context<AppEnv>,
 	) => Record<string, boolean> | Promise<Record<string, boolean>>;
 	/** Per-workspace flags and limits, read lazily (once per request, only when a helper from `lib/features.ts` runs after auth). Throwing or timing out fails open to defaults. Unset = everything allowed, no limits. */
-	workspaceFeatures?: (
-		workspaceId: string,
-		c: Context<AppEnv>,
-	) => WorkspaceFeatures | Promise<WorkspaceFeatures>;
+	workspaceFeatures?: WorkspaceFeaturesResolver;
 	/** Run on every request after CORS, rate limiting and `featureResolver`, before any route. */
 	middleware?: MiddlewareHandler<AppEnv>[];
 	/** Called after all core routes are mounted: add host routes here. */

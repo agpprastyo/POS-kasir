@@ -30,7 +30,7 @@ The host `wrangler.jsonc` must provide the same bindings as `api/wrangler.jsonc`
 |---|---|---|---|
 | `DB` | D1 | yes | Shared database, see migrations below |
 | `KV` | KV namespace | yes | Idempotency, health check |
-| `R2` | R2 bucket | yes | Branding assets, backups |
+| `R2` | R2 bucket | yes | Branding assets, backups. Image assets (`products/`, `branding/`, and `workspaces/<id>/...` for non-default workspaces) are served without authentication to anyone holding the URL; the URL carries a random UUID and is not guessable, but it is not access-controlled. Do not store private files under those prefixes. |
 | `ORDER_SYNC_DO` | Durable Object, class `OrderSyncDO` | yes | Needs a `migrations` entry with `new_sqlite_classes: ["OrderSyncDO"]` in the host config |
 | `RATE_LIMITER`, `LOGIN_LIMITER` | Rate Limiting | yes (fail open if broken) | |
 | `CORS_ORIGIN` | var | yes | Explicit comma-separated origins; `*` or empty answers 500 |

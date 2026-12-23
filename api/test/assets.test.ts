@@ -68,6 +68,8 @@ describe("assets route is deny-by-default", () => {
 			"x",
 			"../backups/x",
 			"Products/x",
+			"workspaces/ws-1/backups/daily/x",
+			"workspaces/ws-1/exports/x",
 		]) {
 			for (const base of ["/api/v1/assets/", "/assets/"]) {
 				const res = await get(`${base}${key}`);

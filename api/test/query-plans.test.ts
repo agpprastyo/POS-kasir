@@ -71,17 +71,56 @@ const cases: [string, string, string][] = [
 	],
 ];
 
+// #581: every domain query carries `workspace_id = ?` first; the composite indexes must win over the
+// workspace-only unique indexes (uq_orders_workspace_order_number, uq_products_ws_sku) and avoid a sort.
+// SQL mirrors the routes: reports.ts (/sales, /dashboard-summary, /low-stock) and products.ts (/, /trash).
+const workspaceCases: [string, string, string][] = [
+	[
+		"/reports/sales and dashboard-summary: paid orders by created_at",
+		"SELECT * FROM orders WHERE workspace_id = ? AND status = ? ORDER BY created_at, orders.rowid",
+		"idx_orders_ws_status_created_at \\(workspace_id=\\? AND status=\\?\\)",
+	],
+	[
+		"/reports/* range by status",
+		"SELECT count(*) FROM orders WHERE workspace_id = ? AND status IN (?, ?, ?)",
+		"idx_orders_ws_status_created_at \\(workspace_id=\\? AND status=\\?\\)",
+	],
+	[
+		"/products: active products",
+		"SELECT * FROM products WHERE workspace_id = ? AND deleted_at IS NULL ORDER BY products.rowid",
+		"idx_products_ws_deleted_at \\(workspace_id=\\? AND deleted_at=\\?\\)",
+	],
+	[
+		"/products/trash: deleted products",
+		"SELECT * FROM products WHERE workspace_id = ? AND deleted_at IS NOT NULL ORDER BY products.rowid",
+		"idx_products_ws_deleted_at \\(workspace_id=\\? AND deleted_at>\\?\\)",
+	],
+	[
+		"/reports/low-stock",
+		"SELECT * FROM products WHERE workspace_id = ? AND deleted_at IS NULL AND stock <= ? ORDER BY products.rowid",
+		"idx_products_ws_deleted_at \\(workspace_id=\\? AND deleted_at=\\?\\)",
+	],
+];
+
 describe("EXPLAIN QUERY PLAN uses indexes (#360)", () => {
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
 	});
 
 	for (const [name, sql, index] of cases) {
-		it(`${name}: SEARCH USING INDEX ${index}`, async () => {
+		it(`${name}: SEARCH USING (COVERING )?INDEX ${index}`, async () => {
 			const p = await plan(sql);
 			expect(p).toMatch(
 				new RegExp(`SEARCH .*USING (COVERING )?INDEX ${index}`),
 			);
+			expect(p).not.toMatch(/\bSCAN\b/);
+		});
+	}
+
+	for (const [name, sql, index] of workspaceCases) {
+		it(`${name}: uses the composite index`, async () => {
+			const p = await plan(sql);
+			expect(p).toMatch(new RegExp(`SEARCH .*USING (COVERING )?INDEX ${index}`));
 			expect(p).not.toMatch(/\bSCAN\b/);
 		});
 	}

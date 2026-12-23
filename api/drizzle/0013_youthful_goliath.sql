@@ -1,0 +1,2 @@
+CREATE INDEX IF NOT EXISTS `idx_orders_ws_status_created_at` ON `orders` (`workspace_id`,`status`,`created_at`);--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS `idx_products_ws_deleted_at` ON `products` (`workspace_id`,`deleted_at`);

@@ -70,6 +70,16 @@ Refs #339. `.github/workflows/ci-api.yml` guards every migration in `api/drizzle
 - Money columns (#361): never rebuild `products` / `order_items` (D1 keeps `foreign_keys` ON, a table rebuild fails; see 0007 / #394). Change a column type with `ADD COLUMN x_new` + `UPDATE` + `DROP COLUMN x` + `RENAME COLUMN x_new TO x` (0008 does this for `cost_price` and `cost_price_at_sale`, rounding half away from zero). `drizzle-kit generate` proposes a rebuild for type changes: write the SQL by hand and keep the generated snapshot/journal.
 - Rollback: D1 migrations are not reversed. To undo 0008 use D1 Time Travel (`npx wrangler d1 time-travel restore <db> --env production --timestamp=<unix-timestamp-before-deploy>`, see `docs/self-host.md`); it also rewinds migration state. A backup export (`docs/backup-restore.md`) is the fallback. The indexes are additive and harmless to leave.
 
+### D1 Time Travel bookmark before destructive migrations (#611)
+
+`deploy-cloudflare.yml` (job `deploy-api`, staging and production) runs the step `Record D1 Time Travel bookmark` right before `Apply D1 Migrations`. `scripts/pending-destructive-migrations.sh <db> <env>` lists the pending migrations (`wrangler d1 migrations list --remote`, read only) and prints those whose file in `api/drizzle/` has a `ci:allow-destructive` marker.
+
+- None pending: the log says `no destructive migration pending`; the deploy goes on.
+- One or more pending: the step runs `wrangler d1 time-travel info`, then prints the bookmark id, the migration names and the restore command to the job log and the run summary (`$GITHUB_STEP_SUMMARY`). If the bookmark cannot be read the step fails and migrations are not applied (no silent skip).
+- Restore (rewinds the whole DB, including migration state, to that point): `npx wrangler d1 time-travel restore <db> --env <env> --bookmark=<id>`. The restore output prints an undo bookmark.
+- Window: D1 Time Travel keeps 30 days of history, so a bookmark is usable for 30 days. It is an id only: it exports no data and needs the Cloudflare token to use.
+- Test the scan without wrangler: `sh scripts/pending-destructive-migrations.sh --self-test` (also runs in `ci-api.yml`).
+
 ## Oversized PRs (size/large)
 
 Refs #386. `.github/workflows/label-pr.yml` counts additions + deletions of each PR, excluding lockfiles (`bun.lock`, `package-lock.json`), `api/drizzle/meta/*`, generated files (`*.gen.ts`, `*.generated.*`) and `docs/`. Above 800 lines it adds the `size/large` label and posts one comment (updated on re-push, never duplicated) suggesting a split per domain (migration / api / web) into sub-issues. The label and comment are removed when the PR drops to 800 or fewer. It is a non-blocking signal: the step never fails the check.

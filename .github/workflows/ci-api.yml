@@ -25,6 +25,7 @@ on:
       - "scripts/check-old-prod-hosts.sh"
       - "scripts/check-drizzle-migrations.sh"
       - "scripts/check-schema-gates.sh"
+      - "scripts/pending-destructive-migrations.sh"
       - "scripts/schema-gates-baseline.txt"
       - ".github/workflows/ci-api.yml"
   pull_request:
@@ -44,6 +45,7 @@ on:
       - "scripts/check-old-prod-hosts.sh"
       - "scripts/check-drizzle-migrations.sh"
       - "scripts/check-schema-gates.sh"
+      - "scripts/pending-destructive-migrations.sh"
       - "scripts/schema-gates-baseline.txt"
       - ".github/workflows/ci-api.yml"
 
@@ -62,6 +64,9 @@ jobs:
 
       - name: Check Drizzle migrations (destructive / table rebuild / edited applied)
         run: sh scripts/check-drizzle-migrations.sh "${{ github.event.pull_request.base.sha || github.event.before }}"
+
+      - name: Self-test pending destructive migration scan (#611)
+        run: sh scripts/pending-destructive-migrations.sh --self-test
 
       - name: Check schema gates (duplicate indexes, real monetary, test setTimeout, unscoped createDb in api/src)
         run: |

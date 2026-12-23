@@ -89,8 +89,8 @@ describe("workspace session scoping (#540)", () => {
 		nobody = await signInCookie("ws-nobody@example.com");
 	});
 
-	// PNTC: AUTH-P32
-	it("AUTH-P32 lists member workspaces with the role name in each", async () => {
+	// PNTC: AUTH-P47
+	it("AUTH-P47 lists member workspaces with the role name in each", async () => {
 		const { json } = await call("/workspaces", both);
 		expect(json.data).toEqual([
 			{ id: "ws-b", name: "Branch B", slug: "b", role: "b-cashier" },
@@ -116,8 +116,8 @@ describe("workspace session scoping (#540)", () => {
 		expect(json.details?.code).toBe("WORKSPACE_REQUIRED");
 	});
 
-	// PNTC: AUTH-N75
-	it("AUTH-N75 no membership at all: 403 NO_WORKSPACE", async () => {
+	// PNTC: AUTH-N85
+	it("AUTH-N85 no membership at all: 403 NO_WORKSPACE", async () => {
 		const { res, json } = await call("/categories", nobody);
 		expect(res.status).toBe(403);
 		expect(json.details?.code).toBe("NO_WORKSPACE");

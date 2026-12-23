@@ -12,7 +12,11 @@ import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
 import { diffPermissions, logActivity } from "../lib/activity";
-import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
+import {
+	createWorkspaceDb,
+	DEFAULT_WORKSPACE_ID,
+	type WorkspaceDb,
+} from "../lib/db";
 import { created, fail, ok } from "../lib/response";
 import {
 	holdsAllPermissions,
@@ -30,7 +34,7 @@ const publicUser = {
 	name: schema.user.name,
 	email: schema.user.email,
 	role: schema.roles.name,
-	roleId: schema.user.roleId,
+	roleId: schema.workspaceMembers.roleId,
 	image: schema.user.image,
 	isActive: schema.user.isActive,
 	createdAt: schema.user.createdAt,
@@ -94,8 +98,12 @@ userRoutes.get("/", requirePermission("user.view"), async (c) => {
 	const db = createWorkspaceDb(c);
 	const rows = await db
 		.select(publicUser)
-		.from(schema.user)
-		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id));
+		.from(schema.workspaceMembers)
+		.innerJoin(schema.user, eq(schema.workspaceMembers.userId, schema.user.id))
+		.innerJoin(
+			schema.roles,
+			eq(schema.workspaceMembers.roleId, schema.roles.id),
+		);
 	return ok(c, rows.map(toUser));
 });
 
@@ -103,8 +111,12 @@ userRoutes.get("/:id", requirePermission("user.view"), async (c) => {
 	const db = createWorkspaceDb(c);
 	const [found] = await db
 		.select(publicUser)
-		.from(schema.user)
-		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
+		.from(schema.workspaceMembers)
+		.innerJoin(schema.user, eq(schema.workspaceMembers.userId, schema.user.id))
+		.innerJoin(
+			schema.roles,
+			eq(schema.workspaceMembers.roleId, schema.roles.id),
+		)
 		.where(eq(schema.user.id, c.req.param("id")))
 		.limit(1);
 
@@ -202,12 +214,16 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 	const [found] = await db
 		.select({
 			id: schema.user.id,
-			roleId: schema.user.roleId,
+			roleId: schema.workspaceMembers.roleId,
 			role: schema.roles.name,
 			permissions: schema.roles.permissions,
 		})
-		.from(schema.user)
-		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
+		.from(schema.workspaceMembers)
+		.innerJoin(schema.user, eq(schema.workspaceMembers.userId, schema.user.id))
+		.innerJoin(
+			schema.roles,
+			eq(schema.workspaceMembers.roleId, schema.roles.id),
+		)
 		.where(eq(schema.user.id, id))
 		.limit(1);
 	if (!found) return fail(c, "User not found", 404);
@@ -273,7 +289,10 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 			.update(schema.user)
 			.set({
 				...changes,
-				...(resolved ? { roleId: resolved.id, role: resolved.name } : {}),
+				// user.role_id is the legacy single-role column: only the default workspace owns it
+				...(resolved && db.workspaceId === DEFAULT_WORKSPACE_ID
+					? { roleId: resolved.id, role: resolved.name }
+					: {}),
 				updatedAt: new Date(),
 			})
 			.where(
@@ -329,7 +348,14 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 					: {}),
 			},
 		});
-		return ok(c, toUser({ ...updated, role: resolved?.name ?? found.role }));
+		return ok(
+			c,
+			toUser({
+				...updated,
+				roleId: resolved?.id ?? found.roleId,
+				role: resolved?.name ?? found.role,
+			}),
+		);
 	} catch (e) {
 		if (isEmailConflict(e)) return fail(c, "Email already registered", 409);
 		throw e;
@@ -353,8 +379,15 @@ userRoutes.post(
 				role: schema.roles.name,
 				permissions: schema.roles.permissions,
 			})
-			.from(schema.user)
-			.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
+			.from(schema.workspaceMembers)
+			.innerJoin(
+				schema.user,
+				eq(schema.workspaceMembers.userId, schema.user.id),
+			)
+			.innerJoin(
+				schema.roles,
+				eq(schema.workspaceMembers.roleId, schema.roles.id),
+			)
 			.where(eq(schema.user.id, id))
 			.limit(1);
 		if (!found) return fail(c, "User not found", 404);
@@ -399,8 +432,12 @@ userRoutes.delete("/:id", requirePermission("user.manage"), async (c) => {
 			role: schema.roles.name,
 			permissions: schema.roles.permissions,
 		})
-		.from(schema.user)
-		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
+		.from(schema.workspaceMembers)
+		.innerJoin(schema.user, eq(schema.workspaceMembers.userId, schema.user.id))
+		.innerJoin(
+			schema.roles,
+			eq(schema.workspaceMembers.roleId, schema.roles.id),
+		)
 		.where(eq(schema.user.id, id))
 		.limit(1);
 	if (!found) return fail(c, "User not found", 404);

@@ -11,13 +11,14 @@ import {
 	payManual,
 } from "@pos-kasir/shared";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import type { Context } from "hono";
 import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
 import type { OrderSyncEvent } from "../durable-objects/OrderSyncDO";
 import { logActivity } from "../lib/activity";
 import { getCachedJson } from "../lib/cache";
-import { createWorkspaceDb } from "../lib/db";
+import { createWorkspaceDb, orderSyncName } from "../lib/db";
 import { buildEscPosReceipt } from "../lib/escpos";
 import { created, fail, ok } from "../lib/response";
 import { findOrderWorkspaces } from "../lib/workspace";
@@ -112,7 +113,7 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 			.returning();
 
 		if (updated) {
-			broadcastOrder(c.env, c.executionCtx, {
+			broadcastOrder(c, {
 				type: "order:paid",
 				orderId: order.id,
 				orderNumber: order.orderNumber,
@@ -138,13 +139,11 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 
 orderRoutes.use("*", requireAuth);
 
-function broadcastOrder(
-	env: Env,
-	ctx: { waitUntil(promise: Promise<unknown>): void },
-	event: OrderSyncEvent,
-) {
-	const stub = env.ORDER_SYNC_DO.getByName("default-store");
-	ctx.waitUntil(stub.broadcastOrderEvent(event));
+function broadcastOrder(c: Context<AppEnv>, event: OrderSyncEvent) {
+	const stub = c.env.ORDER_SYNC_DO.getByName(
+		orderSyncName(c.get("workspaceId")),
+	);
+	c.executionCtx.waitUntil(stub.broadcastOrderEvent(event));
 }
 
 const CLIENT_TIME_FUTURE_MS = 5 * 60_000;
@@ -384,7 +383,7 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 		typeof schema.orders.$inferSelect
 	>;
 
-	broadcastOrder(c.env, c.executionCtx, {
+	broadcastOrder(c, {
 		type: "order:created",
 		orderId,
 		orderNumber,
@@ -580,7 +579,7 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 	// Paid/cancelled between the read and the write: nothing was changed.
 	if (!updated) return fail(c, "Order status conflict", 409);
 
-	broadcastOrder(c.env, c.executionCtx, {
+	broadcastOrder(c, {
 		type: "order:updated",
 		orderId: id,
 		orderNumber: updated.orderNumber,
@@ -676,7 +675,7 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 		}
 		return fail(c, "Order payment conflict", 409);
 	}
-	broadcastOrder(c.env, c.executionCtx, {
+	broadcastOrder(c, {
 		type: "order:paid",
 		orderId: id,
 		orderNumber: updated.orderNumber,
@@ -812,7 +811,7 @@ orderRoutes.post("/:id/update-status", async (c) => {
 		.returning();
 	if (!updated) return fail(c, "Order status conflict", 409);
 
-	broadcastOrder(c.env, c.executionCtx, {
+	broadcastOrder(c, {
 		type: "order:status_changed",
 		orderId: id,
 		orderNumber: updated.orderNumber,
@@ -919,7 +918,7 @@ orderRoutes.post("/:id/cancel", async (c) => {
 		await db.batch(restock as [(typeof restock)[0], ...typeof restock]);
 	}
 
-	broadcastOrder(c.env, c.executionCtx, {
+	broadcastOrder(c, {
 		type: "order:cancelled",
 		orderId: id,
 		orderNumber: updated.orderNumber,
@@ -962,7 +961,7 @@ orderRoutes.get("/:id/print-data", async (c) => {
 		storeAddress?: string;
 		storePhone?: string;
 		receiptFooter?: string;
-	}>(c.env.KV, "settings:branding");
+	}>(c.env.KV, `settings:${c.get("workspaceId")}:branding`);
 
 	const user = c.get("user");
 	const printable = {

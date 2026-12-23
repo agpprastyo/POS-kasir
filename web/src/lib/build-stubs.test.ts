@@ -8,27 +8,6 @@ import { describe, expect, it } from "vitest";
 const FORBIDDEN: [RegExp, string][] = [
 	[/\btoJSONSchema\b/, "zod toJSONSchema (stubbed)"],
 	[/\bz\.lazy\b|\bz\.json\b/, "recursive zod schemas (memoizer stubbed)"],
-	[
-		/<LabelList\b|<(X|Y)Axis[^>]*\blabel=/,
-		"recharts Label/LabelList/axis label (stubbed)",
-	],
-	[
-		/\biconType=(?!["'{]*square)/,
-		"recharts Legend iconType other than square (Symbols stubbed)",
-	],
-	[/\bsyncId=/, "recharts syncId (event emitter stubbed)"],
-	[
-		/<(Line|Area|Scatter)(\s+\w+=|\s*\/?>)/,
-		"recharts Line/Area/Scatter (d3 curves stubbed)",
-	],
-	[
-		/<ResponsiveContainer\b[^>]*\bdebounce\b/,
-		"ResponsiveContainer debounce (throttle stub)",
-	],
-	[
-		/\binterpolate(Hcl|Hsl|Lab|Rgb|Hue)\b|\bpiecewise\b/,
-		"d3-interpolate color/piecewise (stubbed)",
-	],
 ];
 
 function* sources(dir: string): Generator<string> {

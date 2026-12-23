@@ -1,33 +1,15 @@
 /**
  * DashboardCharts.tsx
  *
- * Komponen ini sengaja dipisah dari dashboard index agar Recharts (~440 KB)
+ * Komponen ini sengaja dipisah dari dashboard index agar grafik (charts.tsx)
  * di-lazy load dan tidak masuk initial bundle.
  *
  * Di-import via: const DashboardCharts = lazy(() => import('@/components/dashboard/DashboardCharts'))
  */
 
 import { useTranslation } from "react-i18next";
-import {
-	Bar,
-	BarChart,
-	CartesianGrid,
-	Cell,
-	Legend,
-	Pie,
-	PieChart,
-	Tooltip as RechartsTooltip,
-	ResponsiveContainer,
-	XAxis,
-	YAxis,
-} from "recharts";
-import {
-	axisProps,
-	gridProps,
-	mergeOther,
-	SERIES,
-	tooltipStyle,
-} from "@/lib/chart-theme";
+import { BarChart, PieChart } from "@/components/ui/charts";
+import { mergeOther, SERIES } from "@/lib/chart-theme";
 import { formatNumber } from "@/lib/utils";
 
 interface SalesData {
@@ -65,84 +47,41 @@ export default function DashboardCharts({
 		t("common.other"),
 	);
 
-	if (chartType === "bar") {
+	if (chartType === "bar")
 		return (
-			<ResponsiveContainer width="100%" height={350}>
-				<BarChart data={sales} margin={{ right: 24 }}>
-					<CartesianGrid {...gridProps} />
-					<XAxis
-						dataKey="date"
-						minTickGap={48}
-						{...axisProps}
-						tickFormatter={(value) => formatDate(value)}
-					/>
-					<YAxis
-						{...axisProps}
-						axisLine={false}
-						width={72}
-						tickFormatter={(value) => `Rp${formatNumber(value / 1000)}k`}
-					/>
-					<RechartsTooltip
-						{...tooltipStyle}
-						cursor={{ fill: "var(--pressed)" }}
-						// biome-ignore lint/suspicious/noExplicitAny: legacy any
-						formatter={(value: any) => formatCurrency(Number(value || 0))}
-						labelFormatter={(label) => formatDate(label)}
-					/>
-					<Bar
-						dataKey="total_sales"
-						fill="var(--chart-1)"
-						name={t("reports.sales.revenue")}
-					/>
-				</BarChart>
-			</ResponsiveContainer>
+			<BarChart
+				data={sales}
+				xKey="date"
+				series={[
+					{
+						key: "total_sales",
+						name: t("reports.sales.revenue"),
+						fill: "var(--chart-1)",
+					},
+				]}
+				height={350}
+				formatX={formatDate}
+				formatY={(v) => `Rp${formatNumber(v / 1000)}k`}
+				formatValue={formatCurrency}
+				yWidth={72}
+				right={24}
+				minTickGap={48}
+				legend={false}
+			/>
 		);
-	}
 
-	// chartType === 'pie'
 	return (
-		<ResponsiveContainer width="100%" height={300}>
-			<PieChart>
-				<Pie
-					data={payments}
-					cx="50%"
-					cy="50%"
-					innerRadius={60}
-					outerRadius={100}
-					fill="var(--chart-1)"
-					stroke="var(--card)"
-					paddingAngle={2}
-					dataKey="order_count"
-					nameKey="payment_method_name"
-					// biome-ignore lint/suspicious/noExplicitAny: legacy any
-					label={({ x, y, textAnchor, percent }: any) => (
-						<text
-							x={x}
-							y={y}
-							textAnchor={textAnchor}
-							dominantBaseline="central"
-							fill="var(--ink)"
-							fontFamily="var(--font-mono)"
-							fontSize={12}
-						>
-							{`${((percent || 0) * 100).toFixed(0)}%`}
-						</text>
-					)}
-				>
-					{payments.map((_entry, index) => (
-						<Cell key={`cell-${index}`} fill={SERIES[index % SERIES.length]} />
-					))}
-				</Pie>
-				<RechartsTooltip {...tooltipStyle} />
-				<Legend
-					verticalAlign="bottom"
-					height={36}
-					iconType="square"
-					formatter={(value) => (
-						<span className="text-foreground">{value}</span>
-					)}
-				/>
-			</PieChart>
-		</ResponsiveContainer>
+		<PieChart
+			data={payments}
+			nameKey="payment_method_name"
+			valueKey="order_count"
+			fills={SERIES}
+			height={300}
+			innerRadius={60}
+			outerRadius={100}
+			paddingAngle={2}
+			legendHeight={36}
+			compact
+		/>
 	);
 }

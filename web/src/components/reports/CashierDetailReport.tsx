@@ -1,14 +1,5 @@
-import {
-	Bar,
-	BarChart,
-	CartesianGrid,
-	Legend,
-	ResponsiveContainer,
-	Tooltip,
-	XAxis,
-	YAxis,
-} from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BarChart } from "@/components/ui/charts";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
 	Table,
@@ -19,7 +10,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import type { CashierDetailView } from "@/lib/api/adapters";
-import { axisProps, gridProps, SERIES, tooltipStyle } from "@/lib/chart-theme";
+import { SERIES } from "@/lib/chart-theme";
 import { formatDateTime, formatNumber } from "@/lib/utils";
 
 interface CashierDetailReportProps {
@@ -80,38 +71,21 @@ export function CashierDetailReport({
 							<Skeleton className="h-[300px] w-full rounded-sharp" />
 						) : (
 							<div className="h-[300px] w-full">
-								<ResponsiveContainer width="100%" height="100%">
-									<BarChart data={daily}>
-										<CartesianGrid {...gridProps} />
-										<XAxis
-											{...axisProps}
-											dataKey="date"
-											tickFormatter={(value) => formatDate(value)}
-										/>
-										<YAxis
-											{...axisProps}
-											axisLine={false}
-											tickFormatter={(value) =>
-												`Rp${formatNumber(value / 1000)}k`
-											}
-										/>
-										<Tooltip
-											{...tooltipStyle}
-											cursor={{ fill: "var(--pressed)" }}
-											// biome-ignore lint/suspicious/noExplicitAny: legacy any
-											formatter={(value: any) =>
-												formatCurrency(Number(value || 0))
-											}
-											labelFormatter={(label) => formatDate(label)}
-										/>
-										<Legend iconType="square" />
-										<Bar
-											dataKey="total_sales"
-											fill={SERIES[0]}
-											name={t("reports.performance.sales")}
-										/>
-									</BarChart>
-								</ResponsiveContainer>
+								<BarChart
+									data={daily}
+									xKey="date"
+									series={[
+										{
+											key: "total_sales",
+											name: t("reports.performance.sales"),
+											fill: SERIES[0],
+										},
+									]}
+									height={300}
+									formatX={formatDate}
+									formatY={(v) => `Rp${formatNumber(v / 1000)}k`}
+									formatValue={formatCurrency}
+								/>
 							</div>
 						)}
 					</CardContent>
@@ -125,23 +99,18 @@ export function CashierDetailReport({
 							<Skeleton className="h-[300px] w-full rounded-sharp" />
 						) : (
 							<div className="h-[300px] w-full">
-								<ResponsiveContainer width="100%" height="100%">
-									<BarChart data={hourly}>
-										<CartesianGrid {...gridProps} />
-										<XAxis {...axisProps} dataKey="label" />
-										<YAxis {...axisProps} axisLine={false} />
-										<Tooltip
-											{...tooltipStyle}
-											cursor={{ fill: "var(--pressed)" }}
-										/>
-										<Legend iconType="square" />
-										<Bar
-											dataKey="order_count"
-											fill={SERIES[1]}
-											name={t("reports.performance.orders")}
-										/>
-									</BarChart>
-								</ResponsiveContainer>
+								<BarChart
+									data={hourly}
+									xKey="label"
+									series={[
+										{
+											key: "order_count",
+											name: t("reports.performance.orders"),
+											fill: SERIES[1],
+										},
+									]}
+									height={300}
+								/>
 							</div>
 						)}
 					</CardContent>

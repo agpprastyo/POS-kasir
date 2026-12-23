@@ -281,3 +281,15 @@ Refs #580. Titik awal: master ae9cb05b (JS awal 159,16 KB, JS total 411,44 KB, 9
 |---|---|---|---|---|
 | JS awal | 159,16 | 159,15 | 168,5 | 168,5 |
 | JS total | 411,44 | 384,21 | 424,1 | 385,2 |
+
+## Pangkas bundle web tahap 2 (#600)
+
+Refs #600. Titik awal: master e58fdb62 (JS awal 159,15 KB, JS total 384,21 KB, 99,7% batas).
+
+- `recharts` (dan `@reduxjs/toolkit`, `immer`, `d3-*`, `es-toolkit`, `reselect`, `react-redux`) diganti `components/ui/charts.tsx` (`BarChart`, `PieChart`, SVG kecil tanpa dependensi). Chunk `charts` 68,92 -> 3,22 KB. Tooltip tetap jalan dengan hover dan tombol panah; nama kelas `recharts-*` dipertahankan untuk selector e2e dan `styles.css`.
+- Dihapus karena tak ada pemakai lagi: semua stub recharts/d3/es-toolkit/react-is di `vite.config.ts`, `src/lib/decimal-lite.ts`, `components/ui/chart.tsx` (shadcn, tanpa pemakai), pola recharts di `build-stubs.test.ts`.
+
+| Metrik (gzip KB) | Sebelum | Sesudah | Batas lama | Batas baru |
+|---|---|---|---|---|
+| JS awal | 159,15 | 158,81 | 168,5 | 159,8 |
+| JS total | 384,21 | 317,99 | 385,2 | 319 |

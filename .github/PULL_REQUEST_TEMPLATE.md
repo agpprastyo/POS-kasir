@@ -5,6 +5,10 @@
 Closes #<!-- issue number -->
 <!-- PR parsial (tahap/bagian dari issue): ganti `Closes` dengan `Refs`, lalu tulis komentar progres di issue saat merge. -->
 
+## ClickUp
+#<taskId>[review]
+<!-- Merge menambah `[complete]` pada baris ini. Tanpa Task: tulis `ClickUp: n/a (alasan)`. -->
+
 ## Type of Change
 - [ ] Feat (new feature)
 - [ ] Fix (bug fix)

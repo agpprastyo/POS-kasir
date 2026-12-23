@@ -4,7 +4,7 @@ This directory contains feature-scoped Positive & Negative Test Cases (PNTC) for
 
 ## Test Suites
 
-- [Auth & RBAC](./auth-rbac.md) — Better Auth sign-in/sign-out, session handling, and `admin` / `manager` / `cashier` RBAC
+- [Auth & RBAC](./auth-rbac.md) — Better Auth sign-in/sign-out, session handling, and custom roles with permission-based RBAC (built-in `super_admin` / `admin` / `manager` / `cashier`)
 - [Products & Inventory](./products-inventory.md) — Product/category catalog, CRUD permissions, and atomic oversell prevention
 - [Orders & Checkout](./orders-checkout.md) — Cash, Static QRIS, Midtrans Dynamic QRIS (optional), and idempotency
 - [Customers API](./customers.md) — Unique phone on create/edit (409), unknown id (404), `q`/`limit` search

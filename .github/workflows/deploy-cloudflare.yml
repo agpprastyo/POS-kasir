@@ -131,6 +131,40 @@ jobs:
       - name: Install Dependencies (workspace root)
         run: bun install --frozen-lockfile
 
+      # #611: pending migration with `ci:allow-destructive` -> record a Time Travel bookmark first.
+      # Fail-closed: a failing `migrations list` or bookmark command fails the deploy (no silent skip);
+      # a missing marker alone never does.
+      - name: Record D1 Time Travel bookmark (destructive migration pending)
+        working-directory: ./api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET_ENV: ${{ needs.determine-env.outputs.environment }}
+        run: |
+          set -eu
+          if [ "$TARGET_ENV" = "production" ]; then db=pos-kasir-db-prod; else db=pos-kasir-db-staging; fi
+          if [ ! -f ../scripts/pending-destructive-migrations.sh ]; then
+            msg="scripts/pending-destructive-migrations.sh missing at this ref (old ref/rollback); bookmark step skipped."
+            echo "::warning::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          pending=$(sh ../scripts/pending-destructive-migrations.sh "$db" "$TARGET_ENV")
+          if [ -z "$pending" ]; then
+            echo "no destructive migration pending ($TARGET_ENV)"
+            exit 0
+          fi
+          out=$(npx wrangler d1 time-travel info "$db" --env "$TARGET_ENV" 2>&1) || { echo "$out"; echo "::error::time-travel info failed; migrations not applied"; exit 1; }
+          echo "$out"
+          bookmark=$(printf '%s\n' "$out" | grep -oE '[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]+' | head -n 1)
+          [ -n "$bookmark" ] || { echo "::error::no bookmark id in time-travel info output"; exit 1; }
+          {
+            echo "### D1 Time Travel bookmark ($TARGET_ENV)"
+            echo "Destructive migration pending: \`$(printf '%s' "$pending" | tr '\n' ' ')\`"
+            echo "Bookmark: \`$bookmark\` (Time Travel window: up to 30 days on Workers Paid, 7 on Free; check the account plan)"
+            echo "Restore: \`npx wrangler d1 time-travel restore $db --env $TARGET_ENV --bookmark=$bookmark\`"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Apply D1 Migrations (Remote)
         working-directory: ./api
         env:

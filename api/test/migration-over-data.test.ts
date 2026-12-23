@@ -1,16 +1,17 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
-import { applyD1Migrations, env } from "cloudflare:test";
+import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { builtinRolePermissions } from "@pos-kasir/shared";
+import { hashPassword } from "better-auth/crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import journal from "../drizzle/meta/_journal.json";
+import { PASSWORD, signInCookie } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
 };
 const db = () => (env as TestEnv).DB;
 
-// Seed users use cashier/manager roles: their `role` text is unchanged by
-// 0007_rbac (only admin -> super_admin), so key-value asserts stay valid
-// when 0007 becomes the latest migration this test applies over data.
+// Seed users carry the legacy `role` text plus `role_id`; 0014 (#357) drops `role`.
 const SEED = {
 	categoryId: 9001,
 	paymentMethodId: 9002,
@@ -48,31 +49,72 @@ describe("latest migration over existing data (#339)", () => {
 			.prepare("PRAGMA foreign_keys")
 			.first<{ foreign_keys: number }>();
 		fkEnforcedDuringMigration = pragma?.foreign_keys ?? 0;
+		const pwHash = await hashPassword(PASSWORD);
 		await db().batch([
 			db()
 				.prepare("INSERT INTO payment_methods (id, name) VALUES (?, ?)")
 				.bind(SEED.paymentMethodId, "Tunai W339"),
 			db()
 				.prepare(
-					"INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, 1, ?, ?)",
+					"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, 1, ?, ?)",
 				)
 				.bind(
 					"w339-cashier",
 					"Kasir W339",
 					"cashier-w339@example.com",
 					"cashier",
+					"role-cashier",
 					SEED.ts,
 					SEED.ts,
 				),
 			db()
 				.prepare(
-					"INSERT INTO user (id, name, email, email_verified, role, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, 1, ?, ?)",
+					"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, 1, ?, ?)",
 				)
 				.bind(
 					"w339-manager",
 					"Manager W339",
 					"manager-w339@example.com",
 					"manager",
+					"role-manager",
+					SEED.ts,
+					SEED.ts,
+				),
+			// role_id has no FK (0007): a dangling one must be re-mapped from the legacy name by 0014
+			db()
+				.prepare(
+					"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, 1, ?, ?)",
+				)
+				.bind(
+					"w357-dangling",
+					"Dangling W357",
+					"dangling-w357@example.com",
+					"manager",
+					"role-gone",
+					SEED.ts,
+					SEED.ts,
+				),
+			db()
+				.prepare(
+					"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
+				)
+				.bind(
+					"w357-acc-m",
+					"w339-manager",
+					"w339-manager",
+					pwHash,
+					SEED.ts,
+					SEED.ts,
+				),
+			db()
+				.prepare(
+					"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
+				)
+				.bind(
+					"w357-acc-d",
+					"w357-dangling",
+					"w357-dangling",
+					pwHash,
 					SEED.ts,
 					SEED.ts,
 				),
@@ -204,11 +246,11 @@ describe("latest migration over existing data (#339)", () => {
 
 	it("keeps key seeded values after the latest migration", async () => {
 		const cashier = await db()
-			.prepare("SELECT email, role FROM user WHERE id = 'w339-cashier'")
-			.first<{ email: string; role: string }>();
+			.prepare("SELECT email, role_id FROM user WHERE id = 'w339-cashier'")
+			.first<{ email: string; role_id: string }>();
 		expect(cashier).toEqual({
 			email: "cashier-w339@example.com",
-			role: "cashier",
+			role_id: "role-cashier",
 		});
 		const product = await db()
 			.prepare(
@@ -245,6 +287,58 @@ describe("latest migration over existing data (#339)", () => {
 	// ponytail: D1's authorizer rejects PRAGMA table_info/pragma_table_info
 	// (SQLITE_AUTH), so NOT NULL is proven by the rejected insert below
 	// instead of introspecting every table.
+	// PNTC: AUTH-P50 AUTH-P51
+	it("AUTH-P50 drops user.role and keeps role_id + default workspace membership", async () => {
+		const cols = await db()
+			.prepare("SELECT name FROM pragma_table_info('user')")
+			.all<{ name: string }>();
+		expect(cols.results.map((c) => c.name)).not.toContain("role");
+		expect(cols.results.map((c) => c.name)).toContain("role_id");
+		const rows = await db()
+			.prepare(
+				"SELECT u.id, u.role_id, m.role_id AS member_role FROM user u JOIN workspace_members m ON m.user_id = u.id AND m.workspace_id = 'default' WHERE u.id IN ('w339-cashier', 'w339-manager', 'w357-dangling') ORDER BY u.id",
+			)
+			.all();
+		expect(rows.results).toEqual([
+			{
+				id: "w339-cashier",
+				role_id: "role-cashier",
+				member_role: "role-cashier",
+			},
+			{
+				id: "w339-manager",
+				role_id: "role-manager",
+				member_role: "role-manager",
+			},
+			{
+				id: "w357-dangling",
+				role_id: "role-manager",
+				member_role: "role-manager",
+			},
+		]);
+	});
+
+	it("AUTH-P51 users with a legacy role still sign in with the same role name and permissions", async () => {
+		for (const id of ["w339-manager", "w357-dangling"]) {
+			const res = await SELF.fetch("http://localhost:8787/api/v1/me", {
+				headers: {
+					Cookie: await signInCookie(
+						`${id === "w339-manager" ? "manager-w339" : "dangling-w357"}@example.com`,
+					),
+				},
+			});
+			expect(res.status).toBe(200);
+			const { data } = (await res.json()) as {
+				data: { role: string; roleId: string; permissions: string[] };
+			};
+			expect(data.role).toBe("manager");
+			expect(data.roleId).toBe("role-manager");
+			expect(data.permissions).toEqual(
+				expect.arrayContaining(builtinRolePermissions.manager as string[]),
+			);
+		}
+	});
+
 	it("leaves no FK violations in any table", async () => {
 		const fk = await db().prepare("PRAGMA foreign_key_check").all();
 		expect(fk.results).toEqual([]);

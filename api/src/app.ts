@@ -68,21 +68,27 @@ async function loginWorkspaceId(d1: D1Database, userId: string) {
 	}
 }
 
-/** Adds `session.activeWorkspaceId` (resolved: stored choice, else the only membership, else null) to a get-session answer; everything else is untouched. */
+/** Adds `session.activeWorkspaceId` (resolved: stored choice, else the only membership, else null) and `user.role` (name from `roles`, the dropped users.role column's replacement, #357) to a get-session answer; everything else is untouched. */
 async function withActiveWorkspace(d1: D1Database, res: Response) {
 	if (!res.ok) return res;
 	const body = await res
 		.clone()
 		.json<{
 			session?: { activeWorkspaceId?: string | null };
-			user?: { id?: string };
+			user?: { id?: string; role?: string };
 		} | null>()
 		.catch(() => null);
 	if (!body?.session || !body.user?.id) return res;
+	const ms = await listMemberships(d1, body.user.id);
 	body.session.activeWorkspaceId = resolveActiveWorkspaceId(
-		await listMemberships(d1, body.user.id),
+		ms,
 		body.session.activeWorkspaceId,
 	);
+	const active =
+		ms.find((m) => m.workspaceId === body.session?.activeWorkspaceId) ??
+		ms.find((m) => m.workspaceId === DEFAULT_WORKSPACE_ID) ??
+		ms[0];
+	if (active?.roleName) body.user.role = active.roleName;
 	const headers = new Headers(res.headers);
 	headers.delete("content-length");
 	return new Response(JSON.stringify(body), {
@@ -233,7 +239,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 					try {
 						await createWorkspaceDbFor(c.env.DB, DEFAULT_WORKSPACE_ID)
 							.update(schema.user)
-							.set({ role: "super_admin", roleId: "role-super-admin" })
+							.set({ roleId: "role-super-admin" })
 							.where(eq(schema.user.id, userId));
 					} catch (e) {
 						// Promotion failed: drop the unpromoted first user (account/session cascade) and

@@ -67,11 +67,10 @@ describe("custom RBAC (#129 stage 1)", () => {
 		expect(first.status).toBe(200);
 		const superId = ((await first.json()) as { user: { id: string } }).user.id;
 		const row = await db()
-			.prepare("SELECT role, role_id FROM user WHERE id = ?")
+			.prepare("SELECT role_id FROM user WHERE id = ?")
 			.bind(superId)
-			.first<{ role: string; role_id: string }>();
+			.first<{ role_id: string }>();
 		expect(row).toMatchObject({
-			role: "super_admin",
 			role_id: "role-super-admin",
 		});
 

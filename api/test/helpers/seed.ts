@@ -22,13 +22,12 @@ export async function seedUser(
 	const now = Date.now();
 	await db()
 		.prepare(
-			"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)",
+			"INSERT INTO user (id, name, email, email_verified, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)",
 		)
 		.bind(
 			id,
 			opts.name ?? role,
 			opts.email ?? `${id}@example.com`,
-			role,
 			opts.roleId ?? `role-${role}`,
 			opts.isActive === false ? 0 : 1,
 			now,

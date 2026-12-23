@@ -165,8 +165,8 @@ userRoutes.post("/", requirePermission("user.manage"), async (c) => {
 	try {
 		const [inserted] = await c.env.DB.batch([
 			c.env.DB.prepare(
-				"INSERT INTO user (id, name, email, email_verified, role, role_id, created_at, updated_at) SELECT ?, ?, ?, 1, ?, id, ?, ? FROM roles WHERE id = ?",
-			).bind(id, fields.name, fields.email, resolved.name, t, t, resolved.id),
+				"INSERT INTO user (id, name, email, email_verified, role_id, created_at, updated_at) SELECT ?, ?, ?, 1, id, ?, ? FROM roles WHERE id = ?",
+			).bind(id, fields.name, fields.email, t, t, resolved.id),
 			c.env.DB.prepare(
 				"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) SELECT ?, ?, 'credential', id, ?, ?, ? FROM user WHERE id = ?",
 			).bind(crypto.randomUUID(), id, await hashPassword(password), t, t, id),
@@ -291,7 +291,7 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 				...changes,
 				// user.role_id is the legacy single-role column: only the default workspace owns it
 				...(resolved && db.workspaceId === DEFAULT_WORKSPACE_ID
-					? { roleId: resolved.id, role: resolved.name }
+					? { roleId: resolved.id }
 					: {}),
 				updatedAt: new Date(),
 			})

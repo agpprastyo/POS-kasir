@@ -51,17 +51,15 @@ const nowMs = Date.now();
 let sql;
 let doneMessage;
 if (promote || demote) {
-	const [roleName, roleId] = promote
-		? ["super_admin", "role-super-admin"]
-		: ["cashier", "role-cashier"];
-	sql = `UPDATE user SET role = '${roleName}', role_id = '${roleId}', updated_at = ${nowMs} WHERE email = '${esc(email)}';`;
+	const roleId = promote ? "role-super-admin" : "role-cashier";
+	sql = `UPDATE user SET role_id = '${roleId}', updated_at = ${nowMs} WHERE email = '${esc(email)}';`;
 	doneMessage = `User ${email} ${promote ? "promoted to super admin" : "demoted to cashier"}`;
 } else {
 	const userId = randomUUID();
 	const accountId = randomUUID();
 	const passwordHash = await hashPassword(password);
 	sql = [
-		`INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES ('${esc(userId)}', '${esc(name)}', '${esc(email)}', 1, 'super_admin', 'role-super-admin', 1, ${nowMs}, ${nowMs});`,
+		`INSERT INTO user (id, name, email, email_verified, role_id, is_active, created_at, updated_at) VALUES ('${esc(userId)}', '${esc(name)}', '${esc(email)}', 1, 'role-super-admin', 1, ${nowMs}, ${nowMs});`,
 		`INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES ('${esc(accountId)}', '${esc(userId)}', 'credential', '${esc(userId)}', '${esc(passwordHash)}', ${nowMs}, ${nowMs});`,
 	].join("\n");
 	doneMessage = `Super admin user created: ${email}`;

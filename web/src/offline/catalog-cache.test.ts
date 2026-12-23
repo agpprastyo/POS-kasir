@@ -147,3 +147,40 @@ describe("clear wins over a request in flight (issue 546)", () => {
 		await vi.waitFor(() => expect(store.has("session")).toBe(true));
 	});
 });
+
+describe("adjustStock (issue 577)", () => {
+	const seed = (store: Map<string, unknown>) => {
+		const at = Date.now();
+		store.set("products", {
+			key: "products",
+			at,
+			v: { products: [{ id: "p1", stock: 5 }] },
+		});
+		store.set("product-p1", { key: "product-p1", at, v: { stock: 5 } });
+	};
+	const stock = (store: Map<string, unknown>, k: string) =>
+		(store.get(k) as { v: { stock?: number; products?: { stock: number }[] } })
+			.v;
+
+	it("PNTC: OFFL-P10 lowers the cached stock of the list and the detail, never below 0", async () => {
+		const store = installFakeIdb();
+		const { adjustStock } = await load();
+		seed(store);
+		await adjustStock([{ productId: "p1", quantity: 2 }]);
+		expect(stock(store, "product-p1").stock).toBe(3);
+		expect(stock(store, "products").products?.[0].stock).toBe(3);
+		await adjustStock([{ productId: "p1", quantity: 9 }]);
+		expect(stock(store, "product-p1").stock).toBe(0);
+	});
+
+	it("PNTC: OFFL-N23 a clearCatalogCache between read and write is not undone", async () => {
+		const store = installFakeIdb();
+		const { adjustStock, clearCatalogCache } = await load();
+		seed(store);
+		const sale = adjustStock([{ productId: "p1", quantity: 2 }]);
+		await clearCatalogCache();
+		await sale;
+		await new Promise((r) => setTimeout(r, 0));
+		expect(store.size).toBe(0);
+	});
+});

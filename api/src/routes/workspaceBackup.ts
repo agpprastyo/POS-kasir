@@ -134,7 +134,17 @@ workspaceBackupRoutes.get("/export", async (c) => {
 		entityId: `workspace:${db.workspaceId}`,
 		details: { scope: "workspace", actor: c.get("user").id },
 	});
-	return new Response(JSON.stringify(file), {
+	const body = JSON.stringify(file);
+	// An export that restore would refuse (413) is a silent data loss: never hand it out.
+	if (new TextEncoder().encode(body).length > WORKSPACE_RESTORE_MAX_BYTES) {
+		return fail(
+			c,
+			"Workspace export exceeds the restore size limit (4 MiB), so it could not be restored; nothing was exported",
+			413,
+			{ code: "EXPORT_TOO_LARGE" },
+		);
+	}
+	return new Response(body, {
 		headers: {
 			"content-type": "application/json",
 			"content-disposition": `attachment; filename="workspace-${db.workspaceId}-${file.exportedAt.slice(0, 10)}.json"`,
@@ -247,10 +257,10 @@ workspaceBackupRoutes.post("/restore", requireIdempotency, async (c) => {
 	}
 	const broken = brokenReference(d);
 	if (broken) return fail(c, `Invalid reference: ${broken}`, 400);
-
 	const db = createWorkspaceDb(c);
 	const ws = db.workspaceId;
 	const me = c.get("user").id;
+
 	// Accounts are not part of the file: a user id that is not a member here becomes NULL (or the restorer when required).
 	const members = new Set(
 		(
@@ -263,6 +273,18 @@ workspaceBackupRoutes.post("/restore", requireIdempotency, async (c) => {
 	);
 	const keep = (u: string | null | undefined) =>
 		u && members.has(u) ? u : null;
+	// One open shift per user (unique index): refuse files that would collide after the user remap instead of reporting a misleading 409.
+	const openOwners = d.shifts
+		.filter((r) => r.status === "open")
+		.map((r) => keep(r.userId) ?? me);
+	if (new Set(openOwners).size !== openOwners.length) {
+		return fail(
+			c,
+			"Invalid file: more than one open shift would belong to the same user (users that are not members of this workspace are mapped to the restorer); close the shifts and export again",
+			400,
+			{ code: "SHIFT_OPEN_CONFLICT" },
+		);
+	}
 	const t = schema;
 	const lookup = (
 		table: "categories" | "payment_methods" | "cancellation_reasons",
@@ -384,7 +406,7 @@ workspaceBackupRoutes.post("/restore", requireIdempotency, async (c) => {
 		if (/UNIQUE constraint failed/i.test(msg + cause)) {
 			return fail(
 				c,
-				"Restore conflicts with existing data (an id or unique key is already used); nothing was changed",
+				"Restore conflicts: an id or unique value (order number, barcode, SKU, phone, name) is already used, in another workspace or twice in the file; nothing was changed",
 				409,
 			);
 		}

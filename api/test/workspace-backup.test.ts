@@ -1,6 +1,9 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { WORKSPACE_RESTORE_MAX_BYTES } from "@pos-kasir/shared";
+import {
+	WORKSPACE_RESTORE_MAX_BYTES,
+	workspaceBackupFile,
+} from "@pos-kasir/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import { seedUser, signInCookie } from "./helpers/seed";
 
@@ -128,6 +131,8 @@ describe("per-workspace export and restore (#541)", () => {
 		expect(text).not.toContain("workspaceId");
 		const file = JSON.parse(text);
 		expect(file.format).toBe("pos-kasir.workspace-export");
+		// every column an export emits must be known to the restore schema (a new secret column fails here)
+		expect(workspaceBackupFile.safeParse(file).success).toBe(true);
 		const d = file.data;
 		expect(d.products.map((p: { id: string }) => p.id)).toEqual(["wb-prod"]);
 		expect(d.products[0].categoryName).toBe("WB-cat");
@@ -278,6 +283,18 @@ describe("per-workspace export and restore (#541)", () => {
 				f.data.settings[0].key = "backup";
 			}),
 		).toBe(400);
+		for (const mutate of [
+			(f: typeof good) => {
+				f.data.products[0].price = -1;
+			},
+			(f: typeof good) => {
+				f.data.orderItems[0].quantity = -1;
+			},
+			(f: typeof good) => {
+				f.data.orders[0].netTotal = -5;
+			},
+		])
+			expect(await bad(mutate)).toBe(400);
 		expect((await restore(adminB, "{not json")).status).toBe(400);
 		expect((await restore(adminB, "[]")).status).toBe(400);
 		expect((await restore(adminB, good, null)).status).toBe(400);
@@ -286,6 +303,57 @@ describe("per-workspace export and restore (#541)", () => {
 		});
 		expect((await restore(adminB, big)).status).toBe(413);
 		expect(await count("products", "ws-wb")).toBe(1);
+	});
+
+	// PNTC: WBK-N04
+	it("WBK-N04 refuses an export the restore would reject (over 4 MiB) with a clear 413 and no file", async () => {
+		await run(
+			"INSERT INTO workspaces (id, name, slug) VALUES ('ws-big', 'Big', 'big')",
+		);
+		await run(
+			"INSERT INTO roles (id, workspace_id, name, permissions, is_system) VALUES ('role-big-admin', 'ws-big', 'big-admin', '[\"settings.manage\"]', 0)",
+		);
+		await run(
+			"INSERT INTO workspace_members (workspace_id, user_id, role_id) VALUES ('ws-big', 'wb-both', 'role-big-admin')",
+		);
+		await run(
+			"WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 2200) INSERT INTO products (id, workspace_id, name, price, stock) SELECT 'big-' || n, 'ws-big', hex(zeroblob(1000)), 1, 0 FROM c",
+		);
+		const res = await exportOf(both, { "X-Workspace-Id": "ws-big" });
+		expect(res.status).toBe(413);
+		expect(res.headers.get("content-disposition")).toBeNull();
+		const body = (await res.json()) as {
+			message: string;
+			details?: { code?: string };
+		};
+		expect(body.details?.code).toBe("EXPORT_TOO_LARGE");
+		expect(body.message).toContain("could not be restored");
+		expect(JSON.stringify(body)).not.toContain("big-1");
+	});
+
+	// PNTC: WBK-N05
+	it("WBK-N05 two open shifts that collide after the user remap are a specific 400, not a misleading 409", async () => {
+		const file = JSON.parse(await (await exportOf(adminB)).text());
+		const shift = file.data.shifts[0];
+		file.data.shifts = ["a", "b"].map((x) => ({
+			...shift,
+			id: `ghost-shift-${x}`,
+			userId: `ghost-${x}`,
+			status: "open",
+		}));
+		file.data.cashTransactions = [];
+		file.data.orders = [];
+		file.data.orderItems = [];
+		file.data.orderItemOptions = [];
+		const res = await restore(adminB, file);
+		expect(res.status).toBe(400);
+		expect(
+			((await res.json()) as { details?: { code?: string } }).details?.code,
+		).toBe("SHIFT_OPEN_CONFLICT");
+		expect(await count("shifts", "ws-wb")).toBe(1);
+		// a single open shift of a non-member is mapped to the restorer and restores fine
+		file.data.shifts = [file.data.shifts[0]];
+		expect((await restore(adminB, file)).status).toBe(200);
 	});
 
 	// PNTC: WBK-N03

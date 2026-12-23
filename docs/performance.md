@@ -189,6 +189,12 @@ bun scripts/bench-api.ts                    # BENCH_URL default http://localhost
 
 Env opsional: `BENCH_URL`, `BENCH_ORIGIN` (header `Origin`, wajib masuk `CORS_ORIGIN` API; default `http://localhost:5173` lokal, `staging-api-` diganti `staging-app-` di host staging), `BENCH_CLIENTS` (10), `BENCH_ITERATIONS` (30), `BENCH_DELAY_MS` (0; jeda tiap klien antar iterasi, mis. `BENCH_CLIENTS=2 BENCH_DELAY_MS=1000` agar tetap di bawah rate limit), `CF_ACCESS_CLIENT_ID` + `CF_ACCESS_CLIENT_SECRET` (header service token Cloudflare Access untuk staging).
 
+Dari mesin Asia ke staging (menulis data staging; jalankan hanya saat tidak ada deploy), satu perintah:
+
+`CF_ACCESS_CLIENT_ID=... CF_ACCESS_CLIENT_SECRET=... E2E_ADMIN_PASSWORD=... sh scripts/bench-staging.sh`
+
+Skrip itu mengisi `BENCH_URL` staging, `BENCH_CLIENTS=1`, `BENCH_DELAY_MS=3000`, `BENCH_INFO_ONLY=0`, dan exit 1 bila salah satu dari tiga env itu kosong.
+
 Keamanan data:
 
 - Skrip menulis data (order, stok, satu produk uji `E2E-bench-*` yang di-soft-delete di akhir; shift dibuka hanya bila belum ada dan ditutup lagi). Order lunas tetap ada, jadi hanya jalankan terhadap DB lokal atau staging.

@@ -14,6 +14,20 @@ export const user = z.object({
 	createdAt: z.string(),
 });
 
+/** Kunci top-level `user` di respons Better Auth (`sign-in/email`, `sign-in/social`, `sign-up/email`, `get-session`). Kontrak untuk klien Android; dijaga `api/test/auth-user-shape.contract.test.ts`. */
+export const authUserKeys = [
+	"id",
+	"name",
+	"email",
+	"emailVerified",
+	"image",
+	"createdAt",
+	"updatedAt",
+	"roleId",
+	"isActive",
+	"role",
+] as const;
+
 const email = z.string().trim().toLowerCase().pipe(z.email());
 
 /**

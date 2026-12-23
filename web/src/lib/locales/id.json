@@ -18,7 +18,6 @@
 		"previous": "Sebelumnya",
 		"next": "Selanjutnya",
 		"page_info": "Halaman {{current}} dari {{total}}",
-		"restore": "Pulihkan",
 		"print": "Cetak",
 		"open_menu": "Buka menu",
 		"language_placeholder": "Bahasa",
@@ -61,6 +60,8 @@
 		},
 		"pick_date_range": "Pilih rentang tanggal",
 		"apply": "Terapkan",
+		"date_from": "Dari",
+		"date_to": "Sampai",
 		"searching": "Mencari...",
 		"connected": "Terhubung",
 		"disconnected": "Terputus",
@@ -93,7 +94,6 @@
 	"sidebar": {
 		"summary": "Ringkasan",
 		"pos": "Kasir",
-		"date": "Tanggal",
 		"transactions": "Transaksi",
 		"product": "Produk",
 		"promotions": "Promosi",
@@ -171,7 +171,6 @@
 			"view_reports": "Lihat Laporan Lengkap",
 			"sales_trend": "Tren Penjualan (30 Hari Terakhir)",
 			"top_products": "Produk Terlaris",
-			"revenue": "Pendapatan",
 			"payment_distribution": "Metode Pembayaran"
 		},
 		"stats": {
@@ -184,7 +183,6 @@
 		"total_orders": "Total Pesanan",
 		"active_cashiers": "Kasir Aktif",
 		"total_products": "Total Produk",
-		"sales": "Penjualan",
 		"brand_name": "LokaKas"
 	},
 	"reports": {
@@ -240,7 +238,6 @@
 			"title": "Laporan Pembatalan",
 			"description": "Analisis pesanan yang dibatalkan dan alasannya.",
 			"reason": "Alasan",
-			"date": "Tanggal",
 			"count": "Total Jumlah"
 		},
 		"profit": {
@@ -828,10 +825,8 @@
 			"user_label": "Filter pengguna"
 		},
 		"table": {
-			"empty": "Tidak ada log aktivitas ditemukan.",
 			"id_prefix": "ID:",
-			"view": "Lihat detail",
-			"details": "Detail"
+			"view": "Lihat detail"
 		},
 		"drawer": {
 			"title": "Detail log",

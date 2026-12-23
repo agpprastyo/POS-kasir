@@ -9,13 +9,14 @@ const FORBIDDEN: [RegExp, string][] = [
 	[/\btoJSONSchema\b/, "zod toJSONSchema (stubbed)"],
 	[/\bz\.lazy\b|\bz\.json\b/, "recursive zod schemas (memoizer stubbed)"],
 	[
-		/<Calendar\b[^>]*\b(timeZone|noonSafe|animate)\b/,
-		"DayPicker timeZone/noonSafe/animate (stubbed)",
+		/<LabelList\b|<(X|Y)Axis[^>]*\blabel=/,
+		"recharts Label/LabelList/axis label (stubbed)",
 	],
 	[
-		/\bcaptionLayout=\{?["']?(dropdown|label-dropdown)/,
-		"DayPicker dropdowns (date-fns helpers stubbed)",
+		/\biconType=(?!["'{]*square)/,
+		"recharts Legend iconType other than square (Symbols stubbed)",
 	],
+	[/\bsyncId=/, "recharts syncId (event emitter stubbed)"],
 	[
 		/<(Line|Area|Scatter)(\s+\w+=|\s*\/?>)/,
 		"recharts Line/Area/Scatter (d3 curves stubbed)",

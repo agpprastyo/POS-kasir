@@ -49,7 +49,7 @@ function changedKeys(
 settingRoutes.get("/branding", async (c) => {
 	const cached = await getCachedJson<BrandingSettings>(
 		c.env.KV,
-		"settings:branding",
+		`settings:${c.get("workspaceId")}:branding`,
 	);
 	if (cached) return ok(c, cached);
 
@@ -64,7 +64,12 @@ settingRoutes.get("/branding", async (c) => {
 		? JSON.parse(row.value)
 		: { storeName: c.env.APP_NAME ?? "LokaKas" };
 	c.executionCtx.waitUntil(
-		setCachedJson(c.env.KV, "settings:branding", value, 300),
+		setCachedJson(
+			c.env.KV,
+			`settings:${c.get("workspaceId")}:branding`,
+			value,
+			300,
+		),
 	);
 	return ok(c, value);
 });
@@ -91,7 +96,12 @@ settingRoutes.put(
 			});
 
 		c.executionCtx.waitUntil(
-			setCachedJson(c.env.KV, "settings:branding", body, 300),
+			setCachedJson(
+				c.env.KV,
+				`settings:${c.get("workspaceId")}:branding`,
+				body,
+				300,
+			),
 		);
 		if (fields.length)
 			logActivity(c, {
@@ -140,7 +150,7 @@ settingRoutes.post(
 settingRoutes.get("/printer", async (c) => {
 	const cached = await getCachedJson<PrinterSettings>(
 		c.env.KV,
-		"settings:printer",
+		`settings:${c.get("workspaceId")}:printer`,
 	);
 	if (cached) return ok(c, cached);
 
@@ -155,7 +165,12 @@ settingRoutes.get("/printer", async (c) => {
 		? JSON.parse(row.value)
 		: { mode: "web_bluetooth", paperWidth: 58 };
 	c.executionCtx.waitUntil(
-		setCachedJson(c.env.KV, "settings:printer", value, 300),
+		setCachedJson(
+			c.env.KV,
+			`settings:${c.get("workspaceId")}:printer`,
+			value,
+			300,
+		),
 	);
 	return ok(c, value);
 });
@@ -182,7 +197,12 @@ settingRoutes.put(
 			});
 
 		c.executionCtx.waitUntil(
-			setCachedJson(c.env.KV, "settings:printer", body, 300),
+			setCachedJson(
+				c.env.KV,
+				`settings:${c.get("workspaceId")}:printer`,
+				body,
+				300,
+			),
 		);
 		if (fields.length)
 			logActivity(c, {

@@ -28,8 +28,12 @@ describe("createWorkspaceDb (#529)", () => {
 	beforeAll(async () => {
 		await applyD1Migrations(d1(), (env as TestEnv).TEST_MIGRATIONS);
 		await d1().batch([
-			d1().prepare("INSERT INTO workspaces (id, name) VALUES ('ws-a', 'A')"),
-			d1().prepare("INSERT INTO workspaces (id, name) VALUES ('ws-b', 'B')"),
+			d1().prepare(
+				"INSERT INTO workspaces (id, name, slug) VALUES ('ws-a', 'A', 'a')",
+			),
+			d1().prepare(
+				"INSERT INTO workspaces (id, name, slug) VALUES ('ws-b', 'B', 'b')",
+			),
 			d1().prepare(
 				"INSERT INTO categories (workspace_id, name) VALUES ('ws-a', 'a1'), ('ws-b', 'b1'), ('default', 'd1')",
 			),

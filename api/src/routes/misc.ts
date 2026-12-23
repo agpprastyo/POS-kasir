@@ -7,7 +7,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
-import { createWorkspaceDb } from "../lib/db";
+import { createWorkspaceDb, orderSyncName } from "../lib/db";
 import { fail, ok } from "../lib/response";
 import { getAsset } from "../lib/storage";
 import { requireAuth, requirePermission } from "../middleware/auth";
@@ -133,7 +133,9 @@ miscRoutes.get("/api/v1/ws", requireAuth, async (c) => {
 	if (c.req.header("Upgrade") !== "websocket") {
 		return fail(c, "Expected Upgrade: websocket", 426);
 	}
-	const stub = c.env.ORDER_SYNC_DO.getByName("default-store");
+	const stub = c.env.ORDER_SYNC_DO.getByName(
+		orderSyncName(c.get("workspaceId")),
+	);
 	return stub.fetch(c.req.raw);
 });
 

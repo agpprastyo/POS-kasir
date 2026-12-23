@@ -20,5 +20,6 @@ Covers scheduled and manual D1 backups to R2 (#132): dump content, encryption wi
 | BKP-N06 | Negative | No backups yet | Open Settings > Backups with `GET /backups` returning `[]` | Empty-state row `No backups yet.`, no download action, no crash |
 | BKP-N07 | Negative | Invalid retention | Enter `366` or blank in a retention field | Inline error under the field, Save disabled, no request sent |
 | BKP-P09 | Positive | Download is audited | As `admin`: `GET /backups/daily/<date>/download` | `activity_logs` row `DOWNLOAD`/`BACKUP`, `entityId` = R2 key, `userId` = admin, `details` = `{key, actor}` only; no passphrase or file content |
+| BKP-P10 | Positive | Dump writes triggers after the data (#540) | Dump a database that has triggers and look at the statement order | Every `CREATE TRIGGER` comes after the last `INSERT`, so replay does not fire them |
 | BKP-N08 | Negative | Manual run restricted to `daily` | `POST /backups/run` with `kind` `weekly` or `monthly` (also `hourly`) | `400`, nothing written to R2; no `kind` or `daily` still `201` |
 | BKP-N09 | Negative | Dump exceeds size ceiling | `createBackup` with a tiny `maxBytes`, then `logBackupFailure` with the error | Rejects with `BackupTooLargeError` before any R2 write; activity row `details.status = "failed"`, `details.reason = "too_large"` |

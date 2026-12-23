@@ -12,7 +12,11 @@ import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
 import { diffPermissions, logActivity } from "../lib/activity";
-import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
+import {
+	createWorkspaceDb,
+	DEFAULT_WORKSPACE_ID,
+	type WorkspaceDb,
+} from "../lib/db";
 import { created, fail, ok } from "../lib/response";
 import {
 	holdsAllPermissions,
@@ -30,7 +34,7 @@ const publicUser = {
 	name: schema.user.name,
 	email: schema.user.email,
 	role: schema.roles.name,
-	roleId: schema.user.roleId,
+	roleId: schema.workspaceMembers.roleId,
 	image: schema.user.image,
 	isActive: schema.user.isActive,
 	createdAt: schema.user.createdAt,
@@ -94,8 +98,12 @@ userRoutes.get("/", requirePermission("user.view"), async (c) => {
 	const db = createWorkspaceDb(c);
 	const rows = await db
 		.select(publicUser)
-		.from(schema.user)
-		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id));
+		.from(schema.workspaceMembers)
+		.innerJoin(schema.user, eq(schema.workspaceMembers.userId, schema.user.id))
+		.innerJoin(
+			schema.roles,
+			eq(schema.workspaceMembers.roleId, schema.roles.id),
+		);
 	return ok(c, rows.map(toUser));
 });
 
@@ -103,8 +111,12 @@ userRoutes.get("/:id", requirePermission("user.view"), async (c) => {
 	const db = createWorkspaceDb(c);
 	const [found] = await db
 		.select(publicUser)
-		.from(schema.user)
-		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
+		.from(schema.workspaceMembers)
+		.innerJoin(schema.user, eq(schema.workspaceMembers.userId, schema.user.id))
+		.innerJoin(
+			schema.roles,
+			eq(schema.workspaceMembers.roleId, schema.roles.id),
+		)
 		.where(eq(schema.user.id, c.req.param("id")))
 		.limit(1);
 
@@ -158,8 +170,14 @@ userRoutes.post("/", requirePermission("user.manage"), async (c) => {
 			c.env.DB.prepare(
 				"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) SELECT ?, ?, 'credential', id, ?, ?, ? FROM user WHERE id = ?",
 			).bind(crypto.randomUUID(), id, await hashPassword(password), t, t, id),
+			// default: the 0012 trigger already did it (OR IGNORE); other workspaces need it explicit
+			c.env.DB.prepare(
+				"INSERT OR IGNORE INTO workspace_members (workspace_id, user_id, role_id) SELECT ?, id, role_id FROM user WHERE id = ?",
+			).bind(db.workspaceId, id),
 		]);
-		if (inserted?.meta.changes !== 1) return fail(c, "Invalid role", 400);
+		// meta.changes also counts trigger writes, so success is "at least the user row"
+		if (!inserted || inserted.meta.changes < 1)
+			return fail(c, "Invalid role", 400);
 	} catch (e) {
 		// concurrent insert of the same email passes the check above; the UNIQUE index decides
 		if (isEmailConflict(e)) return fail(c, "Email already registered", 409);
@@ -196,12 +214,16 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 	const [found] = await db
 		.select({
 			id: schema.user.id,
-			roleId: schema.user.roleId,
+			roleId: schema.workspaceMembers.roleId,
 			role: schema.roles.name,
 			permissions: schema.roles.permissions,
 		})
-		.from(schema.user)
-		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
+		.from(schema.workspaceMembers)
+		.innerJoin(schema.user, eq(schema.workspaceMembers.userId, schema.user.id))
+		.innerJoin(
+			schema.roles,
+			eq(schema.workspaceMembers.roleId, schema.roles.id),
+		)
 		.where(eq(schema.user.id, id))
 		.limit(1);
 	if (!found) return fail(c, "User not found", 404);
@@ -267,7 +289,10 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 			.update(schema.user)
 			.set({
 				...changes,
-				...(resolved ? { roleId: resolved.id, role: resolved.name } : {}),
+				// user.role_id is the legacy single-role column: only the default workspace owns it
+				...(resolved && db.workspaceId === DEFAULT_WORKSPACE_ID
+					? { roleId: resolved.id, role: resolved.name }
+					: {}),
 				updatedAt: new Date(),
 			})
 			.where(
@@ -293,6 +318,13 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 				isActive: schema.user.isActive,
 				createdAt: schema.user.createdAt,
 			});
+		if (updated && resolved) {
+			// requireAuth reads the role from the membership of the active workspace (scoped by db)
+			await db
+				.update(schema.workspaceMembers)
+				.set({ roleId: resolved.id })
+				.where(eq(schema.workspaceMembers.userId, id));
+		}
 		// the user was found above and is never hard-deleted, so with a role in play the guard failed
 		if (!updated) {
 			return resolved
@@ -316,7 +348,14 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 					: {}),
 			},
 		});
-		return ok(c, toUser({ ...updated, role: resolved?.name ?? found.role }));
+		return ok(
+			c,
+			toUser({
+				...updated,
+				roleId: resolved?.id ?? found.roleId,
+				role: resolved?.name ?? found.role,
+			}),
+		);
 	} catch (e) {
 		if (isEmailConflict(e)) return fail(c, "Email already registered", 409);
 		throw e;
@@ -340,8 +379,15 @@ userRoutes.post(
 				role: schema.roles.name,
 				permissions: schema.roles.permissions,
 			})
-			.from(schema.user)
-			.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
+			.from(schema.workspaceMembers)
+			.innerJoin(
+				schema.user,
+				eq(schema.workspaceMembers.userId, schema.user.id),
+			)
+			.innerJoin(
+				schema.roles,
+				eq(schema.workspaceMembers.roleId, schema.roles.id),
+			)
 			.where(eq(schema.user.id, id))
 			.limit(1);
 		if (!found) return fail(c, "User not found", 404);
@@ -386,8 +432,12 @@ userRoutes.delete("/:id", requirePermission("user.manage"), async (c) => {
 			role: schema.roles.name,
 			permissions: schema.roles.permissions,
 		})
-		.from(schema.user)
-		.innerJoin(schema.roles, eq(schema.user.roleId, schema.roles.id))
+		.from(schema.workspaceMembers)
+		.innerJoin(schema.user, eq(schema.workspaceMembers.userId, schema.user.id))
+		.innerJoin(
+			schema.roles,
+			eq(schema.workspaceMembers.roleId, schema.roles.id),
+		)
 		.where(eq(schema.user.id, id))
 		.limit(1);
 	if (!found) return fail(c, "User not found", 404);

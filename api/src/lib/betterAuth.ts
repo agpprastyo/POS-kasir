@@ -87,6 +87,12 @@ export function createAuth(env: WorkerEnv) {
 		emailAndPassword: {
 			enabled: true,
 		},
+		session: {
+			additionalFields: {
+				// Stored choice from POST /workspaces/switch; app.ts resolves it for get-session (#540).
+				activeWorkspaceId: { type: "string", required: false, input: false },
+			},
+		},
 		user: {
 			// Runs on POST /sign-in/social (the only social route index.ts lets through; /link-social is blocked because it skips this hook), before any session or account row is written.
 			validateUserInfo: async ({ user, source }) => {

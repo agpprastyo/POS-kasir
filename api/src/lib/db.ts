@@ -5,6 +5,14 @@ import type { AppEnv } from "../types";
 
 export const DEFAULT_WORKSPACE_ID = "default";
 
+/** Durable Object name for order sync: one room per workspace, so events never cross workspaces. `default` keeps its pre-workspace name so live sockets and a rolling deploy stay in one room. */
+export const orderSyncName = (workspaceId: string | undefined) => {
+	if (!workspaceId) throw new Error("workspaceId not set on request context");
+	return workspaceId === DEFAULT_WORKSPACE_ID
+		? "default-store"
+		: `order-sync:${workspaceId}`;
+};
+
 /**
  * Insertion order (`rowid`) of a table. Adding `workspace_id` to a predicate makes SQLite
  * walk a `(workspace_id, ...)` index, so a list without ORDER BY silently changes order;
@@ -57,9 +65,17 @@ export function createWorkspaceDb(c: Context<AppEnv>) {
 	const scoped = <T extends Where>(query: T, table: unknown): T => {
 		const scope = scopeOf(table);
 		if (!scope) return query;
-		return hook(query.where(scope) as T, {
-			where: (call, [cond]) => call(and(scope, cond as SQL | undefined)),
-		});
+		const keep = (q: object): object =>
+			hook(q, {
+				where: (call, [cond]) =>
+					keep(call(and(scope, cond as SQL | undefined)) as object),
+				// a join returns a new builder: keep the scope on it too
+				innerJoin: (call, args) => keep(call(...args) as object),
+				leftJoin: (call, args) => keep(call(...args) as object),
+				rightJoin: (call, args) => keep(call(...args) as object),
+				fullJoin: (call, args) => keep(call(...args) as object),
+			});
+		return keep(query.where(scope) as object) as T;
 	};
 	const withWorkspace = (row: unknown) => ({
 		...(row as object),

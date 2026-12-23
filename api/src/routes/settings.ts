@@ -134,8 +134,9 @@ settingRoutes.post(
 		if (validationError) return fail(c, validationError, 400);
 
 		const key = `branding/logo-${crypto.randomUUID()}`;
-		const logoUrl = await uploadAsset(
+		const { url: logoUrl } = await uploadAsset(
 			c.env.R2,
+			c.get("workspaceId"),
 			key,
 			await file.arrayBuffer(),
 			file.type,

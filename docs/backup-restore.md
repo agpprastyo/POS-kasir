@@ -21,7 +21,7 @@ passphrase atau isi file).
 
 Endpoint `/backups/*` dan `/settings/backup` butuh permission `settings.manage` (role bawaan
 `admin` dan super admin); role lain mendapat `403`. Objek `backups/*` di bucket R2 yang sama
-dengan aset tidak pernah dilayani lewat `/api/v1/assets/*` maupun `/assets/*` (selalu `404`).
+dengan aset tidak pernah dilayani lewat `/api/v1/assets/*` maupun `/assets/*` (selalu `404`). Hal yang sama berlaku untuk kunci di dalam namespace workspace (`workspaces/<id>/backups/...`).
 
 > **Wajib set `BACKUP_PASSPHRASE`** (Worker secret, minimal 16 karakter, panjang dan acak:
 > `openssl rand -base64 32`; `npx wrangler secret put BACKUP_PASSPHRASE`). Tanpa secret ini

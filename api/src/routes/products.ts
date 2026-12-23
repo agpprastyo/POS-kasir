@@ -302,8 +302,9 @@ productRoutes.post(
 		if (!exists) return fail(c, "Product not found", 404);
 
 		const key = `products/${id}-${crypto.randomUUID()}`;
-		const imageUrl = await uploadAsset(
+		const { key: stored, url: imageUrl } = await uploadAsset(
 			c.env.R2,
+			c.get("workspaceId"),
 			key,
 			await file.arrayBuffer(),
 			file.type,
@@ -315,11 +316,11 @@ productRoutes.post(
 			.where(and(eq(schema.products.id, id), isNull(schema.products.deletedAt)))
 			.returning({ id: schema.products.id })
 			.catch(async (err) => {
-				await deleteAsset(c.env.R2, key);
+				await deleteAsset(c.env.R2, stored);
 				throw err;
 			});
 		if (!updated) {
-			await deleteAsset(c.env.R2, key);
+			await deleteAsset(c.env.R2, stored);
 			return fail(c, "Product not found", 404);
 		}
 		logActivity(c, {

@@ -128,7 +128,13 @@ function Legend({ items }: { items: { name: string; fill: string }[] }) {
 
 const plain = (v: unknown) => String(v ?? "");
 
-type Series = { key: string; name: string; fill: string };
+type Series = {
+	key: string;
+	name: string;
+	fill: string;
+	/** tooltip value for this series; falls back to `formatValue` */
+	format?: (v: number) => string;
+};
 
 export function BarChart({
 	data: input,
@@ -149,7 +155,7 @@ export function BarChart({
 	height: number;
 	formatX?: (v: string) => string;
 	formatY?: (v: number) => string;
-	/** tooltip value, applied to every series */
+	/** tooltip value, default for series without their own `format` */
 	formatValue?: (v: number) => string;
 	yWidth?: number;
 	right?: number;
@@ -309,7 +315,7 @@ export function BarChart({
 					title={labels[active]}
 					rows={byName(series).map((s) => ({
 						name: s.name,
-						value: formatValue(Number(data[active][s.key]) || 0),
+						value: (s.format ?? formatValue)(Number(data[active][s.key]) || 0),
 					}))}
 				/>
 			)}

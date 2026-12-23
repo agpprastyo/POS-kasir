@@ -64,6 +64,7 @@ export function SalesReport({
 								key: "order_count",
 								name: t("reports.sales.orders"),
 								fill: SERIES[1],
+								format: formatNumber,
 							},
 						]}
 						height={400}

@@ -72,6 +72,24 @@ describe("BarChart", () => {
 		expect(screen.queryByRole("tooltip")).toBeNull();
 	});
 
+	it("RPT-P09 series format overrides formatValue; series without it falls back", () => {
+		render(
+			<BarChart
+				data={data}
+				xKey="d"
+				series={[series[0], { ...series[1], format: (v) => `${v} pcs` }]}
+				height={300}
+				formatValue={(v) => `Rp ${v}`}
+			/>,
+		);
+		const svg = screen.getByRole("application");
+		svg.getBoundingClientRect = () => ({ left: 0, top: 0 }) as DOMRect;
+		fireEvent.mouseMove(svg, { clientX: 70, clientY: 50 });
+		const tip = screen.getByRole("tooltip").textContent;
+		expect(tip).toContain("Pendapatan : Rp 100000");
+		expect(tip).toContain("Pesanan : 2 pcs");
+	});
+
 	it("empty data renders axes without bars or crash", () => {
 		const { container } = renderBars([]);
 		expect(container.querySelectorAll(".recharts-bar-rectangle")).toHaveLength(

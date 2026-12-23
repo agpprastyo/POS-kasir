@@ -94,6 +94,17 @@ describe("latest migration over existing data (#339)", () => {
 					SEED.ts,
 					SEED.ts,
 				),
+			...[
+				["w357-orph-sa", "super_admin"],
+				["w357-orph-ad", "admin"],
+				["w357-orph-wd", "weird"],
+			].map(([id, legacy]) =>
+				db()
+					.prepare(
+						"INSERT INTO user (id, name, email, email_verified, role, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, 'role-gone', 1, ?, ?)",
+					)
+					.bind(id, id, `${id}@example.com`, legacy, SEED.ts, SEED.ts),
+			),
 			db()
 				.prepare(
 					"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)",
@@ -315,6 +326,19 @@ describe("latest migration over existing data (#339)", () => {
 				role_id: "role-manager",
 				member_role: "role-manager",
 			},
+		]);
+	});
+
+	it("AUTH-P50 orphan role_id is re-mapped from the legacy role name (unknown falls back to cashier)", async () => {
+		const rows = await db()
+			.prepare(
+				"SELECT id, role_id FROM user WHERE id LIKE 'w357-orph-%' ORDER BY id",
+			)
+			.all();
+		expect(rows.results).toEqual([
+			{ id: "w357-orph-ad", role_id: "role-admin" },
+			{ id: "w357-orph-sa", role_id: "role-super-admin" },
+			{ id: "w357-orph-wd", role_id: "role-cashier" },
 		]);
 	});
 

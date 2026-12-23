@@ -68,7 +68,15 @@ async function loginWorkspaceId(d1: D1Database, userId: string) {
 	}
 }
 
-/** Adds `session.activeWorkspaceId` (resolved: stored choice, else the only membership, else null) and `user.role` (name from `roles`, the dropped users.role column's replacement, #357) to a get-session answer; everything else is untouched. */
+// Better Auth answers that carry `user`: they lost `user.role` with the dropped column (#357), so it is refilled from `roles`.
+const AUTH_USER_PATHS = new Set([
+	"/api/auth/get-session",
+	"/api/auth/sign-in/email",
+	"/api/auth/sign-in/social",
+	"/api/auth/sign-up/email",
+]);
+
+/** Adds `user.role` (name from `roles`, the dropped users.role column's replacement, #357) to an auth answer and, when it carries a session (get-session), `session.activeWorkspaceId` (resolved: stored choice, else the only membership, else null); everything else is untouched. */
 async function withActiveWorkspace(d1: D1Database, res: Response) {
 	if (!res.ok) return res;
 	const body = await res
@@ -78,12 +86,14 @@ async function withActiveWorkspace(d1: D1Database, res: Response) {
 			user?: { id?: string; role?: string };
 		} | null>()
 		.catch(() => null);
-	if (!body?.session || !body.user?.id) return res;
+	if (!body?.user?.id) return res;
 	const ms = await listMemberships(d1, body.user.id);
-	body.session.activeWorkspaceId = resolveActiveWorkspaceId(
-		ms,
-		body.session.activeWorkspaceId,
-	);
+	if (body.session) {
+		body.session.activeWorkspaceId = resolveActiveWorkspaceId(
+			ms,
+			body.session.activeWorkspaceId,
+		);
+	}
 	const active =
 		ms.find((m) => m.workspaceId === body.session?.activeWorkspaceId) ??
 		ms.find((m) => m.workspaceId === DEFAULT_WORKSPACE_ID) ??
@@ -297,7 +307,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 			// ponytail: no user yet, so failed logins are logged in `default`; per-workspace login auditing needs the workspace in the sign-in request.
 			logLoginFailed(c, DEFAULT_WORKSPACE_ID);
 		}
-		if (c.req.method === "GET" && c.req.path === "/api/auth/get-session") {
+		if (AUTH_USER_PATHS.has(c.req.path)) {
 			return withActiveWorkspace(c.env.DB, res);
 		}
 		return res;

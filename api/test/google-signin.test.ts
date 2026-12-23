@@ -171,9 +171,10 @@ describe("google id-token sign-in (#520)", () => {
 		expect(res.status).toBe(200);
 		const bearer = res.headers.get("set-auth-token");
 		expect(bearer).toBeTruthy();
-		expect(((await res.json()) as { user: { id: string } }).user.id).toBe(
-			"g-ok",
-		);
+		// #357: user.role (name from roles) stays in the answer after the column drop
+		expect(
+			((await res.json()) as { user: { id: string; role: string } }).user,
+		).toMatchObject({ id: "g-ok", role: "cashier" });
 		expect(await users()).toBe(before);
 		expect(await googleAccounts("g-ok")).toBe(1);
 		expect((await products(bearer as string)).status).toBe(200);

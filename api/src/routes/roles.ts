@@ -160,14 +160,6 @@ roleRoutes.put("/:id", requirePermission("role.manage"), async (c) => {
 			.returning();
 		if (!updated) return fail(c, "Role not found", 404);
 
-		// Keep the legacy users.role name in sync (#357 removes the column).
-		if (changes.name && changes.name !== found.name) {
-			await db
-				.update(schema.user)
-				.set({ role: changes.name })
-				.where(eq(schema.user.roleId, id));
-		}
-
 		logActivity(c, {
 			action: "UPDATE",
 			entity: "ROLE",

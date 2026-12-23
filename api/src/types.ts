@@ -8,7 +8,7 @@ export interface AuthUser {
 	email: string;
 	/** Role row id (`roles.id`); satu user satu role (#129). */
 	roleId: string;
-	/** Nama role dari tabel `roles` (bisa kustom). Legacy `users.role` dihapus di #357. */
+	/** Nama role dari tabel `roles` (bisa kustom). Kolom legacy `users.role` sudah dihapus (#357). */
 	role: string;
 	permissions: Permission[];
 	isSuperAdmin: boolean;

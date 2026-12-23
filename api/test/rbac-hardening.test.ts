@@ -385,7 +385,7 @@ describe("RBAC hardening (#398)", () => {
 			get(t, prop) {
 				if (prop === "prepare")
 					return (sql: string) => {
-						if (/^update "user" set "role"/i.test(sql))
+						if (/^update "user" set "role_id"/i.test(sql))
 							throw new Error("D1 down");
 						return t.prepare(sql);
 					};
@@ -424,7 +424,7 @@ describe("RBAC hardening (#398)", () => {
 					};
 				if (prop === "prepare")
 					return (sql: string) => {
-						if (/^update "user" set "role"/i.test(sql))
+						if (/^update "user" set "role_id"/i.test(sql))
 							throw new Error("promotion down");
 						return t.prepare(sql);
 					};

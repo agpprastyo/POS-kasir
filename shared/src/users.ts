@@ -1,14 +1,6 @@
 import { z } from "zod";
 import type { Permission } from "./permissions";
 
-/**
- * Nama role bawaan lama. Dipertahankan selama transisi tahap 1 (#356):
- * respons pengguna membawa nama role (`role`) di samping `roleId`.
- * Dihapus di tahap 2 (#357) bersama kolom legacy `users.role` di DB.
- */
-export const userRole = z.enum(["admin", "manager", "cashier"]);
-export type UserRole = z.infer<typeof userRole>;
-
 /** Baris pengguna di respons `GET /users` dan `GET /users/:id` (tanpa kolom rahasia). */
 export const user = z.object({
 	id: z.string(),
@@ -27,8 +19,8 @@ const email = z.string().trim().toLowerCase().pipe(z.email());
 /**
  * Body `POST /users` (user.manage). Kata sandi min 8 sama dengan Better Auth
  * (ganti/reset kata sandi); tidak pernah dikembalikan.
- * `roleId` adalah bentuk utama; `role` (nama) diterima sebagai kompatibilitas
- * web tahap 1 dan dihapus di tahap 2 (#357).
+ * `roleId` adalah bentuk utama; `role` (nama role dari tabel `roles`) tetap
+ * diterima sebagai kompatibilitas klien lama.
  */
 export const userCreate = z
 	.object({

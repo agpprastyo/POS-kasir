@@ -124,12 +124,6 @@ export function createAuth(env: WorkerEnv) {
 				}
 			},
 			additionalFields: {
-				role: {
-					type: "string",
-					required: false,
-					defaultValue: "cashier",
-					input: false,
-				},
 				roleId: {
 					type: "string",
 					required: false,

@@ -68,7 +68,6 @@ export const user = sqliteTable("user", {
 		.notNull()
 		.default(false),
 	image: text("image"),
-	role: text("role").notNull().default("cashier"),
 	roleId: text("role_id")
 		.notNull()
 		.default("role-cashier")

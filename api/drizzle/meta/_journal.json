@@ -99,6 +99,13 @@
       "when": 1798006678221,
       "tag": "0013_youthful_goliath",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798009180463,
+      "tag": "0014_drop_user_role",
+      "breakpoints": true
     }
   ]
 }

@@ -65,13 +65,17 @@ describe("custom RBAC (#129 stage 1)", () => {
 
 		const first = await signUp("owner@example.com");
 		expect(first.status).toBe(200);
-		const superId = ((await first.json()) as { user: { id: string } }).user.id;
+		const firstBody = (await first.json()) as {
+			user: { id: string; role: string };
+		};
+		const superId = firstBody.user.id;
+		// #357: user.role (name from roles) stays in auth answers after the column drop
+		expect(firstBody.user.role).toBe("super_admin");
 		const row = await db()
-			.prepare("SELECT role, role_id FROM user WHERE id = ?")
+			.prepare("SELECT role_id FROM user WHERE id = ?")
 			.bind(superId)
-			.first<{ role: string; role_id: string }>();
+			.first<{ role_id: string }>();
 		expect(row).toMatchObject({
-			role: "super_admin",
 			role_id: "role-super-admin",
 		});
 
@@ -81,6 +85,22 @@ describe("custom RBAC (#129 stage 1)", () => {
 			success: false,
 			message: "Registration is closed",
 		});
+
+		const signedIn = await SELF.fetch(`${AUTH}/sign-in/email`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Origin: "http://localhost:5173",
+			},
+			body: JSON.stringify({
+				email: "owner@example.com",
+				password: "password123",
+			}),
+		});
+		expect(signedIn.status).toBe(200);
+		expect(
+			((await signedIn.json()) as { user: { role: string } }).user.role,
+		).toBe("super_admin");
 
 		const cookie = await signInCookie("owner@example.com");
 		const roles = (await data(await call("GET", "/roles", cookie))) as {

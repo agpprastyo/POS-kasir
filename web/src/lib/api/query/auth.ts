@@ -120,7 +120,7 @@ export const meQueryOptions = () =>
 							});
 						}
 						const profile = mapBetterAuthUser(user);
-						// `/me` is the source of the role name and permissions (read fresh from the role row); the session only has the legacy role column.
+						// `/me` is the source of the role name and permissions (read fresh from the role row); get-session carries the role name too (resolved from `roles`).
 						const me = await mePromise;
 						if (me instanceof Error) {
 							const status = (me as HttpError).response?.status;

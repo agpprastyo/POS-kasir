@@ -21,7 +21,7 @@ const BAR_GAP = 4;
 export function niceTicks(min: number, max: number): number[] {
 	let lo = Math.min(0, min);
 	let hi = Math.max(0, max);
-	if (lo === hi) hi = 1;
+	if (lo === hi) return [0];
 	const rough = (hi - lo) / 4;
 	const m = 10 ** Math.floor(Math.log10(rough));
 	const step = (STEPS.find((s) => s * m >= rough * (1 - 1e-9)) ?? 10) * m;
@@ -170,7 +170,8 @@ export function BarChart({
 	const ticks = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals));
 	const lo = ticks[0];
 	const hi = ticks[ticks.length - 1];
-	const sy = (v: number) => T + plotH * (1 - (v - lo) / (hi - lo));
+	const sy = (v: number) =>
+		hi === lo ? T + plotH : T + plotH * (1 - (v - lo) / (hi - lo));
 	const labels = data.map((d) => formatX(plain(d[xKey])));
 	const every = band
 		? Math.ceil(

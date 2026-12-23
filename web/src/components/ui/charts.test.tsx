@@ -21,8 +21,8 @@ describe("niceTicks", () => {
 		expect(niceTicks(0, 7)).toEqual([0, 2, 4, 6, 8]);
 		expect(niceTicks(0, 240000)).toEqual([0, 60000, 120000, 180000, 240000]);
 	});
-	it("empty data still gives a scale", () => {
-		expect(niceTicks(0, 0).length).toBeGreaterThan(1);
+	it("no values gives a lone zero tick", () => {
+		expect(niceTicks(0, 0)).toEqual([0]);
 	});
 });
 

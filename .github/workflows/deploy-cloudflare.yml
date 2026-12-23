@@ -132,7 +132,8 @@ jobs:
         run: bun install --frozen-lockfile
 
       # #611: pending migration with `ci:allow-destructive` -> record a Time Travel bookmark first.
-      # A missing marker never fails the deploy; a failing bookmark command does (no silent skip).
+      # Fail-closed: a failing `migrations list` or bookmark command fails the deploy (no silent skip);
+      # a missing marker alone never does.
       - name: Record D1 Time Travel bookmark (destructive migration pending)
         working-directory: ./api
         env:
@@ -143,7 +144,9 @@ jobs:
           set -eu
           if [ "$TARGET_ENV" = "production" ]; then db=pos-kasir-db-prod; else db=pos-kasir-db-staging; fi
           if [ ! -f ../scripts/pending-destructive-migrations.sh ]; then
-            echo "::warning::scripts/pending-destructive-migrations.sh missing at this ref (old ref/rollback); bookmark step skipped."
+            msg="scripts/pending-destructive-migrations.sh missing at this ref (old ref/rollback); bookmark step skipped."
+            echo "::warning::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           pending=$(sh ../scripts/pending-destructive-migrations.sh "$db" "$TARGET_ENV")
@@ -158,7 +161,7 @@ jobs:
           {
             echo "### D1 Time Travel bookmark ($TARGET_ENV)"
             echo "Destructive migration pending: \`$(printf '%s' "$pending" | tr '\n' ' ')\`"
-            echo "Bookmark: \`$bookmark\` (restorable for 30 days)"
+            echo "Bookmark: \`$bookmark\` (Time Travel window: up to 30 days on Workers Paid, 7 on Free; check the account plan)"
             echo "Restore: \`npx wrangler d1 time-travel restore $db --env $TARGET_ENV --bookmark=$bookmark\`"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 

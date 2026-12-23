@@ -77,7 +77,7 @@ Refs #339. `.github/workflows/ci-api.yml` guards every migration in `api/drizzle
 - None pending: the log says `no destructive migration pending`; the deploy goes on.
 - One or more pending: the step runs `wrangler d1 time-travel info`, then prints the bookmark id, the migration names and the restore command to the job log and the run summary (`$GITHUB_STEP_SUMMARY`). If the bookmark cannot be read the step fails and migrations are not applied (no silent skip).
 - Restore (rewinds the whole DB, including migration state, to that point): `npx wrangler d1 time-travel restore <db> --env <env> --bookmark=<id>`. The restore output prints an undo bookmark.
-- Window: D1 Time Travel keeps 30 days of history, so a bookmark is usable for 30 days. It is an id only: it exports no data and needs the Cloudflare token to use.
+- Window: D1 Time Travel keeps up to 30 days of history on Workers Paid (7 on Free), so a bookmark is usable for that long; check the account plan. It is an id only: it exports no data and needs the Cloudflare token to use.
 - Test the scan without wrangler: `sh scripts/pending-destructive-migrations.sh --self-test` (also runs in `ci-api.yml`).
 
 ## Oversized PRs (size/large)

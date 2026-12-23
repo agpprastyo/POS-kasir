@@ -13,8 +13,6 @@ export default mergeConfig(
 				"tests/smoke/**",
 			],
 			passWithNoTests: true,
-			// decimal-lite.test.ts swaps decimal.js-light inside recharts' ESM build
-			server: { deps: { inline: ["recharts"] } },
 		},
 	}),
 );

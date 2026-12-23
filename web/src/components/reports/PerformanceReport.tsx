@@ -1,14 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import {
-	Cell,
-	Legend,
-	Pie,
-	PieChart,
-	ResponsiveContainer,
-	Tooltip,
-} from "recharts";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PieChart } from "@/components/ui/charts";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
 	Table,
@@ -18,7 +11,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { mergeOther, SERIES, tooltipStyle } from "@/lib/chart-theme";
+import { mergeOther, SERIES } from "@/lib/chart-theme";
 
 interface PerformanceReportProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -57,34 +50,13 @@ export function PerformanceReport({
 						<Skeleton className="h-[300px] w-full rounded-sharp" />
 					) : (
 						<div className="h-[300px] w-full">
-							<ResponsiveContainer width="100%" height="100%">
-								<PieChart>
-									<Pie
-										data={payments}
-										cx="50%"
-										cy="50%"
-										labelLine={false}
-										// biome-ignore lint/suspicious/noExplicitAny: legacy any
-										label={({ name, percent }: any) =>
-											`${name} ${((percent || 0) * 100).toFixed(0)}%`
-										}
-										outerRadius={100}
-										fill={SERIES[0]}
-										stroke="var(--card)"
-										dataKey="order_count"
-										nameKey="payment_method_name"
-									>
-										{payments.map((_entry, index) => (
-											<Cell
-												key={`cell-${index}`}
-												fill={SERIES[index % SERIES.length]}
-											/>
-										))}
-									</Pie>
-									<Tooltip {...tooltipStyle} />
-									<Legend iconType="square" />
-								</PieChart>
-							</ResponsiveContainer>
+							<PieChart
+								data={payments}
+								nameKey="payment_method_name"
+								valueKey="order_count"
+								fills={SERIES}
+								height={300}
+							/>
 						</div>
 					)}
 				</CardContent>

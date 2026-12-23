@@ -43,8 +43,7 @@ function loginSet(api: Api) {
 }
 
 // Dead code in the web bundle (#383): zod JSON-schema export, TanStack devtools event client
-// (devtools are dev-only), recharts' d3-scale namespace (only band/linear/point are reachable: no
-// `scale` prop is set; their d3-interpolate/d3-format/d3-color deps are stubbed), normalize-wheel's browser sniffing (react-easy-crop reads only pixelY).
+// (devtools are dev-only), normalize-wheel's browser sniffing (react-easy-crop reads only pixelY).
 // ponytail: build-only stubs keyed on exact module paths; drop one when its dependency version
 // changes shape or when upstream tree-shakes it. Loud failure is enforced, not assumed: slimDeps
 // throws on any Rollup MISSING_EXPORT (a stub missing a name) and on a stub that matched no module
@@ -66,102 +65,10 @@ const STUBS: [RegExp, string][] = [
 		/\/normalize-wheel\/(index|src\/normalizeWheel)\.js$/,
 		"export default function(e){var sX=0,sY=0,pX=0,pY=0;if('detail'in e)sY=e.detail;if('wheelDelta'in e)sY=-e.wheelDelta/120;if('wheelDeltaY'in e)sY=-e.wheelDeltaY/120;if('wheelDeltaX'in e)sX=-e.wheelDeltaX/120;if('axis'in e&&e.axis===e.HORIZONTAL_AXIS){sX=sY;sY=0}pX=sX*10;pY=sY*10;if('deltaY'in e)pY=e.deltaY;if('deltaX'in e)pX=e.deltaX;if((pX||pY)&&e.deltaMode){if(e.deltaMode==1){pX*=40;pY*=40}else{pX*=800;pY*=800}}if(pX&&!sX)sX=pX<1?-1:1;if(pY&&!sY)sY=pY<1?-1:1;return{spinX:sX,spinY:sY,pixelX:pX,pixelY:pY}}",
 	],
-	[
-		/\/victory-vendor\/es\/d3-scale\.js$/,
-		"export{scaleBand,scaleLinear,scalePoint}from'd3-scale';",
-	],
-	// Scale ranges are pixel numbers and no tickFormat is called, so d3-scale's color/format
-	// dependencies are dead weight.
-	[
-		/\/d3-interpolate\/src\/index\.js$/,
-		"const n=(a,b)=>(a=+a,b=+b,t=>a*(1-t)+b*t),r=(a,b)=>(a=+a,b=+b,t=>Math.round(a*(1-t)+b*t));export{n as interpolate,n as interpolateNumber,r as interpolateRound};export const piecewise=()=>{throw new Error('piecewise is not bundled')};",
-	],
-	// Charts render their final frame at once (no bar/pie entry animation): the easing/tween engine is dead weight.
-	[
-		/\/recharts\/es6\/animation\/JavascriptAnimate\.js$/,
-		"export function JavascriptAnimate({children}){return children(1)}",
-	],
-	// Only Bar/Pie charts render: Trapezoid (Funnel/custom bar shape) and Cross (Scatter cursor) never run.
-	[
-		/\/recharts\/es6\/shape\/Trapezoid\.js$/,
-		"const f=()=>{throw new Error('recharts Trapezoid is not bundled')};export const defaultTrapezoidProps={},Trapezoid=f;",
-	],
-	[
-		/\/recharts\/es6\/shape\/Cross\.js$/,
-		"export const Cross=()=>{throw new Error('recharts Cross is not bundled')};",
-	],
-	// Symbols (Legend icon) only draws iconType="square"; other d3 symbol shapes never run.
-	[
-		/\/recharts\/es6\/shape\/Symbols\.js$/,
-		"export const Symbols=({size=64,fill,cx,cy,className})=>{if(typeof cx!='number'||typeof cy!='number')return null;const h=size/2;return React.createElement('path',{className:'recharts-symbols '+(className||''),fill,transform:'translate('+cx+', '+cy+')',d:'M'+-h+','+-h+'h'+size+'v'+size+'h'+-size+'z'})};import * as React from 'react';",
-	],
-	// recharts only calls react-is isFragment (ReactUtils).
-	[
-		/\/react-is\/(cjs\/react-is\.production\.js|index\.js)$/,
-		"export const isFragment=e=>!!e&&e.type===Symbol.for('react.fragment');",
-	],
-	// eventemitter3 only serves recharts `syncId` chart sync, which no chart sets.
-	[
-		/\/recharts\/es6\/util\/Events\.js$/,
-		"const n=()=>{};export const eventCenter={on:n,off:n,emit:n},TOOLTIP_SYNC_EVENT='recharts.syncEvent.tooltip',BRUSH_SYNC_EVENT='recharts.syncEvent.brush';",
-	],
 	// zod's cycle memoizer only serves recursive schemas (z.lazy/z.json), which no schema uses.
 	[
 		/\/zod\/v4\/core\/memoizer\.js$/,
 		"export class $ZodCyclicError extends Error{}export const isRecursiveSchema=()=>false,memoizer=()=>undefined,isBackEdge=()=>false;",
-	],
-	// Axis `label`, Bar/Pie `label` objects with `position`, <Label>/<LabelList> are never used (Pie custom label fns render via PieLabels).
-	[
-		/\/recharts\/es6\/component\/Label\.js$/,
-		"const P=({children})=>children,N=()=>null;export const CartesianLabelContextProvider=P,PolarLabelContextProvider=P,CartesianLabelFromLabelProp=N,PolarLabelFromLabelProp=N,Label=()=>{throw new Error('recharts Label is not bundled')},isLabelContentAFunction=c=>typeof c=='function',defaultLabelProps={},usePolarLabelContext=()=>null;",
-	],
-	[
-		/\/recharts\/es6\/component\/LabelList\.js$/,
-		"const P=({children})=>children;export const CartesianLabelListContextProvider=P,PolarLabelListContextProvider=P,LabelListFromLabelProp=()=>null,LabelList=()=>{throw new Error('recharts LabelList is not bundled')};",
-	],
-	// recharts only reaches es-toolkit/compat get/sortBy/uniqBy/range/isPlainObject/throttle (throttle
-	// only for ResponsiveContainer `debounce` > 0, never set). Small stand-ins skip the lodash-compat
-	// iteratee/cloneDeep/isMatch graph.
-	[
-		/\/es-toolkit\/compat\/get\.js$/,
-		"export default function get(o,p,d){if(o==null)return d;if(typeof p=='string'||typeof p=='number'){var r=o[p];if(r!==undefined)return r;if(typeof p!='string'||!/[.[\\]]/.test(p))return d;p=p.replace(/\\[['\"]?([^\\]'\"]*)['\"]?\\]/g,'.$1').split('.')}else if(!Array.isArray(p))p=[String(p)];for(var i=0;i<p.length&&o!=null;i++){if(p[i]=='__proto__')return d;o=o[p[i]]}return o===undefined?d:o}",
-	],
-	[
-		/\/es-toolkit\/compat\/sortBy\.js$/,
-		"var pr=a=>typeof a=='symbol'?1:a===null?2:a===void 0?3:a!==a?4:0;export default function sortBy(a,it){if(a==null||typeof a!='object')return[];var f=typeof it=='function'?it:o=>o==null?o:o[it];return Array.from(a,(v,i)=>[f(v),i,v]).sort((x,y)=>{var p=x[0],q=y[0];if(p!==q){var m=pr(p),n=pr(q);if(m==n&&m==0)return p<q?-1:1;return m-n}return x[1]-y[1]}).map(e=>e[2])}",
-	],
-	[
-		/\/es-toolkit\/compat\/uniqBy\.js$/,
-		"export default function uniqBy(a,f){var s=new Set;return a==null?[]:Array.from(a).filter(v=>{var k=f(v);return!s.has(k)&&s.add(k)})}",
-	],
-	[
-		/\/es-toolkit\/compat\/range\.js$/,
-		"export default function range(s,e){var r=[];for(var i=0;i<(e===void 0?s:e-s);i++)r.push((e===void 0?0:s)+i);return r}",
-	],
-	[
-		/\/es-toolkit\/compat\/isPlainObject\.js$/,
-		"export default function isPlainObject(o){if(o===null||typeof o!='object')return false;var p=Object.getPrototypeOf(o);return p===null||p===Object.prototype}",
-	],
-	[
-		/\/es-toolkit\/compat\/throttle\.js$/,
-		"export default function throttle(f,ms){var t,a;return function(){a=arguments;t||(t=setTimeout(()=>{t=0;f.apply(this,a)},ms))}}",
-	],
-	// Only Bar/Pie charts render (no Line/Area/Scatter): recharts' Curve imports every d3 curve, none run.
-	[
-		/\/d3-shape\/src\/curve\/(basis|basisClosed|basisOpen|monotone|natural|step)\.js$/,
-		"const f=()=>{throw new Error('d3 curves are not bundled')};export default f;export const point=f,Basis=f,monotoneX=f,monotoneY=f,stepBefore=f,stepAfter=f;",
-	],
-	[
-		/\/d3-shape\/src\/(area|curve\/linearClosed|offset\/(wiggle|silhouette|expand))\.js$/,
-		"export default ()=>{throw new Error('d3 area/stack offsets are not bundled')};",
-	],
-	[
-		/\/d3-shape\/src\/curve\/bump\.js$/,
-		"const f=()=>{throw new Error('d3 curves are not bundled')};export const bumpX=f,bumpY=f,bumpRadial=f;",
-	],
-	[
-		/\/d3-format\/src\/index\.js$/,
-		"const f=()=>{throw new Error('d3-format is not bundled')};export const format=f,formatPrefix=f,formatSpecifier=f,precisionFixed=f,precisionPrefix=f,precisionRound=f;",
 	],
 ];
 // zod's ZodString prototype pins every string-format class and regex. These formats are never
@@ -181,12 +88,6 @@ function slimDeps(): Plugin {
 			if (stale.length)
 				this.error(
 					`slim-deps: stubs matched no module (dependency moved or changed?): ${stale.join(", ")}`,
-				);
-		},
-		resolveId(source) {
-			if (source === "decimal.js-light")
-				return fileURLToPath(
-					new URL("./src/lib/decimal-lite.ts", import.meta.url),
 				);
 		},
 		load(id) {
@@ -234,8 +135,7 @@ function offlineShell(): Plugin {
 	};
 }
 
-const CHARTS =
-	/\/DashboardCharts\.tsx$|\/decimal-lite\.ts$|\/node_modules\/(recharts|d3-[a-z-]+|victory-vendor|es-toolkit|decimal\.js-light|redux|redux-thunk|react-is|react-redux|@reduxjs\/toolkit|reselect|eventemitter3|immer|internmap)\//;
+const CHARTS = /\/DashboardCharts\.tsx$|\/ui\/charts\.tsx$/;
 
 // App version (#341): deploy injects VITE_APP_VERSION from the `v*` tag (or
 // `dev` on staging); local builds fall back to this package's synced version.

@@ -1,14 +1,4 @@
 import { Download } from "lucide-react";
-import {
-	Bar,
-	BarChart,
-	CartesianGrid,
-	Legend,
-	ResponsiveContainer,
-	Tooltip,
-	XAxis,
-	YAxis,
-} from "recharts";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -17,8 +7,9 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import { BarChart } from "@/components/ui/charts";
 import { Skeleton } from "@/components/ui/skeleton";
-import { axisProps, gridProps, SERIES, tooltipStyle } from "@/lib/chart-theme";
+import { SERIES } from "@/lib/chart-theme";
 import { formatNumber } from "@/lib/utils";
 
 interface SalesReportProps {
@@ -60,39 +51,26 @@ export function SalesReport({
 				{isLoading ? (
 					<Skeleton className="h-[400px] w-full rounded-sharp" />
 				) : (
-					<ResponsiveContainer width="100%" height={400}>
-						<BarChart data={data}>
-							<CartesianGrid {...gridProps} />
-							<XAxis
-								{...axisProps}
-								dataKey="date"
-								tickFormatter={(value) => formatDate(value)}
-							/>
-							<YAxis
-								{...axisProps}
-								axisLine={false}
-								tickFormatter={(value) => `Rp${formatNumber(value / 1000)}k`}
-							/>
-							<Tooltip
-								{...tooltipStyle}
-								cursor={{ fill: "var(--pressed)" }}
-								// biome-ignore lint/suspicious/noExplicitAny: legacy any
-								formatter={(value: any) => formatCurrency(Number(value || 0))}
-								labelFormatter={(label) => formatDate(label)}
-							/>
-							<Legend iconType="square" />
-							<Bar
-								dataKey="total_sales"
-								fill={SERIES[0]}
-								name={t("reports.sales.revenue")}
-							/>
-							<Bar
-								dataKey="order_count"
-								fill={SERIES[1]}
-								name={t("reports.sales.orders")}
-							/>
-						</BarChart>
-					</ResponsiveContainer>
+					<BarChart
+						data={data}
+						xKey="date"
+						series={[
+							{
+								key: "total_sales",
+								name: t("reports.sales.revenue"),
+								fill: SERIES[0],
+							},
+							{
+								key: "order_count",
+								name: t("reports.sales.orders"),
+								fill: SERIES[1],
+							},
+						]}
+						height={400}
+						formatX={formatDate}
+						formatY={(v) => `Rp${formatNumber(v / 1000)}k`}
+						formatValue={formatCurrency}
+					/>
 				)}
 			</CardContent>
 		</Card>

@@ -1,20 +1,11 @@
 import {
-	Bar,
-	BarChart,
-	CartesianGrid,
-	Legend,
-	ResponsiveContainer,
-	Tooltip,
-	XAxis,
-	YAxis,
-} from "recharts";
-import {
 	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import { BarChart } from "@/components/ui/charts";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
 	Table,
@@ -24,7 +15,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { axisProps, gridProps, SERIES, tooltipStyle } from "@/lib/chart-theme";
+import { SERIES } from "@/lib/chart-theme";
 import { formatNumber } from "@/lib/utils";
 
 interface ProfitReportProps {
@@ -60,44 +51,31 @@ export function ProfitReport({
 					{isLoadingSummary ? (
 						<Skeleton className="h-[400px] w-full rounded-sharp" />
 					) : (
-						<ResponsiveContainer width="100%" height={400}>
-							<BarChart data={profitSummaryData}>
-								<CartesianGrid {...gridProps} />
-								<XAxis
-									{...axisProps}
-									dataKey="date"
-									tickFormatter={(value) => formatDate(value)}
-								/>
-								<YAxis
-									{...axisProps}
-									axisLine={false}
-									tickFormatter={(value) => `Rp${formatNumber(value / 1000)}k`}
-								/>
-								<Tooltip
-									{...tooltipStyle}
-									cursor={{ fill: "var(--pressed)" }}
-									// biome-ignore lint/suspicious/noExplicitAny: legacy any
-									formatter={(value: any) => formatCurrency(Number(value || 0))}
-									labelFormatter={(label) => formatDate(label)}
-								/>
-								<Legend iconType="square" />
-								<Bar
-									dataKey="total_revenue"
-									fill={SERIES[1]}
-									name={t("reports.profit.revenue")}
-								/>
-								<Bar
-									dataKey="total_cogs"
-									fill={SERIES[2]}
-									name={t("reports.profit.cogs")}
-								/>
-								<Bar
-									dataKey="gross_profit"
-									fill={SERIES[0]}
-									name={t("reports.profit.gross_profit")}
-								/>
-							</BarChart>
-						</ResponsiveContainer>
+						<BarChart
+							data={profitSummaryData}
+							xKey="date"
+							series={[
+								{
+									key: "total_revenue",
+									name: t("reports.profit.revenue"),
+									fill: SERIES[1],
+								},
+								{
+									key: "total_cogs",
+									name: t("reports.profit.cogs"),
+									fill: SERIES[2],
+								},
+								{
+									key: "gross_profit",
+									name: t("reports.profit.gross_profit"),
+									fill: SERIES[0],
+								},
+							]}
+							height={400}
+							formatX={formatDate}
+							formatY={(v) => `Rp${formatNumber(v / 1000)}k`}
+							formatValue={formatCurrency}
+						/>
 					)}
 				</CardContent>
 			</Card>

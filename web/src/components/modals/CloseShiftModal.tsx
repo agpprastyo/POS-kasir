@@ -43,12 +43,15 @@ export const CloseShiftModal: React.FC = () => {
 		onSubmit: async ({ value }) => {
 			// Queued offline sales would land on no (or another) shift: sync first (#404).
 			const { guardCounts } = await import("@/offline/outbox");
-			const { blocking, kept } = await guardCounts(user?.id);
+			const counts = await guardCounts(user?.id).catch(() => undefined);
+			if (!counts)
+				return toast.error(t("offline.guard_failed"), { id: "guard-failed" });
+			const { blocking, kept } = counts;
 			if (blocking)
 				return toast.error(t("offline.shift_blocked", { count: blocking }), {
 					id: "shift-blocked",
 				});
-			if (kept) toast.error(t("offline.kept_warning", { count: kept }));
+			if (kept) toast.error(t("offline.kept_shift", { count: kept }));
 			endShift(
 				{ endingCash: value.actualCashEnd },
 				{

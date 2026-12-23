@@ -795,7 +795,9 @@
 		"logout_blocked": "Ada {{count}} penjualan belum tersinkron di perangkat ini. Sinkronkan dulu sebelum keluar.",
 		"shift_blocked": "Ada {{count}} penjualan belum tersinkron. Sinkronkan dulu sebelum menutup mesin kasir.",
 		"relogin": "Sesi berakhir. {{count}} penjualan masih mengantre di perangkat ini. Masuk lagi sebagai pengguna yang sama untuk menyinkronkan.",
-		"kept_warning": "{{count}} penjualan lain (perlu ditinjau atau milik pengguna lain) tetap di perangkat ini. Tidak menghalangi."
+		"kept_warning": "{{count}} penjualan lain (perlu ditinjau atau milik pengguna lain) tetap di perangkat ini. Tidak menghalangi.",
+		"kept_shift": "{{count}} penjualan lain (perlu ditinjau atau milik pengguna lain) tetap di perangkat ini. Tidak menghalangi. Uang tunainya belum masuk Uang Diharapkan.",
+		"guard_failed": "Gagal memeriksa penjualan belum tersinkron. Coba lagi."
 	},
 	"errors": {
 		"unexpected_error": {

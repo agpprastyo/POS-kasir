@@ -2,6 +2,8 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../lib/api/http";
+import { meQueryOptions } from "../lib/api/query/auth";
+import { makeQueryClient } from "../lib/queryClient";
 import { type EnqueueInput, enqueue, list, remove, update } from "./outbox";
 import {
 	FALLBACK_RETRY_MS,
@@ -275,5 +277,17 @@ describe("queue", () => {
 		expect(await promptRelogin("u1")).toBe(false);
 		expect(await promptRelogin("u2")).toBe(true);
 		expect(h.toast).toHaveBeenCalledTimes(1);
+	});
+
+	// PNTC: OFFL-N11
+	it("promptRelogin resolves the user from the live session when no sync ran", async () => {
+		await add();
+		// No sync run in this tab: nothing was learned from `get-session`.
+		expect(await promptRelogin()).toBe(false);
+		makeQueryClient().setQueryData(meQueryOptions().queryKey, { id: "u2" });
+		expect(await promptRelogin()).toBe(false);
+		makeQueryClient().setQueryData(meQueryOptions().queryKey, { id: "u1" });
+		expect(await promptRelogin()).toBe(true);
+		expect(h.get).not.toHaveBeenCalled();
 	});
 });

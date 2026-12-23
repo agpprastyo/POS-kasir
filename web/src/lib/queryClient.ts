@@ -7,7 +7,11 @@ import { toast } from "@/lib/toast";
 // Fixed id so concurrent 403s collapse into one toast.
 export const FORBIDDEN_TOAST_ID = "forbidden";
 
-export const makeQueryClient = () => {
+let current: QueryClient | undefined;
+/** The browser's query client, for code outside React (the offline 401 hook). */
+export const getQueryClient = () => current;
+
+const build = () => {
 	return new QueryClient({
 		queryCache: new QueryCache({
 			// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -56,4 +60,10 @@ export const makeQueryClient = () => {
 			},
 		},
 	});
+};
+
+export const makeQueryClient = () => {
+	const qc = build();
+	current = qc;
+	return qc;
 };

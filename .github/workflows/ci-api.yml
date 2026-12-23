@@ -63,7 +63,7 @@ jobs:
       - name: Check Drizzle migrations (destructive / table rebuild / edited applied)
         run: sh scripts/check-drizzle-migrations.sh "${{ github.event.pull_request.base.sha || github.event.before }}"
 
-      - name: Check schema gates (duplicate indexes, real monetary, test setTimeout, unscoped createDb in routes)
+      - name: Check schema gates (duplicate indexes, real monetary, test setTimeout, unscoped createDb in api/src)
         run: |
           sh scripts/check-schema-gates.sh --self-test
           sh scripts/check-schema-gates.sh

@@ -29,7 +29,7 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 /**
- * D1 row `(user, route, key)` is the atomic lock: the first INSERT wins and runs
+ * D1 row `(workspace, user, route, key)` is the atomic lock: the first INSERT wins and runs
  * the handler, concurrent duplicates wait for its stored response (or get 409).
  * Every claim carries a random `claim_token`; completion and release only write
  * `WHERE claim_token = ?`, so a request whose claim was taken over cannot
@@ -47,6 +47,8 @@ export const requireIdempotency = createMiddleware<AppEnv>(async (c, next) => {
 
 	const db = c.env.DB;
 	const userId = c.get("user").id;
+	const workspaceId = c.get("workspaceId");
+	if (!workspaceId) throw new Error("workspaceId not set on request context");
 	// `/orders` and `/orders/` are the same route
 	const route = `${c.req.method}:${c.req.path.replace(/\/+$/, "") || "/"}`;
 	const requestHash = await sha256Hex(await c.req.raw.clone().text());
@@ -57,17 +59,17 @@ export const requireIdempotency = createMiddleware<AppEnv>(async (c, next) => {
 		const now = Date.now();
 		const claim = await db
 			.prepare(
-				"INSERT INTO idempotency_keys (user_id, route, key, status, created_at, claim_token, request_hash) VALUES (?, ?, ?, 'in_progress', ?, ?, ?) ON CONFLICT DO NOTHING",
+				"INSERT INTO idempotency_keys (workspace_id, user_id, route, key, status, created_at, claim_token, request_hash) VALUES (?, ?, ?, ?, 'in_progress', ?, ?, ?) ON CONFLICT DO NOTHING",
 			)
-			.bind(userId, route, key, now, token, requestHash)
+			.bind(workspaceId, userId, route, key, now, token, requestHash)
 			.run();
 		if (claim.meta.changes === 1) break;
 
 		const row = await db
 			.prepare(
-				"SELECT status, response_status, response_body, created_at, claim_token, request_hash FROM idempotency_keys WHERE user_id = ? AND route = ? AND key = ?",
+				"SELECT status, response_status, response_body, created_at, claim_token, request_hash FROM idempotency_keys WHERE workspace_id = ? AND user_id = ? AND route = ? AND key = ?",
 			)
-			.bind(userId, route, key)
+			.bind(workspaceId, userId, route, key)
 			.first<Row>();
 		if (!row) continue; // released between insert and select
 
@@ -76,12 +78,13 @@ export const requireIdempotency = createMiddleware<AppEnv>(async (c, next) => {
 			// Expired or crashed owner: take over atomically (only one caller matches).
 			const takeover = await db
 				.prepare(
-					"UPDATE idempotency_keys SET status = 'in_progress', response_status = NULL, response_body = NULL, created_at = ?, claim_token = ?, request_hash = ? WHERE user_id = ? AND route = ? AND key = ? AND created_at = ? AND claim_token IS ?",
+					"UPDATE idempotency_keys SET status = 'in_progress', response_status = NULL, response_body = NULL, created_at = ?, claim_token = ?, request_hash = ? WHERE workspace_id = ? AND user_id = ? AND route = ? AND key = ? AND created_at = ? AND claim_token IS ?",
 				)
 				.bind(
 					now,
 					token,
 					requestHash,
+					workspaceId,
 					userId,
 					route,
 					key,
@@ -119,9 +122,9 @@ export const requireIdempotency = createMiddleware<AppEnv>(async (c, next) => {
 	const release = () =>
 		db
 			.prepare(
-				"DELETE FROM idempotency_keys WHERE user_id = ? AND route = ? AND key = ? AND claim_token = ?",
+				"DELETE FROM idempotency_keys WHERE workspace_id = ? AND user_id = ? AND route = ? AND key = ? AND claim_token = ?",
 			)
-			.bind(userId, route, key, token)
+			.bind(workspaceId, userId, route, key, token)
 			.run();
 
 	try {
@@ -142,9 +145,9 @@ export const requireIdempotency = createMiddleware<AppEnv>(async (c, next) => {
 		const body = await c.res.clone().text();
 		const done = await db
 			.prepare(
-				"UPDATE idempotency_keys SET status = 'done', response_status = ?, response_body = ? WHERE user_id = ? AND route = ? AND key = ? AND claim_token = ?",
+				"UPDATE idempotency_keys SET status = 'done', response_status = ?, response_body = ? WHERE workspace_id = ? AND user_id = ? AND route = ? AND key = ? AND claim_token = ?",
 			)
-			.bind(c.res.status, body, userId, route, key, token)
+			.bind(c.res.status, body, workspaceId, userId, route, key, token)
 			.run();
 		if (done.meta.changes !== 1) {
 			// Claim was taken over meanwhile: the new owner stores its own result.

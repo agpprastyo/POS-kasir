@@ -51,13 +51,20 @@ type Where = { where(cond: SQL | undefined): unknown };
  * scoped table throws; use `db.insertSelect()` and select `workspace_id` yourself.
  *
  * The workspace comes from `c.get("workspaceId")` (single injection point, set by
- * `requireAuth`; session-based selection is #540). Fail closed: a route outside
+ * `requireAuth`: header, then session, then the only membership; #540). Fail closed: a route outside
  * `requireAuth` must `c.set("workspaceId", ...)` itself, else this throws.
  */
 export function createWorkspaceDb(c: Context<AppEnv>) {
-	const workspaceId = c.get("workspaceId");
+	return createWorkspaceDbFor(c.env.DB, c.get("workspaceId"));
+}
+
+/** Same scoping without a request context (activity log, backup settings, bootstrap). `workspaceId` must be explicit. */
+export function createWorkspaceDbFor(
+	d1: D1Database,
+	workspaceId: string | undefined,
+) {
 	if (!workspaceId) throw new Error("workspaceId not set on request context");
-	const raw = createDb(c.env.DB);
+	const raw = createDb(d1);
 	const scopeOf = (table: unknown) => {
 		const col = (table as Table).workspaceId;
 		return col ? eq(col, workspaceId) : undefined;

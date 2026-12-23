@@ -51,6 +51,7 @@ export async function handleScheduled(
 	}
 }
 
+// Maintenance over every workspace on purpose (stale shifts and expired keys are global facts); allowlisted in scripts/check-schema-gates.sh.
 export async function closeStaleShifts(env: Env) {
 	const db = createDb(env.DB);
 	// Auto-close shifts that have been open for more than 12 hours

@@ -9,7 +9,11 @@ import {
 	runBackupNow,
 } from "../lib/backup";
 import { created, fail, ok } from "../lib/response";
-import { requireAuth, requirePermission } from "../middleware/auth";
+import {
+	requireAuth,
+	requireInstanceWorkspace,
+	requirePermission,
+} from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 const isRealDate = (d: string) => {
@@ -24,7 +28,12 @@ const isRealDate = (d: string) => {
 export const backupRoutes = new Hono<AppEnv>();
 
 // ponytail: reuses `settings.manage`; split into `backup.manage` (needs roles migration) when backups need their own grant.
-backupRoutes.use("*", requireAuth, requirePermission("settings.manage"));
+backupRoutes.use(
+	"*",
+	requireAuth,
+	requireInstanceWorkspace,
+	requirePermission("settings.manage"),
+);
 
 backupRoutes.get("/", async (c) => ok(c, await listBackups(c.env.R2)));
 

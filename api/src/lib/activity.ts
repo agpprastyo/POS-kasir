@@ -1,8 +1,9 @@
 import type { ActivityAction, ActivityEntity } from "@pos-kasir/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { Context } from "hono";
-import { createDb, schema } from "../db";
+import { schema } from "../db";
 import type { AppEnv } from "../types";
+import { createWorkspaceDbFor } from "./db";
 
 /** Permissions gained / lost between two role versions, for audit `details`. */
 export const diffPermissions = (
@@ -27,10 +28,15 @@ export function logActivity(
 		details?: Record<string, unknown>;
 		/** for requests without a session user yet (login) */
 		userId?: string;
+		/** for requests outside `requireAuth` (login); default is the request workspace */
+		workspaceId?: string;
 	},
 ): void {
 	try {
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDbFor(
+			c.env.DB,
+			entry.workspaceId ?? c.get("workspaceId"),
+		);
 		const task = db
 			.insert(schema.activityLogs)
 			.values({
@@ -57,10 +63,10 @@ export function logActivity(
  * holds the client IP and how many failures that IP had in the last hour (this one
  * included). Runs after the response, never throws, never delays the login.
  */
-export function logLoginFailed(c: Context<AppEnv>): void {
+export function logLoginFailed(c: Context<AppEnv>, workspaceId: string): void {
 	try {
 		const ip = c.req.header("CF-Connecting-IP") ?? "local";
-		const db = createDb(c.env.DB);
+		const db = createWorkspaceDbFor(c.env.DB, workspaceId);
 		const task = (async () => {
 			const [row] = await db
 				.select({ n: sql<number>`count(*)` })

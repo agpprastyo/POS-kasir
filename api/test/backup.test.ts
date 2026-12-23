@@ -21,7 +21,8 @@ import {
 } from "../src/lib/backup";
 import { decryptBackup, encryptBackup } from "../src/lib/backupCrypto";
 import { backupRoutes } from "../src/routes/backups";
-import { seedAndSignIn, seedProduct } from "./helpers/seed";
+import { miscRoutes } from "../src/routes/misc";
+import { seedAndSignIn, seedProduct, signInCookie } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -517,6 +518,142 @@ describe("scheduled D1 backup to R2", () => {
 			status: "failed",
 			reason: "too_large",
 		});
+	});
+
+	// PNTC: BKP-N10
+	it("BKP-N10 backup routes and backup settings are for the default workspace only: an admin of another workspace gets 403 INSTANCE_ONLY", async () => {
+		await db()
+			.prepare(
+				"INSERT OR IGNORE INTO workspaces (id, name, slug) VALUES ('ws-bk2', 'Backup B2', 'bk2')",
+			)
+			.run();
+		await db()
+			.prepare(
+				"INSERT OR IGNORE INTO roles (id, workspace_id, name, permissions, is_system) VALUES ('role-bk2-admin', 'ws-bk2', 'bk2-admin', '[\"settings.manage\"]', 0)",
+			)
+			.run();
+		await seedAndSignIn("bk2-only", "cashier");
+		await seedAndSignIn("bk2-both", "admin");
+		await db()
+			.prepare("DELETE FROM workspace_members WHERE user_id = 'bk2-only'")
+			.run();
+		await db()
+			.prepare(
+				"INSERT INTO workspace_members (workspace_id, user_id, role_id) VALUES ('ws-bk2', 'bk2-only', 'role-bk2-admin'), ('ws-bk2', 'bk2-both', 'role-bk2-admin')",
+			)
+			.run();
+		const only = await signInCookie("bk2-only@example.com");
+		const both = await signInCookie("bk2-both@example.com");
+		fakeR2.store.set("backups/daily/2026-06-18.sql.gz.enc", {
+			bytes: new Uint8Array([1, 2, 3]),
+			uploaded: new Date(),
+		} as never);
+		const before = fakeR2.store.size;
+		const hit = (
+			method: string,
+			path: string,
+			cookie: string,
+			headers: Record<string, string> = {},
+		) =>
+			backupRoutes.request(
+				path,
+				{
+					method,
+					headers: {
+						Cookie: cookie,
+						"Content-Type": "application/json",
+						Origin: "http://localhost:5173",
+						...headers,
+					},
+					body: method === "POST" ? "{}" : undefined,
+				},
+				routeEnv(),
+				fakeCtx,
+			);
+		const setting = (cookie: string, headers: Record<string, string> = {}) =>
+			SELF.fetch("http://localhost:8787/api/v1/settings/backup", {
+				method: "PUT",
+				headers: {
+					Cookie: cookie,
+					"Content-Type": "application/json",
+					Origin: "http://localhost:5173",
+					...headers,
+				},
+				body: JSON.stringify({ daily: 1, weekly: 1, monthly: 1 }),
+			});
+		const denied = async (res: Response) => {
+			expect(res.status).toBe(403);
+			expect(
+				((await res.json()) as { details?: { code?: string } }).details?.code,
+			).toBe("INSTANCE_ONLY");
+		};
+		const ws2 = { "X-Workspace-Id": "ws-bk2" };
+		for (const [cookie, h] of [
+			[only, {}],
+			[both, ws2],
+		] as const) {
+			await denied(await hit("GET", "/", cookie, h));
+			await denied(await hit("POST", "/run", cookie, h));
+			await denied(await hit("GET", "/daily/2026-06-18/download", cookie, h));
+			await denied(await setting(cookie, h));
+			await denied(
+				await SELF.fetch("http://localhost:8787/api/v1/settings/backup", {
+					headers: { Cookie: cookie, ...h },
+				}),
+			);
+		}
+		expect(fakeR2.store.size).toBe(before);
+		expect(await readBackupSettings(db())).toEqual({
+			daily: 7,
+			weekly: 4,
+			monthly: 12,
+		});
+		// the instance admin still works, with and without the explicit header
+		expect((await hit("GET", "/", admin)).status).toBe(200);
+		expect(
+			(await hit("GET", "/", both, { "X-Workspace-Id": "default" })).status,
+		).toBe(200);
+		expect((await setting(admin)).status).toBe(200);
+		await db()
+			.prepare(
+				"DELETE FROM settings WHERE workspace_id = 'default' AND key = 'backup'",
+			)
+			.run();
+		// the asset route never serves a backup key, in any workspace namespace
+		for (const k of [
+			"backups/daily/2026-06-18.sql.gz.enc",
+			"workspaces/ws-bk2/backups/daily/2026-06-18.sql.gz.enc",
+		])
+			expect(
+				(await miscRoutes.request(`/api/v1/assets/${k}`, {}, routeEnv()))
+					.status,
+			).toBe(404);
+	});
+
+	// PNTC: BKP-P11
+	it("BKP-P11 backup stays instance-wide: retention comes from `default` and the failure log lands in `default`, whatever other workspaces hold", async () => {
+		await db()
+			.prepare(
+				"INSERT OR IGNORE INTO workspaces (id, name, slug) VALUES ('ws-bk', 'Backup B', 'bk')",
+			)
+			.run();
+		await db()
+			.prepare(
+				"INSERT OR REPLACE INTO settings (workspace_id, key, value) VALUES ('ws-bk', 'backup', '{\"daily\":1,\"weekly\":1,\"monthly\":1}')",
+			)
+			.run();
+		expect(await readBackupSettings(db())).toEqual({
+			daily: 7,
+			weekly: 4,
+			monthly: 12,
+		});
+		await logBackupFailure(db(), "daily", "2026-09-09", new Error("boom"));
+		const row = await db()
+			.prepare(
+				"SELECT workspace_id FROM activity_logs WHERE entity_id = 'backups/daily/2026-09-09.sql.gz.enc'",
+			)
+			.first<{ workspace_id: string }>();
+		expect(row?.workspace_id).toBe("default");
 	});
 
 	it("BKP-P05 HTTP: admin lists, runs, and downloads; manager/cashier are forbidden; bad input rejected", async () => {

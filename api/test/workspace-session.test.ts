@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { seedUser, signInCookie } from "./helpers/seed";
 
 type TestEnv = Env & {
@@ -193,6 +193,42 @@ describe("workspace session scoping (#540)", () => {
 		await run(
 			"UPDATE roles SET permissions = '[]' WHERE id = 'role-b-cashier'",
 		);
+	});
+
+	// PNTC: AUTH-P48
+	it("AUTH-P48 activity_logs rows land in the active workspace; sign-in is logged in the user's only workspace", async () => {
+		await run(
+			"UPDATE roles SET permissions = '[\"category.write\"]' WHERE id = 'role-b-cashier'",
+		);
+		const made = await call("/categories", both, {
+			method: "POST",
+			headers: { "X-Workspace-Id": "ws-b" },
+			body: { name: "made-in-b" },
+		});
+		expect(made.res.status).toBe(201);
+		const wsOf = async (where: string) =>
+			(
+				await db()
+					.prepare(`SELECT workspace_id FROM activity_logs WHERE ${where}`)
+					.first<{ workspace_id: string }>()
+			)?.workspace_id;
+		await vi.waitFor(async () => {
+			expect(
+				await wsOf("entity_type = 'CATEGORY' AND action_type = 'CREATE'"),
+			).toBe("ws-b");
+		});
+		await vi.waitFor(async () => {
+			expect(
+				await wsOf("action_type = 'LOGIN_SUCCESS' AND entity_id = 'ws-onlyb'"),
+			).toBe("ws-b");
+		});
+		await vi.waitFor(async () => {
+			expect(
+				await wsOf(
+					"action_type = 'LOGIN_SUCCESS' AND entity_id = 'ws-onlydef'",
+				),
+			).toBe("default");
+		});
 	});
 
 	// PNTC: AUTH-P38

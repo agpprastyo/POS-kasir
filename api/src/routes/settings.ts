@@ -16,7 +16,11 @@ import { getCachedJson, setCachedJson } from "../lib/cache";
 import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { fail, ok } from "../lib/response";
 import { uploadAsset, validateImageUpload } from "../lib/storage";
-import { requireAuth, requirePermission } from "../middleware/auth";
+import {
+	requireAuth,
+	requireInstanceWorkspace,
+	requirePermission,
+} from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 export const settingRoutes = new Hono<AppEnv>();
@@ -217,6 +221,7 @@ settingRoutes.put(
 
 settingRoutes.get(
 	"/backup",
+	requireInstanceWorkspace,
 	requirePermission("settings.manage"),
 	async (c) => {
 		const db = createWorkspaceDb(c);
@@ -242,6 +247,7 @@ settingRoutes.get(
 
 settingRoutes.put(
 	"/backup",
+	requireInstanceWorkspace,
 	requirePermission("settings.manage"),
 	async (c) => {
 		const parsed = backupSettings.safeParse(

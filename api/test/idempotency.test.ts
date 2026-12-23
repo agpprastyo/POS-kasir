@@ -24,8 +24,19 @@ let runs = 0;
 let handler: (c: { json: (b: unknown, s?: number) => Response }) => unknown =
 	() => ({});
 
+const userStub = {
+	id: "u1",
+	name: "u1",
+	email: "u1@example.com",
+	roleId: "role-cashier",
+	role: "cashier",
+	permissions: [] as never[],
+	isSuperAdmin: false,
+};
+
 const app = new Hono<AppEnv>({ strict: false });
 app.use("*", async (c, next) => {
+	c.set("workspaceId", "default");
 	c.set("user", {
 		id: "u1",
 		name: "u1",
@@ -88,6 +99,91 @@ describe("idempotency middleware", () => {
 		expect(again.status).toBe(201);
 		expect(await again.json()).toEqual({ ok: true });
 		expect(runs).toBe(1);
+	});
+
+	// PNTC: AUTH-P49
+	it("AUTH-P49 the key is scoped to the workspace: same user and key in another workspace runs again", async () => {
+		const wsApp = new Hono<AppEnv>({ strict: false });
+		let ws = "default";
+		wsApp.use("*", async (c, next) => {
+			c.set("workspaceId", ws);
+			c.set("user", {
+				id: "u1",
+				name: "u1",
+				email: "u1@example.com",
+				roleId: "role-cashier",
+				role: "cashier",
+				permissions: [],
+				isSuperAdmin: false,
+			});
+			await next();
+		});
+		wsApp.post("/orders", requireIdempotency, (c) => {
+			runs++;
+			return c.json({ ws }, 201);
+		});
+		const send = () =>
+			wsApp.request(
+				"/orders",
+				{
+					method: "POST",
+					headers: {
+						"Idempotency-Key": "k-ws",
+						"Content-Type": "application/json",
+					},
+					body: "{}",
+				},
+				testEnv,
+			);
+		await send();
+		await send();
+		expect(runs).toBe(1);
+		ws = "ws-b";
+		expect(await (await send()).json()).toEqual({ ws: "ws-b" });
+		expect(runs).toBe(2);
+		const rows = await db
+			.prepare(
+				"SELECT workspace_id FROM idempotency_keys WHERE key = 'k-ws' ORDER BY workspace_id",
+			)
+			.all<{ workspace_id: string }>();
+		expect(rows.results.map((r) => r.workspace_id)).toEqual([
+			"default",
+			"ws-b",
+		]);
+	});
+
+	// PNTC: AUTH-N86
+	it("AUTH-N86 a route without a workspace fails closed instead of claiming a key", async () => {
+		const bare = new Hono<AppEnv>({ strict: false });
+		bare.use("*", async (c, next) => {
+			c.set("user", { ...userStub });
+			await next();
+		});
+		bare.post("/orders", requireIdempotency, (c) => {
+			runs++;
+			return c.json({});
+		});
+		const before = runs;
+		const res = await bare.request(
+			"/orders",
+			{
+				method: "POST",
+				headers: {
+					"Idempotency-Key": "k-bare",
+					"Content-Type": "application/json",
+				},
+				body: "{}",
+			},
+			testEnv,
+		);
+		expect(res.status).toBe(500);
+		expect(runs).toBe(before);
+		const n = await db
+			.prepare(
+				"SELECT COUNT(*) AS n FROM idempotency_keys WHERE key = 'k-bare'",
+			)
+			.first<{ n: number }>();
+		expect(n?.n).toBe(0);
 	});
 
 	it("answers 422 when the same key comes with a different body", async () => {

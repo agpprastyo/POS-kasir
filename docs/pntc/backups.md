@@ -1,6 +1,6 @@
 # PNTC: Scheduled D1 Backups (API)
 
-Covers scheduled and manual D1 backups to R2 (#132): dump content, encryption with `BACKUP_PASSPHRASE`, cron isolation and failure reporting, download, RBAC. Automated in `api/test/backup.test.ts` and `api/test/assets.test.ts`. Operator guide: [backup-restore.md](../backup-restore.md).
+Covers scheduled and manual D1 backups to R2 (#132): dump content, encryption with `BACKUP_PASSPHRASE`, cron isolation and failure reporting, download, RBAC. Automated in `api/test/backup.test.ts`, `api/test/assets.test.ts` and, for per-workspace export/restore (#541), `api/test/workspace-backup.test.ts`. Operator guide: [backup-restore.md](../backup-restore.md).
 
 | ID | Type | Scenario | Input / Steps | Expected Result |
 | --- | --- | --- | --- | --- |
@@ -25,3 +25,8 @@ Covers scheduled and manual D1 backups to R2 (#132): dump content, encryption wi
 | BKP-N10 | Negative | Backup is instance-wide: default workspace only (#540) | Admin of another workspace (also a user in several workspaces with `X-Workspace-Id`) calls list, run, download and GET/PUT `/settings/backup`; instance admin calls them with and without the header; ask `/assets` for a backup key in any namespace | `403` with `details.code = INSTANCE_ONLY` on every route, nothing written to R2 and retention unchanged; `default` admin keeps working; `/assets` answers `404` |
 | BKP-N08 | Negative | Manual run restricted to `daily` | `POST /backups/run` with `kind` `weekly` or `monthly` (also `hourly`) | `400`, nothing written to R2; no `kind` or `daily` still `201` |
 | BKP-N09 | Negative | Dump exceeds size ceiling | `createBackup` with a tiny `maxBytes`, then `logBackupFailure` with the error | Rejects with `BackupTooLargeError` before any R2 write; activity row `details.status = "failed"`, `details.reason = "too_large"` |
+| WBK-P01 | Positive | Export holds only the active workspace (#541) | `GET /workspace-backup/export` as admin of a second workspace while `default` has its own products, customers and a payment-gateway setting | `200`, `no-store`; only that workspace's rows (ids, names, references by name); no `workspaceId`, no other workspace's data, only `branding`/`printer` settings; a member of both gets the selected one |
+| WBK-P02 | Positive | Restore replaces the active workspace and is idempotent | Delete rows, restore the export with an `Idempotency-Key`, repeat the same request, then the same key with another body | `200` with row counts; export after restore equals the original; integer ids re-mapped by name; same key replays the stored response, another body is `422`; `default` untouched |
+| WBK-N01 | Negative | Restore cannot overwrite another workspace | File whose product id belongs to `default` | `409`, nothing changed in either workspace (batch rolled back), key released for a retry |
+| WBK-N02 | Negative | Restore input is validated | Wrong version, wrong type, extra/`workspaceId` field, broken reference, secret/instance settings key, bad JSON, over 4 MiB, no `Idempotency-Key` | `400` (`413` for oversize), nothing written |
+| WBK-N03 | Negative | Permission and scope | Cashier of the workspace, no session, admin who selects another workspace, non-default admin on `/backups` | `403`/`401`; the active workspace decides what is read or written; `/backups` stays `INSTANCE_ONLY` |

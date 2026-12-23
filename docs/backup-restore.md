@@ -145,6 +145,23 @@ Dump dibangun di Worker dan seluruh hasil gzip dimuat di memori sebelum dienkrip
 > Semua tanggal backup (nama file, jenis `weekly`/`monthly`) memakai UTC: cron 02:00 WIB menulis
 > `daily/<tanggal UTC>`, yaitu sehari sebelum tanggal WIB saat run (02:00 WIB 21 Mei = 19:00 UTC 20 Mei = file `2026-05-20`).
 
+## Ekspor dan restore per workspace
+
+Selain backup seinstance di atas (hanya workspace `default`), admin tiap workspace dengan izin `settings.manage`
+bisa mengekspor dan memulihkan **data workspace aktif saja** (JSON):
+
+- `GET /api/v1/workspace-backup/export`: unduh file JSON (`pos-kasir.workspace-export`, versi 1): kategori, metode bayar,
+  alasan batal, promosi, pelanggan, produk (+ opsi, riwayat stok), shift, kas, pesanan (+ item, opsi), dan setting
+  `branding`/`printer`. Tidak ikut: akun/anggota/role, activity log, kunci idempotensi, retensi backup, dan setting rahasia
+  (mis. gateway pembayaran). Gambar tidak ikut (hanya URL-nya); workspace yang melebihi 10.000 baris dibalas `413`.
+- `POST /api/v1/workspace-backup/restore` dengan header `Idempotency-Key`: body = file ekspor (maks 4 MiB, 10.000 baris,
+  divalidasi ketat). Mode **ganti**: data bisnis workspace aktif dihapus lalu diisi dari file dalam satu batch atomik
+  (gagal = tidak ada yang berubah). Kategori, metode bayar, dan alasan batal digabung berdasarkan nama. Pengguna yang
+  bukan anggota workspace menjadi kosong (shift dan kas memakai pemulih). Id baris yang sudah dipakai workspace lain
+  membuat restore ditolak `409`; workspace lain tidak pernah disentuh.
+
+Ekspor ini bukan pengganti backup seinstance atau D1 Time Travel untuk pemulihan bencana.
+
 ## Kegagalan backup
 
 Tiap jenis (daily/weekly/monthly) dijalankan sendiri-sendiri: satu gagal tidak menghentikan yang

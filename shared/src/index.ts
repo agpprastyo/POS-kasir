@@ -28,4 +28,5 @@ export * from "./reports";
 export * from "./settings";
 export * from "./shifts";
 export * from "./users";
+export * from "./workspaceBackup";
 export * from "./workspaces";

@@ -16,6 +16,7 @@ import { schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { deleteCached } from "../lib/cache";
 import { createWorkspaceDb } from "../lib/db";
+import { requireFeature } from "../lib/features";
 import { fail, ok } from "../lib/response";
 import { requireAuth, requirePermission } from "../middleware/auth";
 import { requireIdempotency } from "../middleware/idempotency";
@@ -227,6 +228,8 @@ const nn = <T extends object>(row: T) =>
 
 // Replace mode, one atomic batch: the active workspace's rows are deleted and re-inserted. A row id
 // that already belongs to another workspace hits the primary key and aborts the whole batch.
+// backup.restore: denied before the idempotency key, body read or any DB write; export stays open.
+workspaceBackupRoutes.use("/restore", requireFeature("backup.restore"));
 workspaceBackupRoutes.post("/restore", requireIdempotency, async (c) => {
 	const declared = Number(c.req.header("content-length") ?? 0);
 	if (declared > WORKSPACE_RESTORE_MAX_BYTES) {

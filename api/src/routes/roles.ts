@@ -13,6 +13,7 @@ import * as z from "zod";
 import { schema } from "../db";
 import { diffPermissions, logActivity } from "../lib/activity";
 import { createWorkspaceDb } from "../lib/db";
+import { requireFeature } from "../lib/features";
 import { created, fail, ok } from "../lib/response";
 import {
 	hasPermission,
@@ -67,6 +68,14 @@ roleRoutes.get("/", canListRoles, async (c) => {
 	const rows = await db.select().from(schema.roles).orderBy(schema.roles.id);
 	return ok(c, rows.map(toRole));
 });
+
+// rbac.custom_roles gates writes only; GET /roles and the system roles stay readable.
+const customRolesWrite = [
+	requirePermission("role.manage"),
+	requireFeature("rbac.custom_roles"),
+] as const;
+roleRoutes.on(["POST"], "/", ...customRolesWrite);
+roleRoutes.on(["PUT", "DELETE"], "/:id", ...customRolesWrite);
 
 roleRoutes.post("/", requirePermission("role.manage"), async (c) => {
 	const parsed = roleCreate.safeParse(await c.req.json().catch(() => null));

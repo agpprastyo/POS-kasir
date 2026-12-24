@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { authHttp, loginPath } from "../lib/api/client";
 import type { HttpError } from "../lib/api/http";
+import { meQueryOptions } from "../lib/api/query/auth";
 import i18n from "../lib/i18n";
+import { getQueryClient } from "../lib/queryClient";
 import { toast } from "../lib/toast";
 import { guardCounts, list } from "./outbox";
 import { syncOutbox } from "./sync";
@@ -53,8 +55,9 @@ export async function refreshCount(): Promise<number> {
 	return count;
 }
 
-/** Last session user seen by a sync run; a 401 hook outside the run has no other way to know who it is. */
-let knownUser: string | undefined;
+/** Session user of this tab: the `me` query keeps its data after the 401, no sync run needed. */
+const liveUserId = () =>
+	getQueryClient()?.getQueryData<{ id: string }>(meQueryOptions().queryKey)?.id;
 
 /**
  * Session died (401) while the signed-in user has sales the sync will send:
@@ -62,8 +65,11 @@ let knownUser: string | undefined;
  * False = nothing of theirs queued (conflicts and other users' entries do not
  * count), the caller may redirect as before.
  */
-export async function promptRelogin(userId = knownUser): Promise<boolean> {
-	const { blocking: count } = await guardCounts(userId);
+export async function promptRelogin(userId = liveUserId()): Promise<boolean> {
+	// Fails open: the redirect keeps the queue, and an unreadable store cannot sync anyway.
+	const { blocking: count } = await guardCounts(userId).catch(() => ({
+		blocking: 0,
+	}));
 	if (!count) return false;
 	toast.error(i18n.t("offline.relogin", { count }), {
 		id: "relogin",
@@ -111,21 +117,21 @@ async function run(force: boolean): Promise<void> {
 	if (!(await refreshCount())) return;
 	set({ syncing: true });
 	let retryAt: number | undefined;
+	let userId: string | undefined;
 	try {
-		const userId = await sessionUserId();
+		userId = await sessionUserId();
 		if (!userId) return;
-		knownUser = userId;
 		const r = await syncOutbox({
 			userId,
 			force,
 			sessionStillValid: async () => (await sessionUserId()) === userId,
 		});
-		if (r.stopped === "unauthorized") return void (await promptRelogin());
+		if (r.stopped === "unauthorized") return void (await promptRelogin(userId));
 		retryAt =
 			r.retryAt ?? (r.stopped ? Date.now() + FALLBACK_RETRY_MS : undefined);
 	} catch (e) {
 		if ((e as HttpError).response?.status === 401)
-			return void (await promptRelogin());
+			return void (await promptRelogin(userId));
 		retryAt = Date.now() + FALLBACK_RETRY_MS;
 	} finally {
 		set({ syncing: false });

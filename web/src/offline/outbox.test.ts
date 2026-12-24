@@ -151,3 +151,18 @@ describe("outbox", () => {
 		expect(await list()).toEqual([]);
 	});
 });
+
+describe("outbox guards on a storage error", () => {
+	// PNTC: OFFL-N25
+	it("guardCounts and guardLogout reject (fail closed) when IndexedDB cannot be opened", async () => {
+		vi.resetModules();
+		const fresh = await import("./outbox");
+		vi.stubGlobal("indexedDB", {
+			open: () => {
+				throw new Error("blocked");
+			},
+		});
+		await expect(fresh.guardCounts("u1")).rejects.toThrow("blocked");
+		await expect(fresh.guardLogout("u1")).rejects.toThrow("blocked");
+	});
+});

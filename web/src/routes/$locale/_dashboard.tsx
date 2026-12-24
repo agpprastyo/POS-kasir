@@ -72,7 +72,12 @@ function DashboardLayout() {
 			// Queued sales of this user block logout; an empty outbox is wiped here (#404).
 			// Conflicts and other users' entries stay untouched and only warn.
 			const { guardLogout } = await import("@/offline/outbox");
-			const { blocking, kept } = await guardLogout(auth.user?.id);
+			const counts = await guardLogout(auth.user?.id).catch(() => undefined);
+			if (!counts) {
+				toast.error(t("offline.guard_failed"), { id: "guard-failed" });
+				return;
+			}
+			const { blocking, kept } = counts;
 			if (blocking) {
 				toast.error(t("offline.logout_blocked", { count: blocking }), {
 					id: "logout-blocked",

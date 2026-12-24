@@ -15,6 +15,7 @@ import * as z from "zod";
 import { schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { byRowid, createWorkspaceDb, type WorkspaceDb } from "../lib/db";
+import { assertWithinLimit, limitOf } from "../lib/features";
 import { created, fail, ok } from "../lib/response";
 import { deleteAsset, uploadAsset, validateImageUpload } from "../lib/storage";
 import { requireAuth, requirePermission } from "../middleware/auth";
@@ -144,21 +145,27 @@ productRoutes.post("/", requirePermission("product.write"), async (c) => {
 	if (categoryId !== undefined && !(await categoryExists(db, categoryId)))
 		return fail(c, "Category not found", 400);
 	const id = crypto.randomUUID();
+	const p = parsed.data;
+	const max = await limitOf(c, "products");
 	let inserted: Product | undefined;
 	try {
-		[inserted] = await db
-			.insert(schema.products)
-			.values({
-				id,
-				name: parsed.data.name,
-				categoryId: parsed.data.categoryId,
-				price: parsed.data.price,
-				costPrice: parsed.data.costPrice,
-				stock: parsed.data.stock,
-				barcode: parsed.data.barcode,
-				sku: parsed.data.sku,
-			})
-			.returning();
+		// Count and insert in one statement: concurrent creates cannot both pass the limit.
+		const guard =
+			max === undefined || max === Number.POSITIVE_INFINITY
+				? sql`1`
+				: sql`(SELECT COUNT(*) FROM products WHERE workspace_id = ${db.workspaceId} AND deleted_at IS NULL) < ${max}`;
+		[inserted] = (await db
+			.insertSelect(
+				schema.products,
+				sql`SELECT ${id}, ${db.workspaceId}, ${p.name}, ${p.categoryId ?? null}, NULL, ${p.price}, ${p.costPrice}, ${p.stock}, ${p.barcode ?? null}, ${p.sku ?? null}, NULL, datetime('now'), datetime('now') WHERE ${guard}`,
+			)
+			.returning()) as Product[];
+		// no row back: the guard held it off (max is a number here)
+		if (!inserted) {
+			const denied = await assertWithinLimit(c, "products", max ?? 0);
+			if (denied) return denied;
+			throw new Error("product insert returned no row");
+		}
 	} catch (e) {
 		const conflict = await codeConflict(db, e, parsed.data);
 		if (conflict) return fail(c, conflict, 409);

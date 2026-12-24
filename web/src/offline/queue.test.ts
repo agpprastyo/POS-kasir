@@ -19,11 +19,20 @@ const h = vi.hoisted(() => ({
 	get: vi.fn(),
 	sync: vi.fn(),
 	toast: vi.fn(),
+	guardFails: false,
 }));
 vi.mock("../lib/api/client", () => ({
 	authHttp: { get: h.get },
 	loginPath: () => "/id/login",
 }));
+vi.mock("./outbox", async (orig) => {
+	const real = await orig<typeof import("./outbox")>();
+	return {
+		...real,
+		guardCounts: (u?: string) =>
+			h.guardFails ? Promise.reject(new Error("idb")) : real.guardCounts(u),
+	};
+});
 vi.mock("./sync", () => ({ syncOutbox: h.sync }));
 vi.mock("../lib/toast", () => ({ toast: { error: h.toast } }));
 
@@ -62,6 +71,9 @@ beforeEach(async () => {
 	await refreshCount();
 	h.get.mockReset().mockResolvedValue({ data: { user: { id: "u1" } } });
 	h.toast.mockReset();
+	h.guardFails = false;
+	// Fresh empty client per test: `current` never leaks a previous test's user.
+	makeQueryClient();
 	h.sync.mockReset().mockResolvedValue({ synced: 1, conflicts: 0 });
 	armed.clear();
 	// fake-indexeddb needs real short timers: capture only the >= 1 s ones this module arms.
@@ -289,5 +301,32 @@ describe("queue", () => {
 		makeQueryClient().setQueryData(meQueryOptions().queryKey, { id: "u1" });
 		expect(await promptRelogin()).toBe(true);
 		expect(h.get).not.toHaveBeenCalled();
+	});
+
+	// PNTC: OFFL-N11
+	it("promptRelogin fails open when the guard cannot read the queue (redirect proceeds)", async () => {
+		await add();
+		h.guardFails = true;
+		expect(await promptRelogin("u1")).toBe(false);
+		expect(h.toast).not.toHaveBeenCalled();
+	});
+
+	// PNTC: OFFL-N11
+	it("promptRelogin fails open when the live user cannot be resolved", async () => {
+		await add();
+		// No query client data for `me`: the user is undefined, nothing counts as theirs.
+		expect(await promptRelogin()).toBe(false);
+		expect(h.toast).not.toHaveBeenCalled();
+	});
+
+	// PNTC: OFFL-N11
+	it("the relogin toast keeps one id so repeated 401s do not stack", async () => {
+		await add();
+		await promptRelogin("u1");
+		await promptRelogin("u1");
+		expect(h.toast.mock.calls.map((c) => c[1].id)).toEqual([
+			"relogin",
+			"relogin",
+		]);
 	});
 });

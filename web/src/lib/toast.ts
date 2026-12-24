@@ -15,6 +15,8 @@ export const toast = {
 		void load().then((t) => t.success(...a)),
 	error: (...a: Parameters<typeof sonner.error>) =>
 		void load().then((t) => t.error(...a)),
+	dismiss: (...a: Parameters<typeof sonner.dismiss>) =>
+		void load().then((t) => t.dismiss(...a)),
 	promise: <T>(
 		p: Promise<T>,
 		data: Parameters<typeof sonner.promise<T>>[1],

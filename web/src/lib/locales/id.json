@@ -797,7 +797,9 @@
 		"relogin": "Sesi berakhir. {{count}} penjualan masih mengantre di perangkat ini. Masuk lagi sebagai pengguna yang sama untuk menyinkronkan.",
 		"kept_warning": "{{count}} penjualan lain (perlu ditinjau atau milik pengguna lain) tetap di perangkat ini. Tidak menghalangi.",
 		"kept_shift": "{{count}} penjualan lain (perlu ditinjau atau milik pengguna lain) tetap di perangkat ini. Tidak menghalangi. Uang tunainya belum masuk Uang Diharapkan.",
-		"guard_failed": "Gagal memeriksa penjualan belum tersinkron. Coba lagi."
+		"guard_failed": "Gagal memeriksa penjualan belum tersinkron. Jika lanjut, penjualan itu tetap di perangkat ini dan terkirim setelah Anda masuk lagi.",
+		"guard_failed_shift": "Gagal memeriksa penjualan belum tersinkron. Jika lanjut, penjualan offline yang belum terkirim tidak masuk Uang Diharapkan.",
+		"skip_guard": "Lanjut saja"
 	},
 	"errors": {
 		"unexpected_error": {

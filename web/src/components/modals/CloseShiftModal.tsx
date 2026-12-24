@@ -1,7 +1,7 @@
 import type { Shift } from "@pos-kasir/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import type React from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as z from "zod";
 import { useDiscardGuard } from "@/components/common/DiscardGuard";
@@ -32,6 +32,12 @@ export const CloseShiftModal: React.FC = () => {
 	const { closeShiftModalOpen, setCloseShiftModalOpen } = useShiftContext();
 	const { mutate: endShift, isPending } = useEndShift();
 	const [summary, setSummary] = useState<Shift | null>(null);
+	// True only while the toast of the latest failed guard is the live one.
+	const armed = useRef(false);
+	const disarm = () => {
+		armed.current = false;
+		toast.dismiss("guard-failed");
+	};
 
 	const form = useForm({
 		defaultValues: {
@@ -41,36 +47,58 @@ export const CloseShiftModal: React.FC = () => {
 			onChange: endShiftSchema,
 		},
 		onSubmit: async ({ value }) => {
+			disarm();
+			const close = () =>
+				endShift(
+					{ endingCash: value.actualCashEnd },
+					{
+						onSuccess: (data) => {
+							setSummary(data);
+							form.reset();
+						},
+					},
+				);
 			// Queued offline sales would land on no (or another) shift: sync first (#404).
-			const { guardCounts } = await import("@/offline/outbox");
-			const counts = await guardCounts(user?.id).catch(() => undefined);
-			if (!counts)
-				return toast.error(t("offline.guard_failed"), { id: "guard-failed" });
+			// A failed guard (also a failed chunk load) fails closed; the toast action is the explicit way out (#630).
+			const counts = await import("@/offline/outbox")
+				.then((m) => m.guardCounts(user?.id))
+				.catch(() => undefined);
+			if (!counts) {
+				armed.current = true;
+				return toast.error(t("offline.guard_failed_shift"), {
+					id: "guard-failed",
+					duration: 15e3,
+					action: {
+						label: t("offline.skip_guard"),
+						onClick: () => {
+							if (armed.current) close();
+							armed.current = false;
+						},
+					},
+				});
+			}
 			const { blocking, kept } = counts;
 			if (blocking)
 				return toast.error(t("offline.shift_blocked", { count: blocking }), {
 					id: "shift-blocked",
 				});
-			if (kept) toast.error(t("offline.kept_shift", { count: kept }));
-			endShift(
-				{ endingCash: value.actualCashEnd },
-				{
-					onSuccess: (data) => {
-						setSummary(data);
-						form.reset();
-					},
-				},
-			);
+			if (kept)
+				toast.error(t("offline.kept_shift", { count: kept }), {
+					id: "kept-shift",
+				});
+			close();
 		},
 	});
 
 	const handleClose = () => {
+		disarm();
 		setCloseShiftModalOpen(false);
 		setSummary(null);
 	};
 
 	const dirty = useStore(form.store, (s) => s.isDirty);
 	const cancel = () => {
+		disarm();
 		setCloseShiftModalOpen(false);
 		form.reset();
 	};

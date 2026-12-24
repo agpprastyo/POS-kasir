@@ -6,7 +6,7 @@ import {
 	useParams,
 	useRouter,
 } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DashboardMobileNav } from "@/components/dashboard/DashboardMobileNav";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
@@ -64,17 +64,45 @@ function DashboardLayout() {
 		}
 	}, [branding?.app_name]);
 
+	const signOut = async () => {
+		await auth.logout();
+		await router.navigate({
+			to: "/$locale/login",
+			params: { locale },
+			replace: true,
+		});
+	};
+
+	// True only while the toast of the latest failed guard is the live one.
+	const armed = useRef(false);
+
 	const handleLogout = async () => {
 		if (isLoggingOut) return;
 		setIsLoggingOut(true);
+		armed.current = false;
+		toast.dismiss("guard-failed");
 
 		try {
 			// Queued sales of this user block logout; an empty outbox is wiped here (#404).
 			// Conflicts and other users' entries stay untouched and only warn.
-			const { guardLogout } = await import("@/offline/outbox");
-			const counts = await guardLogout(auth.user?.id).catch(() => undefined);
+			// A failed guard (also a failed chunk load) fails closed; the toast action is the explicit way out (#630).
+			const counts = await import("@/offline/outbox")
+				.then((m) => m.guardLogout(auth.user?.id))
+				.catch(() => undefined);
 			if (!counts) {
-				toast.error(t("offline.guard_failed"), { id: "guard-failed" });
+				armed.current = true;
+				toast.error(t("offline.guard_failed"), {
+					id: "guard-failed",
+					duration: 15e3,
+					action: {
+						label: t("offline.skip_guard"),
+						onClick: () => {
+							if (!armed.current) return;
+							armed.current = false;
+							signOut().catch(console.error);
+						},
+					},
+				});
 				return;
 			}
 			const { blocking, kept } = counts;
@@ -84,13 +112,11 @@ function DashboardLayout() {
 				});
 				return;
 			}
-			if (kept) toast.error(t("offline.kept_warning", { count: kept }));
-			await auth.logout();
-			await router.navigate({
-				to: "/$locale/login",
-				params: { locale },
-				replace: true,
-			});
+			if (kept)
+				toast.error(t("offline.kept_warning", { count: kept }), {
+					id: "kept-warning",
+				});
+			await signOut();
 		} catch (error) {
 			console.error("Logout UI error:", error);
 		} finally {

@@ -82,17 +82,25 @@ export const requireSession = createMiddleware<AppEnv>(async (c, next) => {
 	await next();
 });
 
-export function requirePermission(permission: Permission) {
-	return createMiddleware<AppEnv>(async (c, next) => {
+/** Passes when the caller holds at least one of `permissions` (super admin always). The list is kept on the middleware as `requires` so route tests read the real key instead of a copy. */
+export function requirePermission(
+	...permissions: [Permission, ...Permission[]]
+) {
+	const mw = createMiddleware<AppEnv>(async (c, next) => {
 		const user = c.get("user");
 		if (!user) {
 			return fail(c, "Unauthorized", 401);
 		}
-		if (!hasPermission(user, permission)) {
-			return fail(c, `Forbidden: requires ${permission} permission`, 403);
+		if (!permissions.some((p) => hasPermission(user, p))) {
+			return fail(
+				c,
+				`Forbidden: requires ${permissions.join(", ")} permission${permissions.length > 1 ? " (any of)" : ""}`,
+				403,
+			);
 		}
 		await next();
 	});
+	return Object.assign(mw, { requires: permissions as readonly Permission[] });
 }
 
 /** Instance-wide features (backups hold the whole database): only the `default` workspace, i.e. the instance admin, may use them. Per-workspace backup is #541. */

@@ -64,7 +64,7 @@ const codeConflict = async (
 
 productRoutes.use("*", requireAuth);
 
-productRoutes.get("/", async (c) => {
+productRoutes.get("/", requirePermission("data.read"), async (c) => {
 	const parsed = productsQuery.safeParse(c.req.query());
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
@@ -181,7 +181,7 @@ productRoutes.post("/", requirePermission("product.create"), async (c) => {
 	return created(c, inserted);
 });
 
-productRoutes.get("/:id", async (c) => {
+productRoutes.get("/:id", requirePermission("data.read"), async (c) => {
 	const id = c.req.param("id");
 	const db = createWorkspaceDb(c);
 	const [product] = await db

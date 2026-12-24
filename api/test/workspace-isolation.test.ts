@@ -56,7 +56,7 @@ const members = async (userId: string) =>
 	).results;
 
 const ADMIN_B_PERMS =
-	'["user.read","user.create", "user.update", "user.delete","role.manage","settings.manage"]';
+	'["pos.use","data.read","user.read","user.create", "user.update", "user.delete","role.manage","settings.manage"]';
 
 describe("workspace isolation (#540)", () => {
 	let adminB = "";
@@ -78,10 +78,10 @@ describe("workspace isolation (#540)", () => {
 		await run(
 			`INSERT INTO roles (id, workspace_id, name, permissions, is_system) VALUES
 			('role-b-admin', 'ws-b', 'b-admin', '${ADMIN_B_PERMS}', 0),
-			('role-b-cashier', 'ws-b', 'b-cashier', '[]', 0),
-			('role-b-lead', 'ws-b', 'b-lead', '[]', 0),
-			('role-b-temp', 'ws-b', 'b-temp', '[]', 0),
-			('role-c-cashier', 'ws-c', 'c-cashier', '[]', 0)`,
+			('role-b-cashier', 'ws-b', 'b-cashier', '["pos.use","data.read"]', 0),
+			('role-b-lead', 'ws-b', 'b-lead', '["pos.use","data.read"]', 0),
+			('role-b-temp', 'ws-b', 'b-temp', '["pos.use","data.read"]', 0),
+			('role-c-cashier', 'ws-c', 'c-cashier', '["pos.use","data.read"]', 0)`,
 		);
 
 		await seedUser("wi-adminb", "cashier");

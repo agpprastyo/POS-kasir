@@ -18,7 +18,7 @@ export const promotionRoutes = new Hono<AppEnv>();
 
 promotionRoutes.use("*", requireAuth);
 
-promotionRoutes.get("/", async (c) => {
+promotionRoutes.get("/", requirePermission("data.read"), async (c) => {
 	const db = createWorkspaceDb(c);
 	const rows: Promotion[] = await db
 		.select()

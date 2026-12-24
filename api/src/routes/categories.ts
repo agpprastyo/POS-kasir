@@ -29,7 +29,7 @@ export const categoryRoutes = new Hono<AppEnv>();
 
 categoryRoutes.use("*", requireAuth);
 
-categoryRoutes.get("/", async (c) => {
+categoryRoutes.get("/", requirePermission("data.read"), async (c) => {
 	const db = createWorkspaceDb(c);
 	const rows: Category[] = await db
 		.select()
@@ -38,7 +38,7 @@ categoryRoutes.get("/", async (c) => {
 	return ok(c, rows);
 });
 
-categoryRoutes.get("/count", async (c) => {
+categoryRoutes.get("/count", requirePermission("data.read"), async (c) => {
 	const db = createWorkspaceDb(c);
 	const [result] = await db.select({ total: count() }).from(schema.categories);
 	const data: CategoryCount = { count: result?.total ?? 0 };

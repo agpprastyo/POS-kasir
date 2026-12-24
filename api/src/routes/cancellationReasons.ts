@@ -31,18 +31,22 @@ const reasonSchema = z.object({
 const reasons = schema.cancellationReasons;
 
 // Cancel dialog reads this: active only. settings.manage may pass `?all=1` to also see inactive ones.
-cancellationReasonRoutes.get("/", async (c) => {
-	const all = c.req.query("all") === "1";
-	if (all && !hasPermission(c.get("user"), "settings.manage"))
-		return fail(c, "Forbidden: requires settings.manage permission", 403);
-	const db = createWorkspaceDb(c);
-	const rows = await db
-		.select()
-		.from(reasons)
-		.where(all ? undefined : eq(reasons.isActive, true))
-		.orderBy(reasons.id);
-	return ok(c, rows);
-});
+cancellationReasonRoutes.get(
+	"/",
+	requirePermission("pos.use", "settings.manage"),
+	async (c) => {
+		const all = c.req.query("all") === "1";
+		if (all && !hasPermission(c.get("user"), "settings.manage"))
+			return fail(c, "Forbidden: requires settings.manage permission", 403);
+		const db = createWorkspaceDb(c);
+		const rows = await db
+			.select()
+			.from(reasons)
+			.where(all ? undefined : eq(reasons.isActive, true))
+			.orderBy(reasons.id);
+		return ok(c, rows);
+	},
+);
 
 const duplicate = async (db: WorkspaceDb, name: string, exceptId?: number) => {
 	const [row] = await db

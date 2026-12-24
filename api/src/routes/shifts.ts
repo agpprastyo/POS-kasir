@@ -12,12 +12,12 @@ import { schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { createWorkspaceDb } from "../lib/db";
 import { created, fail, ok } from "../lib/response";
-import { requireAuth } from "../middleware/auth";
+import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 export const shiftRoutes = new Hono<AppEnv>();
 
-shiftRoutes.use("*", requireAuth);
+shiftRoutes.use("*", requireAuth, requirePermission("pos.use"));
 
 export const CASH_METHOD_ID = 1;
 

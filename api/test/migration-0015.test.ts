@@ -8,6 +8,7 @@ import {
 } from "@pos-kasir/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import journal from "../drizzle/meta/_journal.json";
+import { clausesOf } from "./helpers/routes";
 
 // Pinned to 0015 so it keeps proving #639 after newer migrations land.
 type TestEnv = Env & {
@@ -17,44 +18,66 @@ const db = () => (env as TestEnv).DB;
 const TAG = "0015_granular_permissions";
 
 type Need = string | readonly string[] | "any";
-// Every route gated by a changed permission: [route, old need, new need]. New needs mirror requirePermission() in api/src/routes/*.
+// Every route gated by a changed permission, with its OLD need (the pre-0015 key). The NEW need is
+// not copied here: it is read from the real requirePermission(...) calls (helpers/routes.ts), so a
+// wrong key in a route, or a route that no longer exists, goes red.
+const OLD: [string, Need][] = [
+	["POST /products", "product.write"],
+	["PATCH /products/:id", "product.write"],
+	["POST /products/:id/image", "product.write"],
+	["GET /products/:id/stock-history", "product.write"],
+	["POST /products/:product_id/options", "product.write"],
+	["DELETE /products/:id", "product.delete"],
+	["GET /products/trash", "product.delete"],
+	["POST /products/trash/:id/restore", "product.delete"],
+	["POST /categories", "category.write"],
+	["GET /categories/:id", "category.write"],
+	["PUT /categories/:id", "category.write"],
+	["DELETE /categories/:id", "category.write"],
+	["POST /customers", "customer.write"],
+	["PUT /customers/:id", "customer.write"],
+	["POST /promotions", "promotion.write"],
+	["PUT /promotions/:id", "promotion.write"],
+	["DELETE /promotions/:id", "promotion.write"],
+	["GET /users", "user.view"],
+	["GET /users/:id", "user.view"],
+	["POST /users", "user.manage"],
+	["PUT /users/:id", "user.manage"],
+	["POST /users/:id/toggle-status", "user.manage"],
+	["DELETE /users/:id", "user.manage"],
+	["GET /roles", ["role.manage", "user.manage"]],
+	["POST /roles", "role.manage"],
+	["GET /reports/sales", "report.view"],
+	["PUT /settings/branding", "settings.manage"],
+	["GET /activity-logs", "activity_log.view"],
+	// open to every signed-in user before 0015; gated by pos.use / data.read since #640, which every role gets
+	["GET /products", "any"],
+	["GET /products/:id", "any"],
+	["GET /categories", "any"],
+	["GET /customers", "any"],
+	["GET /promotions", "any"],
+	["POST /orders", "any"],
+	["GET /orders", "any"],
+	["POST /shifts/start", "any"],
+];
+// Checked inside the handler (not a route middleware); the key kept its name.
+const HANDLER_KEYS = ["order.refund", "order.cancel"];
+const prefixOf = (route: string) => {
+	const [m, p] = route.split(" ") as [string, string];
+	// `/activity-logs` lives at the app root, every other router under /api/v1
+	return `${m} /api/v1${p}`;
+};
 const ROUTES: [string, Need, Need][] = [
-	["POST /products", "product.write", "product.create"],
-	["PATCH /products/:id", "product.write", "product.update"],
-	["POST /products/:id/image", "product.write", "product.update"],
-	["GET /products/:id/stock-history", "product.write", "product.update"],
-	["POST /products/:id/options", "product.write", "product.update"],
-	["DELETE /products/:id", "product.delete", "product.delete"],
-	["GET /products/trash", "product.delete", "product.delete"],
-	["POST /products/trash/:id/restore", "product.delete", "product.delete"],
-	["POST /categories", "category.write", "category.create"],
-	["GET /categories/:id", "category.write", "category.update"],
-	["PUT /categories/:id", "category.write", "category.update"],
-	["DELETE /categories/:id", "category.write", "category.delete"],
-	["POST /customers", "customer.write", "customer.create"],
-	["PUT /customers/:id", "customer.write", "customer.update"],
-	["POST /promotions", "promotion.write", "promotion.create"],
-	["PUT /promotions/:id", "promotion.write", "promotion.update"],
-	["DELETE /promotions/:id", "promotion.write", "promotion.delete"],
-	["GET /users", "user.view", "user.read"],
-	["GET /users/:id", "user.view", "user.read"],
-	["POST /users", "user.manage", "user.create"],
-	["PUT /users/:id", "user.manage", "user.update"],
-	["POST /users/:id/toggle-status", "user.manage", "user.update"],
-	["DELETE /users/:id", "user.manage", "user.delete"],
-	[
-		"GET /roles",
-		["role.manage", "user.manage"],
-		["role.manage", "user.create", "user.update"],
-	],
-	["POST /roles", "role.manage", "role.manage"],
-	["POST /orders/:id/refund", "order.refund", "order.refund"],
-	["GET /reports/sales", "report.view", "report.view"],
-	["PUT /settings/branding", "settings.manage", "settings.manage"],
-	["GET /activity-logs", "activity_log.view", "activity_log.view"],
-	// ungated today (every signed-in user): the new keys do not gate these yet (part 2), only the grants must exist
-	["GET /products", "any", "any"],
-	["POST /orders", "any", "any"],
+	...OLD.map(([route, old]): [string, Need, Need] => {
+		const clauses = clausesOf(prefixOf(route));
+		return [
+			route,
+			old,
+			// each route here has a single clause; a second one would need its own row
+			clauses.length === 1 ? ([...(clauses[0] ?? [])] as string[]) : "any",
+		];
+	}),
+	...HANDLER_KEYS.map((k): [string, Need, Need] => [k, k, k]),
 ];
 
 const can = (perms: readonly string[], need: Need) =>

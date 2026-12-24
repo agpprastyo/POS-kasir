@@ -9,7 +9,6 @@ import {
 } from "@pos-kasir/shared";
 import { and, eq, notExists } from "drizzle-orm";
 import { Hono } from "hono";
-import { createMiddleware } from "hono/factory";
 import * as z from "zod";
 import { schema } from "../db";
 import { diffPermissions, logActivity } from "../lib/activity";
@@ -17,7 +16,6 @@ import { createWorkspaceDb } from "../lib/db";
 import { requireFeature } from "../lib/features";
 import { created, fail, ok } from "../lib/response";
 import {
-	hasPermission,
 	holdsAllPermissions,
 	requireAuth,
 	requirePermission,
@@ -50,26 +48,15 @@ roleRoutes.get("/permissions", requirePermission("role.manage"), (c) =>
 );
 
 // The user form needs the role list: user.create/user.update may read it, only role.manage may change it (#357).
-const canListRoles = createMiddleware<AppEnv>(async (c, next) => {
-	const user = c.get("user");
-	if (
-		!hasPermission(user, "role.manage") &&
-		!hasPermission(user, "user.create") &&
-		!hasPermission(user, "user.update")
-	)
-		return fail(
-			c,
-			"Forbidden: requires role.manage, user.create or user.update permission",
-			403,
-		);
-	await next();
-});
-
-roleRoutes.get("/", canListRoles, async (c) => {
-	const db = createWorkspaceDb(c);
-	const rows = await db.select().from(schema.roles).orderBy(schema.roles.id);
-	return ok(c, rows.map(toRole));
-});
+roleRoutes.get(
+	"/",
+	requirePermission("role.manage", "user.create", "user.update"),
+	async (c) => {
+		const db = createWorkspaceDb(c);
+		const rows = await db.select().from(schema.roles).orderBy(schema.roles.id);
+		return ok(c, rows.map(toRole));
+	},
+);
 
 // rbac.custom_roles gates writes only; GET /roles and the system roles stay readable.
 const customRolesWrite = [
@@ -149,6 +136,15 @@ roleRoutes.put("/:id", requirePermission("role.manage"), async (c) => {
 	}
 	if (changes.name === SUPER_ADMIN_ROLE) {
 		return fail(c, "Role name is reserved", 400);
+	}
+	// Anti-lockout: an actor cannot strip role.manage from their own role (super admin is immutable above).
+	const self = c.get("user");
+	if (
+		self.roleId === id &&
+		changes.permissions &&
+		!changes.permissions.includes("role.manage")
+	) {
+		return fail(c, "Cannot remove role.manage from your own role", 400);
 	}
 	// Anti-escalation: cannot widen a role with permissions the actor lacks.
 	if (

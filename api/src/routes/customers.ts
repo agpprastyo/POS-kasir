@@ -26,7 +26,7 @@ export const customerRoutes = new Hono<AppEnv>();
 
 customerRoutes.use("*", requireAuth);
 
-customerRoutes.get("/", async (c) => {
+customerRoutes.get("/", requirePermission("data.read"), async (c) => {
 	const parsed = customersQuery.safeParse(c.req.query());
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
@@ -92,7 +92,7 @@ customerRoutes.post("/", requirePermission("customer.create"), async (c) => {
 	return created(c, inserted);
 });
 
-customerRoutes.get("/:id", async (c) => {
+customerRoutes.get("/:id", requirePermission("data.read"), async (c) => {
 	const db = createWorkspaceDb(c);
 	const [customer]: Customer[] = await db
 		.select()

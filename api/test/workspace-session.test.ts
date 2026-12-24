@@ -63,7 +63,7 @@ describe("workspace session scoping (#540)", () => {
 			"INSERT INTO workspaces (id, name, slug) VALUES ('ws-b', 'Branch B', 'b')",
 		);
 		await run(
-			"INSERT INTO roles (id, workspace_id, name, permissions, is_system) VALUES ('role-b-cashier', 'ws-b', 'b-cashier', '[]', 0)",
+			"INSERT INTO roles (id, workspace_id, name, permissions, is_system) VALUES ('role-b-cashier', 'ws-b', 'b-cashier', '[\"pos.use\",\"data.read\"]', 0)",
 		);
 		await run(
 			"INSERT INTO categories (workspace_id, name) VALUES ('default', 'cat-default')",
@@ -191,14 +191,14 @@ describe("workspace session scoping (#540)", () => {
 		});
 		expect(inDefault.res.status).toBe(403);
 		await run(
-			"UPDATE roles SET permissions = '[]' WHERE id = 'role-b-cashier'",
+			"UPDATE roles SET permissions = '[\"pos.use\",\"data.read\"]' WHERE id = 'role-b-cashier'",
 		);
 	});
 
 	// PNTC: AUTH-P48
 	it("AUTH-P48 activity_logs rows land in the active workspace; sign-in is logged in the user's only workspace", async () => {
 		await run(
-			'UPDATE roles SET permissions = \'["category.create", "category.update", "category.delete"]\' WHERE id = \'role-b-cashier\'',
+			'UPDATE roles SET permissions = \'["pos.use", "data.read", "category.create", "category.update", "category.delete"]\' WHERE id = \'role-b-cashier\'',
 		);
 		const made = await call("/categories", both, {
 			method: "POST",

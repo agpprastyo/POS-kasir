@@ -22,7 +22,11 @@ import { createWorkspaceDb, orderSyncName } from "../lib/db";
 import { buildEscPosReceipt } from "../lib/escpos";
 import { created, fail, ok } from "../lib/response";
 import { findOrderWorkspaces } from "../lib/workspace";
-import { hasPermission, requireAuth } from "../middleware/auth";
+import {
+	hasPermission,
+	requireAuth,
+	requirePermission,
+} from "../middleware/auth";
 import { requireIdempotency } from "../middleware/idempotency";
 import type { AppEnv } from "../types";
 import { CASH_METHOD_ID } from "./shifts";
@@ -137,7 +141,7 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 	return ok(c, { received: true }, "Notification processed");
 });
 
-orderRoutes.use("*", requireAuth);
+orderRoutes.use("*", requireAuth, requirePermission("pos.use"));
 
 function broadcastOrder(c: Context<AppEnv>, event: OrderSyncEvent) {
 	const stub = c.env.ORDER_SYNC_DO.getByName(

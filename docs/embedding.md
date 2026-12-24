@@ -22,6 +22,32 @@ export default {
 
 `createApp()` with no options is exactly what the default Worker (`api/src/index.ts`) serves. Core routes ignore `featureResolver`; it only feeds host middleware/routes. Alternatively mount it in an existing Hono app: `host.route("/", createApp())`.
 
+## Workspace features and limits
+
+Optional per-workspace flags and numeric limits. Default (option unset, key missing, resolver failing): everything allowed, no limits, so default behavior is unchanged.
+
+```ts
+import { createApp, type WorkspaceFeatures } from "pos-kasir-worker/embed";
+
+const app = createApp({
+	workspaceFeatures: async (workspaceId, c): Promise<WorkspaceFeatures> => ({
+		flags: { "reports.export": false }, // missing key = allowed
+		limits: { products: 100 }, // missing key = unlimited
+	}),
+});
+```
+
+- Keys: `FEATURE_KEYS` (`reports.export`, `reports.advanced`, `rbac.custom_roles`, `backup.restore`, `activity_log`) and `LIMIT_KEYS` (`products`, `users`). Unknown keys are ignored.
+- Helpers (exported from `embed.ts`): `can(c, key)` (default `true`), `limitOf(c, key)` (default `undefined`), `requireFeature(key)` (middleware), `assertWithinLimit(c, key, currentCount)` (returns a `Response` or `null`).
+- **Ordering rule:** mount `requireFeature` and call `can`, `limitOf`, `assertWithinLimit` only AFTER `requireAuth` (the step that sets `workspaceId`). Before it, every helper returns the allow-all defaults. When `workspaceFeatures` is set and a helper runs before `workspaceId` exists, one error line with the route path is logged per request.
+- The resolver runs lazily, at most once per request, and only once `workspaceId` is set (by `requireAuth`, by the Midtrans webhook, or by host middleware). It is separate from the pre-auth `featureResolver`, which is unchanged.
+- Fail open: a resolver that throws, returns a non-object (including `null`) or takes longer than 2 seconds yields the defaults, so during a resolver outage denied flags and limits are not enforced. One log line with the opaque workspace id and a reason (`timeout`, `throw`, `invalid result`) is written, no request or user data. A hung resolver call is not cancelled.
+- Flags: only the boolean `false` denies; `0`, `null` or `"false"` allow.
+- Limits: a request is denied when `currentCount >= limit`. `0` denies everything, including a count of 0; negative values deny everything; `Infinity` never denies; `NaN` and non-numbers are ignored (unlimited). `Infinity` does not survive JSON: a stored value becomes `null`, which means unlimited.
+- Denial is always `403`, never `401`: `details.code` is `feature_disabled` (with `details.feature`) or `limit_reached` (with `details.limit`).
+- Never gated: offline mode, checkout, shifts, order history.
+- Core routes do not use the helpers yet; they will be wired in later stages of #543.
+
 ## Binding contract
 
 The host `wrangler.jsonc` must provide the same bindings as `api/wrangler.jsonc`.

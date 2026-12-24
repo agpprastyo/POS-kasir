@@ -1,4 +1,8 @@
 import type { Permission } from "@pos-kasir/shared";
+import type {
+	WorkspaceFeatures,
+	WorkspaceFeaturesResolver,
+} from "./lib/features";
 
 export type { Permission };
 
@@ -37,5 +41,11 @@ export interface AppEnv {
 		auth: { userId: string; sessionId: string };
 		/** Set only when `createApp({ featureResolver })` is used. */
 		features?: Record<string, boolean>;
+		/** Set by `createApp({ workspaceFeatures })`; read by the helpers in `lib/features.ts`. */
+		workspaceFeaturesResolver?: WorkspaceFeaturesResolver;
+		/** Per-request memo of the resolved `WorkspaceFeatures` (`lib/features.ts`). */
+		workspaceFeaturesMemo?: Promise<WorkspaceFeatures>;
+		/** Set once a helper ran before `workspaceId` was set (misorder log, `lib/features.ts`). */
+		workspaceFeaturesWarned?: boolean;
 	};
 }

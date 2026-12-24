@@ -64,7 +64,7 @@ customerRoutes.get("/", async (c) => {
 	return ok(c, rows);
 });
 
-customerRoutes.post("/", requirePermission("customer.write"), async (c) => {
+customerRoutes.post("/", requirePermission("customer.create"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = customerCreate.safeParse(body);
 	if (!parsed.success)
@@ -103,7 +103,7 @@ customerRoutes.get("/:id", async (c) => {
 	return ok(c, customer);
 });
 
-customerRoutes.put("/:id", requirePermission("customer.write"), async (c) => {
+customerRoutes.put("/:id", requirePermission("customer.update"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = customerUpdate.safeParse(body);
 	if (!parsed.success)

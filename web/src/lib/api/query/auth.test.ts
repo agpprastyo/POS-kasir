@@ -69,7 +69,12 @@ const session = {
 	user: { id: "u-1", email: "c@x.id", name: "Cashier", role: "cashier" },
 };
 const me = {
-	data: { data: { role: "Staf Gudang", permissions: ["product.write"] } },
+	data: {
+		data: {
+			role: "Staf Gudang",
+			permissions: ["product.create", "product.update"],
+		},
+	},
 };
 const down = () => m.get.mockRejectedValue(new HttpError("Network Error"));
 const answer = (status: number) =>
@@ -127,7 +132,7 @@ describe("meQueryOptions session cache (issue 498)", () => {
 		await new Promise((r) => setTimeout(r, 20));
 		down();
 		await expect(run()).resolves.toMatchObject({
-			permissions: ["product.write"],
+			permissions: ["product.create", "product.update"],
 		});
 	});
 
@@ -156,7 +161,7 @@ describe("meQueryOptions session cache (issue 498)", () => {
 		const { run, user } = await setup();
 		expect(user).toMatchObject({
 			role: "Staf Gudang",
-			permissions: ["product.write"],
+			permissions: ["product.create", "product.update"],
 		});
 		down();
 		await expect(run()).resolves.toEqual(user);

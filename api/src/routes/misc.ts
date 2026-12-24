@@ -101,7 +101,7 @@ miscRoutes.get(
 	},
 );
 
-// User picker for the activity-log filter: `activity_log.view` holders may lack `user.view`,
+// User picker for the activity-log filter: `activity_log.view` holders may lack `user.read`,
 // so this returns only id, name, email (no role, status or other columns).
 miscRoutes.get(
 	"/api/v1/activity-logs/users",

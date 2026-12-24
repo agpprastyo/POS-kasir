@@ -34,7 +34,9 @@ describe("latest migration over existing data (#339)", () => {
 	beforeAll(async () => {
 		const all = (env as TestEnv).TEST_MIGRATIONS;
 		const entries = [...journal.entries].sort((a, b) => a.idx - b.idx);
-		latestTag = entries.at(-1)?.tag ?? "";
+		// Pinned to 0014 (the seed below uses the legacy `role` column it drops); later migrations (0015) are applied on top.
+		latestTag = "0014_drop_user_role";
+		expect(entries.map((e) => e.tag)).toContain(latestTag);
 		const idx = all.findIndex((m) => m.name.includes(latestTag));
 		// ponytail: fail loudly if there is no prior migration to seed against;
 		// a single-migration repo would need a different seed strategy.

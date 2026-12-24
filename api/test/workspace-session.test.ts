@@ -178,9 +178,9 @@ describe("workspace session scoping (#540)", () => {
 
 	// PNTC: AUTH-P42
 	it("AUTH-P42 permissions come from the role in the active workspace", async () => {
-		// default role is cashier (no user.view); make ws-b role a user viewer
+		// default role is cashier (no user.read); make ws-b role a user viewer
 		await run(
-			"UPDATE roles SET permissions = '[\"user.view\"]' WHERE id = 'role-b-cashier'",
+			"UPDATE roles SET permissions = '[\"user.read\"]' WHERE id = 'role-b-cashier'",
 		);
 		const inB = await call("/users", both, {
 			headers: { "X-Workspace-Id": "ws-b" },
@@ -198,7 +198,7 @@ describe("workspace session scoping (#540)", () => {
 	// PNTC: AUTH-P48
 	it("AUTH-P48 activity_logs rows land in the active workspace; sign-in is logged in the user's only workspace", async () => {
 		await run(
-			"UPDATE roles SET permissions = '[\"category.write\"]' WHERE id = 'role-b-cashier'",
+			'UPDATE roles SET permissions = \'["category.create", "category.update", "category.delete"]\' WHERE id = \'role-b-cashier\'',
 		);
 		const made = await call("/categories", both, {
 			method: "POST",

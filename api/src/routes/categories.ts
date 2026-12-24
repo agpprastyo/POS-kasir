@@ -45,7 +45,7 @@ categoryRoutes.get("/count", async (c) => {
 	return ok(c, data);
 });
 
-categoryRoutes.post("/", requirePermission("category.write"), async (c) => {
+categoryRoutes.post("/", requirePermission("category.create"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = categoryCreate.safeParse(body);
 	if (!parsed.success) return fail(c, "Invalid category", 400);
@@ -75,7 +75,7 @@ categoryRoutes.post("/", requirePermission("category.write"), async (c) => {
 	return created(c, inserted);
 });
 
-categoryRoutes.get("/:id", requirePermission("category.write"), async (c) => {
+categoryRoutes.get("/:id", requirePermission("category.update"), async (c) => {
 	const id = Number(c.req.param("id"));
 	const db = createWorkspaceDb(c);
 	const [cat]: Category[] = await db
@@ -87,7 +87,7 @@ categoryRoutes.get("/:id", requirePermission("category.write"), async (c) => {
 	return ok(c, cat);
 });
 
-categoryRoutes.put("/:id", requirePermission("category.write"), async (c) => {
+categoryRoutes.put("/:id", requirePermission("category.update"), async (c) => {
 	const id = Number(c.req.param("id"));
 	const body = await c.req.json().catch(() => null);
 	const parsed = categoryCreate.safeParse(body);
@@ -122,7 +122,7 @@ categoryRoutes.put("/:id", requirePermission("category.write"), async (c) => {
 
 categoryRoutes.delete(
 	"/:id",
-	requirePermission("category.write"),
+	requirePermission("category.delete"),
 	async (c) => {
 		const id = Number(c.req.param("id"));
 		const db = createWorkspaceDb(c);

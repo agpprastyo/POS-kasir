@@ -47,10 +47,24 @@ const mkRole = (id: string, perms: string[]) =>
 		.bind(id, id, JSON.stringify(perms))
 		.run();
 
-/** Actor holds only user.manage + user.view; `bigger` adds report.view on top. */
+/** Actor holds only user create/update/delete + user.read; `bigger` adds report.view on top. */
 async function setup() {
-	await mkRole("role-lowmgr", ["user.manage", "user.view"]);
-	await mkRole("role-bigger", ["user.manage", "user.view", "report.view"]);
+	// pos.use + data.read: the built-in cashier holds them since #639, so the actor must too to outrank it.
+	await mkRole("role-lowmgr", [
+		"user.create",
+		"user.update",
+		"user.delete",
+		"user.read",
+		"pos.use",
+		"data.read",
+	]);
+	await mkRole("role-bigger", [
+		"user.create",
+		"user.update",
+		"user.delete",
+		"user.read",
+		"report.view",
+	]);
 	const actor = await seedAndSignIn("actor", "lowmgr", {
 		roleId: "role-lowmgr",
 	});
@@ -125,7 +139,7 @@ beforeAll(async () => {
 
 describe("RBAC hardening (#398)", () => {
 	// PNTC: AUTH-N37
-	it("AUTH-N37 user.manage holder cannot edit, demote, deactivate or delete a user whose role outranks them", async () => {
+	it("AUTH-N37 user create/update/delete holder cannot edit, demote, deactivate or delete a user whose role outranks them", async () => {
 		const actor = await setup();
 
 		const edits = [
@@ -167,7 +181,7 @@ describe("RBAC hardening (#398)", () => {
 	});
 
 	// PNTC: AUTH-P20
-	it("AUTH-P20 user.manage holder can still manage a user whose role is a subset of their own", async () => {
+	it("AUTH-P20 user create/update/delete holder can still manage a user whose role is a subset of their own", async () => {
 		const actor = await setup();
 		expect(
 			(await call("PUT", "/users/small", actor, { name: "Renamed" })).status,
@@ -192,7 +206,7 @@ describe("RBAC hardening (#398)", () => {
 		const sup = await seedAndSignIn("sup", "super_admin", {
 			roleId: "role-super-admin",
 		});
-		await mkRole("role-aud", ["report.view", "user.view"]);
+		await mkRole("role-aud", ["report.view", "user.read"]);
 		await seedUser("tgt", "cashier", { roleId: "role-cashier" });
 
 		const res = await call("PUT", "/users/tgt", sup, { roleId: "role-aud" });
@@ -200,7 +214,10 @@ describe("RBAC hardening (#398)", () => {
 		expect(await activityDetails("tgt")).toEqual({
 			fields: ["roleId"],
 			roleId: { old: "role-cashier", new: "role-aud" },
-			permissions: { added: ["report.view", "user.view"], removed: [] },
+			permissions: {
+				added: ["report.view", "user.read"],
+				removed: ["pos.use", "data.read"],
+			},
 		});
 
 		// no role change: no role diff
@@ -216,12 +233,15 @@ describe("RBAC hardening (#398)", () => {
 		});
 
 		const roleRes = await call("PUT", "/roles/role-aud", sup, {
-			permissions: ["report.view", "product.write"],
+			permissions: ["report.view", "product.create", "product.update"],
 		});
 		expect(roleRes.status).toBe(200);
 		expect(await activityDetails("role-aud")).toEqual({
 			fields: ["permissions"],
-			permissions: { added: ["product.write"], removed: ["user.view"] },
+			permissions: {
+				added: ["product.read", "product.create", "product.update"],
+				removed: ["user.read"],
+			},
 		});
 	});
 

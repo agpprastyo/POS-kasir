@@ -95,7 +95,7 @@ async function resolveRole(
 const TARGET_FORBIDDEN =
 	"Forbidden: cannot manage a user whose role has permissions you do not hold";
 
-userRoutes.get("/", requirePermission("user.view"), async (c) => {
+userRoutes.get("/", requirePermission("user.read"), async (c) => {
 	const db = createWorkspaceDb(c);
 	const rows = await db
 		.select(publicUser)
@@ -108,7 +108,7 @@ userRoutes.get("/", requirePermission("user.view"), async (c) => {
 	return ok(c, rows.map(toUser));
 });
 
-userRoutes.get("/:id", requirePermission("user.view"), async (c) => {
+userRoutes.get("/:id", requirePermission("user.read"), async (c) => {
 	const db = createWorkspaceDb(c);
 	const [found] = await db
 		.select(publicUser)
@@ -125,7 +125,7 @@ userRoutes.get("/:id", requirePermission("user.view"), async (c) => {
 	return ok(c, toUser(found));
 });
 
-userRoutes.post("/", requirePermission("user.manage"), async (c) => {
+userRoutes.post("/", requirePermission("user.create"), async (c) => {
 	const parsed = userCreate.safeParse(await c.req.json().catch(() => null));
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
@@ -225,7 +225,7 @@ userRoutes.post("/", requirePermission("user.manage"), async (c) => {
 	} satisfies User);
 });
 
-userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
+userRoutes.put("/:id", requirePermission("user.update"), async (c) => {
 	const id = c.req.param("id");
 	const parsed = userUpdate.safeParse(await c.req.json().catch(() => null));
 	if (!parsed.success)
@@ -388,7 +388,7 @@ userRoutes.put("/:id", requirePermission("user.manage"), async (c) => {
 
 userRoutes.post(
 	"/:id/toggle-status",
-	requirePermission("user.manage"),
+	requirePermission("user.update"),
 	async (c) => {
 		const id = c.req.param("id");
 		const currentUser = c.get("user");
@@ -443,7 +443,7 @@ userRoutes.post(
 	},
 );
 
-userRoutes.delete("/:id", requirePermission("user.manage"), async (c) => {
+userRoutes.delete("/:id", requirePermission("user.delete"), async (c) => {
 	const id = c.req.param("id");
 	const currentUser = c.get("user");
 	if (currentUser?.id === id) {

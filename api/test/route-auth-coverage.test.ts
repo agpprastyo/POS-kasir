@@ -70,25 +70,25 @@ const REQUIRED: Record<string, Permission | readonly Permission[] | "any"> = {
 	"GET /api/v1/workspaces": "any",
 	"POST /api/v1/workspaces/switch": "any",
 
-	"GET /api/v1/users": "user.view",
-	"GET /api/v1/users/:id": "user.view",
-	"POST /api/v1/users": "user.manage",
-	"PUT /api/v1/users/:id": "user.manage",
-	"POST /api/v1/users/:id/toggle-status": "user.manage",
-	"DELETE /api/v1/users/:id": "user.manage",
+	"GET /api/v1/users": "user.read",
+	"GET /api/v1/users/:id": "user.read",
+	"POST /api/v1/users": "user.create",
+	"PUT /api/v1/users/:id": "user.update",
+	"POST /api/v1/users/:id/toggle-status": "user.update",
+	"DELETE /api/v1/users/:id": "user.delete",
 
 	"GET /api/v1/roles/permissions": "role.manage",
-	"GET /api/v1/roles": ["role.manage", "user.manage"],
+	"GET /api/v1/roles": ["role.manage", "user.create", "user.update"],
 	"POST /api/v1/roles": "role.manage",
 	"PUT /api/v1/roles/:id": "role.manage",
 	"DELETE /api/v1/roles/:id": "role.manage",
 
 	"GET /api/v1/categories": "any",
 	"GET /api/v1/categories/count": "any",
-	"POST /api/v1/categories": "category.write",
-	"GET /api/v1/categories/:id": "category.write",
-	"PUT /api/v1/categories/:id": "category.write",
-	"DELETE /api/v1/categories/:id": "category.write",
+	"POST /api/v1/categories": "category.create",
+	"GET /api/v1/categories/:id": "category.update",
+	"PUT /api/v1/categories/:id": "category.update",
+	"DELETE /api/v1/categories/:id": "category.delete",
 
 	"GET /api/v1/cancellation-reasons": "any",
 	"POST /api/v1/cancellation-reasons": "settings.manage",
@@ -97,14 +97,14 @@ const REQUIRED: Record<string, Permission | readonly Permission[] | "any"> = {
 
 	"GET /api/v1/products": "any",
 	"GET /api/v1/products/trash": "product.delete",
-	"POST /api/v1/products": "product.write",
+	"POST /api/v1/products": "product.create",
 	"GET /api/v1/products/:id": "any",
-	"PATCH /api/v1/products/:id": "product.write",
+	"PATCH /api/v1/products/:id": "product.update",
 	"DELETE /api/v1/products/:id": "product.delete",
 	"POST /api/v1/products/trash/:id/restore": "product.delete",
-	"POST /api/v1/products/:id/image": "product.write",
-	"GET /api/v1/products/:id/stock-history": "product.write",
-	"POST /api/v1/products/:product_id/options": "product.write",
+	"POST /api/v1/products/:id/image": "product.update",
+	"GET /api/v1/products/:id/stock-history": "product.update",
+	"POST /api/v1/products/:product_id/options": "product.update",
 
 	// Orders: signed-in roles pass the route; refund/cancel-paid are checked inside the handler.
 	"POST /api/v1/orders": "any",
@@ -118,9 +118,9 @@ const REQUIRED: Record<string, Permission | readonly Permission[] | "any"> = {
 	"GET /api/v1/orders/:id/print-data": "any",
 
 	"GET /api/v1/promotions": "any",
-	"POST /api/v1/promotions": "promotion.write",
-	"PUT /api/v1/promotions/:id": "promotion.write",
-	"DELETE /api/v1/promotions/:id": "promotion.write",
+	"POST /api/v1/promotions": "promotion.create",
+	"PUT /api/v1/promotions/:id": "promotion.update",
+	"DELETE /api/v1/promotions/:id": "promotion.delete",
 
 	"GET /api/v1/shifts/current": "any",
 	"POST /api/v1/shifts/start": "any",
@@ -128,9 +128,9 @@ const REQUIRED: Record<string, Permission | readonly Permission[] | "any"> = {
 	"POST /api/v1/shifts/cash-transaction": "any",
 
 	"GET /api/v1/customers": "any",
-	"POST /api/v1/customers": "customer.write",
+	"POST /api/v1/customers": "customer.create",
 	"GET /api/v1/customers/:id": "any",
-	"PUT /api/v1/customers/:id": "customer.write",
+	"PUT /api/v1/customers/:id": "customer.update",
 
 	// Own-only for cashiers (checked inside the handler); the rest need report.view.
 	"GET /api/v1/reports/cashier-performance": "any",

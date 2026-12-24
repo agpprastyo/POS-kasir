@@ -70,7 +70,7 @@ describe("workspace asset and room scoping (#530)", () => {
 		);
 		await run(
 			`INSERT INTO roles (id, workspace_id, name, permissions, is_system)
-			 VALUES ('role-img-admin', 'ws-img', 'img-admin', '["product.write","settings.manage"]', 0)`,
+			 VALUES ('role-img-admin', 'ws-img', 'img-admin', '["product.create", "product.update","settings.manage"]', 0)`,
 		);
 		await seedUser("wa-adminb", "cashier");
 		await seedUser("wa-def", "manager");

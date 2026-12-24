@@ -31,7 +31,7 @@ export const authUserKeys = [
 const email = z.string().trim().toLowerCase().pipe(z.email());
 
 /**
- * Body `POST /users` (user.manage). Kata sandi min 8 sama dengan Better Auth
+ * Body `POST /users` (user.create). Kata sandi min 8 sama dengan Better Auth
  * (ganti/reset kata sandi); tidak pernah dikembalikan.
  * `roleId` adalah bentuk utama; `role` (nama role dari tabel `roles`) tetap
  * diterima sebagai kompatibilitas klien lama.
@@ -48,7 +48,7 @@ export const userCreate = z
 		message: "roleId is required",
 	});
 
-/** Body `PUT /users/:id` (user.manage): parsial, tanpa kata sandi. */
+/** Body `PUT /users/:id` (user.update): parsial, tanpa kata sandi. */
 export const userUpdate = z
 	.object({
 		name: z.string().trim().min(1),

@@ -35,19 +35,19 @@
 				"categories:performance": [
 					"error",
 					{
-						"minScore": 0.78
+						"minScore": 0.85
 					}
 				],
 				"largest-contentful-paint": [
 					"error",
 					{
-						"maxNumericValue": 4200
+						"maxNumericValue": 2500
 					}
 				],
 				"total-blocking-time": [
 					"error",
 					{
-						"maxNumericValue": 650
+						"maxNumericValue": 500
 					}
 				],
 				"cumulative-layout-shift": [

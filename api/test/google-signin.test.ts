@@ -540,58 +540,168 @@ describe("google id-token sign-in (#520)", () => {
 	});
 
 	// PNTC: AUTH-N66
-	it("AUTH-N66 every Better Auth route is classified; a library bump adding a route fails here", () => {
-		// Routes served as is (email flow, session) plus the single social entry point.
-		const SERVED = new Map<string, string>([
-			["/sign-in/social", "POST"],
-			["/get-session", "GET,POST"],
-			["/sign-out", "POST"],
-			["/sign-up/email", "POST"],
-			["/sign-in/email", "POST"],
-			["/reset-password", "POST"],
-			["/verify-password", "POST"],
-			["/verify-email", "GET"],
-			["/send-verification-email", "POST"],
-			["/change-email", "POST"],
-			["/change-password", "POST"],
-			["/update-session", "POST"],
-			["/update-user", "POST"],
-			["/delete-user", "POST"],
-			["/request-password-reset", "POST"],
-			["/reset-password/:token", "GET"],
-			["/list-sessions", "GET"],
-			["/revoke-session", "POST"],
-			["/revoke-sessions", "POST"],
-			["/revoke-other-sessions", "POST"],
-			["/list-accounts", "GET"],
-			["/delete-user/callback", "GET"],
-			["/ok", "GET"],
-			["/error", "GET"],
-		]);
-		const BLOCKED = new Map<string, string>([
-			...BLOCKED_AUTH_PATHS.map((p) => [p, "POST,GET"] as [string, string]),
-			["/callback/:id", "GET,POST"],
-		]);
-		const api = createAuth({ ...env, GOOGLE_CLIENT_ID: CLIENT_ID } as never)
-			.api as unknown as Record<
+	it("AUTH-N66 every Better Auth route is classified by path and method; a library bump adding a route or method fails here", () => {
+		// path -> sorted methods. Served as is (email flow, session) plus the single social entry point.
+		const SERVED: Record<string, string> = {
+			"/sign-in/social": "POST",
+			"/get-session": "GET,POST",
+			"/sign-out": "POST",
+			"/sign-up/email": "POST",
+			"/sign-in/email": "POST",
+			"/reset-password": "POST",
+			"/verify-password": "POST",
+			"/verify-email": "GET",
+			"/send-verification-email": "POST",
+			"/change-email": "POST",
+			"/change-password": "POST",
+			"/update-session": "POST",
+			"/update-user": "POST",
+			"/delete-user": "POST",
+			"/request-password-reset": "POST",
+			"/reset-password/:token": "GET",
+			"/list-sessions": "GET",
+			"/revoke-session": "POST",
+			"/revoke-sessions": "POST",
+			"/revoke-other-sessions": "POST",
+			"/list-accounts": "GET",
+			"/delete-user/callback": "GET",
+			"/ok": "GET",
+			"/error": "GET",
+		};
+		// index.ts answers 404 for these on any method.
+		const BLOCKED: Record<string, string> = {
+			"/link-social": "POST",
+			"/unlink-account": "POST",
+			"/get-access-token": "POST",
+			"/refresh-token": "POST",
+			"/account-info": "GET",
+			"/callback/:id": "GET,POST",
+		};
+		expect(
+			Object.keys(BLOCKED).filter((p) => !p.startsWith(BLOCKED_AUTH_PREFIX)),
+		).toEqual(BLOCKED_AUTH_PATHS);
+		const expected = { ...SERVED, ...BLOCKED };
+		type Api = Record<
 			string,
 			{ path?: string; options?: { method?: string | string[] } }
 		>;
 		// `setPassword` has no HTTP path (server-side only).
-		const seen = Object.entries(api)
-			.filter(([, e]) => e.path)
-			.map(([, e]) => e.path as string)
-			.sort();
-		const classified = [...SERVED.keys(), ...BLOCKED.keys()].sort();
-		expect(seen).toEqual(classified);
-		for (const p of BLOCKED_AUTH_PATHS) expect(SERVED.has(p), p).toBe(false);
+		const routes = (a: Api) =>
+			Object.fromEntries(
+				Object.values(a)
+					.filter((e) => e.path)
+					.map((e) => [
+						e.path as string,
+						[e.options?.method ?? []].flat().sort().join(","),
+					])
+					.sort(([x], [y]) => (x as string).localeCompare(y as string)),
+			);
+		const sorted = (o: Record<string, string>) =>
+			Object.fromEntries(
+				Object.entries(o).sort(([x], [y]) => x.localeCompare(y)),
+			);
+		const on = createAuth({ ...env, GOOGLE_CLIENT_ID: CLIENT_ID } as never)
+			.api as unknown as Api;
+		expect(routes(on)).toEqual(sorted(expected));
+		for (const p of BLOCKED_AUTH_PATHS) expect(SERVED[p], p).toBeUndefined();
 		// the same routes exist with the provider off, nothing extra appears
-		const off = createAuth(env as never).api as unknown as typeof api;
+		expect(routes(createAuth(env as never).api as unknown as Api)).toEqual(
+			sorted(expected),
+		);
+	});
+
+	// #532: lock today's behaviour of the account/user routes that stay served and touch Google rows.
+	it("/list-accounts, /update-user, /delete-user act on the session owner only", async () => {
+		mockFetch();
+		await seedUser("g-own", "cashier");
+		await seedUser("g-oth", "cashier");
+		const own = (
+			await signInGoogle(await idToken(verified("g-own")))
+		).headers.get("set-auth-token") as string;
+		await signInGoogle(await idToken(verified("g-oth")));
+		const call = (
+			method: string,
+			path: string,
+			auth?: string,
+			body?: unknown,
+		) =>
+			worker.fetch(
+				new Request(`${BASE}/api/auth${path}`, {
+					method,
+					headers: {
+						"Content-Type": "application/json",
+						...(auth ? { Authorization: `Bearer ${auth}` } : {}),
+					},
+					body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
+				}),
+				{ ...env, GOOGLE_CLIENT_ID: CLIENT_ID } as never,
+				ctx,
+			);
+		const accountRows = () =>
+			count("SELECT count(*) AS n FROM account WHERE provider_id = 'google'");
+
+		for (const [m, p] of [
+			["GET", "/list-accounts"],
+			["POST", "/update-user"],
+			["POST", "/delete-user"],
+		]) {
+			expect(
+				(await call(m as string, p as string, undefined, {})).status,
+				p,
+			).toBe(401);
+		}
+
+		const res = await call("GET", "/list-accounts", own);
+		expect(res.status).toBe(200);
+		const list = (await res.json()) as Record<string, unknown>[];
+		expect(list.every((a) => a.userId === "g-own")).toBe(true);
+		const google = list.find((a) => a.providerId === "google");
+		// the Google `sub` is exposed to its owner as accountId (see docs/security.md)
+		expect(google?.accountId).toBe("sub-g-own");
+		// no secrets: password and tokens never leave the server
+		for (const a of list) {
+			expect(Object.keys(a).sort()).toEqual([
+				"accountId",
+				"createdAt",
+				"id",
+				"providerId",
+				"scopes",
+				"updatedAt",
+				"userId",
+			]);
+		}
+
+		const before = await accountRows();
+		// delete-user is not enabled in the library options: 404 with a session, nothing deleted
+		expect((await call("POST", "/delete-user", own, {})).status).toBe(404);
+		expect(await accountRows()).toBe(before);
+		expect(await users()).toBeGreaterThanOrEqual(2);
+
+		// update-user only edits the session user's profile; role, active flag and email are refused
 		expect(
-			Object.values(off)
-				.filter((e) => e.path)
-				.map((e) => e.path as string)
-				.sort(),
-		).toEqual(classified);
+			(await call("POST", "/update-user", own, { name: "Renamed" })).status,
+		).toBe(200);
+		for (const body of [
+			{ roleId: "role-admin" },
+			{ isActive: false },
+			{ email: "x@example.com" },
+		]) {
+			expect((await call("POST", "/update-user", own, body)).status).toBe(400);
+		}
+		const row = async (id: string) =>
+			db()
+				.prepare(
+					"SELECT name, role_id, is_active, email FROM user WHERE id = ?",
+				)
+				.bind(id)
+				.first();
+		expect(await row("g-own")).toMatchObject({
+			name: "Renamed",
+			role_id: "role-cashier",
+			is_active: 1,
+			email: "g-own@example.com",
+		});
+		expect(await row("g-oth")).toMatchObject({ name: "cashier" });
+		expect(await accountRows()).toBe(before);
 	});
 });

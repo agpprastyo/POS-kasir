@@ -33,7 +33,7 @@ Lighthouse web `/id/login` (mobile, simulasi 4G lambat, median 3 run, `perf/ligh
 | Metrik | v0.7.4 | Set A | Set B | Batas aktif |
 |---|---|---|---|---|
 | Performa (median) | 95 | 95 | 96 | >= 85 |
-| LCP (median) | 907 ms | 902 ms | 902 ms | <= 2500 ms |
+| LCP (median) | 907 ms | 902 ms | 902 ms | <= 3000 ms |
 | TBT (median) | 270 ms | 260 ms | 227 ms | <= 500 ms |
 | CLS (median) | 0,0003 | 0,0003 | 0,0003 | <= 0,1 |
 | Per run | 88/907/476, 95/902/270, 97/902/189 | 92/908/344, 96/903/211, 95/902/260 | 94/903/294, 96/902/227, 97/902/209 | |
@@ -68,7 +68,7 @@ Aturan: baseline lebih baik dari target -> batas = baseline + 10% (dibulatkan); 
 | JS total | 85,4 KB | 319 KB | Landing: baseline x 1,1. Web: 317,99 KB setelah #600; batas = baseline + ~1 KB (batas tidak pernah naik). Master b7d52c03: 318,20 (99,8%). |
 | CSS | 5,3 KB | 26 KB | baseline x 1,1 (dibulatkan ke atas). Web terukur 22,82. |
 | Performa | >= 95 | >= 85 | Landing: target. Web: target (terukur lokal 95 s/d 96; sebelumnya sementara 78 saat JS awal 466 KB). |
-| LCP | <= 1500 ms | <= 2500 ms | Landing: target (CI 1,39 s). Web: target (terukur lokal 902 ms; sebelumnya sementara 4200). |
+| LCP | <= 1500 ms | Landing <= 2500 ms, web <= 3000 ms | Landing: target (CI 1,39 s). Web: dilonggarkan dari 2500 ke 3000 atas persetujuan owner (item 590): LCP di runner CI bimodal (~0,9 s atau 2,7 s s/d 2,8 s) dan 2500 gagal acak di PR yang tak menyentuh web; lokal 902 ms; sebelum #631 batasnya 4200. Target tetap 2500. |
 | TBT | <= 100 ms | <= 500 ms | Landing: target. Web: terukur lokal median 227 s/d 260 ms (420 pada satu set mesin sibuk); sebelumnya sementara 650; **masih di atas target 200**. |
 | CLS | <= 0,05 | <= 0,1 | Baseline ~0; pakai target. |
 

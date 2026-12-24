@@ -13,7 +13,8 @@ test.describe("Custom roles (web)", () => {
 		await page.goto("/id/roles");
 		await page.getByRole("button", { name: "Tambah Peran" }).click();
 		await page.getByLabel("Nama peran").fill("Staf Gudang");
-		await page.getByLabel("Tambah dan ubah produk").click();
+		await page.getByLabel("Tambah produk").click();
+		await page.getByLabel("Ubah produk dan stok").click();
 		await page.getByLabel("Lihat laporan").click();
 		await page.getByRole("button", { name: "Simpan", exact: true }).click();
 		await expect(

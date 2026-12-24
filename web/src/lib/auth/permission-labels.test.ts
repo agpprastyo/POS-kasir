@@ -6,7 +6,7 @@ import id from "../locales/id.json";
 // Permissions without a role-form label, with the reason. Empty: every permission has one.
 const NO_LABEL: Record<string, string> = {};
 
-describe("AUTH-P54 permission labels (#639)", () => {
+describe("AUTH-P54 permission labels", () => {
 	for (const [name, locale] of [
 		["en", en],
 		["id", id],

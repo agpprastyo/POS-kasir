@@ -186,4 +186,28 @@ describe("outbox guards on a storage error", () => {
 			vi.unstubAllGlobals();
 		}
 	});
+
+	// PNTC: OFFL-N25
+	it("an open that succeeds after the timeout is closed, not cached", async () => {
+		vi.useFakeTimers();
+		try {
+			vi.resetModules();
+			const fresh = await import("./outbox");
+			const req: Record<string, unknown> = {};
+			const close = vi.fn();
+			const open = vi.fn(() => req);
+			vi.stubGlobal("indexedDB", { open });
+			const caught = fresh.guardCounts("u1").catch((e: Error) => e.message);
+			await vi.advanceTimersByTimeAsync(fresh.OPEN_TIMEOUT_MS);
+			expect(await caught).toBe("IndexedDB open timeout");
+			req.result = { close };
+			(req.onsuccess as () => void)();
+			expect(close).toHaveBeenCalledTimes(1);
+			void fresh.guardCounts("u1").catch(() => {});
+			expect(open).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
+		}
+	});
 });

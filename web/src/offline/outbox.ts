@@ -71,13 +71,16 @@ function open(): Promise<IDBDatabase> {
 			req.result
 				.createObjectStore(STORE, { keyPath: "clientOrderId" })
 				.createIndex("by_created", "createdAtClient");
-		const t = setTimeout(
-			() => reject(new Error("IndexedDB open timeout")),
-			OPEN_TIMEOUT_MS,
-		);
+		let late = false;
+		const t = setTimeout(() => {
+			late = true;
+			reject(new Error("IndexedDB open timeout"));
+		}, OPEN_TIMEOUT_MS);
 		req.onsuccess = () => {
 			clearTimeout(t);
 			const db = req.result;
+			// Opened after the timeout already rejected: never cache or leak it.
+			if (late) return db.close();
 			// Safari may close the connection when backgrounded; never reuse a dead one.
 			db.onclose = db.onversionchange = () => {
 				db.close();

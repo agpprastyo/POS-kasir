@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
 	logout: vi.fn(),
 	navigate: vi.fn(),
 	toast: vi.fn(),
+	dismiss: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", async (orig) => ({
@@ -28,7 +29,9 @@ vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
 vi.mock("react-i18next", () => ({
 	useTranslation: () => ({ t: (k: string) => k }),
 }));
-vi.mock("@/lib/toast", () => ({ toast: { error: m.toast } }));
+vi.mock("@/lib/toast", () => ({
+	toast: { error: m.toast, dismiss: m.dismiss },
+}));
 vi.mock("@/offline/outbox", () => ({ guardLogout: m.guard }));
 vi.mock("@/context/AuthContext", () => ({
 	useAuth: () => ({ user: { id: "u1" }, logout: m.logout }),
@@ -119,13 +122,45 @@ describe("dashboard handleLogout offline guard", () => {
 	});
 
 	// PNTC: OFFL-N25
-	it("a failed chunk load of the outbox module fails closed with the toast", async () => {
-		vi.doMock("@/offline/outbox", () => {
-			throw new Error("Failed to fetch dynamically imported module");
-		});
+	it("a stale action is a no-op after a later guard found blocking sales, and runs once when live", async () => {
+		m.guard.mockRejectedValueOnce(new Error("idb"));
+		m.guard.mockResolvedValue({ blocking: 1, kept: 0 });
+		m.logout.mockResolvedValue(undefined);
+		await press();
+		await vi.waitFor(() => expect(m.toast).toHaveBeenCalledTimes(1));
+		const stale = m.toast.mock.calls[0][1].action.onClick;
+		fireEvent.click(screen.getByText("logout"));
+		await vi.waitFor(() => expect(m.toast).toHaveBeenCalledTimes(2));
+		expect(m.dismiss).toHaveBeenCalledWith("guard-failed");
+		stale();
+		expect(m.logout).not.toHaveBeenCalled();
+	});
+
+	// PNTC: OFFL-N25
+	it("the live action runs once even when pressed twice", async () => {
+		m.guard.mockRejectedValue(new Error("idb"));
+		m.logout.mockResolvedValue(undefined);
 		await press();
 		await vi.waitFor(() => expect(m.toast).toHaveBeenCalled());
-		expect(m.toast.mock.calls[0][1]).toMatchObject({ id: "guard-failed" });
-		expect(m.logout).not.toHaveBeenCalled();
+		const act = m.toast.mock.calls[0][1].action.onClick;
+		act();
+		act();
+		await vi.waitFor(() => expect(m.navigate).toHaveBeenCalled());
+		expect(m.logout).toHaveBeenCalledTimes(1);
+	});
+
+	// PNTC: OFFL-N25
+	it("a failed chunk load of the outbox module fails closed with the toast", async () => {
+		try {
+			vi.doMock("@/offline/outbox", () => {
+				throw new Error("Failed to fetch dynamically imported module");
+			});
+			await press();
+			await vi.waitFor(() => expect(m.toast).toHaveBeenCalled());
+			expect(m.toast.mock.calls[0][1]).toMatchObject({ id: "guard-failed" });
+			expect(m.logout).not.toHaveBeenCalled();
+		} finally {
+			vi.doUnmock("@/offline/outbox");
+		}
 	});
 });

@@ -6,7 +6,7 @@ import {
 	useParams,
 	useRouter,
 } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DashboardMobileNav } from "@/components/dashboard/DashboardMobileNav";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
@@ -73,9 +73,14 @@ function DashboardLayout() {
 		});
 	};
 
+	// True only while the toast of the latest failed guard is the live one.
+	const armed = useRef(false);
+
 	const handleLogout = async () => {
 		if (isLoggingOut) return;
 		setIsLoggingOut(true);
+		armed.current = false;
+		toast.dismiss("guard-failed");
 
 		try {
 			// Queued sales of this user block logout; an empty outbox is wiped here (#404).
@@ -85,12 +90,17 @@ function DashboardLayout() {
 				.then((m) => m.guardLogout(auth.user?.id))
 				.catch(() => undefined);
 			if (!counts) {
+				armed.current = true;
 				toast.error(t("offline.guard_failed"), {
 					id: "guard-failed",
 					duration: 15e3,
 					action: {
 						label: t("offline.skip_guard"),
-						onClick: () => signOut().catch(console.error),
+						onClick: () => {
+							if (!armed.current) return;
+							armed.current = false;
+							signOut().catch(console.error);
+						},
 					},
 				});
 				return;

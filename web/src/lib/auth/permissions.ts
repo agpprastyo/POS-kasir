@@ -7,10 +7,19 @@ export const ROUTE_PERMISSIONS: Record<string, Need> = {
 	"/$locale/transactions": "any",
 	"/$locale/customers": "any",
 	"/$locale/account": "any",
-	"/$locale/product": ["product.write", "product.delete"],
-	"/$locale/promotions": "promotion.write",
-	"/$locale/settings": ["settings.manage", "category.write"],
-	"/$locale/users": "user.view",
+	"/$locale/product": ["product.create", "product.update", "product.delete"],
+	"/$locale/promotions": [
+		"promotion.create",
+		"promotion.update",
+		"promotion.delete",
+	],
+	"/$locale/settings": [
+		"settings.manage",
+		"category.create",
+		"category.update",
+		"category.delete",
+	],
+	"/$locale/users": "user.read",
 	"/$locale/reports": "report.view",
 	// without report.view only the own detail opens (guard also compares the path id to the session user)
 	"/$locale/reports/$userId": "any",

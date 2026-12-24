@@ -31,7 +31,11 @@ describe("GET /api/v1/me (#357)", () => {
 	});
 
 	it("AUTH-P34 returns the own role and permissions, nothing else", async () => {
-		await mkRole("role-gudang", ["product.write", "report.view"]);
+		await mkRole("role-gudang", [
+			"product.create",
+			"product.update",
+			"report.view",
+		]);
 		const cookie = await seedAndSignIn("gudang", "gudang", {
 			roleId: "role-gudang",
 		});
@@ -44,7 +48,7 @@ describe("GET /api/v1/me (#357)", () => {
 			email: "gudang@example.com",
 			role: "role-gudang",
 			roleId: "role-gudang",
-			permissions: ["product.write", "report.view"],
+			permissions: ["product.create", "product.update", "report.view"],
 			isSuperAdmin: false,
 		});
 	});
@@ -72,7 +76,7 @@ describe("GET /api/v1/me (#357)", () => {
 	});
 
 	it("AUTH-P34 permissions are read fresh: editing the role shows up on the next call", async () => {
-		await mkRole("role-fresh", ["product.write"]);
+		await mkRole("role-fresh", ["product.create", "product.update"]);
 		const cookie = await seedAndSignIn("fresh", "fresh", {
 			roleId: "role-fresh",
 		});
@@ -82,7 +86,7 @@ describe("GET /api/v1/me (#357)", () => {
 					data: { permissions: string[] };
 				}
 			).data.permissions;
-		expect(await read()).toEqual(["product.write"]);
+		expect(await read()).toEqual(["product.create", "product.update"]);
 		await (env as Env).DB.prepare(
 			"UPDATE roles SET permissions = ? WHERE id = 'role-fresh'",
 		)

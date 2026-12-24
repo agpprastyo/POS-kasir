@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { permissions, role } from "@pos-kasir/shared";
+import { builtinRolePermissions, permissions, role } from "@pos-kasir/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import { seedUser, signInCookie } from "./helpers/seed";
 
@@ -118,6 +118,10 @@ describe("custom RBAC (#129 stage 1)", () => {
 		expect(roles.find((r) => r.name === "super_admin")?.permissions).toEqual([
 			...permissions,
 		]);
+		for (const n of ["admin", "manager", "cashier"])
+			expect(roles.find((r) => r.name === n)?.permissions).toEqual([
+				...(builtinRolePermissions[n] ?? []),
+			]);
 		expect(await data(await call("GET", "/roles/permissions", cookie))).toEqual(
 			[...permissions],
 		);
@@ -165,11 +169,18 @@ describe("custom RBAC (#129 stage 1)", () => {
 	});
 
 	// PNTC: AUTH-N29
-	it("AUTH-N29 non-super user.manage holder cannot grant super admin", async () => {
+	it("AUTH-N29 non-super user create/update/delete holder cannot grant super admin", async () => {
 		const superCookie = await ensureSuper();
 		const roleRes = await call("POST", "/roles", superCookie, {
 			name: "pengelola-user",
-			permissions: ["user.manage", "user.view"],
+			permissions: [
+				"user.create",
+				"user.update",
+				"user.delete",
+				"user.read",
+				"pos.use",
+				"data.read",
+			],
 		});
 		expect(roleRes.status).toBe(201);
 		const mgrRoleId = ((await data(roleRes)) as { id: string }).id;
@@ -238,14 +249,14 @@ describe("custom RBAC (#129 stage 1)", () => {
 
 		const writerCookie = await mkUser(
 			"penulis@example.com",
-			await mkRole("penulis-produk", ["product.write"]),
+			await mkRole("penulis-produk", ["product.create", "product.update"]),
 		);
 		const created = await call("POST", "/products", writerCookie, {
 			name: "Produk RBAC",
 			price: 1000,
 		});
 		expect(created.status).toBe(201);
-		// product.write does not imply product.delete
+		// product.create+update does not imply product.delete
 		const productId = ((await data(created)) as { id: string }).id;
 		expect(
 			(await call("DELETE", `/products/${productId}`, writerCookie)).status,
@@ -356,9 +367,18 @@ describe("custom RBAC (#129 stage 1)", () => {
 
 		const highRoleId = await mkRole("high-role", [
 			"role.manage",
-			"user.manage",
+			"user.create",
+			"user.update",
+			"user.delete",
 		]);
-		const mgrRoleId = await mkRole("user-mgr", ["user.manage", "user.view"]);
+		const mgrRoleId = await mkRole("user-mgr", [
+			"user.create",
+			"user.update",
+			"user.delete",
+			"user.read",
+			"pos.use",
+			"data.read",
+		]);
 		await mkUser("mgr3@example.com", mgrRoleId);
 		const mgrCookie = await signInCookie("mgr3@example.com");
 
@@ -397,7 +417,7 @@ describe("custom RBAC (#129 stage 1)", () => {
 		).toBe(201);
 
 		// PUT /roles: a role.manage holder cannot widen a role past own permissions
-		const limitedRoleId = await mkRole("limited", ["role.manage", "user.view"]);
+		const limitedRoleId = await mkRole("limited", ["role.manage", "user.read"]);
 		await mkUser("limited@example.com", limitedRoleId);
 		const limitedCookie = await signInCookie("limited@example.com");
 		expect(
@@ -417,7 +437,7 @@ describe("custom RBAC (#129 stage 1)", () => {
 	});
 
 	// PNTC: AUTH-N34
-	it("AUTH-N34 non-super user.manage cannot edit a super admin profile", async () => {
+	it("AUTH-N34 non-super user create/update/delete cannot edit a super admin profile", async () => {
 		const superCookie = await ensureSuper();
 		await seedUser("rbac-admin2", "admin", { name: "m", roleId: "role-admin" });
 		const adminCookie = await signInCookie("rbac-admin2@example.com");
@@ -464,5 +484,42 @@ describe("custom RBAC (#129 stage 1)", () => {
 				})
 			).status,
 		).toBe(403);
+	});
+
+	// PNTC: AUTH-N87
+	it("AUTH-N87 role create/update store the implied read; old keys are rejected", async () => {
+		const superCookie = await ensureSuper();
+		const created = await call("POST", "/roles", superCookie, {
+			name: "hapus-saja",
+			permissions: ["product.delete", "product.delete"],
+		});
+		expect(created.status).toBe(201);
+		const { id, permissions: stored } = (await data(created)) as {
+			id: string;
+			permissions: string[];
+		};
+		expect(stored).toEqual(["product.read", "product.delete"]);
+		const updated = await call("PUT", `/roles/${id}`, superCookie, {
+			permissions: ["user.create"],
+		});
+		expect(
+			((await data(updated)) as { permissions: string[] }).permissions,
+		).toEqual(["user.read", "user.create"]);
+		const row = await db()
+			.prepare("SELECT permissions FROM roles WHERE id = ?")
+			.bind(id)
+			.first<{ permissions: string }>();
+		expect(JSON.parse(row?.permissions ?? "[]")).toEqual([
+			"user.read",
+			"user.create",
+		]);
+		expect(
+			(
+				await call("POST", "/roles", superCookie, {
+					name: "lama",
+					permissions: ["product.write"],
+				})
+			).status,
+		).toBe(400);
 	});
 });

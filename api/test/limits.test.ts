@@ -93,7 +93,7 @@ describe("per-workspace limits (#627)", () => {
 		await db()
 			.prepare(
 				`INSERT INTO roles (id, workspace_id, name, permissions, is_system) VALUES
-				('role-b-admin', 'ws-b', 'b-admin', '["product.write","product.delete","user.view","user.manage"]', 0),
+				('role-b-admin', 'ws-b', 'b-admin', '["product.create", "product.update","product.delete","user.read","user.create", "user.update", "user.delete"]', 0),
 				('role-b-cashier', 'ws-b', 'b-cashier', '[]', 0)`,
 			)
 			.run();

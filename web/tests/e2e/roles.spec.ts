@@ -13,7 +13,8 @@ test.describe("Custom roles (web)", () => {
 		await page.goto("/id/roles");
 		await page.getByRole("button", { name: "Tambah Peran" }).click();
 		await page.getByLabel("Nama peran").fill("Staf Gudang");
-		await page.getByLabel("Tambah dan ubah produk").click();
+		await page.getByLabel("Tambah produk").click();
+		await page.getByLabel("Ubah produk dan stok").click();
 		await page.getByLabel("Lihat laporan").click();
 		await page.getByRole("button", { name: "Simpan", exact: true }).click();
 		await expect(
@@ -23,7 +24,7 @@ test.describe("Custom roles (web)", () => {
 			{
 				method: "POST",
 				name: "Staf Gudang",
-				permissions: ["product.write", "report.view"],
+				permissions: ["product.create", "product.update", "report.view"],
 			},
 		]);
 	});
@@ -33,7 +34,10 @@ test.describe("Custom roles (web)", () => {
 	}) => {
 		await mockApi(page, {
 			signedInAs: "admin",
-			sessionUser: { role: "Staf Gudang", permissions: ["product.write"] },
+			sessionUser: {
+				role: "Staf Gudang",
+				permissions: ["product.create", "product.update"],
+			},
 		});
 		await page.goto("/id/roles");
 		await expect(page).toHaveURL(/\/id\/forbidden$/);
@@ -61,20 +65,20 @@ test.describe("Custom roles (web)", () => {
 		).toBeVisible();
 	});
 
-	test("AUTH-P36 user.manage without role.manage picks a custom role in the user form", async ({
+	test("AUTH-P36 user create/update/delete without role.manage picks a custom role in the user form", async ({
 		page,
 	}) => {
 		const api = await mockApi(page, {
 			signedInAs: "admin",
 			sessionUser: {
 				role: "Pengelola",
-				permissions: ["user.manage", "user.view"],
+				permissions: ["user.create", "user.update", "user.delete", "user.read"],
 			},
 		});
 		api.roles.push({
 			id: "role-gudang",
 			name: "Staf Gudang",
-			permissions: ["product.write"],
+			permissions: ["product.create", "product.update"],
 			isSystem: false,
 		});
 		await page.goto("/id/users");

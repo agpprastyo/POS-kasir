@@ -56,7 +56,7 @@ const members = async (userId: string) =>
 	).results;
 
 const ADMIN_B_PERMS =
-	'["user.view","user.manage","role.manage","settings.manage"]';
+	'["user.read","user.create", "user.update", "user.delete","role.manage","settings.manage"]';
 
 describe("workspace isolation (#540)", () => {
 	let adminB = "";

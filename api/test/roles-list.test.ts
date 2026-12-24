@@ -32,8 +32,13 @@ describe("GET /api/v1/roles read access (#357)", () => {
 		);
 	});
 
-	it("AUTH-P35 user.manage alone lists roles but cannot change them or read /roles/permissions", async () => {
-		await mkRole("role-um", ["user.manage", "user.view"]);
+	it("AUTH-P35 user create/update/delete alone lists roles but cannot change them or read /roles/permissions", async () => {
+		await mkRole("role-um", [
+			"user.create",
+			"user.update",
+			"user.delete",
+			"user.read",
+		]);
 		const cookie = await seedAndSignIn("um", "um", { roleId: "role-um" });
 
 		const list = await call("GET", "/roles", cookie);
@@ -54,8 +59,8 @@ describe("GET /api/v1/roles read access (#357)", () => {
 		expect((await call("DELETE", "/roles/role-um", cookie)).status).toBe(403);
 	});
 
-	it("AUTH-N78 a role with neither role.manage nor user.manage gets 403", async () => {
-		await mkRole("role-uv", ["user.view", "report.view"]);
+	it("AUTH-N78 a role with neither role.manage nor user create/update/delete gets 403", async () => {
+		await mkRole("role-uv", ["user.read", "report.view"]);
 		const cookie = await seedAndSignIn("uv", "uv", { roleId: "role-uv" });
 		expect((await call("GET", "/roles", cookie)).status).toBe(403);
 	});

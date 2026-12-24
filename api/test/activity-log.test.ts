@@ -922,7 +922,7 @@ describe("GET /activity-logs/users", () => {
 		await seedUser("alu-admin", "admin", { name: "alu-admin" });
 		await seedUser("alu-cash", "cashier", { name: "alu-cash" });
 		await seedUser("alu-view", "cashier", { name: "alu-view" });
-		// Custom role: activity_log.view only, no user.view.
+		// Custom role: activity_log.view only, no user.read.
 		await db()
 			.prepare(
 				"INSERT INTO roles (id, name, permissions, is_system, created_at, updated_at) VALUES ('role-alu', 'alu-viewer', '[\"activity_log.view\"]', 0, 0, 0)",
@@ -937,7 +937,7 @@ describe("GET /activity-logs/users", () => {
 	});
 
 	// PNTC: LOG-P17
-	it("log viewer without user.view gets only id, name, email, searched by name or email", async () => {
+	it("log viewer without user.read gets only id, name, email, searched by name or email", async () => {
 		expect((await call("GET", "/users", viewer)).status).toBe(403);
 		const all = await get("", viewer);
 		expect(all.status).toBe(200);

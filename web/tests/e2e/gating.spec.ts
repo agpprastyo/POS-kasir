@@ -8,7 +8,10 @@ test.describe("Permission-based gating (web)", () => {
 	}) => {
 		await mockApi(page, {
 			signedInAs: "admin",
-			sessionUser: { role: "Staf Gudang", permissions: ["product.write"] },
+			sessionUser: {
+				role: "Staf Gudang",
+				permissions: ["product.create", "product.update"],
+			},
 		});
 		await page.goto("/id");
 		await expect(
@@ -35,7 +38,10 @@ test.describe("Permission-based gating (web)", () => {
 	}) => {
 		await mockApi(page, {
 			signedInAs: "admin",
-			sessionUser: { role: "Staf Gudang", permissions: ["product.write"] },
+			sessionUser: {
+				role: "Staf Gudang",
+				permissions: ["product.create", "product.update"],
+			},
 		});
 		await page.goto("/id/users");
 		await expect(page).toHaveURL(/\/id\/forbidden$/);

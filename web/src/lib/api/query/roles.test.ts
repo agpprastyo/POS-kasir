@@ -48,11 +48,14 @@ describe("roles mutation (AUTH-P32)", () => {
 		await setup().mutationFn({
 			kind: "update",
 			id: "a/b",
-			body: { name: "Gudang", permissions: ["product.write"] },
+			body: {
+				name: "Gudang",
+				permissions: ["product.create", "product.update"],
+			},
 		});
 		expect(m.put).toHaveBeenCalledWith("/roles/a%2Fb", {
 			name: "Gudang",
-			permissions: ["product.write"],
+			permissions: ["product.create", "product.update"],
 		});
 	});
 
@@ -92,6 +95,6 @@ describe("role form validation", () => {
 		expect(bad("   ")).toBe(false);
 		expect(bad("x".repeat(65))).toBe(false);
 		expect(bad("Gudang", ["nope"])).toBe(false);
-		expect(bad("Gudang", ["product.write"])).toBe(true);
+		expect(bad("Gudang", ["product.create", "product.update"])).toBe(true);
 	});
 });

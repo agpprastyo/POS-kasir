@@ -1,4 +1,5 @@
 import {
+	normalizePermissions,
 	type Permission,
 	permissions,
 	type Role,
@@ -48,16 +49,17 @@ roleRoutes.get("/permissions", requirePermission("role.manage"), (c) =>
 	ok(c, [...permissions]),
 );
 
-// The user form needs the role list: user.manage may read it, only role.manage may change it (#357).
+// The user form needs the role list: user.create/user.update may read it, only role.manage may change it (#357).
 const canListRoles = createMiddleware<AppEnv>(async (c, next) => {
 	const user = c.get("user");
 	if (
 		!hasPermission(user, "role.manage") &&
-		!hasPermission(user, "user.manage")
+		!hasPermission(user, "user.create") &&
+		!hasPermission(user, "user.update")
 	)
 		return fail(
 			c,
-			"Forbidden: requires role.manage or user.manage permission",
+			"Forbidden: requires role.manage, user.create or user.update permission",
 			403,
 		);
 	await next();
@@ -81,20 +83,20 @@ roleRoutes.post("/", requirePermission("role.manage"), async (c) => {
 	const parsed = roleCreate.safeParse(await c.req.json().catch(() => null));
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
-	const { name, permissions: perms } = parsed.data;
+	const { name } = parsed.data;
+	// Never trust the client: store the implication closure only (#639).
+	const uniquePerms = normalizePermissions(parsed.data.permissions);
 	if (name === SUPER_ADMIN_ROLE) {
 		return fail(c, "Role name is reserved", 400);
 	}
 	// Anti-escalation: cannot mint a role holding permissions the actor lacks.
-	if (!holdsAllPermissions(c.get("user"), perms)) {
+	if (!holdsAllPermissions(c.get("user"), uniquePerms)) {
 		return fail(
 			c,
 			"Forbidden: cannot create a role with permissions you do not hold",
 			403,
 		);
 	}
-	const uniquePerms = [...new Set(perms)];
-
 	const db = createWorkspaceDb(c);
 	const id = crypto.randomUUID();
 	try {
@@ -128,7 +130,12 @@ roleRoutes.put("/:id", requirePermission("role.manage"), async (c) => {
 	const parsed = roleUpdate.safeParse(await c.req.json().catch(() => null));
 	if (!parsed.success)
 		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
-	const changes = parsed.data;
+	const changes = {
+		...parsed.data,
+		...(parsed.data.permissions && {
+			permissions: normalizePermissions(parsed.data.permissions),
+		}),
+	};
 
 	const db = createWorkspaceDb(c);
 	const [found] = await db
@@ -160,9 +167,7 @@ roleRoutes.put("/:id", requirePermission("role.manage"), async (c) => {
 			.update(schema.roles)
 			.set({
 				...(changes.name ? { name: changes.name } : {}),
-				...(changes.permissions
-					? { permissions: [...new Set(changes.permissions)] }
-					: {}),
+				...(changes.permissions ? { permissions: changes.permissions } : {}),
 				updatedAt: new Date().toISOString(),
 			})
 			.where(eq(schema.roles.id, id))

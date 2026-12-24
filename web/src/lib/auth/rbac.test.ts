@@ -53,7 +53,10 @@ describe("hasApiAccess mirrors Worker guards", () => {
 	}
 
 	it("custom role: only its own permissions open endpoints", () => {
-		const u = { role: "stok", permissions: ["product.write"] };
+		const u = {
+			role: "stok",
+			permissions: ["product.create", "product.update"],
+		};
 		expect(hasApiAccess(u, "POST", "/products")).toBe(true);
 		expect(hasApiAccess(u, "DELETE", "/products/{id}")).toBe(false);
 		expect(hasApiAccess(u, "GET", "/reports/sales")).toBe(false);

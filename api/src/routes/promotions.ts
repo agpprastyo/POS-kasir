@@ -27,7 +27,7 @@ promotionRoutes.get("/", async (c) => {
 	return ok(c, rows);
 });
 
-promotionRoutes.post("/", requirePermission("promotion.write"), async (c) => {
+promotionRoutes.post("/", requirePermission("promotion.create"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = promotionCreate.safeParse(body);
 	if (!parsed.success)
@@ -49,51 +49,55 @@ promotionRoutes.post("/", requirePermission("promotion.write"), async (c) => {
 	return created(c, inserted);
 });
 
-promotionRoutes.put("/:id", requirePermission("promotion.write"), async (c) => {
-	const body = await c.req.json().catch(() => null);
-	const parsed = promotionUpdate.safeParse(body);
-	if (!parsed.success)
-		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+promotionRoutes.put(
+	"/:id",
+	requirePermission("promotion.update"),
+	async (c) => {
+		const body = await c.req.json().catch(() => null);
+		const parsed = promotionUpdate.safeParse(body);
+		if (!parsed.success)
+			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 
-	const id = c.req.param("id");
-	const db = createWorkspaceDb(c);
-	const [existing] = await db
-		.select()
-		.from(schema.promotions)
-		.where(
-			and(eq(schema.promotions.id, id), isNull(schema.promotions.deletedAt)),
-		)
-		.limit(1);
-	if (!existing) return fail(c, "Promotion not found", 404);
+		const id = c.req.param("id");
+		const db = createWorkspaceDb(c);
+		const [existing] = await db
+			.select()
+			.from(schema.promotions)
+			.where(
+				and(eq(schema.promotions.id, id), isNull(schema.promotions.deletedAt)),
+			)
+			.limit(1);
+		if (!existing) return fail(c, "Promotion not found", 404);
 
-	const type = parsed.data.discountType ?? existing.discountType;
-	const value = parsed.data.discountValue ?? existing.discountValue;
-	if (type === "percentage" && value > 100)
-		return fail(c, "Validation error", 400, {
-			formErrors: [],
-			fieldErrors: { discountValue: [PROMOTION_PERCENT_CAP] },
+		const type = parsed.data.discountType ?? existing.discountType;
+		const value = parsed.data.discountValue ?? existing.discountValue;
+		if (type === "percentage" && value > 100)
+			return fail(c, "Validation error", 400, {
+				formErrors: [],
+				fieldErrors: { discountValue: [PROMOTION_PERCENT_CAP] },
+			});
+
+		const [updated]: Promotion[] = await db
+			.update(schema.promotions)
+			.set({ ...parsed.data, updatedAt: new Date().toISOString() })
+			.where(
+				and(eq(schema.promotions.id, id), isNull(schema.promotions.deletedAt)),
+			)
+			.returning();
+		if (!updated) return fail(c, "Promotion not found", 404);
+		logActivity(c, {
+			action: "UPDATE",
+			entity: "PROMOTION",
+			entityId: updated.id,
+			details: { name: updated.name, fields: Object.keys(parsed.data) },
 		});
-
-	const [updated]: Promotion[] = await db
-		.update(schema.promotions)
-		.set({ ...parsed.data, updatedAt: new Date().toISOString() })
-		.where(
-			and(eq(schema.promotions.id, id), isNull(schema.promotions.deletedAt)),
-		)
-		.returning();
-	if (!updated) return fail(c, "Promotion not found", 404);
-	logActivity(c, {
-		action: "UPDATE",
-		entity: "PROMOTION",
-		entityId: updated.id,
-		details: { name: updated.name, fields: Object.keys(parsed.data) },
-	});
-	return ok(c, updated);
-});
+		return ok(c, updated);
+	},
+);
 
 promotionRoutes.delete(
 	"/:id",
-	requirePermission("promotion.write"),
+	requirePermission("promotion.delete"),
 	async (c) => {
 		const id = c.req.param("id");
 		const db = createWorkspaceDb(c);

@@ -134,7 +134,7 @@ productRoutes.get("/trash", requirePermission("product.delete"), async (c) => {
 	return ok(c, rows);
 });
 
-productRoutes.post("/", requirePermission("product.write"), async (c) => {
+productRoutes.post("/", requirePermission("product.create"), async (c) => {
 	const body = await c.req.json().catch(() => null);
 	const parsed = productCreate.safeParse(body);
 	if (!parsed.success)
@@ -206,7 +206,7 @@ productRoutes.get("/:id", async (c) => {
 	return ok(c, detail);
 });
 
-productRoutes.patch("/:id", requirePermission("product.write"), async (c) => {
+productRoutes.patch("/:id", requirePermission("product.update"), async (c) => {
 	const id = c.req.param("id");
 	const body = await c.req.json().catch(() => null);
 	const parsed = productUpdate.safeParse(body);
@@ -290,7 +290,7 @@ productRoutes.post(
 
 productRoutes.post(
 	"/:id/image",
-	requirePermission("product.write"),
+	requirePermission("product.update"),
 	async (c) => {
 		const id = c.req.param("id");
 		const formData = await c.req.formData().catch(() => null);
@@ -344,7 +344,7 @@ productRoutes.post(
 
 productRoutes.get(
 	"/:id/stock-history",
-	requirePermission("product.write"),
+	requirePermission("product.update"),
 	async (c) => {
 		const id = c.req.param("id");
 		const db = createWorkspaceDb(c);
@@ -359,7 +359,7 @@ productRoutes.get(
 
 productRoutes.post(
 	"/:product_id/options",
-	requirePermission("product.write"),
+	requirePermission("product.update"),
 	async (c) => {
 		const productId = c.req.param("product_id");
 		const parsed = productOptionCreate.safeParse(

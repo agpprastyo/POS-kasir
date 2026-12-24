@@ -17,6 +17,7 @@ import {
 	DEFAULT_WORKSPACE_ID,
 	type WorkspaceDb,
 } from "../lib/db";
+import { assertWithinLimit, limitOf } from "../lib/features";
 import { created, fail, ok } from "../lib/response";
 import {
 	holdsAllPermissions,
@@ -162,11 +163,26 @@ userRoutes.post("/", requirePermission("user.manage"), async (c) => {
 	// No FK on user.role_id: a role deleted after resolveRole must fail the insert, so the user row
 	// is INSERT..SELECT guarded on the role existing, and the account row on that user existing.
 	const t = now.getTime();
+	const max = await limitOf(c, "users");
+	// Count and insert in one statement: concurrent creates cannot both pass the limit.
+	const guard =
+		max === undefined || max === Number.POSITIVE_INFINITY
+			? ""
+			: " AND (SELECT COUNT(*) FROM workspace_members m JOIN user u ON u.id = m.user_id WHERE m.workspace_id = ? AND u.is_active = 1) < ?";
 	try {
 		const [inserted] = await c.env.DB.batch([
 			c.env.DB.prepare(
-				"INSERT INTO user (id, name, email, email_verified, role_id, created_at, updated_at) SELECT ?, ?, ?, 1, id, ?, ? FROM roles WHERE id = ?",
-			).bind(id, fields.name, fields.email, t, t, resolved.id),
+				"INSERT INTO user (id, name, email, email_verified, role_id, created_at, updated_at) SELECT ?, ?, ?, 1, id, ?, ? FROM roles WHERE id = ?" +
+					guard,
+			).bind(
+				id,
+				fields.name,
+				fields.email,
+				t,
+				t,
+				resolved.id,
+				...(guard ? [db.workspaceId, max] : []),
+			),
 			c.env.DB.prepare(
 				"INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) SELECT ?, ?, 'credential', id, ?, ?, ? FROM user WHERE id = ?",
 			).bind(crypto.randomUUID(), id, await hashPassword(password), t, t, id),
@@ -176,8 +192,16 @@ userRoutes.post("/", requirePermission("user.manage"), async (c) => {
 			).bind(db.workspaceId, id),
 		]);
 		// meta.changes also counts trigger writes, so success is "at least the user row"
-		if (!inserted || inserted.meta.changes < 1)
-			return fail(c, "Invalid role", 400);
+		if (!inserted || inserted.meta.changes < 1) {
+			// no row: the role vanished, or the limit guard held it off
+			const [role] = await db
+				.select({ id: schema.roles.id })
+				.from(schema.roles)
+				.where(eq(schema.roles.id, resolved.id))
+				.limit(1);
+			const denied = role && (await assertWithinLimit(c, "users", max ?? 0));
+			return denied || fail(c, "Invalid role", 400);
+		}
 	} catch (e) {
 		// concurrent insert of the same email passes the check above; the UNIQUE index decides
 		if (isEmailConflict(e)) return fail(c, "Email already registered", 409);

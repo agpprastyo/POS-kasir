@@ -16,30 +16,47 @@ Refs #169. Batas disimpan di `perf/budget.json` (bundle) dan `perf/lighthouserc.
 
 Target API: `GET /products` p95 <= 300 ms, checkout <= 600 ms, `GET /reports/*` 30 hari <= 800 ms, error 0% (lihat bagian Benchmark API).
 
-## Baseline terukur (master da0e078, Linux, Chromium 1255, 12 core)
+## Baseline terukur (master b7d52c03, setelah #628, Linux, Chromium 1255, 12 core)
 
-Bundle (gzip, KB = 1000 byte):
+Bundle (gzip, KB = 1000 byte). Landing tidak diukur ulang (batas dan angka lama di `perf/budget.json`, JS awal/total 77,59, CSS 4,82):
 
-| Metrik | Landing | Web |
+| Metrik | v0.7.4 | Web (master b7d52c03) | Batas aktif |
+|---|---|---|---|
+| JS awal | 158,28 | 158,89 | 159,8 |
+| JS total | 408,52 | 318,20 | 319 |
+| CSS | 24,22 | 22,82 | 26 |
+
+JS total turun 22% sejak v0.7.4 (#580, #600: recharts diganti `components/ui/charts.tsx`). JS awal 99,4% batas, JS total 99,8% batas: ruang praktis habis (lihat "Batas aktif").
+
+Lighthouse web `/id/login` (mobile, simulasi 4G lambat, median 3 run, `perf/lighthouserc.web.json`, mesin dev 12 core dengan beban 4, dua set berurutan; per run = performa/LCP ms/TBT ms):
+
+| Metrik | v0.7.4 | Set A | Set B | Batas aktif |
+|---|---|---|---|---|
+| Performa (median) | 95 | 95 | 96 | >= 85 |
+| LCP (median) | 907 ms | 902 ms | 902 ms | <= 2500 ms |
+| TBT (median) | 270 ms | 260 ms | 227 ms | <= 500 ms |
+| CLS (median) | 0,0003 | 0,0003 | 0,0003 | <= 0,1 |
+| Per run | 88/907/476, 95/902/270, 97/902/189 | 92/908/344, 96/903/211, 95/902/260 | 94/903/294, 96/902/227, 97/902/209 | |
+
+v0.7.4 dari komentar #515 (build ulang di mesin yang sama). Run v0.8.0 (`dcb6be11`) di komentar yang sama: performa 90 dan 94, LCP 903 ms, TBT 420 dan 280 ms. Run dingin (pertama) hingga 1149 ms TBT; median 3 run meredamnya.
+
+API (staging): **tidak diukur ulang** di perubahan ini. Staging di belakang Cloudflare Access dan tidak ada service token di mesin pengukur; angka terakhir ada di komentar #515 (`not verified`) dan `docs/pntc/runs/2026-12-23-v0.8.0.md` (hanya cek fungsional, tanpa latensi). Ukur dengan `scripts/bench-staging.sh` (lihat "Per rilis minor").
+
+| Endpoint | p95 (ms) | Target (ms) |
 |---|---|---|
-| JS awal | 77,59 | 466,24 |
-| JS total | 77,59 | 467,21 |
-| CSS | 4,82 | 23,73 |
+| GET /products | belum diukur ulang | 300 |
+| Checkout (create + pay cash) | belum diukur ulang | 600 |
+| GET /reports/sales | belum diukur ulang | 800 |
+| GET /reports/dashboard-summary | belum diukur ulang | 800 |
 
-Lighthouse (mobile, simulasi 4G lambat, 3 run; lokal = mesin dev 12 core, CI = runner GitHub ubuntu-latest):
-
-| Metrik | Landing `/` | Web `/id/login` |
-|---|---|---|
-| Performa | lokal 93 s/d 100, CI 90 s/d 100 | lokal 87 s/d 90, CI 80 s/d 99 |
-| LCP | lokal 0,75 s, CI 1,39 s | lokal 0,9 s, CI **0,91 s atau 3,3 s s/d 4,0 s** (dua mode) |
-| TBT | lokal 16 s/d 20 ms (run dingin 309), CI 0 ms (run dingin 417) | lokal 400 s/d 460 ms, CI 93 s/d 583 ms |
-| CLS | 0 s/d 0,0005 | 0 s/d 0,006 |
+Baseline Lighthouse landing (3 run, lokal): performa 93 s/d 100, LCP 0,75 s, TBT 16 s/d 20 ms (run dingin 309), CLS 0 s/d 0,0005. CI: performa 90 s/d 100, LCP 1,39 s, TBT 0 ms (run dingin 417).
 
 Catatan pengukuran:
 
 - Preview tidak punya backend (`/api/*` diblokir) dan link Google Fonts dibuang dari salinan `dist` yang disajikan (`scripts/lhci-serve.sh`): permintaan font eksternal yang gagal membuat LCP simulasi loncat antar run. Font nyata tidak termasuk angka ini.
-- LCP web bimodal. Kadang Lighthouse memangkas chunk modulepreload dari jalur FCP (0,9 s), kadang tidak (3,3 s). Mode kedua yang realistis: ~490 KB gzip lewat 1,6 Mbps = ~2,4 s transfer saja. Jadi target LCP web 2,5 s tak tercapai selama JS awal ~465 KB; kuncinya mengurangi JS awal.
+- Dulu (JS awal ~466 KB) LCP web bimodal: kadang 0,9 s, kadang 3,3 s s/d 4,0 s di runner CI karena Lighthouse tidak memangkas chunk modulepreload dari jalur FCP. Dengan JS awal ~159 KB, mode kedua tidak muncul di 12 run lokal (LCP 902 s/d 913 ms; 1056 ms di satu run dingin v0.8.0). Belum terukur di runner CI; batas LCP 2500 ms (target) memberi jauh lebih banyak ruang daripada transfer ~159 KB lewat 1,6 Mbps (~0,8 s).
 - TBT run pertama (dingin) selalu lebih tinggi; karena itu gerbang memakai median 3 run.
+- Angka lokal dan runner CI berbeda; gerbang CI (`ci-web.yml`) tetap penentu.
 
 ## Batas aktif (gerbang CI)
 
@@ -47,15 +64,17 @@ Aturan: baseline lebih baik dari target -> batas = baseline + 10% (dibulatkan); 
 
 | Metrik | Landing | Web | Alasan |
 |---|---|---|---|
-| JS awal | 85,4 KB | 173,5 KB | Landing: 77,59 x 1,1. Web: 172,49 KB setelah #383; batas = baseline + ~1 KB. |
-| JS total | 85,4 KB | 426,1 KB | Landing: baseline x 1,1. Web: 425,10 KB setelah #383; batas = baseline + ~1 KB (batas tidak pernah naik). |
-| CSS | 5,3 KB | 26 KB | baseline x 1,1 (dibulatkan ke atas). |
-| Performa | >= 95 | >= 78 | Landing: target. Web: **di bawah target 85** pada runner CI (0,80 s/d 0,85); sementara 78. |
-| LCP | <= 1500 ms | <= 4200 ms | Landing: target (CI 1,39 s). Web: **jauh di atas target 2500**; sementara di atas run CI terburuk (4,03 s). |
-| TBT | <= 100 ms | <= 650 ms | Landing: target. Web: **jauh di atas target 200**; sementara di atas run CI terburuk (583 ms). |
+| JS awal | 85,4 KB | 159,8 KB | Landing: 77,59 x 1,1. Web: 158,81 KB setelah #600; batas = baseline + ~1 KB. Master b7d52c03: 158,89 (99,4%). |
+| JS total | 85,4 KB | 319 KB | Landing: baseline x 1,1. Web: 317,99 KB setelah #600; batas = baseline + ~1 KB (batas tidak pernah naik). Master b7d52c03: 318,20 (99,8%). |
+| CSS | 5,3 KB | 26 KB | baseline x 1,1 (dibulatkan ke atas). Web terukur 22,82. |
+| Performa | >= 95 | >= 85 | Landing: target. Web: target (terukur lokal 95 s/d 96; sebelumnya sementara 78 saat JS awal 466 KB). |
+| LCP | <= 1500 ms | <= 2500 ms | Landing: target (CI 1,39 s). Web: target (terukur lokal 902 ms; sebelumnya sementara 4200). |
+| TBT | <= 100 ms | <= 500 ms | Landing: target. Web: terukur lokal median 227 s/d 260 ms (420 pada satu set mesin sibuk); sebelumnya sementara 650; **masih di atas target 200**. |
 | CLS | <= 0,05 | <= 0,1 | Baseline ~0; pakai target. |
 
-Batas web LCP/TBT/performa diturunkan bertahap ke target lewat issue optimasi (#179).
+Batas bundle web sengaja tidak diubah di #515: #318 dan #319 (antrean offline, v0.9.0) butuh ruang, dan keputusan pemilik soal pemangkasan bundle masih menunggu. Batas bundle tidak pernah dinaikkan; bila PR offline melewatinya, buka issue pemangkasan, jangan longgarkan sepihak.
+
+Sisa #179: TBT web <= 200 ms (batas 500 ms), belum di runner CI. Batas diperketat lagi setelah CI stabil beberapa run.
 
 ## Optimasi bundle web (#179 tahap 1)
 
@@ -164,6 +183,17 @@ node scripts/lhci-summary.mjs .lighthouseci   # tabel median
 ```
 
 Hasil ada di `.lighthouseci/` dan salinan dist di `.lhci-dist/` (diabaikan git). Jalankan satu konfigurasi sekali; hapus folder itu sebelum yang lain agar median tidak tercampur.
+
+## Per rilis minor
+
+Dijalankan sebelum tag `vX.Y.0` (dan boleh pada patch bila bundle berubah). Satu orang, satu mesin, satu sesi, supaya angka sebanding.
+
+1. Bangun dari commit rilis, ukur bundle: `(cd web && bun run build) && node scripts/bundle-budget.mjs web` (juga `landing`).
+2. Lighthouse web: hapus `.lighthouseci`, jalankan `bunx @lhci/cli@0.16.1 autorun --config=perf/lighthouserc.web.json --assert.aggregationMethod=median`, baca `node scripts/lhci-summary.mjs .lighthouseci`. Dua set berurutan bila mesin sibuk; catat beban mesin.
+3. API dari mesin Asia ke staging (menulis data staging; saat tidak ada deploy): `CF_ACCESS_CLIENT_ID=... CF_ACCESS_CLIENT_SECRET=... E2E_ADMIN_PASSWORD=... sh scripts/bench-staging.sh`. Tanpa service token, tulis "belum diukur ulang"; jangan mengakali Cloudflare Access.
+4. Bangun rilis sebelumnya dari `git archive <tag-sebelumnya>` di mesin yang sama untuk kolom pembanding; atau pakai tabel rilis sebelumnya bila mesin sama.
+5. Tulis tabel di issue/PR rilis: metrik, sekarang, batas, rilis sebelumnya, delta. Tandai metrik yang memburuk > 10% dan beri sebabnya (derau mesin atau kode).
+6. Perketat: tiap batas yang terukur lebih baik dengan margin diturunkan (Lighthouse di `perf/lighthouserc.web.json`; bundle di `perf/budget.json` bila tidak ada pekerjaan yang butuh ruang), lalu sinkronkan "Baseline terukur" dan "Batas aktif" di dokumen ini. Tidak pernah dilonggarkan.
 
 ## Mengubah batas
 

@@ -190,8 +190,14 @@ describe("workspaceFeatures contract (#625)", () => {
 	});
 
 	it("keeps parallel requests of different workspaces apart", async () => {
+		// ws-a only settles after ws-b has been resolved, so the two requests overlap.
+		let releaseA: () => void = () => {};
+		const gateA = new Promise<void>((r) => {
+			releaseA = r;
+		});
 		const resolver = vi.fn(async (id: string) => {
-			await new Promise((r) => setTimeout(r, id === "ws-a" ? 20 : 1));
+			if (id === "ws-a") await gateA;
+			else releaseA();
 			return { flags: { "reports.export": id !== "ws-a" } };
 		});
 		const app = build(resolver);

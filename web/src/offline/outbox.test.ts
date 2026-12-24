@@ -165,4 +165,25 @@ describe("outbox guards on a storage error", () => {
 		await expect(fresh.guardCounts("u1")).rejects.toThrow("blocked");
 		await expect(fresh.guardLogout("u1")).rejects.toThrow("blocked");
 	});
+
+	// PNTC: OFFL-N25
+	it("an open that never settles rejects after the timeout and can be retried", async () => {
+		vi.useFakeTimers();
+		try {
+			vi.resetModules();
+			const fresh = await import("./outbox");
+			const hung = vi.fn(() => ({}));
+			vi.stubGlobal("indexedDB", { open: hung });
+			const p = fresh.guardCounts("u1");
+			const caught = p.catch((e: Error) => e.message);
+			await vi.advanceTimersByTimeAsync(fresh.OPEN_TIMEOUT_MS);
+			expect(await caught).toBe("IndexedDB open timeout");
+			// The failed open is not cached: the next try opens again.
+			void fresh.guardCounts("u1").catch(() => {});
+			expect(hung).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
+		}
+	});
 });

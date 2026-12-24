@@ -42,9 +42,10 @@ describe("CloseShiftModal offline guard", () => {
 		m.guard.mockRejectedValue(new Error("idb"));
 		submit();
 		await vi.waitFor(() =>
-			expect(m.toastError).toHaveBeenCalledWith("offline.guard_failed", {
-				id: "guard-failed",
-			}),
+			expect(m.toastError).toHaveBeenCalledWith(
+				"offline.guard_failed",
+				expect.objectContaining({ id: "guard-failed" }),
+			),
 		);
 		expect(m.endShift).not.toHaveBeenCalled();
 	});
@@ -54,6 +55,49 @@ describe("CloseShiftModal offline guard", () => {
 		m.guard.mockResolvedValue({ blocking: 0, kept: 2 });
 		submit();
 		await vi.waitFor(() => expect(m.endShift).toHaveBeenCalled());
-		expect(m.toastError).toHaveBeenCalledWith("offline.kept_shift");
+		expect(m.toastError).toHaveBeenCalledWith("offline.kept_shift", {
+			id: "kept-shift",
+		});
+	});
+
+	// PNTC: OFFL-N25
+	it("the toast action is an explicit second step that closes without the queue", async () => {
+		m.guard.mockRejectedValue(new Error("idb"));
+		submit();
+		await vi.waitFor(() => expect(m.toastError).toHaveBeenCalled());
+		expect(m.endShift).not.toHaveBeenCalled();
+		m.toastError.mock.calls[0][1].action.onClick();
+		expect(m.endShift).toHaveBeenCalledTimes(1);
+	});
+
+	// PNTC: OFFL-N25
+	it("retry after a failed read toasts again under the same id", async () => {
+		m.guard.mockRejectedValueOnce(new Error("idb"));
+		m.guard.mockResolvedValue({ blocking: 1, kept: 0 });
+		submit();
+		await vi.waitFor(() => expect(m.toastError).toHaveBeenCalledTimes(1));
+		fireEvent.click(screen.getByText("shift.close_modal.submit"));
+		await vi.waitFor(() => expect(m.toastError).toHaveBeenCalledTimes(2));
+		expect(m.toastError.mock.calls[0][1]).toMatchObject({ id: "guard-failed" });
+		expect(m.toastError.mock.calls[1][1]).toMatchObject({
+			id: "shift-blocked",
+		});
+		expect(m.endShift).not.toHaveBeenCalled();
+	});
+
+	// PNTC: OFFL-N25
+	it("a failed chunk load of the outbox module fails closed with the toast", async () => {
+		vi.doMock("@/offline/outbox", () => {
+			throw new Error("Failed to fetch dynamically imported module");
+		});
+		submit();
+		await vi.waitFor(() =>
+			expect(m.toastError).toHaveBeenCalledWith(
+				"offline.guard_failed",
+				expect.objectContaining({ id: "guard-failed" }),
+			),
+		);
+		expect(m.endShift).not.toHaveBeenCalled();
+		vi.doUnmock("@/offline/outbox");
 	});
 });

@@ -802,7 +802,8 @@
 		"relogin": "Session expired. {{count}} sale(s) are still queued on this device. Sign in again as the same user to sync.",
 		"kept_warning": "{{count}} other sale(s) (needs review or another user) stay on this device. Not blocking.",
 		"kept_shift": "{{count}} other sale(s) (needs review or another user) stay on this device. Not blocking. Their cash is not in the expected cash.",
-		"guard_failed": "Could not check unsynced sales. Try again."
+		"guard_failed": "Could not check unsynced sales. Try again, or continue without checking.",
+		"skip_guard": "Continue anyway"
 	},
 	"errors": {
 		"unexpected_error": {

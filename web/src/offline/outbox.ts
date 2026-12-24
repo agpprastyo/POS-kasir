@@ -11,6 +11,8 @@ const DB = "pos-outbox";
 const STORE = "outbox";
 
 export const MAX_ENTRIES = 50;
+/** A hung `indexedDB.open` (blocked or stuck storage) rejects after this, so guards toast instead of waiting forever. */
+export const OPEN_TIMEOUT_MS = 3e3;
 /** Margin under the 24 h idempotency-key TTL and server `clientCreatedAt` limit. */
 export const MAX_AGE_MS = 23 * 60 * 60 * 1000;
 
@@ -69,7 +71,12 @@ function open(): Promise<IDBDatabase> {
 			req.result
 				.createObjectStore(STORE, { keyPath: "clientOrderId" })
 				.createIndex("by_created", "createdAtClient");
+		const t = setTimeout(
+			() => reject(new Error("IndexedDB open timeout")),
+			OPEN_TIMEOUT_MS,
+		);
 		req.onsuccess = () => {
+			clearTimeout(t);
 			const db = req.result;
 			// Safari may close the connection when backgrounded; never reuse a dead one.
 			db.onclose = db.onversionchange = () => {
@@ -78,7 +85,10 @@ function open(): Promise<IDBDatabase> {
 			};
 			resolve(db);
 		};
-		req.onerror = () => reject(req.error);
+		req.onerror = () => {
+			clearTimeout(t);
+			reject(req.error);
+		};
 	});
 	dbPromise.catch(() => {
 		dbPromise = undefined;

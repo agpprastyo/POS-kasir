@@ -41,26 +41,37 @@ export const CloseShiftModal: React.FC = () => {
 			onChange: endShiftSchema,
 		},
 		onSubmit: async ({ value }) => {
+			const close = () =>
+				endShift(
+					{ endingCash: value.actualCashEnd },
+					{
+						onSuccess: (data) => {
+							setSummary(data);
+							form.reset();
+						},
+					},
+				);
 			// Queued offline sales would land on no (or another) shift: sync first (#404).
-			const { guardCounts } = await import("@/offline/outbox");
-			const counts = await guardCounts(user?.id).catch(() => undefined);
+			// A failed guard (also a failed chunk load) fails closed; the toast action is the explicit way out (#630).
+			const counts = await import("@/offline/outbox")
+				.then((m) => m.guardCounts(user?.id))
+				.catch(() => undefined);
 			if (!counts)
-				return toast.error(t("offline.guard_failed"), { id: "guard-failed" });
+				return toast.error(t("offline.guard_failed"), {
+					id: "guard-failed",
+					duration: 15e3,
+					action: { label: t("offline.skip_guard"), onClick: close },
+				});
 			const { blocking, kept } = counts;
 			if (blocking)
 				return toast.error(t("offline.shift_blocked", { count: blocking }), {
 					id: "shift-blocked",
 				});
-			if (kept) toast.error(t("offline.kept_shift", { count: kept }));
-			endShift(
-				{ endingCash: value.actualCashEnd },
-				{
-					onSuccess: (data) => {
-						setSummary(data);
-						form.reset();
-					},
-				},
-			);
+			if (kept)
+				toast.error(t("offline.kept_shift", { count: kept }), {
+					id: "kept-shift",
+				});
+			close();
 		},
 	});
 

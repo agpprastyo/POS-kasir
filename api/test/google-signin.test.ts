@@ -568,7 +568,7 @@ describe("google id-token sign-in (#520)", () => {
 			"/ok": "GET",
 			"/error": "GET",
 		};
-		// index.ts answers 404 for these on any method.
+		// the guard in app.ts answers 404 for these on any method.
 		const BLOCKED: Record<string, string> = {
 			"/link-social": "POST",
 			"/unlink-account": "POST",
@@ -586,16 +586,18 @@ describe("google id-token sign-in (#520)", () => {
 			{ path?: string; options?: { method?: string | string[] } }
 		>;
 		// `setPassword` has no HTTP path (server-side only).
-		const routes = (a: Api) =>
-			Object.fromEntries(
-				Object.values(a)
-					.filter((e) => e.path)
-					.map((e) => [
-						e.path as string,
-						[e.options?.method ?? []].flat().sort().join(","),
-					])
-					.sort(([x], [y]) => (x as string).localeCompare(y as string)),
+		const routes = (a: Api) => {
+			const m = new Map<string, Set<string>>();
+			for (const e of Object.values(a)) {
+				if (!e.path) continue;
+				const set = m.get(e.path) ?? new Set<string>();
+				for (const x of [e.options?.method ?? []].flat()) set.add(x);
+				m.set(e.path, set);
+			}
+			return Object.fromEntries(
+				[...m].map(([p, set]) => [p, [...set].sort().join(",")]),
 			);
+		};
 		const sorted = (o: Record<string, string>) =>
 			Object.fromEntries(
 				Object.entries(o).sort(([x], [y]) => x.localeCompare(y)),
@@ -677,17 +679,24 @@ describe("google id-token sign-in (#520)", () => {
 		expect(await accountRows()).toBe(before);
 		expect(await users()).toBeGreaterThanOrEqual(2);
 
-		// update-user only edits the session user's profile; role, active flag and email are refused
+		// update-user only edits the session user's own profile fields. `roleId` and `email` are refused (400); `isActive` is `input: false`,
+		// so the library skips it silently (a body with only `isActive` is 400 "No fields to update"). It is never stored.
 		expect(
 			(await call("POST", "/update-user", own, { name: "Renamed" })).status,
 		).toBe(200);
 		for (const body of [
 			{ roleId: "role-admin" },
-			{ isActive: false },
+			{ name: "Renamed", roleId: "role-admin" },
 			{ email: "x@example.com" },
+			{ isActive: false },
 		]) {
 			expect((await call("POST", "/update-user", own, body)).status).toBe(400);
 		}
+		// not asserted: the status of { name, isActive: false } (ignored field, may be 200); only that the row stays active
+		await call("POST", "/update-user", own, {
+			name: "Renamed",
+			isActive: false,
+		});
 		const row = async (id: string) =>
 			db()
 				.prepare(

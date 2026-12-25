@@ -22,6 +22,13 @@ const isPhoneConflict = (e: unknown) => {
 	);
 };
 
+const isFkConflict = (e: unknown) => {
+	const src = e instanceof Error && e.cause ? e.cause : e;
+	return /FOREIGN KEY constraint failed/.test(
+		src instanceof Error ? src.message : String(src),
+	);
+};
+
 export const customerRoutes = new Hono<AppEnv>();
 
 customerRoutes.use("*", requireAuth);
@@ -138,3 +145,27 @@ customerRoutes.put("/:id", requirePermission("customer.update"), async (c) => {
 	});
 	return ok(c, updated);
 });
+
+// Hard delete: customers have no soft delete, so a customer with orders is refused (the FK is the guard, race-free).
+customerRoutes.delete(
+	"/:id",
+	requirePermission("customer.delete"),
+	async (c) => {
+		const id = c.req.param("id");
+		const db = createWorkspaceDb(c);
+		let deleted: { id: string } | undefined;
+		try {
+			[deleted] = await db
+				.delete(schema.customers)
+				.where(eq(schema.customers.id, id))
+				.returning({ id: schema.customers.id });
+		} catch (e) {
+			if (isFkConflict(e))
+				return fail(c, "Customer has orders and cannot be deleted", 409);
+			throw e;
+		}
+		if (!deleted) return fail(c, "Customer not found", 404);
+		logActivity(c, { action: "DELETE", entity: "CUSTOMER", entityId: id });
+		return ok(c, null, "Customer deleted");
+	},
+);

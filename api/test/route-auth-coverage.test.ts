@@ -118,6 +118,7 @@ const EXPECTED: Record<string, string> = {
 	"POST /api/v1/customers": "customer.create",
 	"GET /api/v1/customers/:id": "data.read|customer.read",
 	"PUT /api/v1/customers/:id": "customer.update",
+	"DELETE /api/v1/customers/:id": "customer.delete",
 
 	// Own row only without report.view (checked inside the handler); the rest need report.view.
 	"GET /api/v1/reports/cashier-performance": "pos.use|report.view",

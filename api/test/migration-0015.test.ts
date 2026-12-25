@@ -206,10 +206,13 @@ describe("AUTH-P52 migration 0015 granular permissions (#639)", () => {
 	});
 
 	it("built-in roles end up equal to the new presets", () => {
+		// customer.delete joined the presets with 0016 (#646); this test stops at 0015
 		for (const n of ["admin", "manager", "cashier"])
-			expect(after.get(`role-${n}`), n).toEqual([
-				...(builtinRolePermissions[n] as Permission[]),
-			]);
+			expect(after.get(`role-${n}`), n).toEqual(
+				(builtinRolePermissions[n] as Permission[]).filter(
+					(p) => p !== "customer.delete",
+				),
+			);
 	});
 
 	it("each old key maps to exactly its new set", () => {

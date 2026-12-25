@@ -108,6 +108,13 @@ describe("table-driven authz (#637 items 2, 5, 6, 8)", () => {
 		SLOW,
 	);
 
+	// PNTC: AUTH-N95
+	it("AUTH-N95 DELETE /customers/:id is in the matrix and needs customer.delete alone", () => {
+		const r = gated.find((r) => r.key === "DELETE /api/v1/customers/:id");
+		expect(r?.clauses).toEqual([["customer.delete"]]);
+		expect(groups.get("customer.delete")?.routes).toContain(r);
+	});
+
 	// PNTC: AUTH-P56
 	it(
 		"AUTH-P56 a role holding only a route's key passes the permission check",

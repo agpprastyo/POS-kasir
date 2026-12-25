@@ -156,6 +156,104 @@ describe("customer validation", () => {
 			"Ani",
 		);
 	});
+
+	describe("DELETE /customers/:id (#646)", () => {
+		const del = (
+			id: string,
+			cookie = mgr,
+			headers: Record<string, string> = {},
+		) =>
+			SELF.fetch(`${API}/customers/${id}`, {
+				method: "DELETE",
+				headers: { Cookie: cookie, ...headers },
+			});
+		const exists = async (id: string) =>
+			(
+				await db()
+					.prepare("SELECT count(*) n FROM customers WHERE id = ?")
+					.bind(id)
+					.first<{ n: number }>()
+			)?.n === 1;
+		const seed = (id: string, ws = "default") =>
+			db()
+				.prepare(
+					"INSERT INTO customers (id, workspace_id, name) VALUES (?, ?, 'Del')",
+				)
+				.bind(id, ws)
+				.run();
+
+		// PNTC: CUST-P03
+		it("CUST-P03 customer without orders: 200, row gone, DELETE_CUSTOMER logged with id only", async () => {
+			await seed("c-del-ok");
+			const res = await del("c-del-ok");
+			expect(res.status).toBe(200);
+			expect(await res.json()).toMatchObject({ success: true });
+			expect(await exists("c-del-ok")).toBe(false);
+			const log = await db()
+				.prepare(
+					"SELECT action_type, details FROM activity_logs WHERE entity_type = 'CUSTOMER' AND entity_id = 'c-del-ok'",
+				)
+				.first<{ action_type: string; details: string | null }>();
+			expect(log).toEqual({ action_type: "DELETE", details: null });
+		});
+
+		// PNTC: CUST-N07
+		it("CUST-N07 role without customer.delete: 403, row kept; no session: 401", async () => {
+			await seed("c-del-403");
+			expect((await del("c-del-403", cashier)).status).toBe(403);
+			expect(
+				(await SELF.fetch(`${API}/customers/c-del-403`, { method: "DELETE" }))
+					.status,
+			).toBe(401);
+			expect(await exists("c-del-403")).toBe(true);
+		});
+
+		// PNTC: CUST-N08
+		it("CUST-N08 customer of another workspace: 404, row kept", async () => {
+			await db()
+				.prepare(
+					"INSERT OR IGNORE INTO workspaces (id, name, slug) VALUES ('ws-b', 'B', 'b')",
+				)
+				.run();
+			await seed("c-del-b", "ws-b");
+			const res = await del("c-del-b");
+			expect(res.status).toBe(404);
+			expect(await res.json()).toMatchObject({ message: "Customer not found" });
+			expect(await exists("c-del-b")).toBe(true);
+		});
+
+		// PNTC: CUST-N09
+		it("CUST-N09 unknown id: 404", async () => {
+			expect((await del("nope")).status).toBe(404);
+		});
+
+		// PNTC: CUST-N10
+		it("CUST-N10 customer with orders: 409, row, order and log untouched", async () => {
+			await seed("c-del-409");
+			await db()
+				.prepare(
+					"INSERT INTO orders (id, order_number, status, net_total, customer_id) VALUES ('o-del-409', 'DEL-1', 'paid', 1000, 'c-del-409')",
+				)
+				.run();
+			const res = await del("c-del-409");
+			expect(res.status).toBe(409);
+			expect(await res.json()).toMatchObject({
+				success: false,
+				message: "Customer has orders and cannot be deleted",
+			});
+			expect(await exists("c-del-409")).toBe(true);
+			const order = await db()
+				.prepare("SELECT customer_id FROM orders WHERE id = 'o-del-409'")
+				.first();
+			expect(order).toEqual({ customer_id: "c-del-409" });
+			const logs = await db()
+				.prepare(
+					"SELECT count(*) n FROM activity_logs WHERE entity_id = 'c-del-409'",
+				)
+				.first<{ n: number }>();
+			expect(logs?.n).toBe(0);
+		});
+	});
 });
 
 describe("customers search", () => {

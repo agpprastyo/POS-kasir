@@ -1,8 +1,10 @@
-# PNTC: Per-workspace limits (#627)
+# PNTC: Per-workspace limits (#627, #635)
 
 Numeric limits `products` and `users` from the optional `workspaceFeatures` resolver (`docs/embedding.md`). Denial is `403` with `details.code: "limit_reached"` and `details.limit`, never `401`. Tests: `api/test/limits.test.ts` (resolver injected through `createApp({ workspaceFeatures })`).
 
-Only creation is gated: `POST /products` counts active (not trashed) products of the workspace; `POST /users` (which adds the workspace member) counts active users that are members of the workspace. The count and the insert run in one SQL statement, so two concurrent creates cannot both pass. There is no separate member-add route.
+Only operations that raise the active count are gated: creation, product restore and user reactivation. `POST /products` counts active (not trashed) products of the workspace; `POST /users` (which adds the workspace member) counts active users that are members of the workspace. The count and the insert run in one SQL statement, so two concurrent creates cannot both pass. There is no separate member-add route.
+
+`POST /products/trash/:id/restore` and `POST /users/:id/toggle-status` (inactive to active) use the same count in the same statement as the update, so concurrent restores or reactivations cannot both pass. Deactivation never counts against the limit. Fail open is unchanged: a resolver failure means no limit.
 
 | ID | Type | Scenario | Input / Steps | Expected Result |
 | --- | --- | --- | --- | --- |
@@ -16,3 +18,8 @@ Only creation is gated: `POST /products` counts active (not trashed) products of
 | LIM-N04 | Negative | Limit `0` denies all user creates | Limit `users: 0`; `POST /users` | `403 limit_reached` |
 | LIM-N05 | Negative | Concurrent creates at the edge | One slot left; 3 parallel `POST /products`, and 3 parallel `POST /users` | Exactly one `201`, the others `403 limit_reached` |
 | LIM-N06 | Negative | Never gated | Limits `0`; `GET /orders`, `GET /shifts/current`, `POST /shifts/start` | None answers `limit_reached` or `403` |
+| LIM-N07 | Negative | Odd limit values through the create routes | `POST /products` and `POST /users` with limit `-1`, `count + 0.5` (twice), `Infinity`, `NaN` | `-1` is `403`; `count + 0.5` allows one create then `403`; `Infinity` and `NaN` are `201` (unlimited) |
+| LIM-P05 | Positive | Restore and reactivate below the limit | One slot left; `POST /products/trash/:id/restore` and `POST /users/:id/toggle-status` on an inactive user; unknown ids | `200` each; unknown ids stay `404` |
+| LIM-N08 | Negative | Product restore at the limit | Limit equals the active count, and limit `0`; `POST /products/trash/:id/restore` | `403 limit_reached` (`limit: "products"`), product stays trashed; with no limit it is `200` |
+| LIM-N09 | Negative | User reactivation at the limit | Limit equals the active count, and limit `0`; toggle an inactive user | `403 limit_reached` (`limit: "users"`), user stays inactive; deactivating an active user stays `200`; with no limit reactivation is `200` |
+| LIM-N10 | Negative | Concurrent restores and reactivations at the edge | One slot left; 3 parallel restores, and 3 parallel reactivations | Exactly one `200`, the others `403 limit_reached` |

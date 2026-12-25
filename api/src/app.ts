@@ -42,8 +42,10 @@ export interface CreateAppOptions {
 	) => Record<string, boolean> | Promise<Record<string, boolean>>;
 	/** Per-workspace flags and limits, read lazily (once per request, only when a helper from `lib/features.ts` runs after auth). Throwing or timing out fails open to defaults. Unset = everything allowed, no limits. */
 	workspaceFeatures?: WorkspaceFeaturesResolver;
-	/** Host email sender. Set = Better Auth sends password-reset and verification emails through it (Indonesian plain text); throwing is logged and swallowed. Unset = no email, `request-password-reset` answers `RESET_PASSWORD_DISABLED`. Does not turn on `requireEmailVerification`. */
+	/** Host email sender. Set = Better Auth sends password-reset and verification emails through it (Indonesian plain text); throwing is logged and swallowed. Unset = no email, `request-password-reset` answers `RESET_PASSWORD_DISABLED`. Does not turn on `requireEmailVerification` by itself. */
 	sendEmail?: SendEmail;
+	/** Unverified emails cannot sign in. Only honoured together with `sendEmail` (nobody could verify otherwise). Default false. */
+	requireEmailVerification?: boolean;
 	/** Run on every request after CORS, rate limiting and `featureResolver`, before any route. */
 	middleware?: MiddlewareHandler<AppEnv>[];
 	/** Called after all core routes are mounted: add host routes here. */
@@ -253,11 +255,12 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 			headers.delete("cookie");
 			req = new Request(req, { headers });
 		}
-		const { sendEmail } = options;
+		const { sendEmail, requireEmailVerification } = options;
 		const auth = createAuth(
 			c.env,
 			sendEmail && {
 				sendEmail,
+				requireEmailVerification,
 				waitUntil: (p) => {
 					try {
 						c.executionCtx.waitUntil(p);

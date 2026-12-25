@@ -64,7 +64,7 @@ const app = createApp({ sendEmail });
 - Set: Better Auth `sendResetPassword` (`POST /api/auth/request-password-reset`) and `sendVerificationEmail` (`/send-verification-email`) call it with plain-text Indonesian messages (`api/src/lib/emailTemplates.ts`). The link is built from `BETTER_AUTH_URL`; the reset link lands on the API `reset-password/:token` route, which redirects to the `redirectTo` the client sent (needs a trusted origin, i.e. in `CORS_ORIGIN`).
 - Unset: unchanged. No email is sent and `request-password-reset` answers `400 RESET_PASSWORD_DISABLED`.
 - The send runs in `waitUntil` (no wait, no timing signal for unknown emails). A throwing or rejecting sender never fails the request: one log line (`email send failed`, kind, error name), never the address, token or link. Without an `ExecutionContext` (e.g. `app.request` in tests) the send is dropped.
-- Does not turn on `requireEmailVerification` or `sendOnSignUp`: users created by an admin have unverified emails, so enabling them would lock everyone out. That is an owner decision.
+- `requireEmailVerification?: boolean` (default `false`): unverified emails cannot sign in (`403`). Honoured only together with `sendEmail` (nobody could verify otherwise). CE standalone never sets it: users created by an admin have unverified emails, so enabling it there would lock them out. The host must verify or backfill `user.email_verified` for existing users before turning it on. `sendOnSignUp` stays unset; Better Auth then sends the verification email on sign-up/sign-in attempts when this is on.
 
 ## Binding contract
 

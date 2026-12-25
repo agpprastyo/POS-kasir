@@ -25,6 +25,8 @@ export interface AuthMail {
 	sendEmail: SendEmail;
 	/** Runs the send after the response (no timing signal for unknown emails). Unset = awaited. */
 	waitUntil?: (p: Promise<unknown>) => void;
+	/** Unverified emails cannot sign in. Default false. */
+	requireEmailVerification?: boolean;
 }
 
 export function createAuth(env: WorkerEnv, mail?: AuthMail) {
@@ -114,7 +116,7 @@ export function createAuth(env: WorkerEnv, mail?: AuthMail) {
 				}
 			: {}),
 		// Host-injected sender (createApp({ sendEmail })). Unset = no reset/verification email, as before.
-		// requireEmailVerification and sendOnSignUp stay off: turning them on locks out every existing user (owner decision).
+		// requireEmailVerification is off unless the host asks (it locks out unverified users); sendOnSignUp stays unset.
 		...(mail
 			? {
 					emailVerification: {
@@ -136,6 +138,9 @@ export function createAuth(env: WorkerEnv, mail?: AuthMail) {
 		// rejects it once any user exists (first user becomes super_admin, #129).
 		emailAndPassword: {
 			enabled: true,
+			...(mail?.requireEmailVerification
+				? { requireEmailVerification: true }
+				: {}),
 			...(mail
 				? {
 						sendResetPassword: async ({

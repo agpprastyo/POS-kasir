@@ -8,3 +8,4 @@ Optional `sendEmail` from `createApp()` (`docs/embedding.md`). Set: Better Auth 
 | MAIL-N01 | Negative | Unknown email | `sendEmail` set; request reset for an unregistered email | Same `200` answer, sender not called |
 | MAIL-N02 | Negative | No sender injected | `createApp()` without `sendEmail`; request reset | `400` `RESET_PASSWORD_DISABLED`, nothing crashes (behaviour unchanged) |
 | MAIL-N03 | Negative | Sender throws | `sendEmail` rejects | Request still `200`; one log line (`email send failed`) without address, token or link |
+| MAIL-N04 | Negative | `requireEmailVerification` is opt-in and needs a sender | User with `email_verified = 0` signs in via `createApp()`, `{ sendEmail }`, `{ requireEmailVerification: true }`, `{ sendEmail, requireEmailVerification: true }` | `200` for the first three (CE unchanged); `403` only for the last |

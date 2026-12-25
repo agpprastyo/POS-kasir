@@ -2,7 +2,7 @@
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/embed";
-import { seedUser } from "./helpers/seed";
+import { PASSWORD, seedUser } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -107,5 +107,38 @@ describe("createApp({ sendEmail }) (#664)", () => {
 			env as never,
 		);
 		expect(res.status).toBe(200);
+	});
+
+	// PNTC: MAIL-N04
+	it("MAIL-N04 requireEmailVerification blocks unverified sign-in only with the option and a sender", async () => {
+		await seedUser("mail-u2", "cashier");
+		await (env as Env).DB.prepare(
+			"UPDATE user SET email_verified = 0 WHERE id = 'mail-u2'",
+		).run();
+		const signIn = async (app: ReturnType<typeof createApp>) => {
+			const res = await app.fetch(
+				new Request("http://localhost:8787/api/auth/sign-in/email", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						email: "mail-u2@example.com",
+						password: PASSWORD,
+					}),
+				}),
+				env as never,
+				ctx,
+			);
+			await Promise.all(waiting.splice(0));
+			return res.status;
+		};
+		const sendEmail = async () => {};
+		expect(await signIn(createApp())).toBe(200);
+		expect(await signIn(createApp({ sendEmail }))).toBe(200);
+		expect(await signIn(createApp({ requireEmailVerification: true }))).toBe(
+			200,
+		);
+		expect(
+			await signIn(createApp({ sendEmail, requireEmailVerification: true })),
+		).toBe(403);
 	});
 });

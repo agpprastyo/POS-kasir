@@ -28,7 +28,7 @@ Every scenario ID (`[A-Z]{2,6}-[PN][0-9]{2}`, a table row in these docs) must ap
 - CI (`ci-web.yml`) runs `sh scripts/pntc-check.sh --self-test` and `sh scripts/pntc-check.sh`. It fails on an unreferenced ID that is not in the baseline (new scenario without a test) and on a baseline ID that is now referenced, manual or removed (delete it, so the count only goes down).
 - Example module: `CANR-*` in `api/test/cancellation-reasons.test.ts` and `web/tests/e2e/cancellation-reasons.spec.ts`.
 
-Retest screenshots are not committed; reports in `docs/pntc/runs/*.md` keep verdict tables only.
+Retest screenshots and retest run reports are not committed; reports are kept in the private project tracker (verdict tables only). This directory holds the scenarios only.
 
 ## Live Staging Verification
 

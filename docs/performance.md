@@ -40,7 +40,7 @@ Lighthouse web `/id/login` (mobile, simulasi 4G lambat, median 3 run, `perf/ligh
 
 v0.7.4 dari komentar #515 (build ulang di mesin yang sama). Run v0.8.0 (`dcb6be11`) di komentar yang sama: performa 90 dan 94, LCP 903 ms, TBT 420 dan 280 ms. Run dingin (pertama) hingga 1149 ms TBT; median 3 run meredamnya.
 
-API (staging): **tidak diukur ulang** di perubahan ini. Staging di belakang Cloudflare Access dan tidak ada service token di mesin pengukur; angka terakhir ada di komentar #515 (`not verified`) dan `docs/pntc/runs/2026-12-23-v0.8.0.md` (hanya cek fungsional, tanpa latensi). Ukur dengan `scripts/bench-staging.sh` (lihat "Per rilis minor").
+API (staging): **tidak diukur ulang** di perubahan ini. Staging di belakang Cloudflare Access dan tidak ada service token di mesin pengukur; angka terakhir ada di komentar #515 (`not verified`) dan laporan retest v0.8.0 (privat, hanya cek fungsional, tanpa latensi). Ukur dengan `scripts/bench-staging.sh` (lihat "Per rilis minor").
 
 | Endpoint | p95 (ms) | Target (ms) |
 |---|---|---|

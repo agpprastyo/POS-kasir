@@ -981,7 +981,8 @@
 			"title_edit": "Ubah Peran",
 			"description": "Pilih izin yang dimiliki peran ini.",
 			"name": "Nama peran",
-			"permissions": "Izin"
+			"permissions": "Izin",
+			"own_role_hint": "Peran Anda sendiri tetap memiliki \"Kelola peran\"; tidak bisa dicabut."
 		},
 		"delete_title": "Hapus peran?",
 		"delete_warning": "Peran yang masih punya pengguna tidak bisa dihapus.",
@@ -1020,6 +1021,19 @@
 			"role.manage": "Kelola peran",
 			"settings.manage": "Kelola pengaturan dan cadangan",
 			"activity_log.view": "Lihat log aktivitas"
+		},
+		"actions": {
+			"read": "Lihat",
+			"create": "Tambah",
+			"update": "Ubah",
+			"delete": "Hapus"
+		},
+		"resources": {
+			"product": "Produk",
+			"category": "Kategori",
+			"customer": "Pelanggan",
+			"promotion": "Promosi",
+			"user": "Pengguna"
 		}
 	}
 }

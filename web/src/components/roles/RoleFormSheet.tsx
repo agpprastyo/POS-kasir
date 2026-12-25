@@ -1,14 +1,15 @@
-import { type Permission, permissions } from "@pos-kasir/shared";
+import type { Permission } from "@pos-kasir/shared/permissions";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { PREFILL } from "@/components/common/DiscardGuard";
 import { FormSheet } from "@/components/common/FormSheet";
 import { roleFormSchema } from "@/components/roles/formSchema";
+import { PermissionMatrix } from "@/components/roles/PermissionMatrix";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/context/AuthContext";
 import { useRoleMutation } from "@/lib/api/query/roles";
 
 export type RoleRow = {
@@ -29,6 +30,9 @@ export function RoleFormSheet({
 }) {
 	const { t } = useTranslation();
 	const mutation = useRoleMutation();
+	// The API answers 400 when an actor drops role.manage from their own role: lock it here.
+	const actorRole = useAuth().user?.role;
+	const own = !!role && role.name === actorRole;
 	const form = useForm({
 		defaultValues: { name: "", permissions: [] as Permission[] },
 		validators: { onChange: roleFormSchema },
@@ -110,27 +114,16 @@ export function RoleFormSheet({
 							<legend className="mb-2 text-sm font-medium">
 								{t("roles.form.permissions")}
 							</legend>
-							{permissions.map((p) => {
-								const on = f.state.value.includes(p);
-								return (
-									<div key={p} className="flex items-center gap-3">
-										<Checkbox
-											id={`perm-${p}`}
-											checked={on}
-											onCheckedChange={(c) =>
-												f.handleChange(
-													c === true
-														? [...f.state.value, p]
-														: f.state.value.filter((x) => x !== p),
-												)
-											}
-										/>
-										<Label htmlFor={`perm-${p}`} className="font-normal">
-											{t(`roles.permissions.${p}`)}
-										</Label>
-									</div>
-								);
-							})}
+							<PermissionMatrix
+								value={f.state.value}
+								onChange={f.handleChange}
+								pinned={own ? ["role.manage"] : []}
+							/>
+							{own && (
+								<p className="text-xs text-muted-foreground">
+									{t("roles.form.own_role_hint")}
+								</p>
+							)}
 						</fieldset>
 					)}
 				/>

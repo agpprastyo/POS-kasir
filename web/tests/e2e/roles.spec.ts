@@ -1,7 +1,7 @@
 import { mockApi } from "./support/mock-api";
 import { expect, test } from "./support/test";
 
-// PNTC: AUTH-P32 AUTH-N75 AUTH-N77 AUTH-P36
+// PNTC: AUTH-P32 AUTH-N75 AUTH-N77 AUTH-P36 AUTH-P59 AUTH-N96 AUTH-N97
 test.describe("Custom roles (web)", () => {
 	test("AUTH-P32 super admin creates a role from the permission list", async ({
 		page,
@@ -24,7 +24,12 @@ test.describe("Custom roles (web)", () => {
 			{
 				method: "POST",
 				name: "Staf Gudang",
-				permissions: ["product.create", "product.update", "report.view"],
+				permissions: [
+					"product.read",
+					"product.create",
+					"product.update",
+					"report.view",
+				],
 			},
 		]);
 	});
@@ -87,5 +92,50 @@ test.describe("Custom roles (web)", () => {
 		await expect(
 			page.getByRole("option", { name: "Staf Gudang" }),
 		).toBeVisible();
+	});
+
+	test("AUTH-N96 ticking delete locks read; template role stays editable (AUTH-P59)", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "admin",
+			sessionUser: { role: "super_admin" },
+		});
+		await page.goto("/id/roles");
+		await page.getByRole("button", { name: "Ubah cashier" }).click();
+		await page.getByLabel("Hapus dan pulihkan produk").click();
+		const read = page.getByLabel("Lihat produk");
+		await expect(read).toBeChecked();
+		await expect(read).toBeDisabled();
+		await page.getByLabel("Hapus dan pulihkan produk").click();
+		await expect(read).toBeEnabled();
+		await page.getByLabel("Ubah dan nonaktifkan pengguna").click();
+		await page.getByRole("button", { name: "Simpan", exact: true }).click();
+		await expect.poll(() => api.roleBodies.length).toBe(1);
+		expect(api.roleBodies[0].permissions).toEqual([
+			"product.read",
+			"user.read",
+			"user.update",
+		]);
+	});
+
+	test("AUTH-N97 own role keeps role.manage locked in the form", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "admin",
+			sessionUser: { role: "Pengelola", permissions: ["role.manage"] },
+		});
+		api.roles.push({
+			id: "role-pengelola",
+			name: "Pengelola",
+			permissions: ["role.manage"],
+			isSystem: false,
+		});
+		await page.goto("/id/roles");
+		await page.getByRole("button", { name: "Ubah Pengelola" }).click();
+		const box = page.getByLabel("Kelola peran");
+		await expect(box).toBeChecked();
+		await expect(box).toBeDisabled();
 	});
 });

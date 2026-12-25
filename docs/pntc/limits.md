@@ -6,6 +6,10 @@ Only operations that raise the active count are gated: creation, product restore
 
 `POST /products/trash/:id/restore` and `POST /users/:id/toggle-status` (inactive to active) use the same count in the same statement as the update, so concurrent restores or reactivations cannot both pass. Deactivation never counts against the limit. Fail open is unchanged: a resolver failure means no limit.
 
+Reactivating a user who is already active (for example the loser of two parallel reactivations of the same user) answers the same `200` as the winner, never `limit_reached`; the limit is not exceeded. Restoring an unknown product id, or one that is not trashed, answers `404` even at a full limit.
+
+`user.is_active` is global, the count is per workspace. A host can give one user memberships in several workspaces (`docs/embedding.md`: "Memberships of other workspaces are written by the host explicitly"; the session then picks the workspace with `X-Workspace-Id` or `active_workspace_id`). Reactivating such a user from workspace A would raise the active count of the other workspace without its limit check. When a `workspaceFeatures` resolver is set, `POST /users/:id/toggle-status` (inactive to active) of a user who is a member of another workspace answers `409` with `details.code: "member_of_other_workspace"`; without a resolver there are no limits and nothing changes. Known gap: the check runs before the update, so a membership added in between is not seen; a per-membership active flag would close it.
+
 | ID | Type | Scenario | Input / Steps | Expected Result |
 | --- | --- | --- | --- | --- |
 | LIM-P01 | Positive | Unlimited by default | `POST /products` and `POST /users` with no resolver, and with a resolver that sets no limit | `201` each |
@@ -23,3 +27,6 @@ Only operations that raise the active count are gated: creation, product restore
 | LIM-N08 | Negative | Product restore at the limit | Limit equals the active count, and limit `0`; `POST /products/trash/:id/restore` | `403 limit_reached` (`limit: "products"`), product stays trashed; with no limit it is `200` |
 | LIM-N09 | Negative | User reactivation at the limit | Limit equals the active count, and limit `0`; toggle an inactive user | `403 limit_reached` (`limit: "users"`), user stays inactive; deactivating an active user stays `200`; with no limit reactivation is `200` |
 | LIM-N10 | Negative | Concurrent restores and reactivations at the edge | One slot left; 3 parallel restores, and 3 parallel reactivations | Exactly one `200`, the others `403 limit_reached` |
+| LIM-N11 | Negative | Parallel reactivations of the same user | One slot left; 3 parallel `POST /users/:id/toggle-status` on the same inactive user | All `200` (idempotent), no `limit_reached`; active count rose by exactly one |
+| LIM-N12 | Negative | Restore of an unknown or active product at a full limit | Limit equals the active count; `POST /products/trash/:id/restore` with an unknown id, and with an active (not trashed) product id | `404` each, no `limit_reached` |
+| LIM-N13 | Negative | Reactivate a user who is a member of another workspace | Resolver set; user inactive with memberships in `default` and `ws-b`; toggle from `default`; then the same without a resolver | `409` `member_of_other_workspace`, user stays inactive; without a resolver `200` |

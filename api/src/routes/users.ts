@@ -424,6 +424,29 @@ userRoutes.post(
 		}
 
 		const nextStatus = !found.isActive;
+		// user.is_active is global, the limit is per workspace: with a resolver, a member of another workspace
+		// would raise that workspace's active count unchecked, so reactivation is refused (409).
+		// ponytail: pre-check, not part of the update statement; a membership added in between slips through. Add per-membership status when hosts need shared users.
+		if (nextStatus && c.get("workspaceFeaturesResolver")) {
+			const [shared] = await db
+				.select({ id: schema.user.id })
+				.from(schema.user)
+				.where(
+					and(
+						eq(schema.user.id, id),
+						sql`EXISTS (SELECT 1 FROM workspace_members WHERE user_id = ${id} AND workspace_id <> ${db.workspaceId})`,
+					),
+				)
+				.limit(1);
+			if (shared) {
+				return fail(
+					c,
+					"User is a member of another workspace; reactivate it there",
+					409,
+					{ code: "member_of_other_workspace" },
+				);
+			}
+		}
 		const max = nextStatus ? await limitOf(c, "users") : undefined;
 		// Reactivation counts and updates in one statement: concurrent ones cannot both pass the limit.
 		const guard =
@@ -436,6 +459,18 @@ userRoutes.post(
 			.where(and(eq(schema.user.id, id), guard))
 			.returning({ id: schema.user.id });
 		if (!toggledRow) {
+			// A parallel reactivation won: the user is active already, answer the same outcome (idempotent).
+			if (nextStatus) {
+				const [now] = await db
+					.select({ isActive: schema.user.isActive })
+					.from(schema.user)
+					.where(eq(schema.user.id, id))
+					.limit(1);
+				if (now?.isActive) {
+					const same: UserToggle = { id, isActive: true };
+					return ok(c, same, "User status toggled");
+				}
+			}
 			// max is a number here, so currentCount = max repeats the denial the SQL guard decided
 			return (
 				(await assertWithinLimit(c, "users", max ?? 0)) ||

@@ -4,7 +4,7 @@
 # Default is dry-run (prints body, no network). Usage: bash scripts/cf-alerts.sh [--apply]
 # Env: CF_API_TOKEN (Account > Notifications > Edit), CF_ACCOUNT_ID, ALERT_EMAIL.
 # Optional: ALERT_5XX_COUNT (default 5 per 5m), ALERT_HOST_SUFFIX (default empty = account-wide;
-# prod uses lokakas.agprastyo.com, matched as clientRequestHttpHost LIKE '%<suffix>').
+# prod uses lokakas.id, matched as clientRequestHttpHost LIKE '%<suffix>').
 # The SQL cannot be tested offline: only Cloudflare validates it on --apply.
 # ponytail: no z-score spike alert; Cloudflare rejects its value/operator (error 17501).
 set -eu

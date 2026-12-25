@@ -1,28 +1,36 @@
 import { mockApi, type Role } from "./support/mock-api";
 import { expect, test } from "./support/test";
 
+const PROMO = {
+	id: "pr-1",
+	name: "Diskon Akhir Tahun",
+	description: null,
+	discountType: "percentage",
+	discountValue: 10,
+	maxDiscountAmount: 5000,
+	minOrderAmount: 20000,
+	isActive: true,
+	startDate: null,
+	endDate: null,
+	deletedAt: null,
+};
+
 const MENU = {
 	Ringkasan: ["admin", "manager", "cashier"],
 	Kasir: ["admin", "manager", "cashier"],
 	Transaksi: ["admin", "manager", "cashier"],
 	Pelanggan: ["admin", "manager", "cashier"],
 	Akun: ["admin", "manager", "cashier"],
-	Produk: ["admin", "manager"],
-	Promosi: ["admin", "manager"],
+	Produk: ["admin", "manager", "cashier"],
+	Promosi: ["admin", "manager", "cashier"],
 	Laporan: ["admin", "manager"],
 	Pengguna: ["admin", "manager"],
-	Pengaturan: ["admin", "manager"],
+	Pengaturan: ["admin", "manager", "cashier"],
 	"Log Aktivitas": ["admin"],
 } as Record<string, Role[]>;
 
-const ADMIN_PAGES = [
-	"/id/product",
-	"/id/promotions",
-	"/id/settings",
-	"/id/users",
-	"/id/reports",
-	"/id/activity-logs",
-];
+// the cashier preset holds data.read: product, promotion and category lists open read-only (#651)
+const ADMIN_PAGES = ["/id/users", "/id/reports", "/id/activity-logs"];
 
 test.describe("RBAC sidebar", () => {
 	for (const role of ["admin", "manager", "cashier"] as Role[]) {
@@ -205,14 +213,21 @@ test.describe("Session handling", () => {
 	});
 });
 
-// PNTC: AUTH-P62 AUTH-N99
+// PNTC: AUTH-P62 AUTH-P63 AUTH-N99
 test.describe("Permission-driven entry points (#651)", () => {
 	const ENTRY = ["Kasir", "Transaksi"];
 	const POS_CALLS = /\/(orders|shifts|payment-methods|cancellation-reasons)\b/;
 
+	const sockets = (page: import("@playwright/test").Page) => {
+		const urls: string[] = [];
+		page.on("websocket", (ws) => urls.push(ws.url()));
+		return urls;
+	};
+
 	test("AUTH-N99 read-only role (data.read) sees no checkout, shift or history entry and makes no POS call", async ({
 		page,
 	}) => {
+		const ws = sockets(page);
 		const api = await mockApi(page, {
 			signedInAs: "cashier",
 			sessionUser: { role: "Pembaca", permissions: ["data.read"] },
@@ -231,11 +246,13 @@ test.describe("Permission-driven entry points (#651)", () => {
 			await expect(page).toHaveURL(/\/id\/forbidden$/);
 		}
 		expect(api.requests.filter((r) => POS_CALLS.test(r))).toEqual([]);
+		expect(ws).toEqual([]);
 	});
 
 	test("AUTH-N99 empty role keeps only Ringkasan and Akun, no API call beyond login and /me", async ({
 		page,
 	}) => {
+		const ws = sockets(page);
 		const api = await mockApi(page, {
 			signedInAs: "cashier",
 			sessionUser: { role: "Kosong", permissions: [] },
@@ -254,16 +271,22 @@ test.describe("Permission-driven entry points (#651)", () => {
 					POS_CALLS.test(r) || /\/(customers|products|categories)\b/.test(r),
 			),
 		).toEqual([]);
+		expect(ws).toEqual([]);
 	});
 
 	test("AUTH-P62 role with pos.use only reaches checkout, shift and history, not the customer list", async ({
 		page,
 	}) => {
+		const ws = sockets(page);
 		await mockApi(page, {
 			signedInAs: "cashier",
 			sessionUser: { role: "Kasir Saja", permissions: ["pos.use"] },
 		});
 		await page.goto("/id");
+		await expect(
+			page.getByRole("button", { name: /Mesin Kasir/ }).first(),
+		).toBeVisible();
+		await expect.poll(() => ws.length).toBeGreaterThan(0);
 		for (const label of ENTRY)
 			await expect(
 				page.locator("nav a", { hasText: label }).first(),
@@ -273,5 +296,38 @@ test.describe("Permission-driven entry points (#651)", () => {
 		);
 		await page.goto("/id/order");
 		await expect(page).toHaveURL(/\/id\/order$/);
+	});
+
+	test("AUTH-P63 data.read-only role opens the product and promotion lists with no create, edit or delete control", async ({
+		page,
+	}) => {
+		await mockApi(page, {
+			signedInAs: "cashier",
+			sessionUser: { role: "Pembaca", permissions: ["data.read"] },
+			promotions: [PROMO],
+		});
+		await page.goto("/id/product");
+		await expect(page).toHaveURL(/\/id\/product/);
+		await expect(page.getByText("Kopi Susu").first()).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: /Tambah Produk/ }),
+		).toHaveCount(0);
+		await page.goto("/id/promotions");
+		await expect(page).toHaveURL(/\/id\/promotions/);
+		await expect(page.getByText(PROMO.name).first()).toBeVisible();
+		for (const name of [/Tambah/, /Ubah/, /Hapus/])
+			await expect(page.getByRole("button", { name })).toHaveCount(0);
+		await page.goto("/id/settings?tab=category");
+		await expect(page).toHaveURL(/\/id\/settings/);
+		await expect(page.getByRole("tab", { name: "Kategori" })).toBeVisible();
+		for (const name of [/Tambah/, /Ubah/, /Hapus/])
+			await expect(page.getByRole("button", { name })).toHaveCount(0);
+		for (const tab of [
+			"Printer",
+			"Backup",
+			"Metode Pembayaran",
+			"Alasan Pembatalan",
+		])
+			await expect(page.getByRole("tab", { name: tab })).toHaveCount(0);
 	});
 });

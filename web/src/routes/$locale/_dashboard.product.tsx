@@ -1,4 +1,4 @@
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +12,7 @@ import { ProductTable } from "@/components/products/ProductTable";
 import { validateProductsSearch } from "@/components/products/searchSchema";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useDebounce } from "@/hooks/use-debounce";
-import { categoriesListQueryOptions } from "@/lib/api/query/categories";
+import { useCategoriesListQuery } from "@/lib/api/query/categories";
 import {
 	type Product,
 	productsListQueryOptions,
@@ -66,9 +66,8 @@ function ProductsPage() {
 		}),
 	);
 
-	const { data: categoriesData } = useSuspenseQuery(
-		categoriesListQueryOptions(),
-	);
+	// a role with product.read but no category read key gets no filter list instead of an error
+	const { data: categoriesData } = useCategoriesListQuery();
 	const categories = Array.isArray(categoriesData)
 		? categoriesData
 		: // biome-ignore lint/suspicious/noExplicitAny: legacy any

@@ -221,12 +221,14 @@ export function ProductDetail({
 				)}
 			</section>
 
-			<section className="flex flex-col gap-2">
-				<h2 className="text-lg font-semibold">
-					{t("products.detail.history")}
-				</h2>
-				<StockHistoryTable productId={id} />
-			</section>
+			{canEdit && (
+				<section className="flex flex-col gap-2">
+					<h2 className="text-lg font-semibold">
+						{t("products.detail.history")}
+					</h2>
+					<StockHistoryTable productId={id} />
+				</section>
+			)}
 
 			<ProductFormDialog
 				open={isEditOpen}

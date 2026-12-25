@@ -23,7 +23,7 @@ export const Route = createFileRoute("/$locale/_dashboard/settings")({
 
 function SettingsPage() {
 	const { t } = useTranslation();
-	const { tab } = Route.useSearch();
+	const { tab: wanted } = Route.useSearch();
 	const navigate = Route.useNavigate();
 
 	const { canAccessApi } = useRBAC();
@@ -33,6 +33,17 @@ function SettingsPage() {
 	const canViewBranding = canAccessApi("GET", "/settings/branding");
 	const canViewPrinter = canAccessApi("GET", "/settings/printer");
 	const canViewBackup = canAccessApi("GET", "/backups");
+
+	// the default tab may be one this role cannot read: fall back to the first it can
+	const visible = [
+		canViewCancellations && "cancellation",
+		canViewCategories && "category",
+		canViewPaymentMethods && "payment-methods",
+		canViewBranding && "branding",
+		canViewPrinter && "printer",
+		canViewBackup && "backup",
+	].filter(Boolean);
+	const tab = visible.includes(wanted) ? wanted : (visible[0] as string);
 
 	return (
 		<div className="flex flex-col gap-6">

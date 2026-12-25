@@ -7,14 +7,25 @@ export const ROUTE_PERMISSIONS: Record<string, Need> = {
 	"/$locale/transactions": "pos.use",
 	"/$locale/customers": ["data.read", "customer.read"],
 	"/$locale/account": "any",
-	"/$locale/product": ["product.create", "product.update", "product.delete"],
+	"/$locale/product": [
+		"data.read",
+		"product.read",
+		"product.create",
+		"product.update",
+		"product.delete",
+	],
 	"/$locale/promotions": [
+		"data.read",
+		"promotion.read",
 		"promotion.create",
 		"promotion.update",
 		"promotion.delete",
 	],
+	// category list is read with data.read / category.read; branding with data.read (as the API); the rest of the page stays per tab
 	"/$locale/settings": [
 		"settings.manage",
+		"data.read",
+		"category.read",
 		"category.create",
 		"category.update",
 		"category.delete",

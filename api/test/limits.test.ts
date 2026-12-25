@@ -442,6 +442,65 @@ describe("per-workspace limits (#627)", () => {
 		).toEqual([200, 403, 403]);
 	});
 
+	// PNTC: LIM-N11
+	it("LIM-N11 parallel reactivations of the same user: one wins, the others are idempotent 200, limit holds", async () => {
+		const uid = await seedInactiveUser();
+		const max = (await activeUsers("default")) + 1;
+		limits.default = { users: max };
+		const rs = await Promise.all(
+			[0, 1, 2].map(() =>
+				call(limited, "POST", `/users/${uid}/toggle-status`, admin),
+			),
+		);
+		expect(rs.map((r) => r.res.status)).toEqual([200, 200, 200]);
+		expect(rs.some((r) => r.json.details?.code === "limit_reached")).toBe(
+			false,
+		);
+		expect(await activeUsers("default")).toBe(max);
+	});
+
+	// PNTC: LIM-N12
+	it("LIM-N12 restoring an unknown or an active product at a full limit is 404, not limit_reached", async () => {
+		const pid = `lim-ra-${++seq}`;
+		await seedProduct(pid);
+		limits.default = { products: await activeProducts("default") };
+		for (const id of ["nope", pid]) {
+			const r = await call(
+				limited,
+				"POST",
+				`/products/trash/${id}/restore`,
+				admin,
+			);
+			expect([id, r.res.status, r.json.details?.code]).toEqual([
+				id,
+				404,
+				undefined,
+			]);
+		}
+	});
+
+	// PNTC: LIM-N13
+	it("LIM-N13 reactivating a member of another workspace is 409 with a resolver; without one it is 200", async () => {
+		const uid = await seedInactiveUser();
+		await db()
+			.prepare(
+				"INSERT INTO workspace_members (workspace_id, user_id, role_id) VALUES ('ws-b', ?, 'role-b-cashier')",
+			)
+			.bind(uid)
+			.run();
+		limits.default = { users: (await activeUsers("default")) + 5 };
+		const r = await call(limited, "POST", `/users/${uid}/toggle-status`, admin);
+		expect(r.res.status).toBe(409);
+		expect(r.json.details?.code).toBe("member_of_other_workspace");
+		expect(await n("SELECT is_active AS n FROM user WHERE id = ?", uid)).toBe(
+			0,
+		);
+		expect(
+			(await call(plain, "POST", `/users/${uid}/toggle-status`, admin)).res
+				.status,
+		).toBe(200);
+	});
+
 	// PNTC: LIM-N06
 	it("LIM-N06 checkout, shift and order history are never gated", async () => {
 		limits.default = { products: 0, users: 0 };

@@ -7,7 +7,7 @@
 # Every other bot_management field is logged before/after; `off` fails if any changed (PUT must not alter them).
 set -euo pipefail
 
-ZONE=${CF_ZONE_ID:-b06d4dc6bf7469045844473aef494926}
+ZONE=${CF_ZONE_ID:-31ec737ca7f898761d2881bf0a0373fd}
 url=https://api.cloudflare.com/client/v4/zones/$ZONE/bot_management
 out=${GITHUB_OUTPUT:-/dev/null}
 snap=${RUNNER_TEMP:-/tmp}/bfm-other-fields.json

@@ -9,12 +9,12 @@ import { apiJson, apiLogin, loginViaUi, type Role } from "./support";
 const BASE = process.env.SMOKE_BASE_URL ?? "https://staging-app.lokakas.id";
 const hostname = new URL(BASE).hostname;
 if (
-	!hostname.startsWith("staging-") &&
+	!(hostname.startsWith("staging-") && hostname.endsWith(".lokakas.id")) &&
 	hostname !== "localhost" &&
 	hostname !== "127.0.0.1"
 ) {
 	throw new Error(
-		`staging smoke refuses SMOKE_BASE_URL=${BASE}: not a staging-* host or localhost`,
+		`staging smoke refuses SMOKE_BASE_URL=${BASE}: not a staging-*.lokakas.id host or localhost`,
 	);
 }
 const ORIGIN = new URL(BASE).origin;

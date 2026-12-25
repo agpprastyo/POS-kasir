@@ -65,7 +65,7 @@ Domains and zone rules (zone `lokakas.id`).
 | Cloudflare Access (staging app/API hosts, service token for smoke and bench) | staging | application and policy names not in repo | dashboard only (Zero Trust) | Create application and policy, create service token, store `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` in GitHub. After adding a staging host, add it to the application too. Covered hosts: verify live |
 | Turnstile widget (site key public, secret is a Worker secret) | staging, production | widget name not in repo | dashboard only | Create widget; site key to GitHub variable `TURNSTILE_SITE_KEY`, secret to Worker secret `TURNSTILE_SECRET` (order in [security.md](security.md)) |
 
-Production still runs on the old `*.agprastyo.com` hosts until the next tag deploys the `lokakas.id` routes; those hosts are retired afterwards, with no redirect.
+Production runs on `lokakas.id` since v0.9.0 (`lokakas.id`, `app.lokakas.id`, `api.lokakas.id`). The old `*.agprastyo.com` hosts are retired with no redirect: their custom domains, zone rate-limit rule, redirect rules and AAAA records are removed.
 
 The Cloudflare certificate covers `*.lokakas.id` only, so every host is one level deep.
 

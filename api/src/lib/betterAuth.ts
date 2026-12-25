@@ -4,6 +4,11 @@ import { bearer } from "better-auth/plugins";
 import { and, eq } from "drizzle-orm";
 import { createDb, schema } from "../db";
 import type { WorkerEnv } from "../types";
+import {
+	resetPasswordEmail,
+	type SendEmail,
+	verifyEmailEmail,
+} from "./emailTemplates";
 
 // Better Auth routes that stay unreachable behind /api/auth (index.ts answers 404). Once a social provider exists they would let a
 // signed-in user link/unlink/refresh provider accounts, and /link-social skips `validateUserInfo`. "/callback/*" is the redirect flow we never use.
@@ -16,7 +21,28 @@ export const BLOCKED_AUTH_PATHS = [
 ];
 export const BLOCKED_AUTH_PREFIX = "/callback/";
 
-export function createAuth(env: WorkerEnv) {
+export interface AuthMail {
+	sendEmail: SendEmail;
+	/** Runs the send after the response (no timing signal for unknown emails). Unset = awaited. */
+	waitUntil?: (p: Promise<unknown>) => void;
+	/** Unverified emails cannot sign in. Default false. */
+	requireEmailVerification?: boolean;
+}
+
+export function createAuth(env: WorkerEnv, mail?: AuthMail) {
+	// A failing host sender never fails the auth request and never logs the address, token or URL.
+	const send = (kind: string, msg: Parameters<SendEmail>[0]) =>
+		(mail as AuthMail).sendEmail(msg).catch((e: unknown) => {
+			console.error(
+				JSON.stringify({
+					level: "error",
+					msg: "email send failed",
+					kind,
+					name: e instanceof Error ? e.name : typeof e,
+				}),
+			);
+		});
+	const appName = env.APP_NAME ?? "LokaKas";
 	const db = createDb(env.DB);
 	const trustedOrigins = env.CORS_ORIGIN
 		? env.CORS_ORIGIN.split(",")
@@ -72,13 +98,39 @@ export function createAuth(env: WorkerEnv) {
 					},
 				}
 			: {}),
-		...(isHttps
+		...(isHttps || mail?.waitUntil
 			? {
 					advanced: {
-						defaultCookieAttributes: {
-							sameSite: "none",
-							secure: true,
-						},
+						...(isHttps
+							? {
+									defaultCookieAttributes: {
+										sameSite: "none" as const,
+										secure: true,
+									},
+								}
+							: {}),
+						...(mail?.waitUntil
+							? { backgroundTasks: { handler: mail.waitUntil } }
+							: {}),
+					},
+				}
+			: {}),
+		// Host-injected sender (createApp({ sendEmail })). Unset = no reset/verification email, as before.
+		// requireEmailVerification is off unless the host asks (it locks out unverified users); sendOnSignUp stays unset.
+		...(mail
+			? {
+					emailVerification: {
+						sendVerificationEmail: async ({
+							user,
+							url,
+						}: {
+							user: { email: string; name: string };
+							url: string;
+						}) =>
+							send(
+								"verify",
+								verifyEmailEmail(appName, user.email, user.name, url),
+							),
 					},
 				}
 			: {}),
@@ -86,6 +138,24 @@ export function createAuth(env: WorkerEnv) {
 		// rejects it once any user exists (first user becomes super_admin, #129).
 		emailAndPassword: {
 			enabled: true,
+			...(mail?.requireEmailVerification
+				? { requireEmailVerification: true }
+				: {}),
+			...(mail
+				? {
+						sendResetPassword: async ({
+							user,
+							url,
+						}: {
+							user: { email: string; name: string };
+							url: string;
+						}) =>
+							send(
+								"reset",
+								resetPasswordEmail(appName, user.email, user.name, url),
+							),
+					}
+				: {}),
 		},
 		session: {
 			additionalFields: {

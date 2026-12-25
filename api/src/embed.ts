@@ -3,6 +3,7 @@
 export { type CreateAppOptions, createApp } from "./app";
 export { handleScheduled } from "./cron";
 export { OrderSyncDO } from "./durable-objects/OrderSyncDO";
+export type { EmailMessage, SendEmail } from "./lib/emailTemplates";
 export {
 	assertWithinLimit,
 	can,

@@ -8,6 +8,7 @@ This directory contains feature-scoped Positive & Negative Test Cases (PNTC) for
 - [Products & Inventory](./products-inventory.md) — Product/category catalog, CRUD permissions, and atomic oversell prevention
 - [Orders & Checkout](./orders-checkout.md) — Cash, Static QRIS, Midtrans Dynamic QRIS (optional), and idempotency
 - [Per-workspace limits](./limits.md) — `products` and `users` limits from the workspace resolver: `403 limit_reached` on create, update/delete allowed
+- [Injected email sender](./email.md) — Optional `sendEmail` embed hook: password-reset/verification email, safe when unset or failing
 - [Customers API](./customers.md) — Unique phone on create/edit (409), unknown id (404), `q`/`limit` search
 - [Promotions API](./promotions.md) — Promotion edit/toggle, percentage cap, 404 and RBAC on the Worker routes
 - [Shifts & Reports](./shifts-reports.md) — Shift open/close, scheduled cron cleanup, and sales/revenue reports

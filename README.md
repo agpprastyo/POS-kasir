@@ -14,6 +14,8 @@
 
 > Nama produk sekarang LokaKas, dengan domain `lokakas.id`. Nama repo (`POS-kasir`), nama Worker (`pos-kasir-*`), nama database, dan nama internal package tidak berubah.
 
+> Transisi: produksi masih berjalan di host lama `*.agprastyo.com` sampai tag rilis berikutnya; host lama dihentikan setelah itu, tanpa redirect.
+
 ---
 
 ## Live Demo

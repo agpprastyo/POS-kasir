@@ -28,7 +28,7 @@ Created by `scripts/cf-alerts.sh` as a Cloudflare Notification policy (`custom_a
 | --- | --- | --- |
 | `pos-kasir 5xx errors` | more than 5 responses with status >= 500 in 5 min | `ALERT_5XX_COUNT`, `ALERT_HOST_SUFFIX` |
 
-By default (`ALERT_HOST_SUFFIX` empty) counts cover the whole account (all zones). Prod sets `ALERT_HOST_SUFFIX=lokakas.agprastyo.com`, which adds `AND clientRequestHttpHost LIKE '%lokakas.agprastyo.com'` to the query. The field name is `clientRequestHttpHost`; the `HTTPHost` spelling gives HTTP 400 on PUT.
+By default (`ALERT_HOST_SUFFIX` empty) counts cover the whole account (all zones). Prod sets `ALERT_HOST_SUFFIX=lokakas.id`, which adds `AND clientRequestHttpHost LIKE '%lokakas.id'` to the query. The field name is `clientRequestHttpHost`; the `HTTPHost` spelling gives HTTP 400 on PUT.
 
 The SQL cannot be tested offline: the dry-run only prints the body, and only Cloudflare validates the query on `--apply`. `bash scripts/cf-alerts.test.sh` checks the create/update flow with a mocked `curl`, not the SQL.
 
@@ -42,7 +42,7 @@ Token: Account > Notifications > Edit. Never commit it.
 export CF_API_TOKEN=...
 export CF_ACCOUNT_ID=...
 export ALERT_EMAIL=owner@example.com
-export ALERT_HOST_SUFFIX=lokakas.agprastyo.com   # prod; leave unset for account-wide
+export ALERT_HOST_SUFFIX=lokakas.id   # prod; leave unset for account-wide
 bash scripts/cf-alerts.sh            # dry-run (default): prints bodies, sends nothing
 bash scripts/cf-alerts.sh --apply    # GET policies, then POST (new) or PUT (name exists)
 ```
@@ -91,7 +91,7 @@ The `Deploy to Cloudflare` workflow runs a Playwright smoke test after a deploy 
 | Job | Spec | Checks | Writes |
 | --- | --- | --- | --- |
 | `smoke-staging` | `staging.spec.ts` | Login as admin, manager, cashier via UI; cashier cash checkout via UI; order in `GET /api/v1/orders`; stock drops by 1 and stock-history shows it (API + product page) | One `E2E-` product + one order (product deleted after; shift closed only if the smoke opened it) |
-| `smoke-production` | `prod.spec.ts` | `lokakas`, `app-lokakas`, `api-lokakas/healthz` answer 200; old hosts redirect `301`/`301`/`308` with path+query preserved; login page shows the demo admin, the Turnstile gate keeps `Masuk` disabled until verified, and `GET /api/auth/get-session` answers 200 | Nothing (asserts zero non-GET `/api/v1/` requests) |
+| `smoke-production` | `prod.spec.ts` | `lokakas.id`, `app.lokakas.id`, `api.lokakas.id/healthz` answer 200; login page shows the demo admin, the Turnstile gate keeps `Masuk` disabled until verified, and `GET /api/auth/get-session` answers 200 | Nothing (asserts zero non-GET `/api/v1/` requests) |
 
 Production login completion itself is not asserted: the real Turnstile widget never completes in headless automation (verified 2026-12-13; a fake token gets `403`), so a full login is proven on staging, where the dummy Turnstile keys pass.
 
@@ -108,15 +108,15 @@ Until `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` exist, `smoke-staging`
 
 ### Bot Fight Mode toggle (#453)
 
-Zone `agprastyo.com` (Free plan) has Bot Fight Mode (BFM) ON. It challenges GitHub runner IPs (Azure, dynamic) on `/api/auth/*`, so smoke login failed. BFM cannot be skipped by WAF custom rules or Page Rules on Free, and runner IPs cannot be allowlisted, so each smoke job switches BFM OFF around the Playwright step and restores ON afterwards (`scripts/cf-botfight.sh`, Cloudflare `GET`/`PUT /zones/{zone}/bot_management`, field `fight_mode`).
+Zone `lokakas.id` (Free plan) has Bot Fight Mode (BFM) ON. It challenges GitHub runner IPs (Azure, dynamic) on `/api/auth/*`, so smoke login failed. BFM cannot be skipped by WAF custom rules or Page Rules on Free, and runner IPs cannot be allowlisted, so each smoke job switches BFM OFF around the Playwright step and restores ON afterwards (`scripts/cf-botfight.sh`, Cloudflare `GET`/`PUT /zones/{zone}/bot_management`, field `fight_mode`).
 
 - Steps: `Bot Fight Mode OFF` (before Playwright) and `Bot Fight Mode restore ON` (`if: always()`, so it runs after failure or cancel). The script reads the state first; if BFM is already OFF at start (a previous run died before restore) it logs a `::warning::`, re-enables it, then turns it OFF for this run. Every change is read back and fails the step if it did not stick. `on` never reads first: it sends `fight_mode: true` up to 3 times (read-back each, `curl --max-time 30`), so restore works from any state. The script logs all other `bot_management` fields before and after, and `off` fails if the `PUT` changed any of them. If `scripts/cf-botfight.sh` is missing (deploy of an old ref / rollback), the step warns and skips.
 - Race: `smoke-staging` and `smoke-production` share the zone, so both jobs use `concurrency: group: cf-bfm-toggle` (`cancel-in-progress: false`); one job's restore cannot re-enable BFM during the other's run. Ceiling: GitHub keeps one pending job per group, so a third queued run replaces the pending one.
 - Exposure: BFM is a zone-wide setting, so while it is OFF (about 1-2 min per smoke job, hard cap `timeout-minutes: 15`) the production hostnames are unprotected by BFM too, not only staging. Custom WAF rules and rate limiting (`scripts/cf-rate-limit.sh`) stay active. See `docs/security.md`.
-- Token setup (one time): Cloudflare dashboard > My Profile > API Tokens > Create custom token `lokakas-smoke-botfight`, permission `Zone > Bot Management > Edit` (only this one), zone resources `Include > Specific zone > agprastyo.com` only, TTL >= 1 year. Store as repo secret `CF_BOTFIGHT_TOKEN` (Settings > Secrets and variables > Actions). The token can only change this zone's bot settings. Never print it; Actions masks it in logs. Renew before expiry.
+- Token setup (one time): Cloudflare dashboard > My Profile > API Tokens > Create custom token `lokakas-smoke-botfight`, permission `Zone > Bot Management > Edit` (only this one), zone resources `Include > Specific zone > lokakas.id` only, TTL >= 1 year. Store as repo secret `CF_BOTFIGHT_TOKEN` (Settings > Secrets and variables > Actions). The token can only change this zone's bot settings. Never print it; Actions masks it in logs. Renew before expiry.
 - Bench job (#516): `.github/workflows/bench-api.yml` (`workflow_dispatch` only, no schedule) also switches BFM OFF around `scripts/bench-api.ts` (1 client, 30 iterations, 3 s delay), restore in an `if: always()` step. BFM stays OFF about 6 min per run (the real duration is in the job log between `Bot Fight Mode OFF` and `restore ON`; to be re-measured from the next run), much longer than a smoke job, so the production hostnames are unprotected by BFM for that window. It shares `concurrency: group: cf-bfm-toggle` with the smoke jobs, so toggles never overlap, but the pending-replacement ceiling applies: GitHub keeps one pending job per group, so a bench queued during a deploy can replace a pending smoke job (and vice versa). Dispatch the bench only when no deploy is running. No cron on purpose (an unattended window cannot be observed). Output is informational (latency numbers only, public repo).
 - No secret: the toggle is skipped with a `::warning::` and smoke runs as before (it may be challenged).
-- Manual restore (a run died and BFM is stuck OFF): Cloudflare dashboard > `agprastyo.com` > Security > Bots > Bot Fight Mode ON, or `curl -X PUT -H "Authorization: Bearer $CF_BOTFIGHT_TOKEN" -H "Content-Type: application/json" -d '{"fight_mode":true}' https://api.cloudflare.com/client/v4/zones/b06d4dc6bf7469045844473aef494926/bot_management`; check with `GET` on the same URL (`.result.fight_mode` is `true`). After OFF the script waits 20 s (`BFM_SETTLE`) for edge propagation. The next smoke run also self-heals it.
+- Manual restore (a run died and BFM is stuck OFF): Cloudflare dashboard > `lokakas.id` > Security > Bots > Bot Fight Mode ON, or `curl -X PUT -H "Authorization: Bearer $CF_BOTFIGHT_TOKEN" -H "Content-Type: application/json" -d '{"fight_mode":true}' https://api.cloudflare.com/client/v4/zones/31ec737ca7f898761d2881bf0a0373fd/bot_management`; check with `GET` on the same URL (`.result.fight_mode` is `true`). After OFF the script waits 20 s (`BFM_SETTLE`) for edge propagation. The next smoke run also self-heals it.
 - Disable the feature: delete the secret `CF_BOTFIGHT_TOKEN` (smoke then runs with BFM ON, and may fail on challenges).
 
 ### Run locally
@@ -125,11 +125,11 @@ Zone `agprastyo.com` (Free plan) has Bot Fight Mode (BFM) ON. It challenges GitH
 cd web
 bunx playwright install chromium
 # Staging (needs the Access token in env):
-SMOKE_BASE_URL=https://staging-app-lokakas.agprastyo.com \
+SMOKE_BASE_URL=https://staging-app.lokakas.id \
 CF_ACCESS_CLIENT_ID=... CF_ACCESS_CLIENT_SECRET=... \
 bun run test:smoke tests/smoke/staging.spec.ts
 # Production (read-only):
-SMOKE_BASE_URL=https://app-lokakas.agprastyo.com \
+SMOKE_BASE_URL=https://app.lokakas.id \
 bun run test:smoke tests/smoke/prod.spec.ts
 ```
 
@@ -141,7 +141,7 @@ Treat a red production smoke as a bad deploy until proven otherwise:
 
 1. Open the failed run's `smoke-production-*` artifact (trace/screenshot) and check which check failed.
 2. Roll back manually in each worker directory: `npx wrangler rollback --env production` (previous version by default; pass a version id to pick one). D1 migrations are not rolled back by this.
-3. Confirm `GET https://api-lokakas.agprastyo.com/healthz` and the login page again, then re-run the deploy workflow or fix forward.
+3. Confirm `GET https://api.lokakas.id/healthz` and the login page again, then re-run the deploy workflow or fix forward.
 
 ## Environment branch policy (#567)
 

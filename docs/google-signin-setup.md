@@ -76,8 +76,8 @@ Env names come from `api/wrangler.jsonc` (`env.staging`, `env.production`):
 
 | Env | Worker | API host |
 | --- | --- | --- |
-| `staging` | `pos-kasir-api-staging` | `staging-api-lokakas.agprastyo.com` |
-| `production` | `pos-kasir-api` | `api-lokakas.agprastyo.com` |
+| `staging` | `pos-kasir-api-staging` | `staging-api.lokakas.id` |
+| `production` | `pos-kasir-api` | `api.lokakas.id` |
 
 Run from `api/` (you are prompted for the value; paste the Web client ID):
 
@@ -97,7 +97,7 @@ You need: (a) a LokaKas user that exists, is active and has a verified email (us
 Get the token from the app: log the token once in a debug build only, never in a release build and never commit it. Alternative without the app: <https://developers.google.com/oauthplayground> → gear icon → *Use your own OAuth credentials* → paste the Web client ID and its client secret → add `https://developers.google.com/oauthplayground` as an authorized redirect URI on the Web client → authorize scopes `openid email` → *Exchange authorization code for tokens* → copy `id_token`. The client secret stays in the Playground; never in the Worker. Remove the redirect URI afterwards.
 
 ```sh
-API=https://staging-api-lokakas.agprastyo.com
+API=https://staging-api.lokakas.id
 ID_TOKEN='<paste id token>'
 
 curl -si -X POST "$API/api/auth/sign-in/social" \

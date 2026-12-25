@@ -35,17 +35,17 @@ Retest screenshots are not committed; reports in `docs/pntc/runs/*.md` keep verd
 
 Without a Cloudflare Access session or service token, all three staging endpoints return `302 Found` redirecting to Cloudflare Access login (`www-authenticate: Cloudflare-Access`):
 
-- `https://staging-lokakas.agprastyo.com` → `302 Found`
-- `https://staging-app-lokakas.agprastyo.com` → `302 Found`
-- `https://staging-api-lokakas.agprastyo.com/healthz` → `302 Found`
+- `https://staging.lokakas.id` → `302 Found`
+- `https://staging-app.lokakas.id` → `302 Found`
+- `https://staging-api.lokakas.id/healthz` → `302 Found`
 
 ### Authenticated Browser Verification (Orca Browser Tabs)
 
 | URL | Status | Observation |
 | --- | --- | --- |
-| `https://staging-lokakas.agprastyo.com/` | **OK** | Landing page renders (`LokaKas — Kasir untuk UMKM di Cloudflare Workers`). |
-| `https://staging-api-lokakas.agprastyo.com/healthz` | **OK** | Returns `{"success":true,"message":"Healthy","data":{"status":"ok","timestamp":"2026-12-06T07:29:18.511Z"}}`. |
-| `https://staging-app-lokakas.agprastyo.com/id/login` | **Issue Found (`405`)** | Login page renders with demo credentials (`admin@example.com` / `passwordrahasia`), but submitting the form returns `Request failed with status code 405`. |
+| `https://staging.lokakas.id/` | **OK** | Landing page renders (`LokaKas — Kasir untuk UMKM di Cloudflare Workers`). |
+| `https://staging-api.lokakas.id/healthz` | **OK** | Returns `{"success":true,"message":"Healthy","data":{"status":"ok","timestamp":"2026-12-06T07:29:18.511Z"}}`. |
+| `https://staging-app.lokakas.id/id/login` | **Issue Found (`405`)** | Login page renders with demo credentials (`admin@example.com` / `passwordrahasia`), but submitting the form returns `Request failed with status code 405`. |
 
 ## Automated Playwright E2E Results (`web/tests/e2e`)
 

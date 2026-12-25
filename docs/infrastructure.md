@@ -4,7 +4,7 @@ Refs #488. One list of every Cloudflare and GitHub resource LokaKas uses, what c
 
 Sources: `api/wrangler.jsonc`, `web/wrangler.jsonc`, `landing/wrangler.jsonc`, `scripts/*`, `.github/workflows/*`, [operations.md](operations.md), [security.md](security.md), [backup-restore.md](backup-restore.md), [self-host.md](self-host.md). Nothing here is read from the live account. Rows whose live state is not in the repo say `verify live`; see [Verify live](#verify-live). No secret values and no IDs are listed; look IDs up in the wrangler files.
 
-Zone: `agprastyo.com` (Cloudflare Free plan, per [operations.md](operations.md)). Cloudflare account ID: never in the repo (GitHub secret `CLOUDFLARE_ACCOUNT_ID`).
+Zone: `lokakas.id` (Cloudflare Free plan, per [operations.md](operations.md)). Zone ID `31ec737ca7f898761d2881bf0a0373fd` (not a secret). Cloudflare account ID: never in the repo (GitHub secret `CLOUDFLARE_ACCOUNT_ID`).
 
 ## How things get created
 
@@ -12,7 +12,7 @@ Zone: `agprastyo.com` (Cloudflare Free plan, per [operations.md](operations.md))
 | --- | --- |
 | `wrangler deploy --env <env>` (workflow `deploy-cloudflare.yml`) | Workers, custom domain routes (and their DNS records), cron triggers, Durable Object class (migration tag `v1`), rate limiting bindings, `vars` |
 | `wrangler d1 migrations apply` (same workflow, before the API deploy) | D1 schema from `api/drizzle/` |
-| `scripts/cf-*.sh` (run by hand, or `cf-botfight.sh` from CI) | Zone rules, redirects, alert policy, Bot Fight Mode toggle |
+| `scripts/cf-*.sh` (run by hand, or `cf-botfight.sh` from CI) | Zone rules, alert policy, Bot Fight Mode toggle |
 | `npm run setup -- --env <env>` in `api/` (idempotent; also applies remote migrations and prompts for the Worker secrets) | D1 databases, KV namespaces, R2 buckets, Worker secrets `BETTER_AUTH_SECRET`, `BACKUP_PASSPHRASE`, optional Midtrans |
 | Dashboard or `wrangler` CLI, by hand | Cloudflare Access, API tokens, other Worker secrets, GitHub secrets/variables/environments |
 
@@ -49,27 +49,25 @@ The bucket is shared: product images, logos and `backups/daily|weekly|monthly/` 
 
 The top-level (no `--env`) config of `api` and `web` is for local dev: all-zero placeholder D1/KV IDs, `RATE_LIMITER`/`LOGIN_LIMITER` namespaces `1001`/`1011`, bucket `pos-kasir-assets`, and the web service binding to `pos-kasir-api`. CI always passes `--env`. (Landing top level repeats the production route.)
 
-Domains and zone rules (zone `agprastyo.com`).
+Domains and zone rules (zone `lokakas.id`).
 
 | Resource | Env | Name | Defined in | Manual step |
 | --- | --- | --- | --- | --- |
-| Custom domain, API | production | `api-lokakas.agprastyo.com` | `api/wrangler.jsonc` `env.production.routes` | none (created on deploy) |
-| Custom domain, API | staging | `staging-api-kasir.agprastyo.com`, `staging-api-lokakas.agprastyo.com` | `api/wrangler.jsonc` `env.staging.routes` | none |
-| Custom domain, web | production | `app-lokakas.agprastyo.com` | `web/wrangler.jsonc` `env.production.routes` | none |
-| Custom domain, web | staging | `staging-app-kasir.agprastyo.com`, `staging-app-lokakas.agprastyo.com` | `web/wrangler.jsonc` `env.staging.routes` | none |
-| Custom domain, landing | production | `lokakas.agprastyo.com` | `landing/wrangler.jsonc` (top level and `env.production`) | none |
-| Custom domain, landing | staging | `staging-kasir.agprastyo.com`, `staging-lokakas.agprastyo.com` | `landing/wrangler.jsonc` `env.staging.routes` | none |
-| Redirect rules (3), old prod hosts to new: `kasir`→`lokakas` 301, `app-kasir`→`app-lokakas` 301, `api-kasir`→`api-lokakas` 308 | production | phase `http_request_dynamic_redirect` | `scripts/cf-redirects.sh` | Run `scripts/cf-redirects.sh --apply` (dry-run by default) |
-| Proxied `AAAA 100::` DNS record per old host (`kasir`, `app-kasir`, `api-kasir`) | production | old hosts | `scripts/cf-redirects.sh` (created/fixed by `--apply`) | same run. A non-AAAA record on an old host aborts the script: fix by hand |
-| Rate limit rule `prod abuse limit` (100 req / 10 s per colo+IP, block, covers old and new prod hosts) | production | phase `http_ratelimit` | `scripts/cf-rate-limit.sh` | Run `scripts/cf-rate-limit.sh` by hand. PUT replaces every other rule in that phase. Free plan allows 1 rule |
-| Alert policy `pos-kasir 5xx errors` (Notifications, email, more than 5 x 5xx in 5 min; prod sets `ALERT_HOST_SUFFIX=lokakas.agprastyo.com`) | production | account level | `scripts/cf-alerts.sh` | Run `bash scripts/cf-alerts.sh --apply` by hand; `ALERT_EMAIL` is not in the repo |
+| Custom domain, API | production | `api.lokakas.id` | `api/wrangler.jsonc` `env.production.routes` | none (created on deploy) |
+| Custom domain, API | staging | `staging-api.lokakas.id` | `api/wrangler.jsonc` `env.staging.routes` | none |
+| Custom domain, web | production | `app.lokakas.id` | `web/wrangler.jsonc` `env.production.routes` | none |
+| Custom domain, web | staging | `staging-app.lokakas.id` | `web/wrangler.jsonc` `env.staging.routes` | none |
+| Custom domain, landing | production | `lokakas.id` | `landing/wrangler.jsonc` (top level and `env.production`) | none |
+| Custom domain, landing | staging | `staging.lokakas.id` | `landing/wrangler.jsonc` `env.staging.routes` | none |
+| Rate limit rule `prod abuse limit` (100 req / 10 s per colo+IP, block, covers the three prod hosts) | production | phase `http_ratelimit` | `scripts/cf-rate-limit.sh` | Run `scripts/cf-rate-limit.sh` by hand. PUT replaces every other rule in that phase. Free plan allows 1 rule |
+| Alert policy `pos-kasir 5xx errors` (Notifications, email, more than 5 x 5xx in 5 min; prod sets `ALERT_HOST_SUFFIX=lokakas.id`) | production | account level | `scripts/cf-alerts.sh` | Run `bash scripts/cf-alerts.sh --apply` by hand; `ALERT_EMAIL` is not in the repo |
 | Bot Fight Mode (zone setting, ON by default; CI switches it OFF around smoke jobs and back ON) | zone-wide | `fight_mode` | `scripts/cf-botfight.sh`, jobs in `deploy-cloudflare.yml` | Create token `CF_BOTFIGHT_TOKEN` and store it as a GitHub secret; manual restore steps in [operations.md](operations.md). Initial ON state: verify live |
 | Cloudflare Access (staging app/API hosts, service token for smoke and bench) | staging | application and policy names not in repo | dashboard only (Zero Trust) | Create application and policy, create service token, store `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` in GitHub. After adding a staging host, add it to the application too. Covered hosts: verify live |
 | Turnstile widget (site key public, secret is a Worker secret) | staging, production | widget name not in repo | dashboard only | Create widget; site key to GitHub variable `TURNSTILE_SITE_KEY`, secret to Worker secret `TURNSTILE_SECRET` (order in [security.md](security.md)) |
 
-Old staging hosts (`staging-kasir`, `staging-app-kasir`, `staging-api-kasir`) are still routed to the staging Workers; old production hosts are redirect-only ([security.md](security.md)).
+Production still runs on the old `*.agprastyo.com` hosts until the next tag deploys the `lokakas.id` routes; those hosts are retired afterwards, with no redirect.
 
-The Free-plan certificate covers `*.agprastyo.com` only, so every host is one level deep.
+The Cloudflare certificate covers `*.lokakas.id` only, so every host is one level deep.
 
 ## GitHub resources (names only)
 
@@ -92,9 +90,8 @@ Environments `staging` and `production` are referenced by `deploy-cloudflare.yml
 | Token | Used for | Scope | Where it lives |
 | --- | --- | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | CI deploy, D1 migrate/export | Template *Edit Cloudflare Workers* plus D1, KV, R2 ([self-host.md](self-host.md)). Workers-only: no zone WAF | GitHub secret |
-| `CF_BOTFIGHT_TOKEN` | `cf-botfight.sh` in CI | `Zone > Bot Management > Edit`, only zone `agprastyo.com`, TTL >= 1 year. Renew before expiry | GitHub secret |
+| `CF_BOTFIGHT_TOKEN` | `cf-botfight.sh` in CI | `Zone > Bot Management > Edit`, only zone `lokakas.id`, TTL >= 1 year. Renew before expiry | GitHub secret |
 | `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ZONE_ID` (local env, not the CI token) | `cf-rate-limit.sh` | `Zone > Zone WAF > Edit` | Owner's shell, never committed |
-| `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ZONE_ID` (local env) | `cf-redirects.sh --apply` | Zone Single Redirect / Rulesets Edit, plus DNS Edit | Owner's shell |
 | `CF_API_TOKEN` + `CF_ACCOUNT_ID` + `ALERT_EMAIL` (local env) | `cf-alerts.sh --apply` | `Account > Notifications > Edit` | Owner's shell |
 | Access service token (`CF_ACCESS_CLIENT_ID`/`_SECRET`) | staging smoke, `scripts/bench-api.ts` | Service Auth action on the staging Access policy. Not a Cloudflare API token | GitHub secrets |
 
@@ -119,7 +116,7 @@ Compare the names with the tables above. For zone rules, alerts, Access, Turnsti
 
 Decided: do not adopt Terraform or Pulumi.
 
-Why: one Cloudflare account, one zone, three Workers. Wrangler files already define the Workers, routes, crons, D1/KV/R2 bindings, Durable Object and rate limiting bindings; the remaining zone settings are covered by four small idempotent scripts and this inventory. IaC would add state storage, a provider, a token with wide scope in CI, and a second source of truth next to `wrangler.jsonc`, for about a dozen manual steps.
+Why: one Cloudflare account, one zone, three Workers. Wrangler files already define the Workers, routes, crons, D1/KV/R2 bindings, Durable Object and rate limiting bindings; the remaining zone settings are covered by three small idempotent scripts and this inventory. IaC would add state storage, a provider, a token with wide scope in CI, and a second source of truth next to `wrangler.jsonc`, for about a dozen manual steps.
 
 Cost accepted: D1/KV/R2 creation, Access, Turnstile, tokens and GitHub secrets stay manual, and drift is found by hand ([Verify live](#verify-live)).
 

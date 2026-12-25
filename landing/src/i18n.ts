@@ -1,3 +1,5 @@
+import { type Legal, legalEn, legalId } from "./legal.ts";
+
 export type Lang = "id" | "en";
 
 type Titled = { title: string; body: string };
@@ -15,6 +17,7 @@ export interface Dict {
 		themeToDark: string;
 		themeToLight: string;
 		langLabel: string;
+		pricing: string;
 	};
 	hero: { title: string; lead: string; demo: string; repo: string };
 	workbench: {
@@ -65,7 +68,27 @@ export interface Dict {
 		repo: string;
 		selfHost: string;
 	};
-	footer: { version: string };
+	pricing: {
+		title: string;
+		name: string;
+		price: string;
+		body: string;
+		items: string[];
+		note: string;
+		repo: string;
+		selfHost: string;
+	};
+	notFound: { title: string; body: string; home: string };
+	footer: {
+		version: string;
+		business: string;
+		contact: string;
+		email: string;
+		privacy: string;
+		terms: string;
+		legalLabel: string;
+	};
+	legal: Legal;
 }
 
 const id: Dict = {
@@ -83,6 +106,7 @@ const id: Dict = {
 		themeToDark: "Gelap",
 		themeToLight: "Terang",
 		langLabel: "Bahasa",
+		pricing: "Harga",
 	},
 	hero: {
 		title: "Kasir yang berjalan di edge, dari pesanan sampai settlement.",
@@ -244,7 +268,36 @@ const id: Dict = {
 		repo: "Lihat di GitHub",
 		selfHost: "Self-host",
 	},
-	footer: { version: `LokaKas ${VERSION}` },
+	pricing: {
+		title: "Harga",
+		name: "LokaKas Community Edition",
+		price: "Gratis",
+		body: "Open-source (lisensi MIT) dan bisa dipasang sendiri (self-host) di akun Cloudflare Anda. Tidak ada biaya lisensi atau langganan dari LokaKas.",
+		items: [
+			"Semua fitur kasir: pesanan, stok, shift, laporan, dan cetak struk",
+			"Kode sumber terbuka di GitHub",
+			"Berjalan di Cloudflare Free Tier (batas dan biaya Cloudflare berlaku)",
+			"QRIS dan pembayaran daring lewat Midtrans bila Anda mendaftar sendiri",
+		],
+		note: "Saat ini hanya edisi ini yang tersedia. Biaya Cloudflare dan Midtrans ditagih langsung oleh masing-masing penyedia.",
+		repo: "Lihat kode",
+		selfHost: "Panduan self-host",
+	},
+	notFound: {
+		title: "Halaman tidak ditemukan",
+		body: "Alamat ini tidak ada di lokakas.id.",
+		home: "Kembali ke beranda",
+	},
+	footer: {
+		version: `LokaKas ${VERSION}`,
+		business: "LokaKas",
+		contact: "Kontak",
+		email: "support@lokakas.id",
+		privacy: "Kebijakan Privasi",
+		terms: "Syarat & Ketentuan",
+		legalLabel: "Informasi hukum",
+	},
+	legal: legalId,
 };
 
 const en: Dict = {
@@ -262,6 +315,7 @@ const en: Dict = {
 		themeToDark: "Dark",
 		themeToLight: "Light",
 		langLabel: "Language",
+		pricing: "Pricing",
 	},
 	hero: {
 		title: "A point of sale that runs at the edge, from order to settlement.",
@@ -423,7 +477,36 @@ const en: Dict = {
 		repo: "View on GitHub",
 		selfHost: "Self-host",
 	},
-	footer: { version: `LokaKas ${VERSION}` },
+	pricing: {
+		title: "Pricing",
+		name: "LokaKas Community Edition",
+		price: "Free",
+		body: "Open-source (MIT license) and self-hostable on your own Cloudflare account. LokaKas charges no license or subscription fee.",
+		items: [
+			"All point of sale features: orders, stock, shifts, reports, and receipt printing",
+			"Source code is open on GitHub",
+			"Runs on the Cloudflare Free Tier (Cloudflare limits and fees apply)",
+			"QRIS and online payment through Midtrans if you register with them yourself",
+		],
+		note: "This is the only edition available today. Cloudflare and Midtrans fees are billed directly by each provider.",
+		repo: "View code",
+		selfHost: "Self-host guide",
+	},
+	notFound: {
+		title: "Page not found",
+		body: "This address does not exist on lokakas.id.",
+		home: "Back to home",
+	},
+	footer: {
+		version: `LokaKas ${VERSION}`,
+		business: "LokaKas",
+		contact: "Contact",
+		email: "support@lokakas.id",
+		privacy: "Privacy Policy",
+		terms: "Terms & Conditions",
+		legalLabel: "Legal",
+	},
+	legal: legalEn,
 };
 
 export const dict: Record<Lang, Dict> = { id, en };

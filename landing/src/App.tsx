@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { type Dict, dict, type Lang } from "./i18n.ts";
+import type { Doc, Legal } from "./legal.ts";
 
 const ORIGIN = "https://lokakas.id";
 const DEMO_URL = import.meta.env.VITE_DEMO_URL || "https://app.lokakas.id";
@@ -10,10 +11,24 @@ const ROLES = ["Admin", "Manager", "Cashier"] as const;
 const PASSWORD = "passwordrahasia";
 const DEPLOY_URL =
 	"https://deploy.workers.cloudflare.com/?url=https://github.com/agpprastyo/POS-kasir";
-const PATH: Record<Lang, string> = { id: "/", en: "/en" };
+const EMAIL = "support@lokakas.id";
+const SELF_HOST_URL = `${REPO_URL}/blob/master/docs/self-host.md`;
+const PAGES = ["privacy", "terms"] as const;
+type Page = (typeof PAGES)[number];
+type Route = { lang: Lang; page: Page | "home" | "notFound" };
 
-const langFromPath = (): Lang =>
-	location.pathname.replace(/\/+$/, "") === "/en" ? "en" : "id";
+const pathFor = (lang: Lang, page: Page | "home" = "home") =>
+	(lang === "en" ? "/en" : "") + (page === "home" ? "" : `/${page}`) || "/";
+
+// Unknown paths render notFound; Workers assets answer them with 404.html and status 404 (see vite.config.ts).
+const routeFromPath = (): Route => {
+	const path = location.pathname.replace(/\/+$/, "");
+	const lang: Lang = path === "/en" || path.startsWith("/en/") ? "en" : "id";
+	const rest = lang === "en" ? path.slice(3) : path;
+	if (rest === "") return { lang, page: "home" };
+	const page = PAGES.find((p) => rest === `/${p}`);
+	return { lang, page: page ?? "notFound" };
+};
 
 const idr = new Intl.NumberFormat("id-ID", {
 	style: "currency",
@@ -32,16 +47,28 @@ function setHead(
 	if (!el.isConnected) document.head.append(el);
 }
 
-function useHead(lang: Lang, t: Dict) {
+function useHead({ lang, page }: Route, t: Dict) {
 	useEffect(() => {
+		const doc = page === "privacy" || page === "terms" ? t.legal[page] : null;
+		const title = doc ? `${doc.title} — LokaKas` : t.meta.title;
 		document.documentElement.lang = t.htmlLang;
-		document.title = t.meta.title;
+		document.title = page === "notFound" ? t.notFound.title : title;
 		setHead(
 			'meta[name="description"]',
 			() =>
 				Object.assign(document.createElement("meta"), { name: "description" }),
-			{ content: t.meta.description },
+			{ content: doc ? doc.description : t.meta.description },
 		);
+		const robots = document.head.querySelector('meta[name="robots"]');
+		if (page === "notFound") {
+			setHead(
+				'meta[name="robots"]',
+				() => Object.assign(document.createElement("meta"), { name: "robots" }),
+				{ content: "noindex" },
+			);
+			return;
+		}
+		robots?.remove();
 		const link = (rel: string, href: string, hreflang?: string) => {
 			const sel = hreflang
 				? `link[rel="${rel}"][hreflang="${hreflang}"]`
@@ -52,11 +79,11 @@ function useHead(lang: Lang, t: Dict) {
 				...(hreflang ? { hreflang } : {}),
 			});
 		};
-		link("canonical", ORIGIN + PATH[lang]);
-		link("alternate", ORIGIN + PATH.id, "id");
-		link("alternate", ORIGIN + PATH.en, "en");
-		link("alternate", ORIGIN + PATH.id, "x-default");
-	}, [lang, t]);
+		link("canonical", ORIGIN + pathFor(lang, page));
+		link("alternate", ORIGIN + pathFor("id", page), "id");
+		link("alternate", ORIGIN + pathFor("en", page), "en");
+		link("alternate", ORIGIN + pathFor("id", page), "x-default");
+	}, [lang, page, t]);
 }
 
 const storedTheme = () => {
@@ -102,11 +129,13 @@ const btn =
 
 function TopBar({
 	lang,
+	page,
 	t,
 	dark,
 	onToggle,
 }: {
 	lang: Lang;
+	page: Route["page"];
 	t: Dict;
 	dark: boolean;
 	onToggle: () => void;
@@ -114,7 +143,7 @@ function TopBar({
 	return (
 		<header className="sticky top-0 z-20 flex min-h-12 flex-wrap items-center justify-between gap-x-3 border-b border-hairline bg-paper px-4 py-1 sm:px-6">
 			<a
-				href={PATH[lang]}
+				href={pathFor(lang)}
 				className="inline-flex min-h-11 min-w-11 items-center gap-2 font-mono text-sm font-semibold text-ink"
 			>
 				<img src="/logo.svg" alt="" className="h-6 w-6" />
@@ -132,7 +161,7 @@ function TopBar({
 						<span key={l}>
 							{i > 0 && " / "}
 							<a
-								href={PATH[l]}
+								href={pathFor(l, page === "notFound" ? "home" : page)}
 								lang={l}
 								hrefLang={l}
 								aria-current={l === lang ? "true" : undefined}
@@ -155,7 +184,13 @@ function TopBar({
 					{dark ? t.nav.themeToLight : t.nav.themeToDark}
 				</button>
 				<a
-					href="#faq"
+					href={`${pathFor(lang)}#pricing`}
+					className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-medium text-ink underline-offset-4 hover:underline"
+				>
+					{t.nav.pricing}
+				</a>
+				<a
+					href={`${pathFor(lang)}#faq`}
 					className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-medium text-ink underline-offset-4 hover:underline"
 				>
 					{t.nav.faq}
@@ -428,6 +463,46 @@ function Faq({ t }: { t: Dict["faq"] }) {
 	);
 }
 
+function Pricing({ t }: { t: Dict["pricing"] }) {
+	return (
+		<section
+			id="pricing"
+			className="grid scroll-mt-14 border-b border-hairline lg:grid-cols-12"
+		>
+			<h2 className="px-4 py-6 text-sm font-semibold text-ink sm:px-6 sm:py-8 lg:col-span-4">
+				{t.title}
+			</h2>
+			<div className="flex flex-col items-start gap-4 border-t border-hairline px-4 py-6 sm:px-6 sm:py-8 lg:col-span-8 lg:border-l lg:border-t-0">
+				<h3 className="text-base font-semibold text-ink">{t.name}</h3>
+				<p className="text-4xl font-medium tracking-[-0.04em] text-ink">
+					{t.price}
+				</p>
+				<p className="max-w-3xl text-sm text-ink-2">{t.body}</p>
+				<ul className="max-w-3xl list-disc pl-5 text-sm text-ink-2">
+					{t.items.map((i) => (
+						<li key={i}>{i}</li>
+					))}
+				</ul>
+				<p className="max-w-3xl text-sm text-ink-2">{t.note}</p>
+				<div className="flex flex-wrap gap-3">
+					<a
+						href={SELF_HOST_URL}
+						className={`${btn} min-h-11 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
+					>
+						{t.selfHost}
+					</a>
+					<a
+						href={REPO_URL}
+						className={`${btn} min-h-11 border border-ink px-4 text-ink hover:bg-inverse hover:text-on-inverse`}
+					>
+						{t.repo}
+					</a>
+				</div>
+			</div>
+		</section>
+	);
+}
+
 function CopyButton({
 	text,
 	label,
@@ -662,45 +737,125 @@ function TechBand({ t }: { t: Dict }) {
 	);
 }
 
-function Footer({ t }: { t: Dict }) {
+const footLink =
+	"inline-flex min-h-11 min-w-11 items-center justify-center hover:text-on-band-strong hover:underline";
+
+function Footer({ t, lang }: { t: Dict; lang: Lang }) {
 	return (
-		<footer className="on-dark flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-band-line bg-band px-4 py-4 text-sm text-on-band-2 sm:px-6">
-			<span className="font-semibold text-on-band">{t.footer.version}</span>
-			<span className="font-mono">lokakas.id</span>
-			<span className="flex gap-2">
-				<a
-					href={DEMO_URL}
-					className="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-on-band-strong hover:underline"
+		<footer className="on-dark grid gap-x-6 gap-y-2 border-t border-band-line bg-band px-4 py-4 text-sm text-on-band-2 sm:px-6 md:grid-cols-2">
+			<div>
+				<p className="font-semibold text-on-band">{t.footer.business}</p>
+				<p className="font-mono">lokakas.id</p>
+				<p>{t.footer.version}</p>
+			</div>
+			<div className="flex flex-col md:items-end">
+				<p className="inline-flex min-h-11 items-center gap-2">
+					{t.footer.contact}:
+					<a
+						href={`mailto:${EMAIL}`}
+						className="underline underline-offset-4 hover:text-on-band-strong"
+					>
+						{t.footer.email}
+					</a>
+				</p>
+				<nav
+					aria-label={t.footer.legalLabel}
+					className="flex flex-wrap gap-x-2 md:justify-end"
 				>
-					{t.nav.demo}
-				</a>
-				<a
-					href={REPO_URL}
-					className="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-on-band-strong hover:underline"
-				>
-					{t.nav.repo}
-				</a>
-			</span>
+					<a href={pathFor(lang, "privacy")} className={footLink}>
+						{t.footer.privacy}
+					</a>
+					<a href={pathFor(lang, "terms")} className={footLink}>
+						{t.footer.terms}
+					</a>
+					<a href={DEMO_URL} className={footLink}>
+						{t.nav.demo}
+					</a>
+					<a href={REPO_URL} className={footLink}>
+						{t.nav.repo}
+					</a>
+				</nav>
+			</div>
 		</footer>
 	);
 }
 
+function LegalPage({ doc, legal }: { doc: Doc; legal: Legal }) {
+	return (
+		<article className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-16">
+			<h1 className="text-3xl font-medium tracking-[-0.03em] text-ink sm:text-4xl">
+				{doc.title}
+			</h1>
+			<p className="mt-2 font-mono text-xs text-ink-2">
+				{legal.updatedLabel}: {legal.updated}
+			</p>
+			<p className="mt-6 text-sm text-ink">{doc.intro}</p>
+			{doc.sections.map((s) => (
+				<section key={s.h} className="mt-8">
+					<h2 className="text-base font-semibold text-ink">{s.h}</h2>
+					{s.p.map((p) => (
+						<p key={p} className="mt-2 text-sm text-ink-2">
+							{p}
+						</p>
+					))}
+					{s.ul.length > 0 && (
+						<ul className="mt-2 list-disc pl-5 text-sm text-ink-2">
+							{s.ul.map((li) => (
+								<li key={li} className="mt-1">
+									{li}
+								</li>
+							))}
+						</ul>
+					)}
+				</section>
+			))}
+		</article>
+	);
+}
+
+function NotFound({ t, lang }: { t: Dict["notFound"]; lang: Lang }) {
+	return (
+		<section className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
+			<h1 className="text-3xl font-medium tracking-[-0.03em] text-ink">
+				{t.title}
+			</h1>
+			<p className="mt-2 text-sm text-ink-2">{t.body}</p>
+			<a
+				href={pathFor(lang)}
+				className={`${btn} mt-6 min-h-11 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
+			>
+				{t.home}
+			</a>
+		</section>
+	);
+}
+
 export default function App() {
-	const lang = langFromPath();
+	const route = routeFromPath();
+	const { lang, page } = route;
 	const t = dict[lang];
 	const [dark, toggle] = useDark();
-	useHead(lang, t);
+	useHead(route, t);
 	return (
 		<>
-			<TopBar lang={lang} t={t} dark={dark} onToggle={toggle} />
+			<TopBar lang={lang} page={page} t={t} dark={dark} onToggle={toggle} />
 			<main>
-				<Hero t={t} />
-				<Benefits t={t.benefits} />
-				<SpecStrip specs={t.specs} />
-				<Faq t={t.faq} />
-				<TechBand t={t} />
+				{page === "home" ? (
+					<>
+						<Hero t={t} />
+						<Benefits t={t.benefits} />
+						<SpecStrip specs={t.specs} />
+						<Pricing t={t.pricing} />
+						<Faq t={t.faq} />
+						<TechBand t={t} />
+					</>
+				) : page === "notFound" ? (
+					<NotFound t={t.notFound} lang={lang} />
+				) : (
+					<LegalPage doc={t.legal[page]} legal={t.legal} />
+				)}
 			</main>
-			<Footer t={t} />
+			<Footer t={t} lang={lang} />
 		</>
 	);
 }

@@ -14,15 +14,16 @@ test.describe("Permission-based gating (web)", () => {
 			},
 		});
 		await page.goto("/id");
-		await expect(
-			page.getByRole("link", { name: "Kasir" }).first(),
-		).toBeVisible();
-		for (const label of ["Produk", "Pelanggan", "Akun"]) {
+		for (const label of ["Produk", "Akun"]) {
 			await expect(
 				page.locator("nav a", { hasText: label }).first(),
 			).toBeVisible();
 		}
+		// no pos.use and no customer read (#651): checkout, history and customers are hidden
 		for (const label of [
+			"Kasir",
+			"Transaksi",
+			"Pelanggan",
 			"Laporan",
 			"Pengguna",
 			"Pengaturan",

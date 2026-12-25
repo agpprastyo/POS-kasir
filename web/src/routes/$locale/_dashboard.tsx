@@ -18,6 +18,7 @@ import { useNavigationMenu } from "@/hooks/useNavigationMenu";
 import { useSidebarWidth } from "@/hooks/useSidebarWidth";
 import { meQueryOptions } from "@/lib/api/query/auth";
 import { useBrandingSettingsQuery } from "@/lib/api/query/settings";
+import { usePermissions } from "@/lib/auth/rbac";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { ordersQueryKeyForEvent } from "@/lib/ws-events";
@@ -53,10 +54,12 @@ function DashboardLayout() {
 	const { data: branding } = useBrandingSettingsQuery();
 	const queryClient = useQueryClient();
 
+	const { can } = usePermissions();
+	// `GET /ws` needs `pos.use`: without it the socket would only be refused.
 	useAppWebSocket((event) => {
 		const queryKey = ordersQueryKeyForEvent(event.type);
 		if (queryKey) queryClient.invalidateQueries({ queryKey });
-	});
+	}, can("pos.use"));
 
 	useEffect(() => {
 		if (branding?.app_name) {

@@ -5,7 +5,10 @@ import { useTranslation } from "react-i18next";
 import { PREFILL } from "@/components/common/DiscardGuard";
 import { FormSheet } from "@/components/common/FormSheet";
 import { roleFormSchema } from "@/components/roles/formSchema";
-import { PermissionMatrix } from "@/components/roles/PermissionMatrix";
+import {
+	OWN_ROLE_HINT_ID,
+	PermissionMatrix,
+} from "@/components/roles/PermissionMatrix";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,8 +34,8 @@ export function RoleFormSheet({
 	const { t } = useTranslation();
 	const mutation = useRoleMutation();
 	// The API answers 400 when an actor drops role.manage from their own role: lock it here.
-	const actorRole = useAuth().user?.role;
-	const own = !!role && role.name === actorRole;
+	const ownRoleId = useAuth().user?.roleId;
+	const own = !!role && !!ownRoleId && role.id === ownRoleId;
 	const form = useForm({
 		defaultValues: { name: "", permissions: [] as Permission[] },
 		validators: { onChange: roleFormSchema },
@@ -120,7 +123,10 @@ export function RoleFormSheet({
 								pinned={own ? ["role.manage"] : []}
 							/>
 							{own && (
-								<p className="text-xs text-muted-foreground">
+								<p
+									id={OWN_ROLE_HINT_ID}
+									className="text-xs text-muted-foreground"
+								>
 									{t("roles.form.own_role_hint")}
 								</p>
 							)}

@@ -204,3 +204,74 @@ test.describe("Session handling", () => {
 		await expect(page).toHaveURL(/\/id\/login/);
 	});
 });
+
+// PNTC: AUTH-P62 AUTH-N99
+test.describe("Permission-driven entry points (#651)", () => {
+	const ENTRY = ["Kasir", "Transaksi"];
+	const POS_CALLS = /\/(orders|shifts|payment-methods|cancellation-reasons)\b/;
+
+	test("AUTH-N99 read-only role (data.read) sees no checkout, shift or history entry and makes no POS call", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			sessionUser: { role: "Pembaca", permissions: ["data.read"] },
+		});
+		await page.goto("/id");
+		await expect(
+			page.locator("nav a", { hasText: "Pelanggan" }).first(),
+		).toBeVisible();
+		for (const label of ENTRY)
+			await expect(page.locator("nav a", { hasText: label })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: /Mesin Kasir/ })).toHaveCount(
+			0,
+		);
+		for (const path of ["/id/order", "/id/transactions"]) {
+			await page.goto(path);
+			await expect(page).toHaveURL(/\/id\/forbidden$/);
+		}
+		expect(api.requests.filter((r) => POS_CALLS.test(r))).toEqual([]);
+	});
+
+	test("AUTH-N99 empty role keeps only Ringkasan and Akun, no API call beyond login and /me", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			sessionUser: { role: "Kosong", permissions: [] },
+		});
+		await page.goto("/id");
+		await expect(
+			page.locator("nav a", { hasText: "Akun" }).first(),
+		).toBeVisible();
+		for (const label of [...ENTRY, "Pelanggan", "Produk", "Laporan"])
+			await expect(page.locator("nav a", { hasText: label })).toHaveCount(0);
+		await page.goto("/id/customers");
+		await expect(page).toHaveURL(/\/id\/forbidden$/);
+		expect(
+			api.requests.filter(
+				(r) =>
+					POS_CALLS.test(r) || /\/(customers|products|categories)\b/.test(r),
+			),
+		).toEqual([]);
+	});
+
+	test("AUTH-P62 role with pos.use only reaches checkout, shift and history, not the customer list", async ({
+		page,
+	}) => {
+		await mockApi(page, {
+			signedInAs: "cashier",
+			sessionUser: { role: "Kasir Saja", permissions: ["pos.use"] },
+		});
+		await page.goto("/id");
+		for (const label of ENTRY)
+			await expect(
+				page.locator("nav a", { hasText: label }).first(),
+			).toBeVisible();
+		await expect(page.locator("nav a", { hasText: "Pelanggan" })).toHaveCount(
+			0,
+		);
+		await page.goto("/id/order");
+		await expect(page).toHaveURL(/\/id\/order$/);
+	});
+});

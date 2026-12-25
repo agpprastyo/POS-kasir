@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { loadLocale } from "@/lib/i18n";
-import { PermissionMatrix } from "./PermissionMatrix";
+import { OWN_ROLE_HINT_ID, PermissionMatrix } from "./PermissionMatrix";
 
 afterEach(cleanup);
 beforeAll(() => loadLocale("en"));
@@ -49,21 +49,31 @@ describe("PermissionMatrix", () => {
 	// PNTC: AUTH-N96
 	it("AUTH-N96 create/update/delete lock read of the same resource only", () => {
 		render(<Harness initial={["user.read", "user.update"]} />);
-		const read = screen.getAllByRole("checkbox")[16];
+		const read = box("View users");
 		expect(read.getAttribute("aria-checked")).toBe("true");
 		expect(read.hasAttribute("disabled")).toBe(true);
-		const prodRead = screen.getAllByRole("checkbox")[0];
-		expect(prodRead.hasAttribute("disabled")).toBe(false);
-		fireEvent.click(screen.getAllByRole("checkbox")[18]);
+		expect(box("View products").hasAttribute("disabled")).toBe(false);
+		fireEvent.click(box("Edit and deactivate users"));
 		expect(last).toEqual(["user.read"]);
 		expect(read.hasAttribute("disabled")).toBe(false);
 	});
 
 	// PNTC: AUTH-N97
-	it("AUTH-N97 pinned role.manage is ticked and cannot be removed", () => {
+	it("AUTH-N97 pinned role.manage is ticked, cannot be removed and names its reason", () => {
 		render(<Harness initial={["role.manage"]} pinned={["role.manage"]} />);
 		expect(isOn("Manage roles")).toBe(true);
 		expect(box("Manage roles").hasAttribute("disabled")).toBe(true);
+		expect(box("Manage roles").getAttribute("aria-describedby")).toBe(
+			OWN_ROLE_HINT_ID,
+		);
+	});
+
+	// PNTC: AUTH-N96
+	it("AUTH-N96 a locked read is announced with its reason, a free one is not", () => {
+		render(<Harness initial={["user.read", "user.update"]} />);
+		const id = box("View users").getAttribute("aria-describedby") ?? "";
+		expect(document.getElementById(id)?.textContent).toMatch(/required by/);
+		expect(box("View products").hasAttribute("aria-describedby")).toBe(false);
 	});
 
 	// PNTC: AUTH-N98

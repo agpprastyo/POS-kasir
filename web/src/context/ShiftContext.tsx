@@ -3,6 +3,7 @@ import type React from "react";
 import { createContext, useContext, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useGetCurrentShift } from "@/hooks/useShift";
+import { useRBAC } from "@/lib/auth/rbac";
 
 interface ShiftContextType {
 	shift: Shift | null | undefined;
@@ -21,11 +22,14 @@ export const ShiftProvider: React.FC<{ children: React.ReactNode }> = ({
 	children,
 }) => {
 	const { isAuthenticated } = useAuth();
+	const { canAccessApi } = useRBAC();
 	const {
 		data: shift,
 		isLoading,
 		refetch,
-	} = useGetCurrentShift({ enabled: isAuthenticated });
+	} = useGetCurrentShift({
+		enabled: isAuthenticated && canAccessApi("GET", "/shifts/current"),
+	});
 
 	const [openShiftModalOpen, setOpenShiftModalOpen] = useState(false);
 	const [closeShiftModalOpen, setCloseShiftModalOpen] = useState(false);

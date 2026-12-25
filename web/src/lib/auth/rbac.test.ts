@@ -55,12 +55,15 @@ describe("hasApiAccess mirrors Worker guards", () => {
 	it("custom role: only its own permissions open endpoints", () => {
 		const u = {
 			role: "stok",
-			permissions: ["product.create", "product.update"],
+			permissions: ["product.read", "product.create", "product.update"],
 		};
 		expect(hasApiAccess(u, "POST", "/products")).toBe(true);
 		expect(hasApiAccess(u, "DELETE", "/products/{id}")).toBe(false);
 		expect(hasApiAccess(u, "GET", "/reports/sales")).toBe(false);
 		expect(hasApiAccess(u, "GET", "/products")).toBe(true);
+		expect(
+			hasApiAccess({ role: "kosong", permissions: [] }, "POST", "/products"),
+		).toBe(false);
 		expect(hasApiAccess({ role: "kosong" }, "POST", "/products")).toBe(false);
 	});
 
@@ -113,5 +116,78 @@ describe("route coverage", () => {
 				);
 			}
 		}
+	});
+});
+
+// Expected keys written by hand from `requirePermission(...)` in `api/src/routes/*` (the API test
+// `route-auth-coverage.test.ts` pins those); the UI must be neither stricter nor looser.
+describe("rbacRules mirror the API gates (#651)", () => {
+	const POS_SETTINGS = ["pos.use", "settings.manage"];
+	const cases: [string, "GET" | "POST" | "PUT", string, string[]][] = [
+		[
+			"branding",
+			"GET",
+			"/settings/branding",
+			["pos.use", "data.read", "settings.manage"],
+		],
+		["printer", "GET", "/settings/printer", POS_SETTINGS],
+		["payment methods", "GET", "/payment-methods", POS_SETTINGS],
+		["cancellation reasons", "GET", "/cancellation-reasons", POS_SETTINGS],
+		["categories", "GET", "/categories", ["data.read", "category.read"]],
+		["products", "GET", "/products/{id}", ["data.read", "product.read"]],
+		["customers", "GET", "/customers", ["data.read", "customer.read"]],
+		["promotions", "GET", "/promotions", ["data.read", "promotion.read"]],
+		[
+			"cashier performance",
+			"GET",
+			"/reports/cashier-performance",
+			["pos.use", "report.view"],
+		],
+		["checkout", "POST", "/orders", ["pos.use"]],
+		["history", "GET", "/orders", ["pos.use"]],
+		["items", "PUT", "/orders/{id}/items", ["pos.use"]],
+		["shift", "GET", "/shifts/current", ["pos.use"]],
+	];
+	for (const [name, method, path, keys] of cases) {
+		it(`${name}: ${method} ${path} needs any of ${keys.join(", ")}`, () => {
+			expect(RBAC_RULES[`${method} ${path}`]).toEqual(
+				keys.length === 1 ? keys[0] : keys,
+			);
+		});
+	}
+
+	// PNTC: AUTH-P61
+	it("AUTH-P61 a role holding a rule's key calls it; super admin calls every rule", () => {
+		for (const [key, need] of Object.entries(RBAC_RULES)) {
+			const [method, path] = key.split(" ") as ["GET", string];
+			for (const p of typeof need === "string" ? [need] : need)
+				expect(
+					hasApiAccess({ role: "x", permissions: [p] }, method, path),
+					`${key} with ${p}`,
+				).toBe(true);
+			expect(hasApiAccess({ role: "super_admin" }, method, path), key).toBe(
+				true,
+			);
+		}
+	});
+
+	// PNTC: AUTH-N99
+	it("AUTH-N99 no rule is open to every user; empty role calls nothing, read-only role calls no write and no checkout", () => {
+		expect(Object.values(RBAC_RULES)).not.toContain("any");
+		const readOnly = {
+			role: "ro",
+			permissions: ["data.read", "product.read", "customer.read"],
+		};
+		for (const key of Object.keys(RBAC_RULES)) {
+			const [method, path] = key.split(" ") as ["GET", string];
+			expect(
+				hasApiAccess({ role: "empty", permissions: [] }, method, path),
+				key,
+			).toBe(false);
+			if (method !== "GET" || /^\/(orders|shifts)/.test(path))
+				expect(hasApiAccess(readOnly, method, path), key).toBe(false);
+		}
+		expect(hasApiAccess(readOnly, "GET", "/products")).toBe(true);
+		expect(hasApiAccess(readOnly, "GET", "/payment-methods")).toBe(false);
 	});
 });

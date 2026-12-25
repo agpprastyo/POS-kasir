@@ -127,7 +127,7 @@ test.describe("Custom roles (web)", () => {
 			sessionUser: { role: "Pengelola", permissions: ["role.manage"] },
 		});
 		api.roles.push({
-			id: "role-pengelola",
+			id: "role-Pengelola",
 			name: "Pengelola",
 			permissions: ["role.manage"],
 			isSystem: false,
@@ -137,5 +137,32 @@ test.describe("Custom roles (web)", () => {
 		const box = page.getByLabel("Kelola peran");
 		await expect(box).toBeChecked();
 		await expect(box).toBeDisabled();
+		await expect(box).toHaveAccessibleDescription(/tidak bisa dicabut/);
+	});
+
+	test("AUTH-N97 another role stays freely editable for the same user", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "admin",
+			sessionUser: { role: "Pengelola", permissions: ["role.manage"] },
+		});
+		api.roles.push(
+			{
+				id: "role-Pengelola",
+				name: "Pengelola",
+				permissions: ["role.manage"],
+				isSystem: false,
+			},
+			{
+				id: "role-gudang",
+				name: "Staf Gudang",
+				permissions: ["role.manage"],
+				isSystem: false,
+			},
+		);
+		await page.goto("/id/roles");
+		await page.getByRole("button", { name: "Ubah Staf Gudang" }).click();
+		await expect(page.getByLabel("Kelola peran")).toBeEnabled();
 	});
 });

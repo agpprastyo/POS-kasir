@@ -15,8 +15,12 @@ import { Label } from "@/components/ui/label";
 /**
  * Permission picker: resource x action grid plus single checkboxes. Ticking create/update/delete ticks and
  * locks read of the same resource, via the shared closure (the API normalizes again; this is convenience).
- * `pinned` permissions stay ticked and locked.
+ * `pinned` permissions stay ticked and locked. A locked box names its reason via `aria-describedby`
+ * (`OWN_ROLE_HINT_ID` = the hint the role form renders for a pinned box).
  */
+export const OWN_ROLE_HINT_ID = "own-role-hint";
+const IMPLIED_HINT_ID = "perm-implied-hint";
+
 export function PermissionMatrix({
 	value,
 	onChange,
@@ -38,6 +42,13 @@ export function PermissionMatrix({
 				aria-label={id ? undefined : t(`roles.permissions.${p}`)}
 				checked={locked || value.includes(p)}
 				disabled={locked}
+				aria-describedby={
+					pinned.includes(p)
+						? OWN_ROLE_HINT_ID
+						: implied
+							? IMPLIED_HINT_ID
+							: undefined
+				}
 				onCheckedChange={(c) =>
 					onChange(
 						c === true
@@ -50,6 +61,9 @@ export function PermissionMatrix({
 	};
 	return (
 		<div className="grid gap-4">
+			<p id={IMPLIED_HINT_ID} className="sr-only">
+				{t("roles.form.implied_hint")}
+			</p>
 			<table className="w-full text-sm">
 				<thead>
 					<tr className="text-left text-muted-foreground">

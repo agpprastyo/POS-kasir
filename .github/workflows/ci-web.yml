@@ -26,6 +26,7 @@ on:
       - "!docs/pntc/runs/**"
       - "pntc/**"
       - "scripts/pntc-check.sh"
+      - "scripts/check-permission-sync.mjs"
       - "scripts/check-offline-fetch-timeout.sh"
       - "perf/**"
       - "scripts/bundle-budget.mjs"
@@ -49,6 +50,7 @@ on:
       - "!docs/pntc/runs/**"
       - "pntc/**"
       - "scripts/pntc-check.sh"
+      - "scripts/check-permission-sync.mjs"
       - "scripts/check-offline-fetch-timeout.sh"
       - "perf/**"
       - "scripts/bundle-budget.mjs"
@@ -79,6 +81,12 @@ jobs:
 
       - name: Install Dependencies (workspace root)
         run: bun install --frozen-lockfile
+
+      # #637 item 7: shared permission list = web matrix = en/id labels = PNTC rows.
+      - name: Permission lists in sync
+        run: |
+          bun scripts/check-permission-sync.mjs --self-test
+          bun scripts/check-permission-sync.mjs
 
       - name: Typecheck Frontend
         working-directory: ./web

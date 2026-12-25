@@ -981,7 +981,8 @@
 			"title_edit": "Edit Role",
 			"description": "Pick the permissions this role holds.",
 			"name": "Role name",
-			"permissions": "Permissions"
+			"permissions": "Permissions",
+			"own_role_hint": "Your own role keeps \"Manage roles\"; it cannot be removed."
 		},
 		"delete_title": "Delete role?",
 		"delete_warning": "A role that still has users cannot be deleted.",
@@ -1020,6 +1021,19 @@
 			"role.manage": "Manage roles",
 			"settings.manage": "Manage settings and backups",
 			"activity_log.view": "View activity logs"
+		},
+		"actions": {
+			"read": "View",
+			"create": "Create",
+			"update": "Edit",
+			"delete": "Delete"
+		},
+		"resources": {
+			"product": "Products",
+			"category": "Categories",
+			"customer": "Customers",
+			"promotion": "Promotions",
+			"user": "Users"
 		}
 	}
 }

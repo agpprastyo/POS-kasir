@@ -1,4 +1,3 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Loader2, Package, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -17,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { categoriesListQueryOptions } from "@/lib/api/query/categories";
+import { useCategoriesListQuery } from "@/lib/api/query/categories";
 import {
 	useDeleteProductMutation,
 	useProductDetailQuery,
@@ -43,9 +42,7 @@ export function ProductDetail({
 	const { isAllowed: canEdit } = useUpdateProductMutation();
 	const deleteMutation = useDeleteProductMutation();
 	const canDelete = deleteMutation.isAllowed;
-	const { data: categoriesData } = useSuspenseQuery(
-		categoriesListQueryOptions(),
-	);
+	const { data: categoriesData } = useCategoriesListQuery();
 	const categories = Array.isArray(categoriesData)
 		? categoriesData
 		: // biome-ignore lint/suspicious/noExplicitAny: legacy any

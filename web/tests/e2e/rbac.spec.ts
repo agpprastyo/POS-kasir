@@ -330,4 +330,29 @@ test.describe("Permission-driven entry points (#651)", () => {
 		])
 			await expect(page.getByRole("tab", { name: tab })).toHaveCount(0);
 	});
+
+	test("AUTH-P63 product.read-only role opens the product list and detail without any category call", async ({
+		page,
+	}) => {
+		const api = await mockApi(page, {
+			signedInAs: "cashier",
+			sessionUser: { role: "Baca Produk", permissions: ["product.read"] },
+		});
+		// the API answers 403 to GET /categories for this role
+		await page.route("**/api/v1/categories", (route) =>
+			route.fulfill({ status: 403, json: { message: "Forbidden" } }),
+		);
+		const denied: string[] = [];
+		page.on("response", (r) => r.status() === 403 && denied.push(r.url()));
+		await page.goto("/id/product");
+		await expect(page.getByText("Kopi Susu").first()).toBeVisible();
+		await page.goto("/id/product/p-1");
+		await expect(page).toHaveURL(/\/id\/product\/p-1/);
+		await expect(
+			page.getByRole("heading", { name: "Kopi Susu" }),
+		).toBeVisible();
+		expect(denied).toEqual([]);
+		expect(api.forbidden).toEqual([]);
+		expect(api.requests.filter((r) => /\/categories/.test(r))).toEqual([]);
+	});
 });

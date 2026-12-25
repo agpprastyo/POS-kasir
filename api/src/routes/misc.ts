@@ -28,7 +28,7 @@ export const miscRoutes = new Hono<AppEnv>();
 miscRoutes.get(
 	"/api/v1/payment-methods",
 	requireAuth,
-	requirePermission("pos.use"),
+	requirePermission("pos.use", "settings.manage"),
 	async (c) => {
 		const db = createWorkspaceDb(c);
 		const rows = await db

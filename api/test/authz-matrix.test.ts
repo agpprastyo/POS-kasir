@@ -1,6 +1,10 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { type Permission, permissions } from "@pos-kasir/shared";
+import {
+	normalizePermissions,
+	type Permission,
+	permissions,
+} from "@pos-kasir/shared";
 import { describe, expect, it } from "vitest";
 import { type Clause, routes } from "./helpers/routes";
 import { seedUser, signInCookie } from "./helpers/seed";
@@ -119,9 +123,69 @@ describe("table-driven authz (#637 items 2, 5, 6, 8)", () => {
 					await setPerms("role-probe", perms);
 					for (const r of g.routes) {
 						const res = await send(r.method, r.path, probe, BODY[r.key]);
-						if (res.status === 401 || refused(res))
+						if (res.status === 401 || refused(res) || res.status >= 500)
 							bad.push(`${r.key} [${sig}] with ${perms} -> ${res.status}`);
 					}
+				}
+			}
+			expect(bad).toEqual([]);
+		},
+		SLOW,
+	);
+
+	// Read paths of the shared data; categories and promotions have no read-by-id on these keys.
+	const READS: Record<string, string[]> = {
+		product: ["/products", "/products/p-1"],
+		category: ["/categories", "/categories/count"],
+		customer: ["/customers", "/customers/c-1"],
+		promotion: ["/promotions"],
+	};
+	const seedReads = async () => {
+		await db()
+			.prepare("INSERT INTO products (id, name, price) VALUES ('p-1', 'P', 1)")
+			.run();
+		await db()
+			.prepare("INSERT INTO customers (id, name) VALUES ('c-1', 'C')")
+			.run();
+	};
+
+	// PNTC: AUTH-P57
+	it(
+		"AUTH-P57 a role holding only R.create (no data.read) reads R's list and detail",
+		async () => {
+			const { probe } = await setup();
+			await seedReads();
+			const bad: string[] = [];
+			for (const [res, paths] of Object.entries(READS)) {
+				const perms = normalizePermissions([`${res}.create`] as Permission[]);
+				expect(perms).not.toContain("data.read");
+				await setPerms("role-probe", perms);
+				for (const p of paths) {
+					const r = await send("GET", `/api/v1${p}`, probe);
+					if (r.status !== 200) bad.push(`${p} with ${perms} -> ${r.status}`);
+				}
+			}
+			expect(bad).toEqual([]);
+		},
+		SLOW,
+	);
+
+	// PNTC: AUTH-N94
+	it(
+		"AUTH-N94 a role with neither data.read nor a read key of R is refused on R's reads",
+		async () => {
+			const { probe } = await setup();
+			await seedReads();
+			const bad: string[] = [];
+			for (const [res, paths] of Object.entries(READS)) {
+				// every other resource's keys and pos.use, but nothing that implies this read
+				const perms = permissions.filter(
+					(p) => p !== "data.read" && !p.startsWith(`${res}.`),
+				);
+				await setPerms("role-probe", perms);
+				for (const p of paths) {
+					const r = await send("GET", `/api/v1${p}`, probe);
+					if (!refused(r)) bad.push(`${p} -> ${r.status}`);
 				}
 			}
 			expect(bad).toEqual([]);

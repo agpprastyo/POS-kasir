@@ -26,43 +26,47 @@ export const customerRoutes = new Hono<AppEnv>();
 
 customerRoutes.use("*", requireAuth);
 
-customerRoutes.get("/", requirePermission("data.read"), async (c) => {
-	const parsed = customersQuery.safeParse(c.req.query());
-	if (!parsed.success)
-		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
-	const { q, limit } = parsed.data;
-	const db = createWorkspaceDb(c);
-	// Neither q nor limit: legacy answer (every customer).
-	if (q === undefined && limit === undefined) {
+customerRoutes.get(
+	"/",
+	requirePermission("data.read", "customer.read"),
+	async (c) => {
+		const parsed = customersQuery.safeParse(c.req.query());
+		if (!parsed.success)
+			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+		const { q, limit } = parsed.data;
+		const db = createWorkspaceDb(c);
+		// Neither q nor limit: legacy answer (every customer).
+		if (q === undefined && limit === undefined) {
+			const rows: Customer[] = await db
+				.select()
+				.from(schema.customers)
+				.orderBy(schema.customers.id);
+			return ok(c, rows);
+		}
+		// ponytail: LIKE '%x%' scans the table; fine for thousands of rows, add FTS when it grows.
+		const search = q && q.length >= 2;
+		const like = search ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : "";
 		const rows: Customer[] = await db
 			.select()
 			.from(schema.customers)
-			.orderBy(schema.customers.id);
+			.where(
+				search
+					? or(
+							...[schema.customers.name, schema.customers.phone].map(
+								(col) => sql`${col} like ${like} escape '\\'`,
+							),
+						)
+					: undefined,
+			)
+			.orderBy(
+				...(search
+					? [asc(schema.customers.name), asc(schema.customers.id)]
+					: [desc(schema.customers.createdAt), desc(schema.customers.id)]),
+			)
+			.limit(limit ?? 50);
 		return ok(c, rows);
-	}
-	// ponytail: LIKE '%x%' scans the table; fine for thousands of rows, add FTS when it grows.
-	const search = q && q.length >= 2;
-	const like = search ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : "";
-	const rows: Customer[] = await db
-		.select()
-		.from(schema.customers)
-		.where(
-			search
-				? or(
-						...[schema.customers.name, schema.customers.phone].map(
-							(col) => sql`${col} like ${like} escape '\\'`,
-						),
-					)
-				: undefined,
-		)
-		.orderBy(
-			...(search
-				? [asc(schema.customers.name), asc(schema.customers.id)]
-				: [desc(schema.customers.createdAt), desc(schema.customers.id)]),
-		)
-		.limit(limit ?? 50);
-	return ok(c, rows);
-});
+	},
+);
 
 customerRoutes.post("/", requirePermission("customer.create"), async (c) => {
 	const body = await c.req.json().catch(() => null);
@@ -92,16 +96,20 @@ customerRoutes.post("/", requirePermission("customer.create"), async (c) => {
 	return created(c, inserted);
 });
 
-customerRoutes.get("/:id", requirePermission("data.read"), async (c) => {
-	const db = createWorkspaceDb(c);
-	const [customer]: Customer[] = await db
-		.select()
-		.from(schema.customers)
-		.where(eq(schema.customers.id, c.req.param("id")))
-		.limit(1);
-	if (!customer) return fail(c, "Customer not found", 404);
-	return ok(c, customer);
-});
+customerRoutes.get(
+	"/:id",
+	requirePermission("data.read", "customer.read"),
+	async (c) => {
+		const db = createWorkspaceDb(c);
+		const [customer]: Customer[] = await db
+			.select()
+			.from(schema.customers)
+			.where(eq(schema.customers.id, c.req.param("id")))
+			.limit(1);
+		if (!customer) return fail(c, "Customer not found", 404);
+		return ok(c, customer);
+	},
+);
 
 customerRoutes.put("/:id", requirePermission("customer.update"), async (c) => {
 	const body = await c.req.json().catch(() => null);

@@ -18,14 +18,18 @@ export const promotionRoutes = new Hono<AppEnv>();
 
 promotionRoutes.use("*", requireAuth);
 
-promotionRoutes.get("/", requirePermission("data.read"), async (c) => {
-	const db = createWorkspaceDb(c);
-	const rows: Promotion[] = await db
-		.select()
-		.from(schema.promotions)
-		.where(isNull(schema.promotions.deletedAt));
-	return ok(c, rows);
-});
+promotionRoutes.get(
+	"/",
+	requirePermission("data.read", "promotion.read"),
+	async (c) => {
+		const db = createWorkspaceDb(c);
+		const rows: Promotion[] = await db
+			.select()
+			.from(schema.promotions)
+			.where(isNull(schema.promotions.deletedAt));
+		return ok(c, rows);
+	},
+);
 
 promotionRoutes.post("/", requirePermission("promotion.create"), async (c) => {
 	const body = await c.req.json().catch(() => null);

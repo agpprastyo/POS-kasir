@@ -51,7 +51,7 @@ const DIRECT_ON_APP = [
 // Compared with the keys read from the real `requirePermission(...)` calls, so a wrong key in a route
 // (or a stale line here) goes red.
 const EXPECTED: Record<string, string> = {
-	"GET /api/v1/payment-methods": "pos.use",
+	"GET /api/v1/payment-methods": "pos.use|settings.manage",
 	"GET /api/v1/activity-logs": "activity_log.view",
 	"GET /api/v1/activity-logs/users": "activity_log.view",
 	"GET /api/v1/ws": "pos.use",
@@ -69,8 +69,8 @@ const EXPECTED: Record<string, string> = {
 	"PUT /api/v1/roles/:id": "role.manage",
 	"DELETE /api/v1/roles/:id": "role.manage",
 
-	"GET /api/v1/categories": "data.read",
-	"GET /api/v1/categories/count": "data.read",
+	"GET /api/v1/categories": "data.read|category.read",
+	"GET /api/v1/categories/count": "data.read|category.read",
 	"POST /api/v1/categories": "category.create",
 	"GET /api/v1/categories/:id": "category.update",
 	"PUT /api/v1/categories/:id": "category.update",
@@ -82,10 +82,10 @@ const EXPECTED: Record<string, string> = {
 	"PUT /api/v1/cancellation-reasons/:id": "settings.manage",
 	"DELETE /api/v1/cancellation-reasons/:id": "settings.manage",
 
-	"GET /api/v1/products": "data.read",
+	"GET /api/v1/products": "data.read|product.read",
 	"GET /api/v1/products/trash": "product.delete",
 	"POST /api/v1/products": "product.create",
-	"GET /api/v1/products/:id": "data.read",
+	"GET /api/v1/products/:id": "data.read|product.read",
 	"PATCH /api/v1/products/:id": "product.update",
 	"DELETE /api/v1/products/:id": "product.delete",
 	"POST /api/v1/products/trash/:id/restore": "product.delete",
@@ -104,7 +104,7 @@ const EXPECTED: Record<string, string> = {
 	"POST /api/v1/orders/:id/cancel": "pos.use",
 	"GET /api/v1/orders/:id/print-data": "pos.use",
 
-	"GET /api/v1/promotions": "data.read",
+	"GET /api/v1/promotions": "data.read|promotion.read",
 	"POST /api/v1/promotions": "promotion.create",
 	"PUT /api/v1/promotions/:id": "promotion.update",
 	"DELETE /api/v1/promotions/:id": "promotion.delete",
@@ -114,9 +114,9 @@ const EXPECTED: Record<string, string> = {
 	"POST /api/v1/shifts/end": "pos.use",
 	"POST /api/v1/shifts/cash-transaction": "pos.use",
 
-	"GET /api/v1/customers": "data.read",
+	"GET /api/v1/customers": "data.read|customer.read",
 	"POST /api/v1/customers": "customer.create",
-	"GET /api/v1/customers/:id": "data.read",
+	"GET /api/v1/customers/:id": "data.read|customer.read",
 	"PUT /api/v1/customers/:id": "customer.update",
 
 	// Own row only without report.view (checked inside the handler); the rest need report.view.

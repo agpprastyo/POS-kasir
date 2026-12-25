@@ -70,12 +70,10 @@ const prefixOf = (route: string) => {
 const ROUTES: [string, Need, Need][] = [
 	...OLD.map(([route, old]): [string, Need, Need] => {
 		const clauses = clausesOf(prefixOf(route));
-		return [
-			route,
-			old,
-			// each route here has a single clause; a second one would need its own row
-			clauses.length === 1 ? ([...(clauses[0] ?? [])] as string[]) : "any",
-		];
+		// each route here has a single clause (any one of its keys); a second one would need its own row
+		if (clauses.length !== 1)
+			throw new Error(`${route}: expected 1 clause, got ${clauses.length}`);
+		return [route, old, [...(clauses[0] ?? [])] as string[]];
 	}),
 	...HANDLER_KEYS.map((k): [string, Need, Need] => [k, k, k]),
 ];

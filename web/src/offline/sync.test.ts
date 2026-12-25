@@ -511,6 +511,52 @@ describe("retry and backoff", () => {
 	});
 });
 
+// PNTC: OFFL-N27
+describe("403", () => {
+	it("on the probe stops forbidden, queue untouched", async () => {
+		await q(T1);
+		const srv = fakeServer({ before: () => httpErr(403) });
+		expect(await run(srv)).toMatchObject({ stopped: "forbidden" });
+		expect(srv.calls).toHaveLength(1);
+		expect(await list()).toHaveLength(1);
+	});
+
+	it("on create keeps every entry pending, no conflict, stops the run", async () => {
+		await q(T1);
+		await q(T2);
+		const srv = fakeServer({
+			before: (c) => (c.url === "/orders" ? httpErr(403) : undefined),
+		});
+		expect(await run(srv)).toMatchObject({
+			stopped: "forbidden",
+			synced: 0,
+			conflicts: 0,
+		});
+		expect(srv.create()).toHaveLength(1);
+		const all = await list();
+		expect(all).toHaveLength(2);
+		expect(all.every((e) => e.state === "pending" && !e.conflict)).toBe(true);
+	});
+
+	it("on pay keeps serverOrderId and syncs once allowed again", async () => {
+		await q(T1);
+		let dead = true;
+		const srv = fakeServer({
+			before: (c) =>
+				dead && c.url.endsWith("/pay/manual") ? httpErr(403) : undefined,
+		});
+		expect(await run(srv)).toMatchObject({ stopped: "forbidden" });
+		expect((await list())[0]).toMatchObject({
+			state: "pending",
+			serverOrderId: "srv-1",
+		});
+		dead = false;
+		expect(await run(srv)).toMatchObject({ synced: 1 });
+		expect(srv.create()).toHaveLength(1);
+		expect(await list()).toHaveLength(0);
+	});
+});
+
 describe("401", () => {
 	it("on create: queue intact and released", async () => {
 		await q(T1);

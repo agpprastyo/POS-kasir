@@ -795,6 +795,7 @@
 		"logout_blocked": "Ada {{count}} penjualan belum tersinkron di perangkat ini. Sinkronkan dulu sebelum keluar.",
 		"shift_blocked": "Ada {{count}} penjualan belum tersinkron. Sinkronkan dulu sebelum menutup mesin kasir.",
 		"relogin": "Sesi berakhir. {{count}} penjualan masih mengantre di perangkat ini. Masuk lagi sebagai pengguna yang sama untuk menyinkronkan.",
+		"forbidden": "Akun Anda tidak diizinkan menyinkronkan penjualan. {{count}} penjualan tetap di perangkat ini. Hubungi admin, lalu sinkronkan lagi.",
 		"kept_warning": "{{count}} penjualan lain (perlu ditinjau atau milik pengguna lain) tetap di perangkat ini. Tidak menghalangi.",
 		"kept_shift": "{{count}} penjualan lain (perlu ditinjau atau milik pengguna lain) tetap di perangkat ini. Tidak menghalangi. Uang tunainya belum masuk Uang Diharapkan.",
 		"guard_failed": "Gagal memeriksa penjualan belum tersinkron. Jika lanjut, penjualan itu tetap di perangkat ini dan terkirim setelah Anda masuk lagi.",
@@ -914,6 +915,7 @@
 			"update_failed": "Gagal memperbarui pelanggan: {{message}}",
 			"delete_success": "Pelanggan berhasil dihapus",
 			"delete_failed": "Gagal menghapus pelanggan: {{message}}",
+			"delete_has_orders": "Pelanggan ini memiliki pesanan dan tidak dapat dihapus.",
 			"save_failed": "Gagal menyimpan pelanggan: {{message}}"
 		},
 		"actions": {

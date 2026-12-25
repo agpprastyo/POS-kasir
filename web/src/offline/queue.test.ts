@@ -275,6 +275,22 @@ describe("queue", () => {
 		expect(await refreshCount()).toBe(1);
 	});
 
+	// PNTC: OFFL-N27
+	it("403 tells the user, keeps the queue, arms no timer", async () => {
+		await add();
+		await add();
+		h.sync.mockResolvedValue({
+			synced: 0,
+			conflicts: 0,
+			stopped: "forbidden",
+		});
+		await syncNow();
+		expect(h.toast).toHaveBeenCalledTimes(1);
+		expect(h.toast.mock.calls[0][1]).toMatchObject({ id: "sync-forbidden" });
+		expect(retryTimers()).toBe(0);
+		expect(await refreshCount()).toBe(2);
+	});
+
 	it("promptRelogin does nothing on an empty queue (caller redirects)", async () => {
 		expect(await promptRelogin("u1")).toBe(false);
 		expect(h.toast).not.toHaveBeenCalled();

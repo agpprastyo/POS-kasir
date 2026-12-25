@@ -356,3 +356,73 @@ test.describe("Permission-driven entry points (#651)", () => {
 		expect(api.requests.filter((r) => /\/categories/.test(r))).toEqual([]);
 	});
 });
+
+test.describe("customer delete dialog", () => {
+	const open = async (page: Parameters<typeof mockApi>[0], status: number) => {
+		await mockApi(page, {
+			signedInAs: "admin",
+			customers: [{ id: "c-1", name: "Budi Santoso", phone: "08123456789" }],
+		});
+		const calls: string[] = [];
+		await page.route("**/api/v1/customers/c-1", (route) => {
+			if (route.request().method() !== "DELETE") return route.fallback();
+			calls.push(route.request().method());
+			return route.fulfill(
+				status === 200
+					? { status, json: { success: true, data: null } }
+					: { status, json: { success: false, message: "denied" } },
+			);
+		});
+		await page.goto("/id/customers");
+		await page.getByRole("button", { name: "Buka menu" }).click();
+		await page.getByRole("menuitem", { name: "Hapus" }).click();
+		await expect(page.getByRole("alertdialog")).toContainText("Budi Santoso");
+		await page
+			.getByRole("alertdialog")
+			.getByRole("button", { name: "Hapus" })
+			.click();
+		return calls;
+	};
+
+	test("CUST-P04 confirming the dialog deletes the customer", async ({
+		page,
+	}) => {
+		const calls = await open(page, 200);
+		await expect(page.getByText("Pelanggan berhasil dihapus")).toBeVisible();
+		expect(calls).toHaveLength(1);
+	});
+
+	test("CUST-N11 customer with orders shows a clear message", async ({
+		page,
+	}) => {
+		await open(page, 409);
+		await expect(
+			page.getByText("Pelanggan ini memiliki pesanan dan tidak dapat dihapus."),
+		).toBeVisible();
+	});
+
+	test("CUST-N12 permission removed mid-session shows the no-permission message", async ({
+		page,
+	}) => {
+		await open(page, 403);
+		await expect(
+			page.getByText("Anda tidak memiliki izin untuk tindakan ini."),
+		).toBeVisible();
+	});
+
+	test("CUST-N13 role without customer.delete has no delete action", async ({
+		page,
+	}) => {
+		await mockApi(page, {
+			signedInAs: "cashier",
+			sessionUser: {
+				role: "Baca Pelanggan",
+				permissions: ["customer.read", "customer.update"],
+			},
+			customers: [{ id: "c-1", name: "Budi Santoso", phone: "08123456789" }],
+		});
+		await page.goto("/id/customers");
+		await page.getByRole("button", { name: "Buka menu" }).click();
+		await expect(page.getByRole("menuitem", { name: "Hapus" })).toHaveCount(0);
+	});
+});

@@ -13,6 +13,7 @@
  * exit 0; still exit 1 when an endpoint got no successful request (bench could not run) or on script errors.
  */
 import budget from "../perf/api-budget.json";
+import { benchTarget } from "./bench-guard";
 
 const BASE = (process.env.BENCH_URL ?? "http://localhost:8787").replace(
 	/\/+$/,
@@ -27,13 +28,10 @@ const PASSWORD = process.env.E2E_ADMIN_PASSWORD || "passwordrahasia";
 const PREFIX = "E2E-";
 
 // The run writes data (orders, a product): only local or staging, never production.
-const { hostname } = new URL(BASE);
-const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
-const isStaging =
-	hostname.startsWith("staging-") && hostname.endsWith(".agprastyo.com");
-if (!isLocal && !isStaging) {
+const { isLocal, allowed, origin } = benchTarget(BASE);
+if (!allowed) {
 	console.error(
-		`Refusing BENCH_URL=${BASE}: benchmark writes test data, only localhost or a staging-*.agprastyo.com host is allowed.`,
+		`Refusing BENCH_URL=${BASE}: benchmark writes test data, only localhost or a staging-*.lokakas.id host is allowed.`,
 	);
 	process.exit(2);
 }
@@ -45,11 +43,8 @@ if (!(CLIENTS > 0 && ITERATIONS > 0 && DELAY_MS >= 0)) {
 }
 
 // better-auth rejects POSTs without an allowed Origin (403 MISSING_OR_NULL_ORIGIN).
-const ORIGIN =
-	process.env.BENCH_ORIGIN ??
-	(isLocal
-		? "http://localhost:5173"
-		: `${new URL(BASE).protocol}//${hostname.replace("staging-api-", "staging-app-")}`);
+// Derived from BENCH_URL: staging-api.lokakas.id -> staging-app.lokakas.id.
+const ORIGIN = process.env.BENCH_ORIGIN ?? origin;
 const baseHeaders: Record<string, string> = { Origin: ORIGIN };
 if (process.env.CF_ACCESS_CLIENT_ID && process.env.CF_ACCESS_CLIENT_SECRET) {
 	baseHeaders["CF-Access-Client-Id"] = process.env.CF_ACCESS_CLIENT_ID;
@@ -196,7 +191,10 @@ async function measureRtt(): Promise<number> {
 		ms.push(performance.now() - t0);
 		if (DELAY_MS > 0) await new Promise((r) => setTimeout(r, DELAY_MS));
 	}
-	return pct(ms.sort((a, b) => a - b), 50);
+	return pct(
+		ms.sort((a, b) => a - b),
+		50,
+	);
 }
 
 async function main() {
@@ -235,12 +233,16 @@ async function main() {
 		const cleanup = async (what: string, run: () => Promise<Response>) => {
 			try {
 				const res = await run();
-				if (!res.ok) console.error(`::warning::cleanup ${what} failed: HTTP ${res.status}`);
+				if (!res.ok)
+					console.error(
+						`::warning::cleanup ${what} failed: HTTP ${res.status}`,
+					);
 			} catch (err) {
 				console.error(`::warning::cleanup ${what} failed: ${String(err)}`);
 			}
 		};
-		if (openedShift) await cleanup("shift end", () => admin("POST", "/shifts/end", {}));
+		if (openedShift)
+			await cleanup("shift end", () => admin("POST", "/shifts/end", {}));
 		await cleanup(`product ${PREFIX}bench DELETE`, () =>
 			admin("DELETE", `/products/${productId}`),
 		);
@@ -300,7 +302,10 @@ async function main() {
 		);
 	}
 	if (INFO_ONLY) {
-		if (rateLimited) console.error("::warning::run was rate-limited (HTTP 429), informational");
+		if (rateLimited)
+			console.error(
+				"::warning::run was rate-limited (HTTP 429), informational",
+			);
 		if (noData) process.exit(1);
 		return;
 	}

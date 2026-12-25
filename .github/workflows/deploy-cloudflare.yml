@@ -256,7 +256,7 @@ jobs:
         if: steps.check_landing.outputs.exists == 'true'
         working-directory: ./landing
         env:
-          VITE_DEMO_URL: ${{ needs.determine-env.outputs.environment == 'staging' && 'https://staging-app-lokakas.agprastyo.com' || 'https://app-lokakas.agprastyo.com' }}
+          VITE_DEMO_URL: ${{ needs.determine-env.outputs.environment == 'staging' && 'https://staging-app.lokakas.id' || 'https://app.lokakas.id' }}
         run: bun run build
 
       - name: Deploy Landing to Cloudflare Workers
@@ -331,7 +331,7 @@ jobs:
         if: steps.gate.outputs.enabled == 'true'
         working-directory: ./web
         env:
-          SMOKE_BASE_URL: https://staging-app-lokakas.agprastyo.com
+          SMOKE_BASE_URL: https://staging-app.lokakas.id
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
@@ -415,7 +415,7 @@ jobs:
         if: steps.gate.outputs.enabled == 'true'
         working-directory: ./web
         env:
-          SMOKE_BASE_URL: https://app-lokakas.agprastyo.com
+          SMOKE_BASE_URL: https://app.lokakas.id
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
         run: bunx playwright test --config playwright.smoke.config.ts tests/smoke/prod.spec.ts
 

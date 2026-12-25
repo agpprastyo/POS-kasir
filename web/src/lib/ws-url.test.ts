@@ -3,9 +3,9 @@ import { buildWsUrl } from "@/lib/ws-url";
 
 describe("buildWsUrl", () => {
 	it("relative base on https origin -> wss, same origin", () => {
-		expect(
-			buildWsUrl("/api/v1", "https://staging-app-kasir.agprastyo.com"),
-		).toBe("wss://staging-app-kasir.agprastyo.com/api/v1/ws");
+		expect(buildWsUrl("/api/v1", "https://staging-app.lokakas.id")).toBe(
+			"wss://staging-app.lokakas.id/api/v1/ws",
+		);
 	});
 	it("relative base on http origin -> ws", () => {
 		expect(buildWsUrl("/api/v1", "http://localhost:5173")).toBe(

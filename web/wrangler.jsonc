@@ -25,11 +25,7 @@
 			},
 			"routes": [
 				{
-					"pattern": "staging-app-kasir.agprastyo.com",
-					"custom_domain": true
-				},
-				{
-					"pattern": "staging-app-lokakas.agprastyo.com",
+					"pattern": "staging-app.lokakas.id",
 					"custom_domain": true
 				}
 			],
@@ -50,7 +46,7 @@
 			},
 			"routes": [
 				{
-					"pattern": "app-lokakas.agprastyo.com",
+					"pattern": "app.lokakas.id",
 					"custom_domain": true
 				}
 			],

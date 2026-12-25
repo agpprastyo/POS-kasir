@@ -8,11 +8,8 @@ const config = JSON.parse(wranglerRaw.replace(/^\s*\/\/.*$/gm, "")) as {
 };
 
 const webOrigins = {
-	staging: [
-		"https://staging-app-kasir.agprastyo.com",
-		"https://staging-app-lokakas.agprastyo.com",
-	],
-	production: ["https://app-lokakas.agprastyo.com"],
+	staging: ["https://staging-app.lokakas.id"],
+	production: ["https://app.lokakas.id"],
 };
 
 function call(

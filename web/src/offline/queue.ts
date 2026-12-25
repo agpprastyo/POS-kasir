@@ -84,6 +84,17 @@ export async function promptRelogin(userId = liveUserId()): Promise<boolean> {
 	return true;
 }
 
+/** 403 (pos.use removed or deactivated): entries stay queued, user is told, no retry timer. */
+async function warnForbidden(userId: string) {
+	const { blocking: count } = await guardCounts(userId).catch(() => ({
+		blocking: 0,
+	}));
+	toast.error(i18n.t("offline.forbidden", { count }), {
+		id: "sync-forbidden",
+		duration: 15e3,
+	});
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 let inflight: Promise<void> | undefined;
 
@@ -127,6 +138,7 @@ async function run(force: boolean): Promise<void> {
 			sessionStillValid: async () => (await sessionUserId()) === userId,
 		});
 		if (r.stopped === "unauthorized") return void (await promptRelogin(userId));
+		if (r.stopped === "forbidden") return void (await warnForbidden(userId));
 		retryAt =
 			r.retryAt ?? (r.stopped ? Date.now() + FALLBACK_RETRY_MS : undefined);
 	} catch (e) {

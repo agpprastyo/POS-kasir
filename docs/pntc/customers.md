@@ -17,6 +17,10 @@ Covers `POST /customers`, `PUT /customers/:id`, `DELETE /customers/:id` (#646) (
 | CUST-N08 | Negative | Delete a customer of another workspace (#646) | `DELETE /customers/:id` with the id of a customer in a different workspace | `404` `Customer not found`; the other workspace's row kept |
 | CUST-N09 | Negative | Delete unknown customer (#646) | `DELETE /customers/<unknown id>` | `404` `Customer not found` |
 | CUST-N10 | Negative | Delete a customer that has orders (#646) | `DELETE /customers/:id` for a customer referenced by `orders.customer_id` | `409` `Customer has orders and cannot be deleted`; customer and orders unchanged; no activity log row |
+| CUST-P04 | Positive | Delete dialog confirms and deletes (#662) | Customers page with `customer.delete`: row menu, `Hapus`, confirm in the dialog | `DELETE /customers/:id` sent once; toast "Pelanggan berhasil dihapus" (E2E `rbac.spec.ts`) |
+| CUST-N11 | Negative | Delete a customer with orders from the UI (#662) | Confirm the dialog; API answers `409` | Toast "Pelanggan ini memiliki pesanan dan tidak dapat dihapus." (en: "This customer has orders and cannot be deleted."); list unchanged (E2E `rbac.spec.ts`) |
+| CUST-N12 | Negative | `customer.delete` removed mid-session (#662) | Confirm the dialog; API answers `403` | Toast "Anda tidak memiliki izin untuk tindakan ini." (shared `forbidden` toast id, one toast); no generic "Gagal menghapus" text (E2E `rbac.spec.ts`) |
+| CUST-N13 | Negative | Role without `customer.delete` (#662) | Open the row menu with `customer.read` + `customer.update` only | No `Hapus` item (E2E `rbac.spec.ts`) |
 
 ## Order page customer picker (#573)
 

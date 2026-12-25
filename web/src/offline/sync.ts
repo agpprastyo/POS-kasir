@@ -24,7 +24,7 @@ export type SyncResult = {
 	synced: number;
 	conflicts: number;
 	/** Why the run ended early; undefined = every due entry was processed. */
-	stopped?: "offline" | "unauthorized";
+	stopped?: "offline" | "unauthorized" | "forbidden";
 	/** Earliest `nextAttemptAt` among pending entries, for the caller's timer. */
 	retryAt?: number;
 };
@@ -49,6 +49,13 @@ const statusOf = (e: unknown) => (e as HttpError).response?.status;
 const messageOf = (e: unknown) =>
 	((e as HttpError<Body>).response?.data?.message as string | undefined) ??
 	(e as Error).message;
+
+const stopOf = (e: unknown) =>
+	statusOf(e) === 401
+		? "unauthorized"
+		: statusOf(e) === 403
+			? "forbidden"
+			: "offline";
 
 /** Server answered 2xx with something unexpected (captive portal HTML): retry, never a conflict. */
 class Retryable extends Error {}
@@ -130,7 +137,7 @@ async function run(opts: SyncOptions): Promise<SyncResult> {
 			if (!Array.isArray((res.data as Body | undefined)?.data))
 				throw new Retryable("Unexpected probe response");
 		} catch (e) {
-			result.stopped = statusOf(e) === 401 ? "unauthorized" : "offline";
+			result.stopped = stopOf(e);
 			return result;
 		}
 	}
@@ -143,7 +150,7 @@ async function run(opts: SyncOptions): Promise<SyncResult> {
 					break;
 				}
 			} catch (e) {
-				result.stopped = statusOf(e) === 401 ? "unauthorized" : "offline";
+				result.stopped = stopOf(e);
 				break;
 			}
 		}
@@ -163,9 +170,10 @@ async function run(opts: SyncOptions): Promise<SyncResult> {
 			if (done) result.synced++;
 		} catch (e) {
 			const status = statusOf(e);
-			if (status === 401) {
+			if (status === 401 || status === 403) {
+				// 403: pos.use removed or user deactivated; keep the entry, it is not a bad sale.
 				await release(entry.clientOrderId);
-				result.stopped = "unauthorized";
+				result.stopped = status === 401 ? "unauthorized" : "forbidden";
 				break;
 			}
 			let c: Conflict;

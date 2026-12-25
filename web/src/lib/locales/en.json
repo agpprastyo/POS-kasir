@@ -800,6 +800,7 @@
 		"logout_blocked": "You have {{count}} unsynced sale(s) on this device. Sync them before logging out.",
 		"shift_blocked": "You have {{count}} unsynced sale(s). Sync them before closing the register.",
 		"relogin": "Session expired. {{count}} sale(s) are still queued on this device. Sign in again as the same user to sync.",
+		"forbidden": "Your account is not allowed to sync sales. {{count}} sale(s) stay on this device. Contact an admin, then sync again.",
 		"kept_warning": "{{count}} other sale(s) (needs review or another user) stay on this device. Not blocking.",
 		"kept_shift": "{{count}} other sale(s) (needs review or another user) stay on this device. Not blocking. Their cash is not in the expected cash.",
 		"guard_failed": "Could not check unsynced sales. If you continue, they stay on this device and sync after you sign in again.",
@@ -919,6 +920,7 @@
 			"update_failed": "Failed to update customer: {{message}}",
 			"delete_success": "Customer deleted successfully",
 			"delete_failed": "Failed to delete customer: {{message}}",
+			"delete_has_orders": "This customer has orders and cannot be deleted.",
 			"save_failed": "Failed to save customer: {{message}}"
 		},
 		"actions": {

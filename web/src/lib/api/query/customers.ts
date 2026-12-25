@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { useRBAC } from "@/lib/auth/rbac";
 import { toast } from "@/lib/toast";
 import { customersApi, http } from "../../api/client.ts";
+import { FORBIDDEN_TOAST_ID } from "../../queryClient";
 import {
 	asArray,
 	type CustomerView,
@@ -22,6 +23,7 @@ import {
 	toCustomerList,
 	unwrap,
 } from "../adapters";
+import { isForbiddenError } from "../errors";
 import type { HttpError } from "../http";
 
 /** Pelanggan seperti yang dibaca komponen (hasil `toCustomer` dari baris `Customer` shared). */
@@ -242,6 +244,12 @@ export const useDeleteCustomerMutation = () => {
 				toast.success(t("customers.messages.delete_success"));
 			},
 			onError: (error: HttpError<ErrorEnvelope>) => {
+				if (isForbiddenError(error))
+					return void toast.error(t("common.forbidden.toast"), {
+						id: FORBIDDEN_TOAST_ID,
+					});
+				if (error.response?.status === 409)
+					return void toast.error(t("customers.messages.delete_has_orders"));
 				const msg = error.response?.data?.message || "Unknown error";
 				toast.error(t("customers.messages.delete_failed", { message: msg }));
 			},

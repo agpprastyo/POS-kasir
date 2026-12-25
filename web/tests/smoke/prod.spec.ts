@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { DEMO_USERS } from "./support";
 
 // Read-only post-deploy smoke against production (issue #198): 200 checks,
-// old-host redirects, login page + session endpoint. No orders, no stock or
+// login page + session endpoint. No orders, no stock or
 // other data changes. A failure fails the deploy workflow run; rollback is
 // manual (docs/operations.md).
 //
@@ -12,10 +12,9 @@ import { DEMO_USERS } from "./support";
 // asserts the login page renders the demo account, the widget gate keeps
 // Masuk disabled until verification, and get-session answers 200. A full
 // login is proven on staging instead, where the dummy Turnstile keys pass.
-const LANDING =
-	process.env.SMOKE_LANDING_URL ?? "https://lokakas.agprastyo.com";
-const APP = process.env.SMOKE_BASE_URL ?? "https://app-lokakas.agprastyo.com";
-const API = process.env.SMOKE_API_URL ?? "https://api-lokakas.agprastyo.com";
+const LANDING = process.env.SMOKE_LANDING_URL ?? "https://lokakas.id";
+const APP = process.env.SMOKE_BASE_URL ?? "https://app.lokakas.id";
+const API = process.env.SMOKE_API_URL ?? "https://api.lokakas.id";
 
 test.describe("production smoke (read-only)", () => {
 	test("landing, app and API health answer 200", async ({ request }) => {
@@ -30,23 +29,6 @@ test.describe("production smoke (read-only)", () => {
 		expect(health.status(), "api healthz").toBe(200);
 		const body = (await health.json()) as { data?: { status?: string } };
 		expect(body.data?.status).toBe("ok");
-	});
-
-	test("old hosts redirect 301/301/308 preserving path and query", async ({
-		request,
-	}) => {
-		const cases = [
-			["https://kasir.agprastyo.com", LANDING, 301],
-			["https://app-kasir.agprastyo.com", APP, 301],
-			["https://api-kasir.agprastyo.com", API, 308],
-		] as const;
-		for (const [from, to, status] of cases) {
-			const res = await request.get(`${from}/some/path?x=1`, {
-				maxRedirects: 0,
-			});
-			expect(res.status(), from).toBe(status);
-			expect(res.headers().location, from).toBe(`${to}/some/path?x=1`);
-		}
 	});
 
 	test("login page, Turnstile gate and session endpoint answer", async ({

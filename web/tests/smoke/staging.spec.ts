@@ -6,8 +6,7 @@ import { apiJson, apiLogin, loginViaUi, type Role } from "./support";
 // and one order, then deletes the product. Refuse any non-staging host so a
 // misconfigured job can never run this against production (prod.spec.ts is
 // the read-only one). Localhost is allowed for running against a dev stack.
-const BASE =
-	process.env.SMOKE_BASE_URL ?? "https://staging-app-lokakas.agprastyo.com";
+const BASE = process.env.SMOKE_BASE_URL ?? "https://staging-app.lokakas.id";
 const hostname = new URL(BASE).hostname;
 if (
 	!hostname.startsWith("staging-") &&

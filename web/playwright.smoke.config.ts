@@ -21,8 +21,7 @@ export default defineConfig({
 	timeout: 120_000,
 	expect: { timeout: 15_000 },
 	use: {
-		baseURL:
-			process.env.SMOKE_BASE_URL ?? "https://staging-app-lokakas.agprastyo.com",
+		baseURL: process.env.SMOKE_BASE_URL ?? "https://staging-app.lokakas.id",
 		extraHTTPHeaders: accessHeaders,
 		trace: "on-first-retry",
 		screenshot: "only-on-failure",

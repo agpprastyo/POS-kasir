@@ -54,7 +54,7 @@ jobs:
 
       - name: Bench API (staging, 1 client)
         env:
-          BENCH_URL: https://staging-api-lokakas.agprastyo.com
+          BENCH_URL: https://staging-api.lokakas.id
           BENCH_INFO_ONLY: "1"
           BENCH_CLIENTS: "1"
           BENCH_ITERATIONS: ${{ inputs.iterations || '30' }}

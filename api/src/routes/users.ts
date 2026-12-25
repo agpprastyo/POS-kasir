@@ -7,7 +7,7 @@ import {
 	userUpdate,
 } from "@pos-kasir/shared";
 import { hashPassword } from "better-auth/crypto";
-import { and, eq, exists, ne } from "drizzle-orm";
+import { and, eq, exists, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
@@ -199,6 +199,7 @@ userRoutes.post("/", requirePermission("user.create"), async (c) => {
 				.from(schema.roles)
 				.where(eq(schema.roles.id, resolved.id))
 				.limit(1);
+			// max is a number here, so currentCount = max repeats the denial the SQL guard decided
 			const denied = role && (await assertWithinLimit(c, "users", max ?? 0));
 			return denied || fail(c, "Invalid role", 400);
 		}
@@ -423,10 +424,24 @@ userRoutes.post(
 		}
 
 		const nextStatus = !found.isActive;
-		await db
+		const max = nextStatus ? await limitOf(c, "users") : undefined;
+		// Reactivation counts and updates in one statement: concurrent ones cannot both pass the limit.
+		const guard =
+			max === undefined || max === Number.POSITIVE_INFINITY
+				? undefined
+				: sql`(SELECT COUNT(*) FROM workspace_members m JOIN user u ON u.id = m.user_id WHERE m.workspace_id = ${db.workspaceId} AND u.is_active = 1) < ${max}`;
+		const [toggledRow] = await db
 			.update(schema.user)
 			.set({ isActive: nextStatus, updatedAt: new Date() })
-			.where(eq(schema.user.id, id));
+			.where(and(eq(schema.user.id, id), guard))
+			.returning({ id: schema.user.id });
+		if (!toggledRow) {
+			// max is a number here, so currentCount = max repeats the denial the SQL guard decided
+			return (
+				(await assertWithinLimit(c, "users", max ?? 0)) ||
+				fail(c, "User not found", 404)
+			);
+		}
 
 		if (!nextStatus) {
 			await db.delete(schema.session).where(eq(schema.session.userId, id));

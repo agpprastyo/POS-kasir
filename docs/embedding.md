@@ -46,7 +46,7 @@ const app = createApp({
 - Limits: a request is denied when `currentCount >= limit`. `0` denies everything, including a count of 0; negative values deny everything; `Infinity` never denies; `NaN` and non-numbers are ignored (unlimited). `Infinity` does not survive JSON: a stored value becomes `null`, which means unlimited.
 - Denial is always `403`, never `401`: `details.code` is `feature_disabled` (with `details.feature`) or `limit_reached` (with `details.limit`).
 - Never gated: offline mode, checkout, shifts, order history.
-- Core routes do not use the helpers yet; they will be wired in later stages of #543.
+- Core routes use the helpers: `POST /products`, `POST /users`, product restore (`POST /products/trash/:id/restore`) and user reactivation (`POST /users/:id/toggle-status`, inactive to active) enforce `products` and `users` with the count in the same SQL statement; deactivation and updates are never gated.
 
 ## Binding contract
 

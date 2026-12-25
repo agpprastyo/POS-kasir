@@ -166,6 +166,7 @@ productRoutes.post("/", requirePermission("product.create"), async (c) => {
 			.returning()) as Product[];
 		// no row back: the guard held it off (max is a number here)
 		if (!inserted) {
+			// max is a number here, so currentCount = max repeats the denial the SQL guard decided
 			const denied = await assertWithinLimit(c, "products", max ?? 0);
 			if (denied) return denied;
 			throw new Error("product insert returned no row");
@@ -278,14 +279,41 @@ productRoutes.post(
 	async (c) => {
 		const id = c.req.param("id");
 		const db = createWorkspaceDb(c);
+		const max = await limitOf(c, "products");
+		// Count and update in one statement: concurrent restores cannot both pass the limit.
+		const guard =
+			max === undefined || max === Number.POSITIVE_INFINITY
+				? undefined
+				: sql`(SELECT COUNT(*) FROM products WHERE workspace_id = ${db.workspaceId} AND deleted_at IS NULL) < ${max}`;
 		const [restored]: Product[] = await db
 			.update(schema.products)
 			.set({ deletedAt: null, updatedAt: new Date().toISOString() })
 			.where(
-				and(eq(schema.products.id, id), isNotNull(schema.products.deletedAt)),
+				and(
+					eq(schema.products.id, id),
+					isNotNull(schema.products.deletedAt),
+					guard,
+				),
 			)
 			.returning();
-		if (!restored) return fail(c, "Product not found", 404);
+		if (!restored) {
+			const [trashed] = guard
+				? await db
+						.select({ id: schema.products.id })
+						.from(schema.products)
+						.where(
+							and(
+								eq(schema.products.id, id),
+								isNotNull(schema.products.deletedAt),
+							),
+						)
+						.limit(1)
+				: [];
+			// max is a number here, so currentCount = max repeats the denial the SQL guard decided
+			const denied =
+				trashed && (await assertWithinLimit(c, "products", max ?? 0));
+			return denied || fail(c, "Product not found", 404);
+		}
 		logActivity(c, {
 			action: "UPDATE",
 			entity: "PRODUCT",

@@ -71,6 +71,15 @@ const activeUsers = (ws: string) =>
 	);
 
 let seq = 0;
+const seedInactiveUser = async () => {
+	const id = `lim-i-${++seq}`;
+	await seedUser(id, "cashier");
+	await db()
+		.prepare("UPDATE user SET is_active = 0 WHERE id = ?")
+		.bind(id)
+		.run();
+	return id;
+};
 const newProduct = (name = `P${++seq}`) => ({ name, price: 1000 });
 const newUser = (ws?: string) => ({
 	name: "U",
@@ -290,6 +299,147 @@ describe("per-workspace limits (#627)", () => {
 				.sort();
 		expect(await statuses("/products", newProduct)).toEqual([201, 403, 403]);
 		expect(await statuses("/users", newUser)).toEqual([201, 403, 403]);
+	});
+
+	// PNTC: LIM-N07
+	it("LIM-N07 odd limit values through the create routes: negative and fractional deny, Infinity and NaN do not", async () => {
+		const create = async (
+			path: string,
+			make: () => unknown,
+			key: "products" | "users",
+			value: number,
+		) => {
+			limits.default = { [key]: value };
+			return (await call(limited, "POST", path, admin, make())).res.status;
+		};
+		const cases = [
+			["/products", () => newProduct(), "products", activeProducts],
+			["/users", () => newUser(), "users", activeUsers],
+		] as const;
+		for (const [path, make, key, active] of cases) {
+			expect(await create(path, make, key, -1)).toBe(403);
+			// fractional: count < limit, so room for exactly one more
+			const count = await active("default");
+			expect(await create(path, make, key, count + 0.5)).toBe(201);
+			expect(await create(path, make, key, count + 0.5)).toBe(403);
+			expect(await create(path, make, key, Number.POSITIVE_INFINITY)).toBe(201);
+			expect(await create(path, make, key, Number.NaN)).toBe(201);
+		}
+	});
+
+	// PNTC: LIM-P05
+	it("LIM-P05 restore and reactivate below the limit pass; no limit passes; unknown ids stay 404", async () => {
+		const pid = `lim-rp-${++seq}`;
+		await seedProduct(pid, { deleted: true });
+		limits.default = { products: (await activeProducts("default")) + 1 };
+		expect(
+			(await call(limited, "POST", `/products/trash/${pid}/restore`, admin)).res
+				.status,
+		).toBe(200);
+		expect(
+			(await call(limited, "POST", "/products/trash/nope/restore", admin)).res
+				.status,
+		).toBe(404);
+
+		const uid = await seedInactiveUser();
+		limits.default = { users: (await activeUsers("default")) + 1 };
+		expect(
+			(await call(limited, "POST", `/users/${uid}/toggle-status`, admin)).res
+				.status,
+		).toBe(200);
+		limits.default = { users: 0 };
+		expect(
+			(await call(limited, "POST", "/users/nope/toggle-status", admin)).res
+				.status,
+		).toBe(404);
+	});
+
+	// PNTC: LIM-N08
+	it("LIM-N08 restoring a product at the limit is 403 limit_reached and stays trashed; limit 0 denies", async () => {
+		const pid = `lim-rn-${++seq}`;
+		await seedProduct(pid, { deleted: true });
+		for (const max of [await activeProducts("default"), 0]) {
+			limits.default = { products: max };
+			const r = await call(
+				limited,
+				"POST",
+				`/products/trash/${pid}/restore`,
+				admin,
+			);
+			expect(r.res.status).toBe(403);
+			expect(r.json.details).toEqual({
+				code: "limit_reached",
+				limit: "products",
+			});
+			expect(
+				await n(
+					"SELECT COUNT(*) AS n FROM products WHERE id = ? AND deleted_at IS NOT NULL",
+					pid,
+				),
+			).toBe(1);
+		}
+		limits.default = undefined;
+		expect(
+			(await call(limited, "POST", `/products/trash/${pid}/restore`, admin)).res
+				.status,
+		).toBe(200);
+	});
+
+	// PNTC: LIM-N09
+	it("LIM-N09 reactivating a user at the limit is 403 limit_reached and stays inactive; deactivating stays allowed; limit 0 denies", async () => {
+		const uid = await seedInactiveUser();
+		for (const max of [await activeUsers("default"), 0]) {
+			limits.default = { users: max };
+			const r = await call(
+				limited,
+				"POST",
+				`/users/${uid}/toggle-status`,
+				admin,
+			);
+			expect(r.res.status).toBe(403);
+			expect(r.json.details).toEqual({ code: "limit_reached", limit: "users" });
+			expect(await n("SELECT is_active AS n FROM user WHERE id = ?", uid)).toBe(
+				0,
+			);
+		}
+		const active = `lim-ta-${++seq}`;
+		await seedUser(active, "cashier");
+		limits.default = { users: 0 };
+		expect(
+			(await call(limited, "POST", `/users/${active}/toggle-status`, admin)).res
+				.status,
+		).toBe(200);
+		limits.default = undefined;
+		expect(
+			(await call(limited, "POST", `/users/${uid}/toggle-status`, admin)).res
+				.status,
+		).toBe(200);
+	});
+
+	// PNTC: LIM-N10
+	it("LIM-N10 concurrent restores and reactivations cannot both pass the limit", async () => {
+		const pids = [0, 1, 2].map(() => `lim-cr-${++seq}`);
+		for (const pid of pids) await seedProduct(pid, { deleted: true });
+		const uids = [await seedInactiveUser(), await seedInactiveUser()];
+		uids.push(await seedInactiveUser());
+		limits.default = {
+			products: (await activeProducts("default")) + 1,
+			users: (await activeUsers("default")) + 1,
+		};
+		const statuses = async (paths: string[]) =>
+			(
+				await Promise.all(
+					paths.map((path) => call(limited, "POST", path, admin)),
+				)
+			)
+				.map((r) => r.res.status)
+				.sort();
+		expect(
+			await statuses(pids.map((id) => `/products/trash/${id}/restore`)),
+		).toEqual([200, 403, 403]);
+		expect(
+			await statuses(uids.map((id) => `/users/${id}/toggle-status`)),
+		).toEqual([200, 403, 403]);
 	});
 
 	// PNTC: LIM-N06

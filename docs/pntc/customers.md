@@ -1,6 +1,6 @@
 # PNTC: Customers API
 
-Covers `POST /customers`, `PUT /customers/:id` (`customers.phone` is UNIQUE, #419) and `GET /customers?q=&limit=` search (#572). Automated in `api/test/customers.test.ts`.
+Covers `POST /customers`, `PUT /customers/:id`, `DELETE /customers/:id` (#646) (`customers.phone` is UNIQUE, #419) and `GET /customers?q=&limit=` search (#572). Automated in `api/test/customers.test.ts`.
 
 | ID | Type | Scenario | Input / Steps | Expected Result |
 | --- | --- | --- | --- | --- |
@@ -12,6 +12,11 @@ Covers `POST /customers`, `PUT /customers/:id` (`customers.phone` is UNIQUE, #41
 | CUST-N05 | Negative | Customer writes without permission (#423) | `POST /customers` and `PUT /customers/:id` as `cashier`, and with no session | `403` for `cashier`, `401` anonymous; no row created or changed |
 | CUST-P02 | Positive | Search by phone or partial name, limit respected (#572) | `GET /customers?q=087`; `GET /customers?q=ndi` (mixed case also); `GET /customers?q=087&limit=2`; `GET /customers/:id` for a match outside the page | `200`; only rows whose phone/name contain `q`, case-insensitive, ordered by name; at most `limit` rows; fetch by id still returns the customer |
 | CUST-N06 | Negative | Short `q`, over-max `limit`, no match, wildcards (#572) | `GET /customers?q=a`; `GET /customers?limit=1000`; `GET /customers?q=zzzz`; `GET /customers?q=%25%25`; `GET /customers?limit=0`; `GET /customers` | 1-char `q`: `200` recent list (newest first, not filtered); `limit=1000` clamped to 100; no match: `200` empty list; `%`/`_` in `q` match literally, not as wildcards; `limit=0`: `400` `Validation error`; no params: every customer as before |
+| CUST-P03 | Positive | Delete a customer without orders (#646) | `DELETE /customers/:id` with `customer.delete`, customer has no orders | `200`; the row is gone; one activity log row (`DELETE`, `CUSTOMER`, entity id only, no name/phone/email) |
+| CUST-N07 | Negative | Delete without `customer.delete` (#646) | `DELETE /customers/:id` as `cashier`; same with no session | `403` for `cashier`, `401` anonymous; customer kept |
+| CUST-N08 | Negative | Delete a customer of another workspace (#646) | `DELETE /customers/:id` with the id of a customer in a different workspace | `404` `Customer not found`; the other workspace's row kept |
+| CUST-N09 | Negative | Delete unknown customer (#646) | `DELETE /customers/<unknown id>` | `404` `Customer not found` |
+| CUST-N10 | Negative | Delete a customer that has orders (#646) | `DELETE /customers/:id` for a customer referenced by `orders.customer_id` | `409` `Customer has orders and cannot be deleted`; customer and orders unchanged; no activity log row |
 
 ## Order page customer picker (#573)
 

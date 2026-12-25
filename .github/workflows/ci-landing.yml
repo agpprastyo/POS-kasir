@@ -85,6 +85,10 @@ jobs:
         working-directory: ./landing
         run: bun run build
 
+      - name: Route files check (Landing)
+        working-directory: ./landing
+        run: sh routes.check.sh
+
       - name: Bundle budget (Landing)
         run: node scripts/bundle-budget.mjs landing
 

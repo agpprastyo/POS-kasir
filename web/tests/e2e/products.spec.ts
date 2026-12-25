@@ -417,12 +417,16 @@ test.describe("Products", () => {
 		).toHaveCount(0);
 	});
 
-	test("cashier is sent to forbidden from the detail route", async ({
+	test("cashier (data.read) opens the detail read-only, no edit, delete or stock history", async ({
 		page,
 	}) => {
-		await mockApi(page, { signedInAs: "cashier" });
+		const api = await mockApi(page, { signedInAs: "cashier" });
 		await page.goto("/id/product/p-1");
-		await expect(page).toHaveURL(/\/id\/forbidden/);
+		await expect(page).toHaveURL(/\/id\/product\/p-1/);
+		await expect(page.getByText("Kopi Susu").first()).toBeVisible();
+		for (const name of ["Edit Produk", "Hapus Produk"])
+			await expect(page.getByRole("button", { name })).toHaveCount(0);
+		expect(api.requests.filter((r) => /stock-history/.test(r))).toEqual([]);
 	});
 
 	test("unknown product id shows a not-found state with a way back", async ({

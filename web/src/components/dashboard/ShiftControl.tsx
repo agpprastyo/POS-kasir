@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useShiftContext } from "@/context/ShiftContext";
 import { utc } from "@/lib/api/adapters";
+import { useRBAC } from "@/lib/auth/rbac";
 import { formatTime } from "@/lib/utils";
 
 export function ShiftControl() {
@@ -14,6 +15,9 @@ export function ShiftControl() {
 		shift,
 	} = useShiftContext();
 	const { t } = useTranslation();
+	const { canAccessApi } = useRBAC();
+
+	if (!canAccessApi("GET", "/shifts/current")) return null;
 
 	if (isLoading) {
 		return (

@@ -12,7 +12,10 @@ type WebSocketEvent = {
 	payload: any;
 };
 
-export const useAppWebSocket = (onMessage: (event: WebSocketEvent) => void) => {
+export const useAppWebSocket = (
+	onMessage: (event: WebSocketEvent) => void,
+	enabled = true,
+) => {
 	const [isConnected, setIsConnected] = useState(false);
 	const wsRef = useRef<WebSocket | null>(null);
 	const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
@@ -86,6 +89,7 @@ export const useAppWebSocket = (onMessage: (event: WebSocketEvent) => void) => {
 	connectRef.current = connect;
 
 	useEffect(() => {
+		if (!enabled) return;
 		connect();
 
 		return () => {
@@ -101,7 +105,7 @@ export const useAppWebSocket = (onMessage: (event: WebSocketEvent) => void) => {
 				wsRef.current.close();
 			}
 		};
-	}, [connect]);
+	}, [connect, enabled]);
 
 	return { isConnected };
 };

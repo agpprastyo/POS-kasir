@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../http";
 
 const m = vi.hoisted(() => ({
+	canReadCategories: vi.fn(() => true),
 	productsGet: vi.fn(),
 	productsIdGet: vi.fn(),
 	categoriesGet: vi.fn(),
@@ -37,7 +38,10 @@ vi.mock("../client", () => ({
 		ordersIdPayManualPost: m.ordersIdPayManualPost,
 	},
 }));
-vi.mock("@/lib/auth/rbac", () => ({ useRBAC: () => ({}) }));
+vi.mock("@/lib/auth/rbac", () => ({
+	useRBAC: () => ({}),
+	hasApiAccess: () => m.canReadCategories(),
+}));
 vi.mock("@/lib/i18n", () => ({ default: { t: (k: string) => k } }));
 
 import { orderDetailQueryOptions, ordersListQueryOptions } from "./orders";
@@ -58,7 +62,10 @@ const notFound = () => new HttpError("404", { status: 404 } as never);
 // biome-ignore lint/suspicious/noExplicitAny: test helper accepts any queryOptions
 const fetchQ = (o: any): Promise<any> => new QueryClient().fetchQuery(o);
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+	vi.resetAllMocks();
+	m.canReadCategories.mockReturnValue(true);
+});
 
 describe("product detail offline", () => {
 	it("PNTC: OFFL-N14 runs the fetch while offline instead of pausing forever", async () => {
@@ -72,6 +79,23 @@ describe("product detail offline", () => {
 		} finally {
 			onlineManager.setOnline(true);
 		}
+	});
+});
+
+describe("product reads without a category read key", () => {
+	it("PNTC: AUTH-P63 list and detail skip GET /categories for a role that may not call it", async () => {
+		m.canReadCategories.mockReturnValue(false);
+		m.productsGet.mockResolvedValue(
+			envelope([{ id: "p1", name: "Kopi", price: 1, stock: 1, categoryId: 1 }]),
+		);
+		m.productsIdGet.mockResolvedValue(
+			envelope({ id: "p1", name: "Kopi", price: 1, stock: 1, categoryId: 1 }),
+		);
+		const list = await fetchQ(productsListQueryOptions());
+		const one = await fetchQ(productDetailQueryOptions("p1"));
+		expect(list.products[0].name).toBe("Kopi");
+		expect(one.name).toBe("Kopi");
+		expect(m.categoriesGet).not.toHaveBeenCalled();
 	});
 });
 

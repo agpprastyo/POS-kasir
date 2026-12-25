@@ -10,6 +10,7 @@ export type UserProfile = {
 	is_active?: boolean;
 	/** Role name from the session (can be a custom name). */
 	role?: string;
+	roleId?: string;
 	permissions?: string[];
 	updated_at?: string;
 	username?: string;

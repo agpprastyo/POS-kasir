@@ -982,7 +982,8 @@
 			"description": "Pick the permissions this role holds.",
 			"name": "Role name",
 			"permissions": "Permissions",
-			"own_role_hint": "Your own role keeps \"Manage roles\"; it cannot be removed."
+			"own_role_hint": "Your own role keeps \"Manage roles\"; it cannot be removed.",
+			"implied_hint": "This permission is required by another ticked action of the same resource."
 		},
 		"delete_title": "Delete role?",
 		"delete_warning": "A role that still has users cannot be deleted.",

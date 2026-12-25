@@ -982,7 +982,8 @@
 			"description": "Pilih izin yang dimiliki peran ini.",
 			"name": "Nama peran",
 			"permissions": "Izin",
-			"own_role_hint": "Peran Anda sendiri tetap memiliki \"Kelola peran\"; tidak bisa dicabut."
+			"own_role_hint": "Peran Anda sendiri tetap memiliki \"Kelola peran\"; tidak bisa dicabut.",
+			"implied_hint": "Izin ini wajib karena aksi lain pada sumber daya yang sama dicentang."
 		},
 		"delete_title": "Hapus peran?",
 		"delete_warning": "Peran yang masih punya pengguna tidak bisa dihapus.",

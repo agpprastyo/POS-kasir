@@ -6,13 +6,14 @@ import type {
 } from "@pos-kasir/shared";
 import {
 	keepPreviousData,
+	type QueryClient,
 	queryOptions,
 	useMutation,
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { useRBAC } from "@/lib/auth/rbac";
+import { hasApiAccess, useRBAC } from "@/lib/auth/rbac";
 import { toast } from "@/lib/toast";
 import { categoriesApi, http, productsApi } from "../../api/client";
 import {
@@ -25,6 +26,7 @@ import {
 	unwrap,
 } from "../adapters";
 import type { HttpError } from "../http";
+import { meQueryOptions } from "./auth";
 
 /** Produk seperti yang dibaca komponen (hasil `toProduct` dari baris `Product` shared). */
 export type Product = Partial<ProductView>;
@@ -43,20 +45,30 @@ export type ProductsListParams = {
 	category?: number;
 };
 
+/** Category names are decoration here: a role without a category read key gets none instead of a 403 that fails the product fetch. */
+const readCategories = async (client: QueryClient) =>
+	hasApiAccess(
+		client.getQueryData(meQueryOptions().queryKey),
+		"GET",
+		"/categories",
+	)
+		? asArray(unwrap(await categoriesApi.categoriesGet()))
+		: [];
+
 export const productsListQueryOptions = (params?: ProductsListParams) =>
 	queryOptions<ProductListResponse, HttpError<ErrorEnvelope>>({
 		queryKey: ["products", "list", params],
 		retryOnMount: false,
-		queryFn: async () => {
+		queryFn: async ({ client }) => {
 			// Worker ignores page/limit/search/category: filter client-side.
 			// The raw payload is cached (#317) so offline it still filters here.
 			const { withCatalogCache } = await import("@/offline/catalog-cache");
 			const raw = await withCatalogCache("products", async () => {
 				const [res, cats] = await Promise.all([
 					productsApi.productsGet(),
-					categoriesApi.categoriesGet(),
+					readCategories(client),
 				]);
-				return { products: unwrap(res), categories: asArray(unwrap(cats)) };
+				return { products: unwrap(res), categories: cats };
 			});
 			return toProductList(raw.products, raw.categories, params);
 		},
@@ -79,16 +91,16 @@ export const productDetailQueryOptions = (id: string) =>
 		// Offline the default networkMode pauses the fetch, so the catalog-cache
 		// fallback below would never run (#497).
 		networkMode: "always",
-		queryFn: async () => {
+		queryFn: async ({ client }) => {
 			// Cached per product so an offline sale can still pick its variant.
 			const { withCatalogCache } = await import("@/offline/catalog-cache");
 			return withCatalogCache(`product-${id}`, async () => {
 				const [res, cats] = await Promise.all([
 					productsApi.productsIdGet(id),
-					categoriesApi.categoriesGet(),
+					readCategories(client),
 				]);
 				const { options, ...product } = unwrap(res);
-				return toProduct(product, asArray(unwrap(cats)), asArray(options));
+				return toProduct(product, cats, asArray(options));
 			});
 		},
 		enabled: !!id,

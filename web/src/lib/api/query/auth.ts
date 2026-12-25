@@ -143,6 +143,7 @@ export const meQueryOptions = () =>
 							return profile;
 						}
 						if (me?.role) profile.role = me.role;
+						profile.roleId = me?.roleId;
 						profile.permissions = me?.permissions ?? [];
 						return profile;
 					},

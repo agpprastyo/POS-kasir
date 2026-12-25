@@ -4,12 +4,12 @@ import { hasPermission } from "./access";
 import { canAccessRoute, ROUTE_PERMISSIONS } from "./permissions";
 
 const ADMIN_ONLY = ["/$locale/activity-logs"];
-const MANAGER_UP = [
+const MANAGER_UP = ["/$locale/users", "/$locale/reports"];
+// read-only views: the cashier preset holds data.read (product, promotion and category lists)
+const READ_LISTS = [
 	"/$locale/product",
 	"/$locale/promotions",
 	"/$locale/settings",
-	"/$locale/users",
-	"/$locale/reports",
 ];
 const ALL = [
 	"/$locale",
@@ -28,7 +28,7 @@ describe("canAccessRoute (built-in presets)", () => {
 	});
 
 	it("manager reaches everything except admin-only routes", () => {
-		for (const r of [...ALL, ...MANAGER_UP]) {
+		for (const r of [...ALL, ...READ_LISTS, ...MANAGER_UP]) {
 			expect(canAccessRoute({ role: "manager" }, r)).toBe(true);
 		}
 		for (const r of ADMIN_ONLY) {
@@ -36,8 +36,8 @@ describe("canAccessRoute (built-in presets)", () => {
 		}
 	});
 
-	it("cashier reaches only shared routes", () => {
-		for (const r of ALL) {
+	it("cashier reaches the shared routes and the read-only lists", () => {
+		for (const r of [...ALL, ...READ_LISTS]) {
 			expect(canAccessRoute({ role: "cashier" }, r)).toBe(true);
 		}
 		for (const r of [...MANAGER_UP, ...ADMIN_ONLY, "/$locale/roles"]) {
@@ -57,7 +57,8 @@ describe("canAccessRoute (built-in presets)", () => {
 	it("denies missing user, unknown role and unknown route", () => {
 		expect(canAccessRoute(undefined, "/$locale")).toBe(false);
 		expect(canAccessRoute(null, "/$locale")).toBe(false);
-		expect(canAccessRoute({ role: "guest" }, "/$locale/order")).toBe(true);
+		expect(canAccessRoute({ role: "guest" }, "/$locale/order")).toBe(false);
+		expect(canAccessRoute({ role: "guest" }, "/$locale/account")).toBe(true);
 		expect(canAccessRoute({ role: "guest" }, "/$locale/users")).toBe(false);
 		expect(canAccessRoute({ role: "admin" }, "/$locale/nope")).toBe(false);
 	});
@@ -71,15 +72,56 @@ describe("canAccessRoute (custom role)", () => {
 		expect(canAccessRoute(u, "/$locale/reports")).toBe(true);
 		expect(canAccessRoute(u, "/$locale/product")).toBe(false);
 		expect(canAccessRoute(u, "/$locale/users")).toBe(false);
-		expect(canAccessRoute(u, "/$locale/order")).toBe(true);
+		expect(canAccessRoute(u, "/$locale/order")).toBe(false);
 	});
 
-	it("an empty role keeps only the shared routes", () => {
+	// PNTC: AUTH-N99
+	it("AUTH-N99 an empty role keeps only the dashboard shell and the account page", () => {
 		const u = gated([]);
-		for (const r of ALL) expect(canAccessRoute(u, r)).toBe(true);
+		for (const r of ["/$locale", "/$locale/account"])
+			expect(canAccessRoute(u, r)).toBe(true);
+		for (const r of ALL.filter(
+			(r) => !["/$locale", "/$locale/account"].includes(r),
+		))
+			expect(canAccessRoute(u, r)).toBe(false);
 		for (const r of [...MANAGER_UP, ...ADMIN_ONLY, "/$locale/roles"]) {
 			expect(canAccessRoute(u, r)).toBe(false);
 		}
+	});
+
+	// PNTC: AUTH-N99
+	it("AUTH-N99 without pos.use no checkout, history or cashier detail; read-only role still reads data", () => {
+		const ro = gated(["data.read"]);
+		for (const r of [
+			"/$locale/order",
+			"/$locale/transactions",
+			"/$locale/reports/$userId",
+		])
+			expect(canAccessRoute(ro, r)).toBe(false);
+		expect(canAccessRoute(ro, "/$locale/customers")).toBe(true);
+		expect(canAccessRoute(gated(["pos.use"]), "/$locale/order")).toBe(true);
+		expect(canAccessRoute(gated(["pos.use"]), "/$locale/customers")).toBe(
+			false,
+		);
+	});
+
+	// PNTC: AUTH-P63
+	it("AUTH-P63 data.read or a resource read key opens the product, promotion and category (settings) lists", () => {
+		for (const [route, own] of [
+			["/$locale/product", "product.read"],
+			["/$locale/promotions", "promotion.read"],
+			["/$locale/settings", "category.read"],
+		] as const) {
+			expect(canAccessRoute(gated(["data.read"]), route)).toBe(true);
+			expect(canAccessRoute(gated([own]), route)).toBe(true);
+			expect(canAccessRoute(gated(["pos.use", "report.view"]), route)).toBe(
+				false,
+			);
+			expect(canAccessRoute(gated([]), route)).toBe(false);
+		}
+		expect(canAccessRoute(gated(["customer.read"]), "/$locale/product")).toBe(
+			false,
+		);
 	});
 
 	it("role.manage opens role management only", () => {

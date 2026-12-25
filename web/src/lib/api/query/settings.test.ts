@@ -1,4 +1,4 @@
-import type { BrandingSettings, PrinterSettings } from "@pos-kasir/shared";
+import type { BrandingSettings, PrinterSettings } from "@lokakas/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn() }));

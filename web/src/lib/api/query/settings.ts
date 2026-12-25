@@ -3,7 +3,7 @@ import type {
 	Envelope,
 	LogoUpload,
 	PrinterSettings,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { http, printerApi } from "@/lib/api/client";
 import { useRBAC } from "@/lib/auth/rbac";

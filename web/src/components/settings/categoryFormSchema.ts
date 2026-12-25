@@ -1,4 +1,4 @@
-import { categoryCreate } from "@pos-kasir/shared";
+import { categoryCreate } from "@lokakas/shared";
 import * as z from "zod";
 
 /** Form validator: `name` carries the i18n message only (no stacked zod default). */

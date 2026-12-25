@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { customer } from "@pos-kasir/shared";
+import { customer } from "@lokakas/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import { seedAndSignIn } from "./helpers/seed";
 

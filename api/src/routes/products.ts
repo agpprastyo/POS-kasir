@@ -8,7 +8,7 @@ import {
 	productsQuery,
 	productUpdate,
 	type StockHistory,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";

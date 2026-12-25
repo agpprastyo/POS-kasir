@@ -1,4 +1,4 @@
-import type { CustomerCreate, CustomerUpdate } from "@pos-kasir/shared";
+import type { CustomerCreate, CustomerUpdate } from "@lokakas/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";

@@ -25,7 +25,7 @@ import type {
 	ShiftSummary,
 	StockHistory,
 	User,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { HttpError } from "./http";
 
 export type Pagination = {

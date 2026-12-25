@@ -1,10 +1,6 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import {
-	brandingSettings,
-	logoUpload,
-	printerSettings,
-} from "@pos-kasir/shared";
+import { brandingSettings, logoUpload, printerSettings } from "@lokakas/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import { seedAndSignIn } from "./helpers/seed";
 

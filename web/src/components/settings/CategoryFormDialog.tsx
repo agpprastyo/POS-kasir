@@ -1,4 +1,4 @@
-import type { CategoryCreate } from "@pos-kasir/shared";
+import type { CategoryCreate } from "@lokakas/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";

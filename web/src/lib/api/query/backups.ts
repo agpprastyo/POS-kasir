@@ -1,4 +1,4 @@
-import type { BackupInfo, BackupSettings, Envelope } from "@pos-kasir/shared";
+import type { BackupInfo, BackupSettings, Envelope } from "@lokakas/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { http } from "@/lib/api/client";
 

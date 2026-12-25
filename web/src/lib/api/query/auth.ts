@@ -1,4 +1,4 @@
-import type { Me } from "@pos-kasir/shared";
+import type { Me } from "@lokakas/shared";
 import {
 	queryOptions,
 	useMutation,

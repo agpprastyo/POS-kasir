@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@pos-kasir/shared";
+import type { OrderStatus } from "@lokakas/shared";
 import {
 	Banknote,
 	Loader2,

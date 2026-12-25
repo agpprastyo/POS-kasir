@@ -4,7 +4,7 @@ import type {
 	OrderCreate,
 	OrderStatus,
 	PayManual,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import {
 	keepPreviousData,
 	queryOptions,

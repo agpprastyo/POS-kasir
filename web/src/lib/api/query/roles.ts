@@ -3,7 +3,7 @@ import type {
 	Role,
 	RoleCreate,
 	RoleUpdate,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import {
 	queryOptions,
 	useMutation,

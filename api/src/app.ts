@@ -1,4 +1,4 @@
-import type { Me } from "@pos-kasir/shared";
+import type { Me } from "@lokakas/shared";
 import { eq } from "drizzle-orm";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";

@@ -5,7 +5,7 @@ import {
 	type UserToggle,
 	userCreate,
 	userUpdate,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq, exists, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";

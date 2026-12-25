@@ -1,4 +1,4 @@
-import { WORKSPACE_HEADER } from "@pos-kasir/shared";
+import { WORKSPACE_HEADER } from "@lokakas/shared";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { createAuth } from "../lib/betterAuth";

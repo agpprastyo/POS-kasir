@@ -1,4 +1,4 @@
-import type { PromotionCreate, PromotionUpdate } from "@pos-kasir/shared";
+import type { PromotionCreate, PromotionUpdate } from "@lokakas/shared";
 
 /** Form state: the wire field names; `0` in `maxDiscountAmount` means no cap. */
 export type PromotionForm = {

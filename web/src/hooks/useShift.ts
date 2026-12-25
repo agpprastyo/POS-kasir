@@ -5,7 +5,7 @@ import type {
 	Shift,
 	ShiftEnd,
 	ShiftStart,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { http } from "@/lib/api/client";

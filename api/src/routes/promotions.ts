@@ -3,7 +3,7 @@ import {
 	type Promotion,
 	promotionCreate,
 	promotionUpdate,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";

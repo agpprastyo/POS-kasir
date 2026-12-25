@@ -3,7 +3,7 @@ import type {
 	ProductCreate,
 	ProductOptionCreate,
 	ProductUpdate,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import {
 	keepPreviousData,
 	type QueryClient,

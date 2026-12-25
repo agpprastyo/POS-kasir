@@ -1,4 +1,4 @@
-import type { ActivityAction, ActivityEntity } from "@pos-kasir/shared";
+import type { ActivityAction, ActivityEntity } from "@lokakas/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { schema } from "../db";

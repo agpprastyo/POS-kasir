@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { authUserKeys } from "@pos-kasir/shared";
+import { authUserKeys } from "@lokakas/shared";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { PASSWORD, seedUser } from "./helpers/seed";

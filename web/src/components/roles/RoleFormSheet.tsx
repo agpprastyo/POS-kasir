@@ -1,4 +1,4 @@
-import type { Permission } from "@pos-kasir/shared/permissions";
+import type { Permission } from "@lokakas/shared/permissions";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";

@@ -3,7 +3,7 @@ import {
 	type BackupKind,
 	backupSettings,
 	DEFAULT_BACKUP_SETTINGS,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { eq } from "drizzle-orm";
 import { schema } from "../db";
 import { encryptBackup } from "./backupCrypto";

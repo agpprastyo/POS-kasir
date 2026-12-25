@@ -2,7 +2,7 @@ import {
 	type Category,
 	type CategoryCount,
 	categoryCreate,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { count, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { schema } from "../db";

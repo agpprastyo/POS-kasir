@@ -9,7 +9,7 @@ import {
 	orderCreate,
 	orderUpdateStatus,
 	payManual,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";

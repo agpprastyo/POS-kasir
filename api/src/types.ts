@@ -1,4 +1,4 @@
-import type { Permission } from "@pos-kasir/shared";
+import type { Permission } from "@lokakas/shared";
 import type {
 	WorkspaceFeatures,
 	WorkspaceFeaturesResolver,

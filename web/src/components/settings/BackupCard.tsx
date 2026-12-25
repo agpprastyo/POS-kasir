@@ -1,4 +1,4 @@
-import type { BackupKind, BackupSettings } from "@pos-kasir/shared";
+import type { BackupKind, BackupSettings } from "@lokakas/shared";
 import { Download, Loader2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";

@@ -5,7 +5,7 @@ import {
 	normalizePermissions,
 	type Permission,
 	permissions,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import journal from "../drizzle/meta/_journal.json";
 import { clausesOf } from "./helpers/routes";

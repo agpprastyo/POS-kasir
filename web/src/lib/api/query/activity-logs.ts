@@ -4,7 +4,7 @@ import type {
 	ActivityLog,
 	ActivityLogsQuery,
 	ActivityLogsResponse,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import {
 	keepPreviousData,
 	queryOptions,

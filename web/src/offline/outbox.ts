@@ -1,4 +1,4 @@
-import type { OrderCreate } from "@pos-kasir/shared";
+import type { OrderCreate } from "@lokakas/shared";
 
 /**
  * Offline checkout outbox (offline stage 3, docs/offline-mode.md): cash sales

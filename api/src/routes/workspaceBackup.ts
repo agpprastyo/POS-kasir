@@ -8,7 +8,7 @@ import {
 	type WorkspaceBackupFile,
 	type WorkspaceRestoreResult,
 	workspaceBackupFile,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { inArray, sql } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { Hono } from "hono";

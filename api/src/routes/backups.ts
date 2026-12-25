@@ -1,4 +1,4 @@
-import { type BackupKind, backupKind, runBackupBody } from "@pos-kasir/shared";
+import { type BackupKind, backupKind, runBackupBody } from "@lokakas/shared";
 import { Hono } from "hono";
 import { logActivity } from "../lib/activity";
 import {

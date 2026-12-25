@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import type { Permission } from "@pos-kasir/shared";
+import type { Permission } from "@lokakas/shared";
 import appSrc from "../../src/app.ts?raw";
 
 type Entry = { method: string; path: string; handler: unknown };

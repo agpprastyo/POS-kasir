@@ -1,4 +1,4 @@
-import { permissions } from "@pos-kasir/shared/permissions";
+import { permissions } from "@lokakas/shared/permissions";
 import { describe, expect, it } from "vitest";
 import en from "../locales/en.json";
 import id from "../locales/id.json";

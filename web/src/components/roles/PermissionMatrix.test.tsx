@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { execFileSync } from "node:child_process";
-import type { Permission } from "@pos-kasir/shared/permissions";
+import type { Permission } from "@lokakas/shared/permissions";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";

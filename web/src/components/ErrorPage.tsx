@@ -1,5 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
-import { AlertCircle, Home, RefreshCw } from "lucide-react";
+import AlertCircle from "lucide-react/dist/esm/icons/circle-alert";
+import Home from "lucide-react/dist/esm/icons/house";
+import RefreshCw from "lucide-react/dist/esm/icons/refresh-cw";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { isNetworkError } from "@/lib/api/errors";

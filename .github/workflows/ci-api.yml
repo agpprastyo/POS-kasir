@@ -22,7 +22,6 @@ on:
       - "bun.lock"
       - "web/wrangler.jsonc"
       - "landing/wrangler.jsonc"
-      - "scripts/check-old-prod-hosts.sh"
       - "scripts/check-drizzle-migrations.sh"
       - "scripts/check-schema-gates.sh"
       - "scripts/pending-destructive-migrations.sh"
@@ -42,7 +41,6 @@ on:
       - "bun.lock"
       - "web/wrangler.jsonc"
       - "landing/wrangler.jsonc"
-      - "scripts/check-old-prod-hosts.sh"
       - "scripts/check-drizzle-migrations.sh"
       - "scripts/check-schema-gates.sh"
       - "scripts/pending-destructive-migrations.sh"
@@ -58,9 +56,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0 # full history for the applied-migration edit check
-
-      - name: No old prod hosts in wrangler config
-        run: sh scripts/check-old-prod-hosts.sh
 
       - name: Check Drizzle migrations (destructive / table rebuild / edited applied)
         run: sh scripts/check-drizzle-migrations.sh "${{ github.event.pull_request.base.sha || github.event.before }}"

@@ -29,21 +29,31 @@ export const categoryRoutes = new Hono<AppEnv>();
 
 categoryRoutes.use("*", requireAuth);
 
-categoryRoutes.get("/", async (c) => {
-	const db = createWorkspaceDb(c);
-	const rows: Category[] = await db
-		.select()
-		.from(schema.categories)
-		.orderBy(schema.categories.id);
-	return ok(c, rows);
-});
+categoryRoutes.get(
+	"/",
+	requirePermission("data.read", "category.read"),
+	async (c) => {
+		const db = createWorkspaceDb(c);
+		const rows: Category[] = await db
+			.select()
+			.from(schema.categories)
+			.orderBy(schema.categories.id);
+		return ok(c, rows);
+	},
+);
 
-categoryRoutes.get("/count", async (c) => {
-	const db = createWorkspaceDb(c);
-	const [result] = await db.select({ total: count() }).from(schema.categories);
-	const data: CategoryCount = { count: result?.total ?? 0 };
-	return ok(c, data);
-});
+categoryRoutes.get(
+	"/count",
+	requirePermission("data.read", "category.read"),
+	async (c) => {
+		const db = createWorkspaceDb(c);
+		const [result] = await db
+			.select({ total: count() })
+			.from(schema.categories);
+		const data: CategoryCount = { count: result?.total ?? 0 };
+		return ok(c, data);
+	},
+);
 
 categoryRoutes.post("/", requirePermission("category.create"), async (c) => {
 	const body = await c.req.json().catch(() => null);

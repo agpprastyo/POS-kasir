@@ -25,15 +25,20 @@ const activityLogUsersQuery = z.object({
 
 export const miscRoutes = new Hono<AppEnv>();
 
-miscRoutes.get("/api/v1/payment-methods", requireAuth, async (c) => {
-	const db = createWorkspaceDb(c);
-	const rows = await db
-		.select()
-		.from(schema.paymentMethods)
-		.where(eq(schema.paymentMethods.isActive, true))
-		.orderBy(schema.paymentMethods.id);
-	return ok(c, rows);
-});
+miscRoutes.get(
+	"/api/v1/payment-methods",
+	requireAuth,
+	requirePermission("pos.use", "settings.manage"),
+	async (c) => {
+		const db = createWorkspaceDb(c);
+		const rows = await db
+			.select()
+			.from(schema.paymentMethods)
+			.where(eq(schema.paymentMethods.isActive, true))
+			.orderBy(schema.paymentMethods.id);
+		return ok(c, rows);
+	},
+);
 
 miscRoutes.get(
 	"/api/v1/activity-logs",
@@ -136,15 +141,20 @@ miscRoutes.get(
 	},
 );
 
-miscRoutes.get("/api/v1/ws", requireAuth, async (c) => {
-	if (c.req.header("Upgrade") !== "websocket") {
-		return fail(c, "Expected Upgrade: websocket", 426);
-	}
-	const stub = c.env.ORDER_SYNC_DO.getByName(
-		orderSyncName(c.get("workspaceId")),
-	);
-	return stub.fetch(c.req.raw);
-});
+miscRoutes.get(
+	"/api/v1/ws",
+	requireAuth,
+	requirePermission("pos.use"),
+	async (c) => {
+		if (c.req.header("Upgrade") !== "websocket") {
+			return fail(c, "Expected Upgrade: websocket", 426);
+		}
+		const stub = c.env.ORDER_SYNC_DO.getByName(
+			orderSyncName(c.get("workspaceId")),
+		);
+		return stub.fetch(c.req.raw);
+	},
+);
 
 // Deny-by-default: the bucket also holds private keys (backups/ is served only by the
 // authenticated /backups routes). Every key prefix passed to uploadAsset must be listed here;

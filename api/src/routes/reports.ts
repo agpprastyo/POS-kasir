@@ -75,228 +75,236 @@ const paidInRange = (start: string, end: string) =>
 // + refunded, by orderTime). cashDifference sums closed shifts started in range, null if none;
 // a cashier with closed shifts but no finalized orders gets a zero-order row (#337), so the
 // cash difference is not lost.
-reportRoutes.get("/cashier-performance", async (c) => {
-	const parsed = reportDateRange.safeParse(c.req.query());
-	if (!parsed.success)
-		return fail(c, "Invalid date range", 400, parsed.error.issues);
-	const { start, end } = jakartaRange(
-		parsed.data.startDate,
-		parsed.data.endDate,
-	);
-	const me = c.get("user");
-	const ownOnly = !hasPermission(me, "report.view");
-	const db = createWorkspaceDb(c);
-	const o = schema.orders;
-	const countOf = (status: string) =>
-		sql<number>`coalesce(sum(case when ${o.status} = ${status} then 1 else 0 end), 0)`;
-	const paidSum = (col: typeof o.netTotal | typeof o.discountAmount) =>
-		sql<number>`coalesce(sum(case when ${o.status} = 'paid' then ${col} else 0 end), 0)`;
-	const sales = paidSum(o.netTotal);
-	const rows = await db
-		.select({
-			userId: o.userId,
-			username: max(schema.user.name),
-			orderCount: countOf("paid"),
-			cancelledCount: countOf("cancelled"),
-			refundedCount: countOf("refunded"),
-			totalSales: sales,
-			totalDiscount: paidSum(o.discountAmount),
-		})
-		.from(o)
-		.leftJoin(schema.user, eq(schema.user.id, o.userId))
-		.where(
-			and(
-				inArray(o.status, ["paid", "cancelled", "refunded"]),
-				gte(orderTime, start),
-				lt(orderTime, end),
-				ownOnly ? eq(o.userId, me.id) : undefined,
-			),
-		)
-		.groupBy(o.userId)
-		.orderBy(desc(sales), o.userId);
-	const s = schema.shifts;
-	const diffs = await db
-		.select({
-			userId: s.userId,
-			username: max(schema.user.name),
-			diff: sql<number>`sum(${s.endingCash} - ${s.expectedCash})`,
-		})
-		.from(s)
-		.leftJoin(schema.user, eq(schema.user.id, s.userId))
-		.where(
-			and(
-				eq(s.status, "closed"),
-				isNotNull(s.endingCash),
-				isNotNull(s.expectedCash),
-				gte(s.startTime, start),
-				lt(s.startTime, end),
-				ownOnly ? eq(s.userId, me.id) : undefined,
-			),
-		)
-		.groupBy(s.userId);
-	const diffByUser = new Map(diffs.map((d) => [d.userId, Number(d.diff)]));
-	const pct = (n: number, total: number) =>
-		total ? Math.round((n / total) * 1000) / 10 : 0;
-	const report: CashierPerformance[] = rows.map((r) => {
-		const orderCount = Number(r.orderCount);
-		const cancelledCount = Number(r.cancelledCount);
-		const refundedCount = Number(r.refundedCount);
-		const finalized = orderCount + cancelledCount + refundedCount;
-		const totalSales = Number(r.totalSales);
-		return {
-			userId: r.userId,
-			// NULL cashier: order has no user_id (e.g. paid via webhook-only path)
-			username: r.username ?? "Tidak tercatat",
-			orderCount,
-			totalSales,
-			averageOrderValue: orderCount ? Math.round(totalSales / orderCount) : 0,
-			cancelledCount,
-			cancelledPercent: pct(cancelledCount, finalized),
-			refundedCount,
-			refundedPercent: pct(refundedCount, finalized),
-			totalDiscount: Number(r.totalDiscount),
-			cashDifference: r.userId ? (diffByUser.get(r.userId) ?? null) : null,
-		};
-	});
-	// Shift-only cashiers (#337): closed shift in range but no finalized orders -> zero-order row,
-	// otherwise their cashDifference would silently disappear. Appended last (totalSales 0).
-	for (const d of diffs) {
-		if (report.some((r) => r.userId === d.userId)) continue;
-		report.push({
-			userId: d.userId,
-			username: d.username ?? "Tidak tercatat",
-			orderCount: 0,
-			totalSales: 0,
-			averageOrderValue: 0,
-			cancelledCount: 0,
-			cancelledPercent: 0,
-			refundedCount: 0,
-			refundedPercent: 0,
-			totalDiscount: 0,
-			cashDifference: Number(d.diff),
+reportRoutes.get(
+	"/cashier-performance",
+	requirePermission("pos.use", "report.view"),
+	async (c) => {
+		const parsed = reportDateRange.safeParse(c.req.query());
+		if (!parsed.success)
+			return fail(c, "Invalid date range", 400, parsed.error.issues);
+		const { start, end } = jakartaRange(
+			parsed.data.startDate,
+			parsed.data.endDate,
+		);
+		const me = c.get("user");
+		const ownOnly = !hasPermission(me, "report.view");
+		const db = createWorkspaceDb(c);
+		const o = schema.orders;
+		const countOf = (status: string) =>
+			sql<number>`coalesce(sum(case when ${o.status} = ${status} then 1 else 0 end), 0)`;
+		const paidSum = (col: typeof o.netTotal | typeof o.discountAmount) =>
+			sql<number>`coalesce(sum(case when ${o.status} = 'paid' then ${col} else 0 end), 0)`;
+		const sales = paidSum(o.netTotal);
+		const rows = await db
+			.select({
+				userId: o.userId,
+				username: max(schema.user.name),
+				orderCount: countOf("paid"),
+				cancelledCount: countOf("cancelled"),
+				refundedCount: countOf("refunded"),
+				totalSales: sales,
+				totalDiscount: paidSum(o.discountAmount),
+			})
+			.from(o)
+			.leftJoin(schema.user, eq(schema.user.id, o.userId))
+			.where(
+				and(
+					inArray(o.status, ["paid", "cancelled", "refunded"]),
+					gte(orderTime, start),
+					lt(orderTime, end),
+					ownOnly ? eq(o.userId, me.id) : undefined,
+				),
+			)
+			.groupBy(o.userId)
+			.orderBy(desc(sales), o.userId);
+		const s = schema.shifts;
+		const diffs = await db
+			.select({
+				userId: s.userId,
+				username: max(schema.user.name),
+				diff: sql<number>`sum(${s.endingCash} - ${s.expectedCash})`,
+			})
+			.from(s)
+			.leftJoin(schema.user, eq(schema.user.id, s.userId))
+			.where(
+				and(
+					eq(s.status, "closed"),
+					isNotNull(s.endingCash),
+					isNotNull(s.expectedCash),
+					gte(s.startTime, start),
+					lt(s.startTime, end),
+					ownOnly ? eq(s.userId, me.id) : undefined,
+				),
+			)
+			.groupBy(s.userId);
+		const diffByUser = new Map(diffs.map((d) => [d.userId, Number(d.diff)]));
+		const pct = (n: number, total: number) =>
+			total ? Math.round((n / total) * 1000) / 10 : 0;
+		const report: CashierPerformance[] = rows.map((r) => {
+			const orderCount = Number(r.orderCount);
+			const cancelledCount = Number(r.cancelledCount);
+			const refundedCount = Number(r.refundedCount);
+			const finalized = orderCount + cancelledCount + refundedCount;
+			const totalSales = Number(r.totalSales);
+			return {
+				userId: r.userId,
+				// NULL cashier: order has no user_id (e.g. paid via webhook-only path)
+				username: r.username ?? "Tidak tercatat",
+				orderCount,
+				totalSales,
+				averageOrderValue: orderCount ? Math.round(totalSales / orderCount) : 0,
+				cancelledCount,
+				cancelledPercent: pct(cancelledCount, finalized),
+				refundedCount,
+				refundedPercent: pct(refundedCount, finalized),
+				totalDiscount: Number(r.totalDiscount),
+				cashDifference: r.userId ? (diffByUser.get(r.userId) ?? null) : null,
+			};
 		});
-	}
-	return ok(c, report);
-});
+		// Shift-only cashiers (#337): closed shift in range but no finalized orders -> zero-order row,
+		// otherwise their cashDifference would silently disappear. Appended last (totalSales 0).
+		for (const d of diffs) {
+			if (report.some((r) => r.userId === d.userId)) continue;
+			report.push({
+				userId: d.userId,
+				username: d.username ?? "Tidak tercatat",
+				orderCount: 0,
+				totalSales: 0,
+				averageOrderValue: 0,
+				cancelledCount: 0,
+				cancelledPercent: 0,
+				refundedCount: 0,
+				refundedPercent: 0,
+				totalDiscount: 0,
+				cashDifference: Number(d.diff),
+			});
+		}
+		return ok(c, report);
+	},
+);
 
 // Per-cashier detail (#259): daily trend + busiest hours (paid orders, by orderTime) and the
 // cashier's shifts started in range. Registered before the manager guard like cashier-performance:
 // a cashier may read only their own detail (session id vs path), admin/manager any cashier.
 // ponytail: daily/hourly are dense (empty days/hours = 0), same pattern as profit-summary series.
-reportRoutes.get("/cashier-performance/:userId", async (c) => {
-	const parsed = reportDateRange.safeParse(c.req.query());
-	if (!parsed.success)
-		return fail(c, "Invalid date range", 400, parsed.error.issues);
-	const me = c.get("user");
-	const targetId = c.req.param("userId");
-	if (!hasPermission(me, "report.view") && targetId !== me.id)
-		return fail(c, "Forbidden: cashier can only view their own detail", 403);
-	const { startDate, endDate } = parsed.data;
-	const { start, end } = jakartaRange(startDate, endDate);
-	const db = createWorkspaceDb(c);
-	const o = schema.orders;
-	const [target] = await db
-		.select({ id: schema.user.id, username: schema.user.name })
-		.from(schema.user)
-		.where(eq(schema.user.id, targetId))
-		.limit(1);
-	if (!target) return fail(c, "Cashier not found", 404);
-	const mine = and(paidInRange(start, end), eq(o.userId, targetId));
-	const day = sql<string>`date(${orderTime}, '+7 hours')`;
-	const hour = sql<number>`cast(strftime('%H', ${orderTime}, '+7 hours') as integer)`;
-	const s = schema.shifts;
-	const [dailyRows, hourlyRows, shiftRows] = await Promise.all([
-		db
-			.select({
-				date: day,
-				orderCount: count(),
-				totalSales: sum(o.netTotal),
-			})
-			.from(o)
-			.where(mine)
-			.groupBy(day),
-		db
-			.select({
-				hour,
-				orderCount: count(),
-				totalSales: sum(o.netTotal),
-			})
-			.from(o)
-			.where(mine)
-			.groupBy(hour),
-		db
-			.select({
-				shiftId: s.id,
-				cashierName: max(schema.user.name),
-				status: s.status,
-				startTime: s.startTime,
-				endTime: s.endTime,
-				startingCash: s.startingCash,
-				endingCash: s.endingCash,
-				expectedCash: s.expectedCash,
-				orderCount: count(o.id),
-				totalSales: sum(o.netTotal),
-			})
-			.from(s)
-			.leftJoin(schema.user, eq(schema.user.id, s.userId))
-			.leftJoin(o, and(eq(o.shiftId, s.id), eq(o.status, "paid")))
-			.where(
-				and(
-					eq(s.userId, targetId),
-					gte(s.startTime, start),
-					lt(s.startTime, end),
-				),
-			)
-			.groupBy(s.id)
-			.orderBy(desc(s.startTime), s.id),
-	]);
-	const dailyByDay = new Map(dailyRows.map((r) => [r.date, r]));
-	const daily: CashierDetail["daily"] = [];
-	for (
-		let t = Date.parse(`${startDate}T00:00:00Z`);
-		t <= Date.parse(`${endDate}T00:00:00Z`);
-		t += 86_400_000
-	) {
-		const date = new Date(t).toISOString().slice(0, 10);
-		daily.push({
-			date,
-			orderCount: dailyByDay.get(date)?.orderCount ?? 0,
-			totalSales: Number(dailyByDay.get(date)?.totalSales ?? 0),
-		});
-	}
-	const hourlyByHour = new Map(hourlyRows.map((r) => [r.hour, r]));
-	const hourly: CashierDetail["hourly"] = Array.from(
-		{ length: 24 },
-		(_, h) => ({
-			hour: h,
-			orderCount: hourlyByHour.get(h)?.orderCount ?? 0,
-			totalSales: Number(hourlyByHour.get(h)?.totalSales ?? 0),
-		}),
-	);
-	const detail: CashierDetail = {
-		userId: target.id,
-		username: target.username,
-		daily,
-		hourly,
-		shifts: shiftRows.map((r) => ({
-			shiftId: r.shiftId,
-			cashierName: r.cashierName ?? "Tidak tercatat",
-			status: r.status,
-			startTime: r.startTime,
-			endTime: r.endTime,
-			startingCash: r.startingCash,
-			endingCash: r.endingCash,
-			expectedCash: r.expectedCash,
-			cashDifference:
-				r.endingCash !== null && r.expectedCash !== null
-					? r.endingCash - r.expectedCash
-					: null,
-			orderCount: r.orderCount,
-			totalSales: Number(r.totalSales ?? 0),
-		})),
-	};
-	return ok(c, detail);
-});
+reportRoutes.get(
+	"/cashier-performance/:userId",
+	requirePermission("pos.use", "report.view"),
+	async (c) => {
+		const parsed = reportDateRange.safeParse(c.req.query());
+		if (!parsed.success)
+			return fail(c, "Invalid date range", 400, parsed.error.issues);
+		const me = c.get("user");
+		const targetId = c.req.param("userId");
+		if (!hasPermission(me, "report.view") && targetId !== me.id)
+			return fail(c, "Forbidden: cashier can only view their own detail", 403);
+		const { startDate, endDate } = parsed.data;
+		const { start, end } = jakartaRange(startDate, endDate);
+		const db = createWorkspaceDb(c);
+		const o = schema.orders;
+		const [target] = await db
+			.select({ id: schema.user.id, username: schema.user.name })
+			.from(schema.user)
+			.where(eq(schema.user.id, targetId))
+			.limit(1);
+		if (!target) return fail(c, "Cashier not found", 404);
+		const mine = and(paidInRange(start, end), eq(o.userId, targetId));
+		const day = sql<string>`date(${orderTime}, '+7 hours')`;
+		const hour = sql<number>`cast(strftime('%H', ${orderTime}, '+7 hours') as integer)`;
+		const s = schema.shifts;
+		const [dailyRows, hourlyRows, shiftRows] = await Promise.all([
+			db
+				.select({
+					date: day,
+					orderCount: count(),
+					totalSales: sum(o.netTotal),
+				})
+				.from(o)
+				.where(mine)
+				.groupBy(day),
+			db
+				.select({
+					hour,
+					orderCount: count(),
+					totalSales: sum(o.netTotal),
+				})
+				.from(o)
+				.where(mine)
+				.groupBy(hour),
+			db
+				.select({
+					shiftId: s.id,
+					cashierName: max(schema.user.name),
+					status: s.status,
+					startTime: s.startTime,
+					endTime: s.endTime,
+					startingCash: s.startingCash,
+					endingCash: s.endingCash,
+					expectedCash: s.expectedCash,
+					orderCount: count(o.id),
+					totalSales: sum(o.netTotal),
+				})
+				.from(s)
+				.leftJoin(schema.user, eq(schema.user.id, s.userId))
+				.leftJoin(o, and(eq(o.shiftId, s.id), eq(o.status, "paid")))
+				.where(
+					and(
+						eq(s.userId, targetId),
+						gte(s.startTime, start),
+						lt(s.startTime, end),
+					),
+				)
+				.groupBy(s.id)
+				.orderBy(desc(s.startTime), s.id),
+		]);
+		const dailyByDay = new Map(dailyRows.map((r) => [r.date, r]));
+		const daily: CashierDetail["daily"] = [];
+		for (
+			let t = Date.parse(`${startDate}T00:00:00Z`);
+			t <= Date.parse(`${endDate}T00:00:00Z`);
+			t += 86_400_000
+		) {
+			const date = new Date(t).toISOString().slice(0, 10);
+			daily.push({
+				date,
+				orderCount: dailyByDay.get(date)?.orderCount ?? 0,
+				totalSales: Number(dailyByDay.get(date)?.totalSales ?? 0),
+			});
+		}
+		const hourlyByHour = new Map(hourlyRows.map((r) => [r.hour, r]));
+		const hourly: CashierDetail["hourly"] = Array.from(
+			{ length: 24 },
+			(_, h) => ({
+				hour: h,
+				orderCount: hourlyByHour.get(h)?.orderCount ?? 0,
+				totalSales: Number(hourlyByHour.get(h)?.totalSales ?? 0),
+			}),
+		);
+		const detail: CashierDetail = {
+			userId: target.id,
+			username: target.username,
+			daily,
+			hourly,
+			shifts: shiftRows.map((r) => ({
+				shiftId: r.shiftId,
+				cashierName: r.cashierName ?? "Tidak tercatat",
+				status: r.status,
+				startTime: r.startTime,
+				endTime: r.endTime,
+				startingCash: r.startingCash,
+				endingCash: r.endingCash,
+				expectedCash: r.expectedCash,
+				cashDifference:
+					r.endingCash !== null && r.expectedCash !== null
+						? r.endingCash - r.expectedCash
+						: null,
+				orderCount: r.orderCount,
+				totalSales: Number(r.totalSales ?? 0),
+			})),
+		};
+		return ok(c, detail);
+	},
+);
 
 reportRoutes.use("*", requirePermission("report.view"));
 

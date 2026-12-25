@@ -50,33 +50,37 @@ function changedKeys(
 	);
 }
 
-settingRoutes.get("/branding", async (c) => {
-	const cached = await getCachedJson<BrandingSettings>(
-		c.env.KV,
-		`settings:${c.get("workspaceId")}:branding`,
-	);
-	if (cached) return ok(c, cached);
-
-	const db = createWorkspaceDb(c);
-	const [row] = await db
-		.select()
-		.from(schema.settings)
-		.where(eq(schema.settings.key, "branding"))
-		.limit(1);
-
-	const value: BrandingSettings = row
-		? JSON.parse(row.value)
-		: { storeName: c.env.APP_NAME ?? "LokaKas" };
-	c.executionCtx.waitUntil(
-		setCachedJson(
+settingRoutes.get(
+	"/branding",
+	requirePermission("pos.use", "data.read", "settings.manage"),
+	async (c) => {
+		const cached = await getCachedJson<BrandingSettings>(
 			c.env.KV,
 			`settings:${c.get("workspaceId")}:branding`,
-			value,
-			300,
-		),
-	);
-	return ok(c, value);
-});
+		);
+		if (cached) return ok(c, cached);
+
+		const db = createWorkspaceDb(c);
+		const [row] = await db
+			.select()
+			.from(schema.settings)
+			.where(eq(schema.settings.key, "branding"))
+			.limit(1);
+
+		const value: BrandingSettings = row
+			? JSON.parse(row.value)
+			: { storeName: c.env.APP_NAME ?? "LokaKas" };
+		c.executionCtx.waitUntil(
+			setCachedJson(
+				c.env.KV,
+				`settings:${c.get("workspaceId")}:branding`,
+				value,
+				300,
+			),
+		);
+		return ok(c, value);
+	},
+);
 
 settingRoutes.put(
 	"/branding",
@@ -152,33 +156,37 @@ settingRoutes.post(
 	},
 );
 
-settingRoutes.get("/printer", async (c) => {
-	const cached = await getCachedJson<PrinterSettings>(
-		c.env.KV,
-		`settings:${c.get("workspaceId")}:printer`,
-	);
-	if (cached) return ok(c, cached);
-
-	const db = createWorkspaceDb(c);
-	const [row] = await db
-		.select()
-		.from(schema.settings)
-		.where(eq(schema.settings.key, "printer"))
-		.limit(1);
-
-	const value: PrinterSettings = row
-		? JSON.parse(row.value)
-		: { mode: "web_bluetooth", paperWidth: 58 };
-	c.executionCtx.waitUntil(
-		setCachedJson(
+settingRoutes.get(
+	"/printer",
+	requirePermission("pos.use", "settings.manage"),
+	async (c) => {
+		const cached = await getCachedJson<PrinterSettings>(
 			c.env.KV,
 			`settings:${c.get("workspaceId")}:printer`,
-			value,
-			300,
-		),
-	);
-	return ok(c, value);
-});
+		);
+		if (cached) return ok(c, cached);
+
+		const db = createWorkspaceDb(c);
+		const [row] = await db
+			.select()
+			.from(schema.settings)
+			.where(eq(schema.settings.key, "printer"))
+			.limit(1);
+
+		const value: PrinterSettings = row
+			? JSON.parse(row.value)
+			: { mode: "web_bluetooth", paperWidth: 58 };
+		c.executionCtx.waitUntil(
+			setCachedJson(
+				c.env.KV,
+				`settings:${c.get("workspaceId")}:printer`,
+				value,
+				300,
+			),
+		);
+		return ok(c, value);
+	},
+);
 
 settingRoutes.put(
 	"/printer",

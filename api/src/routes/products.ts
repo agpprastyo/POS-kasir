@@ -64,65 +64,69 @@ const codeConflict = async (
 
 productRoutes.use("*", requireAuth);
 
-productRoutes.get("/", async (c) => {
-	const parsed = productsQuery.safeParse(c.req.query());
-	if (!parsed.success)
-		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
-	const { barcode, search, category_id: categoryId } = parsed.data;
-	const db = createWorkspaceDb(c);
-	// ponytail: LIKE '%x%' scans the table; fine for a small catalog, add FTS when it grows.
-	const like = search ? `%${search.replace(/[\\%_]/g, "\\$&")}%` : "";
-	const where = and(
-		isNull(schema.products.deletedAt),
-		barcode ? eq(schema.products.barcode, barcode) : undefined,
-		categoryId !== undefined
-			? eq(schema.products.categoryId, categoryId)
-			: undefined,
-		search
-			? or(
-					...[
-						schema.products.name,
-						schema.products.barcode,
-						schema.products.sku,
-					].map((col) => sql`${col} like ${like} escape '\\'`),
-				)
-			: undefined,
-	);
-	// Neither page nor limit: legacy answer (every active product, bare array).
-	if (parsed.data.page === undefined && parsed.data.limit === undefined) {
-		const rows: Product[] = await db
-			.select()
-			.from(schema.products)
-			.where(where)
-			.orderBy(byRowid(schema.products));
-		return ok(c, rows);
-	}
-	const page = parsed.data.page ?? 1;
-	const limit = parsed.data.limit ?? 20;
-	const [rows, [count]] = await Promise.all([
-		db
-			.select()
-			.from(schema.products)
-			.where(where)
-			.orderBy(asc(schema.products.name), asc(schema.products.id))
-			.limit(limit)
-			.offset((page - 1) * limit),
-		db
-			.select({ total: sql<number>`count(*)` })
-			.from(schema.products)
-			.where(where),
-	]);
-	// Same envelope as `ok`, plus paging meta next to `data`.
-	const body: ProductsPage = {
-		success: true,
-		message: "Success",
-		data: rows,
-		total: Number(count?.total ?? 0),
-		page,
-		limit,
-	};
-	return c.json(body);
-});
+productRoutes.get(
+	"/",
+	requirePermission("data.read", "product.read"),
+	async (c) => {
+		const parsed = productsQuery.safeParse(c.req.query());
+		if (!parsed.success)
+			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+		const { barcode, search, category_id: categoryId } = parsed.data;
+		const db = createWorkspaceDb(c);
+		// ponytail: LIKE '%x%' scans the table; fine for a small catalog, add FTS when it grows.
+		const like = search ? `%${search.replace(/[\\%_]/g, "\\$&")}%` : "";
+		const where = and(
+			isNull(schema.products.deletedAt),
+			barcode ? eq(schema.products.barcode, barcode) : undefined,
+			categoryId !== undefined
+				? eq(schema.products.categoryId, categoryId)
+				: undefined,
+			search
+				? or(
+						...[
+							schema.products.name,
+							schema.products.barcode,
+							schema.products.sku,
+						].map((col) => sql`${col} like ${like} escape '\\'`),
+					)
+				: undefined,
+		);
+		// Neither page nor limit: legacy answer (every active product, bare array).
+		if (parsed.data.page === undefined && parsed.data.limit === undefined) {
+			const rows: Product[] = await db
+				.select()
+				.from(schema.products)
+				.where(where)
+				.orderBy(byRowid(schema.products));
+			return ok(c, rows);
+		}
+		const page = parsed.data.page ?? 1;
+		const limit = parsed.data.limit ?? 20;
+		const [rows, [count]] = await Promise.all([
+			db
+				.select()
+				.from(schema.products)
+				.where(where)
+				.orderBy(asc(schema.products.name), asc(schema.products.id))
+				.limit(limit)
+				.offset((page - 1) * limit),
+			db
+				.select({ total: sql<number>`count(*)` })
+				.from(schema.products)
+				.where(where),
+		]);
+		// Same envelope as `ok`, plus paging meta next to `data`.
+		const body: ProductsPage = {
+			success: true,
+			message: "Success",
+			data: rows,
+			total: Number(count?.total ?? 0),
+			page,
+			limit,
+		};
+		return c.json(body);
+	},
+);
 
 productRoutes.get("/trash", requirePermission("product.delete"), async (c) => {
 	const db = createWorkspaceDb(c);
@@ -181,30 +185,34 @@ productRoutes.post("/", requirePermission("product.create"), async (c) => {
 	return created(c, inserted);
 });
 
-productRoutes.get("/:id", async (c) => {
-	const id = c.req.param("id");
-	const db = createWorkspaceDb(c);
-	const [product] = await db
-		.select()
-		.from(schema.products)
-		.where(and(eq(schema.products.id, id), isNull(schema.products.deletedAt)))
-		.limit(1);
+productRoutes.get(
+	"/:id",
+	requirePermission("data.read", "product.read"),
+	async (c) => {
+		const id = c.req.param("id");
+		const db = createWorkspaceDb(c);
+		const [product] = await db
+			.select()
+			.from(schema.products)
+			.where(and(eq(schema.products.id, id), isNull(schema.products.deletedAt)))
+			.limit(1);
 
-	if (!product) return fail(c, "Product not found", 404);
+		if (!product) return fail(c, "Product not found", 404);
 
-	const options = await db
-		.select()
-		.from(schema.productOptions)
-		.where(
-			and(
-				eq(schema.productOptions.productId, id),
-				isNull(schema.productOptions.deletedAt),
-			),
-		);
+		const options = await db
+			.select()
+			.from(schema.productOptions)
+			.where(
+				and(
+					eq(schema.productOptions.productId, id),
+					isNull(schema.productOptions.deletedAt),
+				),
+			);
 
-	const detail: ProductDetail = { ...product, options };
-	return ok(c, detail);
-});
+		const detail: ProductDetail = { ...product, options };
+		return ok(c, detail);
+	},
+);
 
 productRoutes.patch("/:id", requirePermission("product.update"), async (c) => {
 	const id = c.req.param("id");

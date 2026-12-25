@@ -237,7 +237,7 @@ describe("custom RBAC (#129 stage 1)", () => {
 			"kosong@example.com",
 			await mkRole("tanpa-izin", []),
 		);
-		expect((await call("GET", "/products", emptyCookie)).status).toBe(200);
+		expect((await call("GET", "/products", emptyCookie)).status).toBe(403);
 		expect(
 			(
 				await call("POST", "/products", emptyCookie, {

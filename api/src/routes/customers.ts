@@ -3,7 +3,7 @@ import {
 	customerCreate,
 	customersQuery,
 	customerUpdate,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { asc, desc, eq, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";

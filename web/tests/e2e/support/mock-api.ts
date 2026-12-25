@@ -1,5 +1,5 @@
+import { builtinRolePermissions as BUILTIN } from "@lokakas/shared";
 import type { Page, Route } from "@playwright/test";
-import { builtinRolePermissions as BUILTIN } from "@pos-kasir/shared";
 import { z } from "zod";
 
 export type Role = "admin" | "manager" | "cashier";

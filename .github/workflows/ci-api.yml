@@ -93,7 +93,7 @@ jobs:
           fi
 
       - name: Typecheck Shared
-        run: bun run --filter @pos-kasir/shared typecheck
+        run: bun run --filter @lokakas/shared typecheck
 
       - name: Typecheck API
         working-directory: ./api

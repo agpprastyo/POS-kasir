@@ -12,7 +12,7 @@ import {
 	profitSummary,
 	promotionUsage,
 	shiftSummary,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { seedAndSignIn } from "./helpers/seed";

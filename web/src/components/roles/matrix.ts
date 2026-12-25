@@ -1,4 +1,4 @@
-import type { Permission } from "@pos-kasir/shared/permissions";
+import type { Permission } from "@lokakas/shared/permissions";
 
 /** Resources shown as a read/create/update/delete grid in the role form; every other permission is a single checkbox. */
 export const MATRIX_RESOURCES = [

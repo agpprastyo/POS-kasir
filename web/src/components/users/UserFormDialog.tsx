@@ -1,6 +1,6 @@
 // --- FORM DIALOG (CREATE / EDIT) ---
 
-import type { UserCreate, UserUpdate } from "@pos-kasir/shared";
+import type { UserCreate, UserUpdate } from "@lokakas/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";

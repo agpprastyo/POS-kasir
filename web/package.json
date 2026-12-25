@@ -15,7 +15,7 @@
 		"check:i18n": "bun run scripts/scan-i18n.ts"
 	},
 	"dependencies": {
-		"@pos-kasir/shared": "workspace:*",
+		"@lokakas/shared": "workspace:*",
 		"@fontsource/ibm-plex-sans": "^5.3.1",
 		"@fontsource/jetbrains-mono": "^5.3.1",
 		"@hookform/resolvers": "^5.2.2",

@@ -1,7 +1,7 @@
 import {
 	normalizePermissions,
 	type Permission,
-} from "@pos-kasir/shared/permissions";
+} from "@lokakas/shared/permissions";
 import { useTranslation } from "react-i18next";
 import {
 	cellOf,

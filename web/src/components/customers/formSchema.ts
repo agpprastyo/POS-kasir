@@ -1,4 +1,4 @@
-import { customerFields } from "@pos-kasir/shared";
+import { customerFields } from "@lokakas/shared";
 import * as z from "zod";
 
 /** Form validator: field kosong boleh; `name` dan `email` hanya membawa pesan i18n (tanpa pesan bawaan zod). */

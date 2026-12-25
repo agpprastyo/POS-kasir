@@ -3,13 +3,13 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "pos-kasir",
+      "name": "lokakas",
     },
     "api": {
-      "name": "pos-kasir-worker",
+      "name": "lokakas-api",
       "version": "0.5.0",
       "dependencies": {
-        "@pos-kasir/shared": "workspace:*",
+        "@lokakas/shared": "workspace:*",
         "better-auth": "^1.7.29",
         "drizzle-orm": "^0.44.2",
         "hono": "^4.13.23",
@@ -25,7 +25,7 @@
       },
     },
     "landing": {
-      "name": "pos-kasir-landing",
+      "name": "lokakas-landing",
       "version": "0.5.0",
       "dependencies": {
         "react": "^19.3.1",
@@ -44,7 +44,7 @@
       },
     },
     "shared": {
-      "name": "@pos-kasir/shared",
+      "name": "@lokakas/shared",
       "version": "0.0.0",
       "dependencies": {
         "zod": "^4.6.7",
@@ -60,7 +60,7 @@
         "@fontsource/ibm-plex-sans": "^5.3.1",
         "@fontsource/jetbrains-mono": "^5.3.1",
         "@hookform/resolvers": "^5.2.2",
-        "@pos-kasir/shared": "workspace:*",
+        "@lokakas/shared": "workspace:*",
         "@radix-ui/react-accordion": "^1.2.12",
         "@radix-ui/react-alert-dialog": "^1.1.15",
         "@radix-ui/react-aspect-ratio": "^1.1.8",
@@ -485,7 +485,7 @@
 
     "@poppinss/exception": ["@poppinss/exception@1.2.3", "", {}, "sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw=="],
 
-    "@pos-kasir/shared": ["@pos-kasir/shared@workspace:shared"],
+    "@lokakas/shared": ["@lokakas/shared@workspace:shared"],
 
     "@puppeteer/browsers": ["@puppeteer/browsers@2.13.0", "", { "dependencies": { "debug": "^4.4.3", "extract-zip": "^2.0.1", "progress": "^2.0.3", "proxy-agent": "^6.5.0", "semver": "^7.7.4", "tar-fs": "^3.1.1", "yargs": "^17.7.2" }, "bin": { "browsers": "lib/cjs/main-cli.js" } }, ""],
 
@@ -1453,9 +1453,9 @@
 
     "playwright-core": ["playwright-core@1.65.2", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA=="],
 
-    "pos-kasir-landing": ["pos-kasir-landing@workspace:landing"],
+    "lokakas-landing": ["lokakas-landing@workspace:landing"],
 
-    "pos-kasir-worker": ["pos-kasir-worker@workspace:api"],
+    "lokakas-api": ["lokakas-api@workspace:api"],
 
     "postcss": ["postcss@8.5.6", "", { "dependencies": { "nanoid": "^3.3.11", "picocolors": "^1.1.1", "source-map-js": "^1.2.1" } }, ""],
 
@@ -1951,7 +1951,7 @@
 
     "npm-run-path/path-key": ["path-key@4.0.0", "", {}, "sha512-haREypq7xkM7ErfgIyA0z+Bj4AGKlMSdlQE2jvJo6huWD1EdkKYV+G/T4nq0YEF2vgTT8kqMFKo1uHn950r4SQ=="],
 
-    "pos-kasir-landing/typescript": ["typescript@5.7.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-84MVSjMEHP+FQRPy3pX9sTVV/INIex71s9TL2Gm5FG/WG1SqXeKyZ0k7/blY/4FdOzI12CBy1vGc4og/eus0fw=="],
+    "lokakas-landing/typescript": ["typescript@5.7.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-84MVSjMEHP+FQRPy3pX9sTVV/INIex71s9TL2Gm5FG/WG1SqXeKyZ0k7/blY/4FdOzI12CBy1vGc4og/eus0fw=="],
 
     "pretty-format/react-is": ["react-is@17.0.2", "", {}, ""],
 

@@ -1,4 +1,4 @@
-import type { ErrorEnvelope } from "@pos-kasir/shared";
+import type { ErrorEnvelope } from "@lokakas/shared";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useRBAC } from "@/lib/auth/rbac";
 import { productsApi, reportsApi } from "../../api/client";

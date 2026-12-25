@@ -1,4 +1,4 @@
-import type { Envelope, ErrorEnvelope } from "@pos-kasir/shared";
+import type { Envelope, ErrorEnvelope } from "@lokakas/shared";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 

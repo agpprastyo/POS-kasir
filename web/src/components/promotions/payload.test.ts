@@ -1,4 +1,4 @@
-import { promotionCreate, promotionUpdate } from "@pos-kasir/shared";
+import { promotionCreate, promotionUpdate } from "@lokakas/shared";
 import { describe, expect, it } from "vitest";
 import { toPromotionPayload, toPromotionUpdatePayload } from "./payload";
 

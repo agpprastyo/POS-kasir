@@ -1,4 +1,4 @@
-import type { Permission, WorkspaceErrorCode } from "@pos-kasir/shared";
+import type { Permission, WorkspaceErrorCode } from "@lokakas/shared";
 import { eq } from "drizzle-orm";
 import { createDb, schema } from "../db";
 

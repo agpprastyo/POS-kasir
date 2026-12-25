@@ -1,4 +1,4 @@
-import type { ErrorEnvelope, UserCreate, UserUpdate } from "@pos-kasir/shared";
+import type { ErrorEnvelope, UserCreate, UserUpdate } from "@lokakas/shared";
 import {
 	keepPreviousData,
 	queryOptions,

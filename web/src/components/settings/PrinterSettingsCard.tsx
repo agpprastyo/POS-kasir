@@ -2,7 +2,7 @@ import type {
 	PrinterPaperWidth,
 	PrinterPrintMethod,
 	PrinterSettings,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import {
 	Bluetooth,
 	CheckCircle2,

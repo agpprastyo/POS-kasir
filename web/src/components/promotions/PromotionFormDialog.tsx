@@ -1,4 +1,4 @@
-import { type DiscountType, discountType } from "@pos-kasir/shared";
+import { type DiscountType, discountType } from "@lokakas/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import type { TFunction } from "i18next";
 import { useEffect, useMemo } from "react";

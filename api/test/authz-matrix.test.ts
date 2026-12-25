@@ -4,7 +4,7 @@ import {
 	normalizePermissions,
 	type Permission,
 	permissions,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { describe, expect, it } from "vitest";
 import { type Clause, routes } from "./helpers/routes";
 import { seedUser, signInCookie } from "./helpers/seed";

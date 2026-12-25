@@ -3,7 +3,7 @@ import {
 	builtinRolePermissions,
 	type Permission,
 	SUPER_ADMIN_ROLE,
-} from "@pos-kasir/shared/permissions";
+} from "@lokakas/shared/permissions";
 
 export type AccessUser = { role?: string; permissions?: readonly string[] };
 

@@ -7,7 +7,7 @@ import {
 	type LogoUpload,
 	type PrinterSettings,
 	printerSettings,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { schema } from "../db";

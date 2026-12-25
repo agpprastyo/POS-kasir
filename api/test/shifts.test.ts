@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { cashTransaction, shift as shiftRow } from "@pos-kasir/shared";
+import { cashTransaction, shift as shiftRow } from "@lokakas/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import { closeStaleShifts } from "../src/cron";
 import { createDb, schema } from "../src/db";

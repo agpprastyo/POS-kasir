@@ -1,7 +1,4 @@
-import {
-	type ActivityLogsResponse,
-	activityLogsQuery,
-} from "@pos-kasir/shared";
+import { type ActivityLogsResponse, activityLogsQuery } from "@lokakas/shared";
 import { and, desc, eq, getTableColumns, gte, lte, or, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";

@@ -1,4 +1,4 @@
-import type { Shift } from "@pos-kasir/shared";
+import type { Shift } from "@lokakas/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import type React from "react";
 import { useRef, useState } from "react";

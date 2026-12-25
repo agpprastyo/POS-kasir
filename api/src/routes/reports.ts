@@ -12,7 +12,7 @@ import {
 	type PromotionUsage,
 	reportDateRange,
 	type ShiftSummary,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import {
 	and,
 	count,

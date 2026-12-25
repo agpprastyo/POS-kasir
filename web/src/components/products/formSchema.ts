@@ -1,4 +1,4 @@
-import { productFields } from "@pos-kasir/shared";
+import { productFields } from "@lokakas/shared";
 import * as z from "zod";
 
 /** Form validator: shared numeric rules; `name` and `categoryIds` carry i18n messages only (no stacked zod default). */

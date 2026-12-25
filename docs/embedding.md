@@ -5,7 +5,7 @@ A host Worker can mount this API, add its own routes, and share the same D1, KV,
 Import only from `api/src/embed.ts` (package export `./embed`). It re-exports and has no side effects; anything else under `api/src/` is internal and may change.
 
 ```ts
-import { createApp, handleScheduled, OrderSyncDO } from "pos-kasir-worker/embed";
+import { createApp, handleScheduled, OrderSyncDO } from "lokakas-api/embed";
 
 const app = createApp({
 	featureResolver: async (c) => ({ loyalty: await isEnabled(c.env) }), // optional, sets c.var.features
@@ -20,6 +20,8 @@ export default {
 };
 ```
 
+> **Upgrade note:** the host import path changed from `pos-kasir-worker/embed` to `lokakas-api/embed` (package renamed). Update the import and the workspace dependency name when bumping.
+
 `createApp()` with no options is exactly what the default Worker (`api/src/index.ts`) serves. Core routes ignore `featureResolver`; it only feeds host middleware/routes. Alternatively mount it in an existing Hono app: `host.route("/", createApp())`.
 
 ## Workspace features and limits
@@ -27,7 +29,7 @@ export default {
 Optional per-workspace flags and numeric limits. Default (option unset, key missing, resolver failing): everything allowed, no limits, so default behavior is unchanged.
 
 ```ts
-import { createApp, type WorkspaceFeatures } from "pos-kasir-worker/embed";
+import { createApp, type WorkspaceFeatures } from "lokakas-api/embed";
 
 const app = createApp({
 	workspaceFeatures: async (workspaceId, c): Promise<WorkspaceFeatures> => ({
@@ -53,7 +55,7 @@ const app = createApp({
 Optional sender injected by the host; the API has no SMTP/provider of its own (#131 not required).
 
 ```ts
-import { createApp, type SendEmail } from "pos-kasir-worker/embed";
+import { createApp, type SendEmail } from "lokakas-api/embed";
 
 const sendEmail: SendEmail = async ({ to, subject, text }) => {
 	await resend.emails.send({ from: "LokaKas <no-reply@example.com>", to, subject, text });

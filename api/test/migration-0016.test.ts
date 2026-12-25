@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env } from "cloudflare:test";
-import { builtinRolePermissions, permissions } from "@pos-kasir/shared";
+import { builtinRolePermissions, permissions } from "@lokakas/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import journal from "../drizzle/meta/_journal.json";
 

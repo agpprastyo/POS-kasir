@@ -12,7 +12,7 @@
 
 **LokaKas** adalah aplikasi Point of Sales (POS) modern berbasis serverless yang dirancang untuk **UMKM** dan bisnis ritel. Dibangun di atas **Cloudflare Edge Network** dengan biaya operasional minimal (gratis di Cloudflare Free Tier) tanpa perlu mengelola server.
 
-> Nama produk sekarang LokaKas, dengan domain `lokakas.id`. Nama repo (`POS-kasir`), nama Worker (`pos-kasir-*`), nama database, dan nama internal package tidak berubah.
+> Nama produk sekarang LokaKas, dengan domain `lokakas.id`. Nama repo (`POS-kasir`), nama Worker (`pos-kasir-*`), dan nama database tidak berubah.
 
 > Transisi: produksi masih berjalan di host lama `*.agprastyo.com` sampai tag rilis berikutnya; host lama dihentikan setelah itu, tanpa redirect.
 

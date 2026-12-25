@@ -1,4 +1,4 @@
-import { builtinRolePermissions, SUPER_ADMIN_ROLE } from "@pos-kasir/shared";
+import { builtinRolePermissions, SUPER_ADMIN_ROLE } from "@lokakas/shared";
 import { useRolesQuery } from "./roles";
 
 /** Label for a role name: translated for built-in roles, shown as typed for custom ones (a dot in a custom name must not become an i18n path). */

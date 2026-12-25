@@ -3,7 +3,7 @@ import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import {
 	WORKSPACE_RESTORE_MAX_BYTES,
 	workspaceBackupFile,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import { seedUser, signInCookie } from "./helpers/seed";
 

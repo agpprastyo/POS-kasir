@@ -4,7 +4,7 @@ import {
 	type Shift,
 	shiftEnd,
 	shiftStart,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";

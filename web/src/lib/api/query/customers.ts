@@ -2,7 +2,7 @@ import type {
 	CustomerCreate,
 	CustomerUpdate,
 	ErrorEnvelope,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import {
 	keepPreviousData,
 	queryOptions,

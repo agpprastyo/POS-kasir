@@ -9,7 +9,7 @@ import type {
 	ProfitDay,
 	PromotionUsage,
 	ShiftSummary,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { describe, expect, it } from "vitest";
 import {
 	emptyOn404,

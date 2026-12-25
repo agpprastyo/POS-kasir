@@ -2,7 +2,7 @@ import {
 	normalizePermissions,
 	type Permission,
 	permissions,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { describe, expect, it } from "vitest";
 
 const RESOURCES = ["product", "category", "customer", "promotion", "user"];

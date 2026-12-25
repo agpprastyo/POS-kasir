@@ -6,7 +6,7 @@ import {
 	roleCreate,
 	roleUpdate,
 	SUPER_ADMIN_ROLE,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import { and, eq, notExists } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";

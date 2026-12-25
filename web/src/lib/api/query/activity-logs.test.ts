@@ -1,4 +1,4 @@
-import { activityAction, activityEntity } from "@pos-kasir/shared";
+import { activityAction, activityEntity } from "@lokakas/shared";
 import { describe, expect, it } from "vitest";
 import en from "@/lib/locales/en.json";
 import id from "@/lib/locales/id.json";

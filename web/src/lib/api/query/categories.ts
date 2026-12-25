@@ -1,4 +1,4 @@
-import type { CategoryCreate, ErrorEnvelope } from "@pos-kasir/shared";
+import type { CategoryCreate, ErrorEnvelope } from "@lokakas/shared";
 import {
 	keepPreviousData,
 	queryOptions,

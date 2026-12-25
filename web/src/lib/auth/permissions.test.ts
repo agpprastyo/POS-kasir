@@ -1,4 +1,4 @@
-import { permissions } from "@pos-kasir/shared";
+import { permissions } from "@lokakas/shared";
 import { describe, expect, it } from "vitest";
 import { hasPermission } from "./access";
 import { canAccessRoute, ROUTE_PERMISSIONS } from "./permissions";

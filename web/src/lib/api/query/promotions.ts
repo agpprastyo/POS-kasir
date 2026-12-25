@@ -3,7 +3,7 @@ import type {
 	Promotion,
 	PromotionCreate,
 	PromotionUpdate,
-} from "@pos-kasir/shared";
+} from "@lokakas/shared";
 import {
 	keepPreviousData,
 	queryOptions,

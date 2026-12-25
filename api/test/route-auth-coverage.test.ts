@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 /// <reference types="vite/client" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { builtinRolePermissions } from "@pos-kasir/shared";
+import { builtinRolePermissions } from "@lokakas/shared";
 import { describe, expect, it } from "vitest";
 import { appSrc, mounts, routes, satisfies, subApps } from "./helpers/routes";
 import { seedAndSignIn } from "./helpers/seed";

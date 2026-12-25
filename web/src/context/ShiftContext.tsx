@@ -1,4 +1,4 @@
-import type { Shift } from "@pos-kasir/shared";
+import type { Shift } from "@lokakas/shared";
 import type React from "react";
 import { createContext, useContext, useState } from "react";
 import { useAuth } from "@/context/AuthContext";

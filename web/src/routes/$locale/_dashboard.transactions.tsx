@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@pos-kasir/shared";
+import type { OrderStatus } from "@lokakas/shared";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";

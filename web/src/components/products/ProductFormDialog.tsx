@@ -1,4 +1,4 @@
-import type { ErrorEnvelope } from "@pos-kasir/shared";
+import type { ErrorEnvelope } from "@lokakas/shared";
 import { useForm, useStore } from "@tanstack/react-form";
 import { ImageIcon, Loader2, Plus, Trash } from "lucide-react";
 import { useEffect, useRef, useState } from "react";

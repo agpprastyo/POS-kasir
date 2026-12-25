@@ -1,4 +1,4 @@
-import { workspaceSwitch } from "@pos-kasir/shared";
+import { workspaceSwitch } from "@lokakas/shared";
 import { Hono } from "hono";
 import * as z from "zod";
 import { fail, ok } from "../lib/response";

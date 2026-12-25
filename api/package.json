@@ -1,5 +1,5 @@
 {
-	"name": "pos-kasir-worker",
+	"name": "lokakas-api",
 	"version": "0.5.0",
 	"private": true,
 	"type": "module",
@@ -24,7 +24,7 @@
 		"create-admin": "node scripts/create-admin.mjs"
 	},
 	"dependencies": {
-		"@pos-kasir/shared": "workspace:*",
+		"@lokakas/shared": "workspace:*",
 		"better-auth": "^1.7.29",
 		"drizzle-orm": "^0.44.2",
 		"hono": "^4.13.23",

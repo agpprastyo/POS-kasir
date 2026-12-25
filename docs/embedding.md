@@ -48,6 +48,24 @@ const app = createApp({
 - Never gated: offline mode, checkout, shifts, order history.
 - Core routes do not use the helpers yet; they will be wired in later stages of #543.
 
+## Email (password reset, verification)
+
+Optional sender injected by the host; the API has no SMTP/provider of its own (#131 not required).
+
+```ts
+import { createApp, type SendEmail } from "pos-kasir-worker/embed";
+
+const sendEmail: SendEmail = async ({ to, subject, text }) => {
+	await resend.emails.send({ from: "LokaKas <no-reply@example.com>", to, subject, text });
+};
+const app = createApp({ sendEmail });
+```
+
+- Set: Better Auth `sendResetPassword` (`POST /api/auth/request-password-reset`) and `sendVerificationEmail` (`/send-verification-email`) call it with plain-text Indonesian messages (`api/src/lib/emailTemplates.ts`). The link is built from `BETTER_AUTH_URL`; the reset link lands on the API `reset-password/:token` route, which redirects to the `redirectTo` the client sent (needs a trusted origin, i.e. in `CORS_ORIGIN`).
+- Unset: unchanged. No email is sent and `request-password-reset` answers `400 RESET_PASSWORD_DISABLED`.
+- The send runs in `waitUntil` (no wait, no timing signal for unknown emails). A throwing or rejecting sender never fails the request: one log line (`email send failed`, kind, error name), never the address, token or link. Without an `ExecutionContext` (e.g. `app.request` in tests) the send is dropped.
+- Does not turn on `requireEmailVerification` or `sendOnSignUp`: users created by an admin have unverified emails, so enabling them would lock everyone out. That is an owner decision.
+
 ## Binding contract
 
 The host `wrangler.jsonc` must provide the same bindings as `api/wrangler.jsonc`.

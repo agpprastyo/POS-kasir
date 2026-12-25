@@ -121,7 +121,7 @@ describe("route coverage", () => {
 
 // Expected keys written by hand from `requirePermission(...)` in `api/src/routes/*` (the API test
 // `route-auth-coverage.test.ts` pins those); the UI must be neither stricter nor looser.
-describe("rbacRules mirror the API gates (#651)", () => {
+describe("rbacRules mirror the API gates", () => {
 	const POS_SETTINGS = ["pos.use", "settings.manage"];
 	const cases: [string, "GET" | "POST" | "PUT", string, string[]][] = [
 		[

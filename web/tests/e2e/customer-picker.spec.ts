@@ -87,4 +87,29 @@ test.describe("order page customer picker (#573)", () => {
 		await expect(page.getByText("Pelanggan tidak ditemukan.")).toBeVisible();
 		await expect(page.getByText("Tambah pelanggan baru")).toHaveCount(0);
 	});
+
+	test("CPICK-P04 arrow keys scroll the active row into view, Enter picks, ArrowUp wraps", async ({
+		page,
+	}) => {
+		await mockApi(page, { signedInAs: "cashier", customers: rows(40) });
+		await page.goto("/id/order");
+		await picker(page).click();
+		const search = page.getByPlaceholder("Cari nama atau telepon...");
+		await expect(page.getByRole("option")).toHaveCount(21);
+		await search.focus();
+		for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowDown");
+		const tenth = page.getByRole("option").nth(10);
+		await expect(tenth).toHaveAttribute("aria-selected", "true");
+		await expect(tenth).toBeInViewport();
+		await page.keyboard.press("Enter");
+		await expect(picker(page)).toContainText("Pelanggan 0009");
+
+		await picker(page).click();
+		await expect(page.getByRole("option")).toHaveCount(21);
+		await page.getByPlaceholder("Cari nama atau telepon...").focus();
+		await page.keyboard.press("ArrowUp");
+		const last = page.getByRole("option").last();
+		await expect(last).toHaveAttribute("aria-selected", "true");
+		await expect(last).toBeInViewport();
+	});
 });

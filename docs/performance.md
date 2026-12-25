@@ -329,3 +329,17 @@ Refs #600. Titik awal: master e58fdb62 (JS awal 159,15 KB, JS total 384,21 KB, 9
 |---|---|---|---|---|
 | JS awal | 159,15 | 158,81 | 168,5 | 159,8 |
 | JS total | 384,21 | 317,99 | 385,2 | 319 |
+
+## Pangkas bundle web tahap 3 (#652)
+
+Refs #652. Titik awal: master (JS awal 159,27 KB, JS total 318,93 KB). Tanpa fitur yang dihapus.
+
+- `ErrorPage`, `ForbiddenPage`, `NotFoundPage` (impor eager) dan `ui/sonner` memakai impor ikon dalam (`lucide-react/dist/esm/icons/*`, tipe di `src/lucide-icons.d.ts`); impor barrel menarik ~1600 ikon ke chunk `index`.
+- Stub baru: `@tanstack/pacer-lite` throttler (hanya devtools), `@tanstack/query-core` `infiniteQueryBehavior` (tak ada pemakai), `tslib` (hanya `__assign`/`__rest`/`__spreadArray`/`__extends` yang dipakai), shim `use-sync-external-store` (React 19 sudah punya `useSyncExternalStore`).
+- `slimDeps` membuang jalur JIT `new Function` zod (parser interpretasi sama hasilnya) dan metode prototipe zod tanpa pemakai (`ZOD_UNUSED_METHODS`, dijaga `build-stubs.test.ts`).
+- `CustomerPicker` memakai Popover + listbox (pola `ui/combobox.tsx`) dan `cmdk` beserta `ui/command.tsx` dihapus; pencarian tetap sisi server, perilaku sama (panah/Enter, baris tamu, tambah pelanggan, centang).
+
+| Metrik (gzip KB) | Sebelum | Sesudah |
+|---|---|---|
+| JS awal | 159,27 | 154,51 |
+| JS total | 318,93 | 309,47 |

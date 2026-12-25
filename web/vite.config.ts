@@ -70,12 +70,78 @@ const STUBS: [RegExp, string][] = [
 		/\/zod\/v4\/core\/memoizer\.js$/,
 		"export class $ZodCyclicError extends Error{}export const isRecursiveSchema=()=>false,memoizer=()=>undefined,isBackEdge=()=>false;",
 	],
+	// form-core only emits devtools events (EventClient is stubbed above) through this throttle.
+	[
+		/\/@tanstack\/pacer-lite\/dist\/lite-throttler\.js$/,
+		"export const liteThrottle=()=>()=>{},LiteThrottler=class{};",
+	],
+	// Only fetchInfiniteQuery/ensureInfiniteQueryData and InfiniteQueryObserver use it; no app code does.
+	[
+		/\/@tanstack\/query-core\/build\/modern\/infiniteQueryBehavior\.js$/,
+		"const f=()=>{throw new Error('infinite queries are not bundled')};export const infiniteQueryBehavior=f,hasNextPage=f,hasPreviousPage=f;",
+	],
+	// react-remove-scroll and react-easy-crop use only these four helpers; the full tslib pins its legacy polyfills.
+	[
+		/\/tslib\/tslib\.es6\.mjs$/,
+		"export const __extends=(d,b)=>{Object.setPrototypeOf(d,b);function f(){this.constructor=d}d.prototype=b===null?Object.create(b):(f.prototype=b.prototype,new f)},__assign=Object.assign,__rest=(s,e)=>{var t={};for(var p in s)if(Object.prototype.hasOwnProperty.call(s,p)&&e.indexOf(p)<0)t[p]=s[p];return t},__spreadArray=(a,b)=>a.concat(b);",
+	],
+	// React 19 ships useSyncExternalStore; the shim only polyfills React < 18 (with-selector requires it).
+	[
+		/\/use-sync-external-store\/shim\/index\.js$/,
+		'module.exports={useSyncExternalStore:require("react").useSyncExternalStore};',
+	],
 ];
 // zod's ZodString prototype pins every string-format class and regex. These formats are never
 // called (shared/src + web/src use email/regex/trim/min/max and z.iso only; guarded by
 // src/lib/zod-formats.test.ts), so drop their methods and let rollup shake the classes.
 const ZOD_FORMATS =
 	/^ {4}(?:url|jwt|emoji|guid|uuid|uuidv[467]|nanoid|cuid2?|ulid|base64(?:url)?|xid|ksuid|ipv[46]|cidrv[46]|e164|datetime|date|time|duration|lowercase|uppercase)\(params\) \{\n {8}return this\.check\([^\n]*\);\n {4}\},\n/gm;
+// ZodType/ZodObject prototype methods nothing calls (guarded by src/lib/build-stubs.test.ts); each
+// pins a schema class (intersection, readonly, prefault, ...) or the async/encode machinery.
+export const ZOD_UNUSED_METHODS = [
+	"with",
+	"brand",
+	"exactOptional",
+	"nonoptional",
+	"and",
+	"or",
+	"prefault",
+	"readonly",
+	"describe",
+	"meta",
+	"superRefine",
+	"isOptional",
+	"isNullable",
+	"apply",
+	"validate",
+	"validateAsync",
+	"safeEncode",
+	"safeDecode",
+	"safeEncodeAsync",
+	"safeDecodeAsync",
+	"toJSONSchema",
+	"exactPartial",
+	"required",
+	"overwrite",
+	"keyof",
+	"catchall",
+	"passthrough",
+	"loose",
+	"strip",
+	"safeExtend",
+	"merge",
+	"pick",
+	"multipleOf",
+	"step",
+	"negative",
+	"nonpositive",
+	"safe",
+	"slugify",
+];
+const ZOD_METHOD_DEFS = new RegExp(
+	`^ {4}(?:async )?(?:${ZOD_UNUSED_METHODS.join("|")})\\([^)]*\\) \\{\\n(?: {8}.*\\n)*? {4}\\},\\n`,
+	"gm",
+);
 function slimDeps(): Plugin {
 	const used = new Set<RegExp>();
 	return {
@@ -96,8 +162,22 @@ function slimDeps(): Plugin {
 			return stub?.[1];
 		},
 		transform(code, id) {
-			if (/\/zod\/v4\/classic\/schemas\.js$/.test(id))
-				return code.replace(ZOD_FORMATS, "");
+			// The object-schema JIT fast path (new Function) only mirrors the interpreted parser.
+			if (!/\/zod\/v4\/classic\/schemas\.js$/.test(id)) return;
+			const jit = "core.$ZodObjectJIT.init(";
+			for (const [what, re] of [
+				["ZOD_FORMATS", ZOD_FORMATS],
+				["ZOD_METHOD_DEFS", ZOD_METHOD_DEFS],
+				["$ZodObjectJIT", jit],
+			] as const)
+				if (typeof re === "string" ? !code.includes(re) : code.search(re) < 0)
+					this.error(
+						`slim-deps: ${what} matched nothing in zod (dependency changed?)`,
+					);
+			return code
+				.replace(ZOD_FORMATS, "")
+				.replace(ZOD_METHOD_DEFS, "")
+				.replace(jit, "core.$ZodObject.init(");
 		},
 	};
 }

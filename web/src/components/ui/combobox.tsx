@@ -31,8 +31,7 @@ type ComboboxProps = {
 	className?: string;
 };
 
-// ponytail: Popover + listbox instead of cmdk (ui/command.tsx): cmdk adds ~5 KB gzip and the web bundle
-// has ~1.8 KB headroom. Single select only; move to command.tsx when the budget allows.
+// ponytail: Popover + listbox instead of cmdk (removed in #652, ~5 KB gzip). Single select only.
 export function Combobox({
 	value,
 	onChange,

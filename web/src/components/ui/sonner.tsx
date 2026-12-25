@@ -1,12 +1,10 @@
 "use client";
 
-import {
-	CircleCheckIcon,
-	InfoIcon,
-	Loader2Icon,
-	OctagonXIcon,
-	TriangleAlertIcon,
-} from "lucide-react";
+import CircleCheckIcon from "lucide-react/dist/esm/icons/circle-check";
+import InfoIcon from "lucide-react/dist/esm/icons/info";
+import Loader2Icon from "lucide-react/dist/esm/icons/loader-circle";
+import OctagonXIcon from "lucide-react/dist/esm/icons/octagon-x";
+import TriangleAlertIcon from "lucide-react/dist/esm/icons/triangle-alert";
 import { useTheme } from "next-themes";
 import { useEffect } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";

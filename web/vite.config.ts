@@ -163,11 +163,21 @@ function slimDeps(): Plugin {
 		},
 		transform(code, id) {
 			// The object-schema JIT fast path (new Function) only mirrors the interpreted parser.
-			if (/\/zod\/v4\/classic\/schemas\.js$/.test(id))
-				return code
-					.replace(ZOD_FORMATS, "")
-					.replace(ZOD_METHOD_DEFS, "")
-					.replace("core.$ZodObjectJIT.init(", "core.$ZodObject.init(");
+			if (!/\/zod\/v4\/classic\/schemas\.js$/.test(id)) return;
+			const jit = "core.$ZodObjectJIT.init(";
+			for (const [what, re] of [
+				["ZOD_FORMATS", ZOD_FORMATS],
+				["ZOD_METHOD_DEFS", ZOD_METHOD_DEFS],
+				["$ZodObjectJIT", jit],
+			] as const)
+				if (typeof re === "string" ? !code.includes(re) : code.search(re) < 0)
+					this.error(
+						`slim-deps: ${what} matched nothing in zod (dependency changed?)`,
+					);
+			return code
+				.replace(ZOD_FORMATS, "")
+				.replace(ZOD_METHOD_DEFS, "")
+				.replace(jit, "core.$ZodObject.init(");
 		},
 	};
 }

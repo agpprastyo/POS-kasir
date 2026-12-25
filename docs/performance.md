@@ -342,4 +342,4 @@ Refs #652. Titik awal: master (JS awal 159,27 KB, JS total 318,93 KB). Tanpa fit
 | Metrik (gzip KB) | Sebelum | Sesudah |
 |---|---|---|
 | JS awal | 159,27 | 154,51 |
-| JS total | 318,93 | 309,36 |
+| JS total | 318,93 | 309,47 |

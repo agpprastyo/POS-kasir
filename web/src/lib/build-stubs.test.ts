@@ -10,6 +10,10 @@ const FORBIDDEN: [RegExp, string][] = [
 	[/\btoJSONSchema\b/, "zod toJSONSchema (stubbed)"],
 	[/\bz\.lazy\b|\bz\.json\b/, "recursive zod schemas (memoizer stubbed)"],
 	[
+		/\b(?:useInfiniteQuery|useSuspenseInfiniteQuery|infiniteQueryOptions|fetchInfiniteQuery|prefetchInfiniteQuery|ensureInfiniteQueryData|InfiniteQueryObserver)\b/,
+		"infinite queries (query-core infiniteQueryBehavior stubbed)",
+	],
+	[
 		new RegExp(`\\.(?:${ZOD_UNUSED_METHODS.join("|")})\\(`),
 		"zod method stripped by slimDeps (ZOD_UNUSED_METHODS)",
 	],

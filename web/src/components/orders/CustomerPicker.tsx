@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, Plus, Search, User } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { CustomerFormDialog } from "@/components/customers/CustomerFormDialog";
 import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
 import {
@@ -31,7 +31,7 @@ export function CustomerPicker({
 	const [open, setOpen] = useState(false);
 	const [term, setTerm] = useState("");
 	const [adding, setAdding] = useState(false);
-	const [active, setActive] = useState(0);
+	const [activeRaw, setActive] = useState(0);
 	const id = useId();
 	const qc = useQueryClient();
 	const { canAccessApi } = useRBAC();
@@ -82,6 +82,13 @@ export function CustomerPicker({
 			: []),
 	];
 
+	const active = Math.min(activeRaw, items.length - 1);
+	useEffect(() => {
+		document
+			.getElementById(`${id}-${active}`)
+			?.scrollIntoView({ block: "nearest" });
+	}, [id, active]);
+
 	return (
 		<>
 			<Popover
@@ -118,6 +125,10 @@ export function CustomerPicker({
 								aria-expanded
 								aria-controls={`${id}-list`}
 								aria-activedescendant={`${id}-${active}`}
+								aria-autocomplete="list"
+								autoComplete="off"
+								autoCorrect="off"
+								spellCheck={false}
 								value={term}
 								onChange={(e) => {
 									setTerm(e.target.value);
@@ -130,7 +141,7 @@ export function CustomerPicker({
 										setActive(
 											(a) => (a + (e.key === "ArrowDown" ? 1 : n - 1)) % n,
 										);
-									} else if (e.key === "Enter") {
+									} else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
 										e.preventDefault();
 										items[active]?.run();
 									}

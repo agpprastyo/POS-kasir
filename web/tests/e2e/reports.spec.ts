@@ -2,9 +2,14 @@ import { mockApi } from "./support/mock-api";
 import { expect, test } from "./support/test";
 
 test.describe("Reports date params (#202)", () => {
+	// Pin timezone and clock so mock data never drifts across UTC/WIB midnight.
+	test.use({ timezoneId: "Asia/Jakarta" });
+
 	test("dashboard and reports send startDate/endDate and show data", async ({
 		page,
 	}) => {
+		const fixedTime = new Date("2026-12-10T03:00:00Z");
+		await page.clock.setFixedTime(fixedTime);
 		await mockApi(page, {
 			signedInAs: "admin",
 			reports: {
@@ -14,7 +19,7 @@ test.describe("Reports date params (#202)", () => {
 					lowStockCount: 1,
 				},
 				"/reports/sales": [
-					{ createdAt: new Date().toISOString(), netTotal: 45000 },
+					{ createdAt: fixedTime.toISOString(), netTotal: 45000 },
 				],
 			},
 		});

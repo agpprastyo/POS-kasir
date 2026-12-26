@@ -1,15 +1,13 @@
-# PNTC: WebSocket (`OrderSyncDO`), `print-data` & Rate Limiting / Security
+# PNTC: Order Polling, `print-data` & Rate Limiting / Security
 
-Covers real-time order synchronization, ESC/POS receipt generation, rate limiting, and CORS/security controls.
+Covers order synchronization (HTTP polling), ESC/POS receipt generation, rate limiting, and CORS/security controls.
 
-## WebSocket (`OrderSyncDO`)
+## Order Polling
 
 | ID | Type | Scenario | Input / Steps | Expected Result |
 | --- | --- | --- | --- | --- |
-| WS-P01 | Positive | Real-time order sync across clients | Connect two authenticated POS clients to `OrderSyncDO`; create/pay order on client A | Client B receives real-time order update event (Vitest `order-sync-do.test.ts`: two real WebSocket clients get the welcome message and the `order:created` broadcast, `count` is `2`; an order created via `POST /orders` is pushed to a connected client; `ping` answers `pong`) |
 | WS-P02 | Positive | Order queries poll via HTTP instead of WebSocket (#672) | Dashboard mounted with `GET /orders` or `/orders/:id` | Queries poll every 15s (`refetchInterval`), pause when hidden (`refetchIntervalInBackground: false`) or offline, and keep `refetchOnWindowFocus: true`; covered by `web/src/lib/api/query/orders.test.tsx` |
-| WS-P03 | Positive | Order events refresh the UI | DO emits `order:created`/`updated`/`paid`/`cancelled`/`refunded`/`status_changed` | Web invalidates `["orders"]` queries; covered by `web/src/lib/ws-events.test.ts` |
-| WS-N02 | Negative | Realtime unreachable in web | WS connection fails repeatedly (e.g. `401`, API down) | UI keeps working; reconnect uses exponential backoff and stops after 6 attempts; at most one `[WebSocket]` app warning (native browser connection errors cannot be suppressed); no reconnect on auth close codes (`1008`/`4401`/`4403`); backoff resets only after a connection stays open 5s. Known limit: handshake `401` is not visible to browsers, so it retries up to the cap; no retry after giving up until reload |
+| WS-P03 | Positive | Order events refresh the UI | Legacy event mapper receives `order:created`/`updated`/`paid`/`cancelled`/`refunded`/`status_changed` | Maps to `["orders"]` query key; covered by `web/src/lib/ws-events.test.ts` |
 
 ## `print-data` (`GET /api/v1/orders/:id/print-data`)
 

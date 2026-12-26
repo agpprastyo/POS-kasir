@@ -45,7 +45,7 @@
 - **Manajemen Shift**: Buka/tutup shift kasir, transaksi kas, dan rekonsiliasi.
 - **Laporan & Analitik**: Tren penjualan, performa produk, peringkat kasir, ringkasan profit, dan stok menipis.
 - **Cetak Struk Thermal**: Dukungan ESC/POS (printer jaringan & Web Bluetooth).
-- **Sinkronisasi Real-time**: Cloudflare Durable Objects (`OrderSyncDO`) untuk sinkronisasi antar kasir.
+- **Sinkronisasi Pesanan**: Polling HTTP otomatis (jeda saat tab tersembunyi atau offline).
 - **Multi-bahasa & Tema**: Dukungan Bahasa Indonesia / Inggris serta Light / Dark mode.
 
 ---
@@ -61,7 +61,6 @@ flowchart LR
     API --> D1[("Cloudflare D1 (SQLite)")]
     API --> KV[("Cloudflare KV (Cache & Session)")]
     API --> R2[("Cloudflare R2 (Gambar Produk)")]
-    API --> DO["Durable Objects (OrderSyncDO)"]
     API --> Midtrans["Midtrans Payment Gateway"]
 ```
 

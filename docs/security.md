@@ -65,7 +65,7 @@ API `CORS_ORIGIN` (also Better Auth `trustedOrigins`) lists the web origin of it
 
 Login does not depend on another host: the web Worker proxies `/api/*` to the API through a service binding, so the session cookie belongs to the web host that served the request.
 
-Cutover checks: test login, checkout and WebSocket on staging, then prod; re-run `scripts/cf-rate-limit.sh` live (the PUT replaces the single rule); add the staging hosts to the Cloudflare Access application; change the Midtrans notification URL only if the API host changes.
+Cutover checks: test login and checkout on staging, then prod; re-run `scripts/cf-rate-limit.sh` live (the PUT replaces the single rule); add the staging hosts to the Cloudflare Access application; change the Midtrans notification URL only if the API host changes.
 
 ## Login protection (issue #281)
 

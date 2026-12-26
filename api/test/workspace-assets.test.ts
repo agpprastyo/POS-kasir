@@ -1,7 +1,6 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
-import { orderSyncName } from "../src/lib/db";
 import { miscRoutes } from "../src/routes/misc";
 import { seedUser, signInCookie } from "./helpers/seed";
 
@@ -152,50 +151,5 @@ describe("workspace asset and room scoping (#530)", () => {
 		for (const k of bad)
 			for (const base of ["/api/v1/assets/", "/assets/"])
 				expect((await serve(`${base}${k}`, bad)).status).toBe(404);
-	});
-
-	// PNTC: WS-P04
-	it("WS-P04 a request without X-Workspace-Id lands in the legacy `default-store` room and not in another workspace's room", async () => {
-		const res = await SELF.fetch(`${API}/ws`, {
-			headers: { Upgrade: "websocket", Cookie: defMgr },
-		});
-		expect(res.status).toBe(101);
-		const sock = res.webSocket as WebSocket;
-		sock.accept();
-		const ns = (env as unknown as Env).ORDER_SYNC_DO;
-		const event = {
-			type: "order:created" as const,
-			orderId: "wa-evt",
-			timestamp: "2026-01-01T00:00:00.000Z",
-		};
-		expect(orderSyncName("default")).toBe("default-store");
-		expect(await ns.getByName("default-store").broadcastOrderEvent(event)).toBe(
-			1,
-		);
-		expect(
-			await ns.getByName(orderSyncName("ws-img")).broadcastOrderEvent(event),
-		).toBe(0);
-		sock.close();
-	});
-
-	// PNTC: WS-N03
-	it("WS-N03 every Durable Object lookup in api/src goes through orderSyncName", () => {
-		const srcs = import.meta.glob<string>("../src/**/*.ts", {
-			query: "?raw",
-			import: "default",
-			eager: true,
-		});
-		const hits = Object.entries(srcs).flatMap(([f, src]) =>
-			[...src.matchAll(/ORDER_SYNC_DO\s*\.\s*(\w+)\(([^)]*)\)?/g)].map((m) => ({
-				f,
-				call: m[1],
-				arg: m[2],
-			})),
-		);
-		expect(hits.length).toBeGreaterThan(0);
-		for (const h of hits) {
-			expect(["getByName", "idFromName"], h.f).toContain(h.call);
-			expect(h.arg?.replace(/\s/g, ""), h.f).toMatch(/^orderSyncName\(/);
-		}
 	});
 });

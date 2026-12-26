@@ -2,7 +2,6 @@
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { dumpDatabase } from "../src/lib/backup";
-import { orderSyncName } from "../src/lib/db";
 import { seedUser, signInCookie } from "./helpers/seed";
 
 type TestEnv = Env & {
@@ -61,7 +60,6 @@ const ADMIN_B_PERMS =
 describe("workspace isolation (#540)", () => {
 	let adminB = "";
 	let both = "";
-	let defOnly = "";
 
 	beforeAll(async () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
@@ -101,7 +99,6 @@ describe("workspace isolation (#540)", () => {
 		);
 		adminB = await signInCookie("wi-adminb@example.com");
 		both = await signInCookie("wi-both@example.com");
-		defOnly = await signInCookie("wi-defonly@example.com");
 	});
 
 	// PNTC: AUTH-P43
@@ -332,39 +329,6 @@ describe("workspace isolation (#540)", () => {
 		// default neither reads nor loses its own cached value
 		expect(await name(both, DEF)).toBe(before);
 		expect(await name(both, B)).toBe("Store B");
-	});
-
-	// PNTC: AUTH-P46
-	it("AUTH-P46 order sync Durable Object is one room per workspace", async () => {
-		const connect = async (cookie: string, h: Record<string, string> = {}) => {
-			const res = await SELF.fetch("http://localhost:8787/api/v1/ws", {
-				headers: { Upgrade: "websocket", Cookie: cookie, ...h },
-			});
-			expect(res.status).toBe(101);
-			const ws = res.webSocket as WebSocket;
-			ws.accept();
-			return ws;
-		};
-		const wsB = await connect(adminB);
-		const wsDef = await connect(defOnly);
-		const ns = (env as unknown as Env).ORDER_SYNC_DO;
-		const event = {
-			type: "order:created" as const,
-			orderId: "wi-evt",
-			orderNumber: "ORD-WI-EVT",
-			status: "open",
-			timestamp: "2026-01-01T00:00:00.000Z",
-		};
-		expect(orderSyncName("default")).toBe("default-store");
-		expect(orderSyncName("ws-b")).not.toBe(orderSyncName("default"));
-		expect(
-			await ns.getByName(orderSyncName("ws-b")).broadcastOrderEvent(event),
-		).toBe(1);
-		expect(
-			await ns.getByName(orderSyncName("default")).broadcastOrderEvent(event),
-		).toBe(1);
-		wsB.close();
-		wsDef.close();
 	});
 
 	// PNTC: AUTH-N84

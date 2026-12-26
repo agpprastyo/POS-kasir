@@ -96,7 +96,7 @@ const id: Dict = {
 	meta: {
 		title: "LokaKas — Kasir untuk UMKM di Cloudflare Workers",
 		description:
-			"LokaKas: sistem kasir untuk UMKM. Hono di Cloudflare Workers, D1, Better Auth, Durable Object untuk WebSocket, R2, dan Midtrans.",
+			"LokaKas: sistem kasir untuk UMKM. Hono di Cloudflare Workers, D1, Better Auth, R2, dan Midtrans.",
 	},
 	nav: {
 		tagline: "Cloudflare Workers · D1 · Web Bluetooth",
@@ -176,7 +176,7 @@ const id: Dict = {
 		},
 		{
 			title: "Sinkronisasi antar kasir",
-			body: "Durable Object menyiarkan event order:paid lewat WebSocket ke kasir yang terhubung.",
+			body: "Daftar dan detail pesanan disegarkan berkala lewat polling HTTP saat tab aktif dan daring.",
 		},
 		{
 			title: "Data di D1, foto di R2",
@@ -192,7 +192,7 @@ const id: Dict = {
 		{ name: "D1", body: "Data dalam SQLite" },
 		{ name: "Better Auth", body: "Sesi dan peran" },
 		{ name: "R2", body: "Foto produk" },
-		{ name: "Durable Object", body: "WebSocket antar kasir" },
+		{ name: "HTTP Polling", body: "Sinkronisasi pesanan" },
 		{ name: "Midtrans", body: "Pembayaran daring, webhook SHA-512" },
 		{ name: "Web Bluetooth", body: "Printer thermal 58 mm" },
 	],
@@ -237,7 +237,7 @@ const id: Dict = {
 		items: [
 			{
 				q: "Apa stack-nya?",
-				a: "Hono di Cloudflare Workers, D1 (SQLite) untuk data, Better Auth untuk sesi, Durable Object untuk WebSocket, R2 untuk foto produk, dan Midtrans untuk pembayaran daring.",
+				a: "Hono di Cloudflare Workers, D1 (SQLite) untuk data, Better Auth untuk sesi, R2 untuk foto produk, dan Midtrans untuk pembayaran daring.",
 			},
 			{
 				q: "Bagaimana mencegah oversell saat checkout bersamaan?",
@@ -305,7 +305,7 @@ const en: Dict = {
 	meta: {
 		title: "LokaKas — Point of sale for small shops on Cloudflare Workers",
 		description:
-			"LokaKas: a point of sale for small shops. Hono on Cloudflare Workers, D1, Better Auth, Durable Object for WebSocket, R2, and Midtrans.",
+			"LokaKas: a point of sale for small shops. Hono on Cloudflare Workers, D1, Better Auth, R2, and Midtrans.",
 	},
 	nav: {
 		tagline: "Cloudflare Workers · D1 · Web Bluetooth",
@@ -385,7 +385,7 @@ const en: Dict = {
 		},
 		{
 			title: "Sync between cashiers",
-			body: "A Durable Object broadcasts an order:paid event over WebSocket to connected cashiers.",
+			body: "Order lists and details refresh periodically over HTTP polling while the tab is active and online.",
 		},
 		{
 			title: "Data in D1, photos in R2",
@@ -401,7 +401,7 @@ const en: Dict = {
 		{ name: "D1", body: "Data in SQLite" },
 		{ name: "Better Auth", body: "Sessions and roles" },
 		{ name: "R2", body: "Product photos" },
-		{ name: "Durable Object", body: "WebSocket between cashiers" },
+		{ name: "HTTP Polling", body: "Order synchronization" },
 		{ name: "Midtrans", body: "Online payment, SHA-512 webhook" },
 		{ name: "Web Bluetooth", body: "58 mm thermal printer" },
 	],
@@ -446,7 +446,7 @@ const en: Dict = {
 		items: [
 			{
 				q: "What is the stack?",
-				a: "Hono on Cloudflare Workers, D1 (SQLite) for data, Better Auth for sessions, a Durable Object for WebSocket, R2 for product photos, and Midtrans for online payment.",
+				a: "Hono on Cloudflare Workers, D1 (SQLite) for data, Better Auth for sessions, R2 for product photos, and Midtrans for online payment.",
 			},
 			{
 				q: "How is overselling prevented on concurrent checkout?",

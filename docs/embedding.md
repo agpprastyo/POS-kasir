@@ -1,11 +1,11 @@
 # Embedding the API in another Worker
 
-A host Worker can mount this API, add its own routes, and share the same D1, KV, R2 and Durable Object bindings.
+A host Worker can mount this API, add its own routes, and share the same D1, KV and R2 bindings.
 
 Import only from `api/src/embed.ts` (package export `./embed`). It re-exports and has no side effects; anything else under `api/src/` is internal and may change.
 
 ```ts
-import { createApp, handleScheduled, OrderSyncDO } from "lokakas-api/embed";
+import { createApp, handleScheduled } from "lokakas-api/embed";
 
 const app = createApp({
 	featureResolver: async (c) => ({ loyalty: await isEnabled(c.env) }), // optional, sets c.var.features
@@ -13,14 +13,13 @@ const app = createApp({
 	routes: (app) => app.get("/host/ping", (c) => c.text("pong")), // optional, mounted after core routes
 });
 
-export { OrderSyncDO }; // required: wrangler binds the class by name from the host Worker's main module
 export default {
 	fetch: app.fetch,
 	scheduled: handleScheduled, // optional; omit to disable backups/cleanup
 };
 ```
 
-> **Upgrade note:** the host import path changed from `pos-kasir-worker/embed` to `lokakas-api/embed` (package renamed). Update the import and the workspace dependency name when bumping.
+> **Upgrade note:** the host import path changed from `pos-kasir-worker/embed` to `lokakas-api/embed` (package renamed). `OrderSyncDO` is still exported as a deprecated no-op stub for one release (#671/#673) so hosts can drop their `ORDER_SYNC_DO` binding and add a `deleted_classes` migration cleanly.
 
 `createApp()` with no options is exactly what the default Worker (`api/src/index.ts`) serves. Core routes ignore `featureResolver`; it only feeds host middleware/routes. Alternatively mount it in an existing Hono app: `host.route("/", createApp())`.
 
@@ -77,7 +76,7 @@ The host `wrangler.jsonc` must provide the same bindings as `api/wrangler.jsonc`
 | `DB` | D1 | yes | Shared database, see migrations below |
 | `KV` | KV namespace | yes | Idempotency, health check |
 | `R2` | R2 bucket | yes | Branding assets, backups. Image assets (`products/`, `branding/`, and `workspaces/<id>/...` for non-default workspaces) are served without authentication to anyone holding the URL; the URL carries a random UUID and is not guessable, but it is not access-controlled. Do not store private files under those prefixes. |
-| `ORDER_SYNC_DO` | Durable Object, class `OrderSyncDO` | yes | Needs a `migrations` entry with `new_sqlite_classes: ["OrderSyncDO"]` in the host config |
+| `ORDER_SYNC_DO` | Durable Object, class `OrderSyncDO` | no (deprecated, #673) | Replaced by HTTP polling; remove binding and add `migrations` entry `deleted_classes: ["OrderSyncDO"]` |
 | `RATE_LIMITER`, `LOGIN_LIMITER` | Rate Limiting | yes (fail open if broken) | |
 | `CORS_ORIGIN` | var | yes | Explicit comma-separated origins; `*` or empty answers 500 |
 | `APP_NAME` | var | yes | |

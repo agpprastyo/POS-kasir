@@ -55,7 +55,7 @@ export const legalId: Legal = {
 				h: "4. Penyimpanan dan penyedia layanan",
 				p: ["Data disimpan dan diproses di infrastruktur Cloudflare:"],
 				ul: [
-					"Cloudflare Workers menjalankan API; D1 menyimpan data akun, toko, dan pesanan; R2 menyimpan foto produk; KV menyimpan cache pengaturan toko; Durable Objects dipakai untuk sinkronisasi antar kasir.",
+					"Cloudflare Workers menjalankan API; D1 menyimpan data akun, toko, dan pesanan; R2 menyimpan foto produk; KV menyimpan cache pengaturan toko.",
 					"Cloudflare Turnstile dapat dipakai pada halaman login untuk menahan bot.",
 					"Midtrans memproses pembayaran daring (lihat bagian 5).",
 					"Situs lokakas.id memuat font dari Google Fonts, sehingga Google dapat menerima alamat IP pengunjung.",
@@ -238,7 +238,7 @@ export const legalEn: Legal = {
 				h: "4. Storage and service providers",
 				p: ["Data is stored and processed on Cloudflare infrastructure:"],
 				ul: [
-					"Cloudflare Workers runs the API; D1 stores account, shop, and order data; R2 stores product photos; KV caches shop settings; Durable Objects are used for sync between cashiers.",
+					"Cloudflare Workers runs the API; D1 stores account, shop, and order data; R2 stores product photos; KV caches shop settings.",
 					"Cloudflare Turnstile may be used on the login page to stop bots.",
 					"Midtrans processes online payments (see section 5).",
 					"The lokakas.id website loads fonts from Google Fonts, so Google may receive visitors' IP addresses.",

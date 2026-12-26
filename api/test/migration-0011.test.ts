@@ -34,7 +34,7 @@ const one = async <T>(sql: string, ...b: unknown[]) =>
 		.bind(...b)
 		.first<T>();
 
-describe("WS-P01 migration 0011 over data (#539)", () => {
+describe("migration 0011 over data (#539)", () => {
 	beforeAll(async () => {
 		const all = (env as TestEnv).TEST_MIGRATIONS;
 		expect(journal.entries.map((e) => e.tag)).toContain(TAG);

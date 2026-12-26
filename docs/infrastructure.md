@@ -10,7 +10,7 @@ Zone: `lokakas.id` (Cloudflare Free plan, per [operations.md](operations.md)). Z
 
 | Created by | What |
 | --- | --- |
-| `wrangler deploy --env <env>` (workflow `deploy-cloudflare.yml`) | Workers, custom domain routes (and their DNS records), cron triggers, Durable Object class (migration tag `v1`), rate limiting bindings, `vars` |
+| `wrangler deploy --env <env>` (workflow `deploy-cloudflare.yml`) | Workers, custom domain routes (and their DNS records), cron triggers, Durable Object deletion migration (tag `v2`), rate limiting bindings, `vars` |
 | `wrangler d1 migrations apply` (same workflow, before the API deploy) | D1 schema from `api/drizzle/` |
 | `scripts/cf-*.sh` (run by hand, or `cf-botfight.sh` from CI) | Zone rules, alert policy, Bot Fight Mode toggle |
 | `npm run setup -- --env <env>` in `api/` (idempotent; also applies remote migrations and prompts for the Worker secrets) | D1 databases, KV namespaces, R2 buckets, Worker secrets `BETTER_AUTH_SECRET`, `BACKUP_PASSPHRASE`, optional Midtrans |
@@ -41,7 +41,7 @@ Storage and state (API Worker bindings).
 | KV (`KV`) | staging, production | namespace title not in repo, only `id` | `api/wrangler.jsonc` `env.*.kv_namespaces` | same script creates it (title `pos-kasir-kv-<env>`) and writes `id` |
 | R2 (`R2`, assets and backups) | staging | `pos-kasir-assets-staging` | `api/wrangler.jsonc` `env.staging.r2_buckets` | same script creates it |
 | R2 (`R2`, assets and backups) | production | `pos-kasir-assets-prod` | `api/wrangler.jsonc` `env.production.r2_buckets` | same script creates it |
-| Durable Object `ORDER_SYNC_DO` (class `OrderSyncDO`, SQLite) | staging, production | per Worker | `api/wrangler.jsonc` `durable_objects` + `migrations` (tag `v1`) | none |
+| Durable Object `ORDER_SYNC_DO` (class `OrderSyncDO`) | removed (#673) | per Worker | `api/wrangler.jsonc` `migrations` (tag `v2` `deleted_classes`) | none |
 | Cron trigger `0 19 * * *` (daily D1 backup to R2, 02:00 WIB) | staging, production | per Worker | `api/wrangler.jsonc` `env.*.triggers.crons` | none. Needs Worker secret `BACKUP_PASSPHRASE` |
 | Rate limiting bindings `RATE_LIMITER` (120/60 s), `LOGIN_LIMITER` (10/60 s) | staging, production | namespace IDs `1002`/`1012` (staging), `1003`/`1013` (prod) | `api/wrangler.jsonc` `env.*.ratelimits` | none |
 
@@ -116,7 +116,7 @@ Compare the names with the tables above. For zone rules, alerts, Access, Turnsti
 
 Decided: do not adopt Terraform or Pulumi.
 
-Why: one Cloudflare account, one zone, three Workers. Wrangler files already define the Workers, routes, crons, D1/KV/R2 bindings, Durable Object and rate limiting bindings; the remaining zone settings are covered by three small idempotent scripts and this inventory. IaC would add state storage, a provider, a token with wide scope in CI, and a second source of truth next to `wrangler.jsonc`, for about a dozen manual steps.
+Why: one Cloudflare account, one zone, three Workers. Wrangler files already define the Workers, routes, crons, D1/KV/R2 bindings and rate limiting bindings; the remaining zone settings are covered by three small idempotent scripts and this inventory. IaC would add state storage, a provider, a token with wide scope in CI, and a second source of truth next to `wrangler.jsonc`, for about a dozen manual steps.
 
 Cost accepted: D1/KV/R2 creation, Access, Turnstile, tokens and GitHub secrets stay manual, and drift is found by hand ([Verify live](#verify-live)).
 

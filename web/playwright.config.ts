@@ -5,7 +5,7 @@ export default defineConfig({
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 2 : 0,
-	workers: process.env.CI ? 1 : 2,
+	workers: 2,
 	reporter: "list",
 	use: {
 		baseURL: "http://localhost:4173",
@@ -33,7 +33,8 @@ export default defineConfig({
 			timeout: 30_000,
 		},
 		{
-			command: `${process.env.CI ? "" : "FAST_BUILD=1 "}VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA bunx vite build --outDir dist-turnstile && bunx vite preview --outDir dist-turnstile --port 4174`,
+			command:
+				"FAST_BUILD=1 VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA bunx vite build --outDir dist-turnstile && bunx vite preview --outDir dist-turnstile --port 4174",
 			url: "http://localhost:4174",
 			reuseExistingServer: !process.env.CI,
 			timeout: 120_000,

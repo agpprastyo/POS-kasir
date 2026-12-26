@@ -116,6 +116,32 @@ jobs:
       - name: Bundle budget (Web)
         run: node scripts/bundle-budget.mjs --self-test && node scripts/bundle-budget.mjs web
 
+      - name: Upload built web dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist/
+          retention-days: 1
+
+  lighthouse:
+    name: Lighthouse CI (Web)
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.5"
+
+      - name: Download built web dist
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist/
+
       - name: Lighthouse CI (Web, median of 3, mobile slow 4G)
         run: bunx @lhci/cli@0.16.1 autorun --config=perf/lighthouserc.web.json --assert.aggregationMethod=median
 
@@ -134,10 +160,50 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  e2e:
+    name: E2E Tests (Playwright ${{ matrix.shard }}/2)
+    needs: web
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.5"
+
+      - name: Install Dependencies (workspace root)
+        run: bun install --frozen-lockfile
+
+      - name: Download built web dist
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist/
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
       - name: Install Playwright Browsers
         working-directory: ./web
-        run: bunx playwright install --with-deps chromium
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            bunx playwright install --with-deps chromium
+          else
+            bunx playwright install-deps chromium
+          fi
 
       - name: Run E2E Tests (Playwright)
         working-directory: ./web
-        run: bun run test:e2e
+        run: bunx playwright test --shard=${{ matrix.shard }}/2

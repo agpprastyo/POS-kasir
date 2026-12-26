@@ -36,7 +36,6 @@ vi.mock("@/offline/outbox", () => ({ guardLogout: m.guard }));
 vi.mock("@/context/AuthContext", () => ({
 	useAuth: () => ({ user: { id: "u1" }, logout: m.logout }),
 }));
-vi.mock("@/hooks/useAppWebSocket", () => ({ useAppWebSocket: () => {} }));
 vi.mock("@/hooks/useNavigationMenu", () => ({
 	useNavigationMenu: () => ({ filteredMenu: [] }),
 }));

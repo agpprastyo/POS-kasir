@@ -286,7 +286,8 @@ test.describe("Permission-driven entry points (#651)", () => {
 		await expect(
 			page.getByRole("button", { name: /Mesin Kasir/ }).first(),
 		).toBeVisible();
-		await expect.poll(() => ws.length).toBeGreaterThan(0);
+		// Orders poll over HTTP (issue 672), so no WebSocket is opened even with pos.use.
+		expect(ws).toEqual([]);
 		for (const label of ENTRY)
 			await expect(
 				page.locator("nav a", { hasText: label }).first(),

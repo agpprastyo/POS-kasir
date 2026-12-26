@@ -38,6 +38,8 @@ export type OrdersListParams = {
 	userId?: string;
 };
 
+export const ORDERS_POLL_INTERVAL_MS = 15_000;
+
 export const ordersListQueryOptions = (params?: OrdersListParams) =>
 	queryOptions<
 		// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -50,6 +52,9 @@ export const ordersListQueryOptions = (params?: OrdersListParams) =>
 			return toOrderList(unwrap(res), params);
 		},
 		placeholderData: keepPreviousData,
+		refetchInterval: ORDERS_POLL_INTERVAL_MS,
+		refetchIntervalInBackground: false,
+		refetchOnWindowFocus: true,
 	});
 
 export const useOrdersListQuery = (params?: OrdersListParams) => {
@@ -70,6 +75,9 @@ export const orderDetailQueryOptions = (id: string) =>
 			return toOrderDetail(unwrap(res));
 		},
 		enabled: !!id,
+		refetchInterval: ORDERS_POLL_INTERVAL_MS,
+		refetchIntervalInBackground: false,
+		refetchOnWindowFocus: true,
 	});
 
 import type { UseQueryOptions } from "@tanstack/react-query";

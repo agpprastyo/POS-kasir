@@ -46,18 +46,14 @@
 			"bucket_name": "pos-kasir-assets"
 		}
 	],
-	"durable_objects": {
-		"bindings": [
-			{
-				"name": "ORDER_SYNC_DO",
-				"class_name": "OrderSyncDO"
-			}
-		]
-	},
 	"migrations": [
 		{
 			"tag": "v1",
 			"new_sqlite_classes": ["OrderSyncDO"]
+		},
+		{
+			"tag": "v2",
+			"deleted_classes": ["OrderSyncDO"]
 		}
 	],
 	"triggers": {
@@ -111,15 +107,7 @@
 					"binding": "R2",
 					"bucket_name": "pos-kasir-assets-staging"
 				}
-			],
-			"durable_objects": {
-				"bindings": [
-					{
-						"name": "ORDER_SYNC_DO",
-						"class_name": "OrderSyncDO"
-					}
-				]
-			}
+			]
 		},
 		"production": {
 			"name": "pos-kasir-api",
@@ -168,15 +156,7 @@
 					"binding": "R2",
 					"bucket_name": "pos-kasir-assets-prod"
 				}
-			],
-			"durable_objects": {
-				"bindings": [
-					{
-						"name": "ORDER_SYNC_DO",
-						"class_name": "OrderSyncDO"
-					}
-				]
-			}
+			]
 		}
 	}
 }

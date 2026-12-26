@@ -5,14 +5,6 @@ import type { AppEnv } from "../types";
 
 export const DEFAULT_WORKSPACE_ID = "default";
 
-/** Durable Object name for order sync: one room per workspace, so events never cross workspaces. `default` keeps its pre-workspace name so live sockets and a rolling deploy stay in one room. */
-export const orderSyncName = (workspaceId: string | undefined) => {
-	if (!workspaceId) throw new Error("workspaceId not set on request context");
-	return workspaceId === DEFAULT_WORKSPACE_ID
-		? "default-store"
-		: `order-sync:${workspaceId}`;
-};
-
 /**
  * Insertion order (`rowid`) of a table. Adding `workspace_id` to a predicate makes SQLite
  * walk a `(workspace_id, ...)` index, so a list without ORDER BY silently changes order;

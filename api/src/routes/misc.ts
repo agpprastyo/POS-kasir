@@ -4,11 +4,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
-import {
-	createWorkspaceDb,
-	DEFAULT_WORKSPACE_ID,
-	orderSyncName,
-} from "../lib/db";
+import { createWorkspaceDb, DEFAULT_WORKSPACE_ID } from "../lib/db";
 import { requireFeature } from "../lib/features";
 import { fail, ok } from "../lib/response";
 import { getAsset } from "../lib/storage";
@@ -135,21 +131,6 @@ miscRoutes.get(
 			.orderBy(schema.user.name, schema.user.id)
 			.limit(limit);
 		return ok(c, rows);
-	},
-);
-
-miscRoutes.get(
-	"/api/v1/ws",
-	requireAuth,
-	requirePermission("pos.use"),
-	async (c) => {
-		if (c.req.header("Upgrade") !== "websocket") {
-			return fail(c, "Expected Upgrade: websocket", 426);
-		}
-		const stub = c.env.ORDER_SYNC_DO.getByName(
-			orderSyncName(c.get("workspaceId")),
-		);
-		return stub.fetch(c.req.raw);
 	},
 );
 

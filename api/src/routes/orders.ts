@@ -11,14 +11,12 @@ import {
 	payManual,
 } from "@lokakas/shared";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import type { Context } from "hono";
 import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
-import type { OrderSyncEvent } from "../durable-objects/OrderSyncDO";
 import { logActivity } from "../lib/activity";
 import { getCachedJson } from "../lib/cache";
-import { createWorkspaceDb, orderSyncName } from "../lib/db";
+import { createWorkspaceDb } from "../lib/db";
 import { buildEscPosReceipt } from "../lib/escpos";
 import { created, fail, ok } from "../lib/response";
 import { findOrderWorkspaces } from "../lib/workspace";
@@ -117,14 +115,6 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 			.returning();
 
 		if (updated) {
-			broadcastOrder(c, {
-				type: "order:paid",
-				orderId: order.id,
-				orderNumber: order.orderNumber,
-				status: "paid",
-				payload: updated,
-				timestamp: new Date().toISOString(),
-			});
 			logActivity(c, {
 				action: "PROCESS_PAYMENT",
 				entity: "ORDER",
@@ -142,13 +132,6 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 });
 
 orderRoutes.use("*", requireAuth, requirePermission("pos.use"));
-
-function broadcastOrder(c: Context<AppEnv>, event: OrderSyncEvent) {
-	const stub = c.env.ORDER_SYNC_DO.getByName(
-		orderSyncName(c.get("workspaceId")),
-	);
-	c.executionCtx.waitUntil(stub.broadcastOrderEvent(event));
-}
 
 const CLIENT_TIME_FUTURE_MS = 5 * 60_000;
 const CLIENT_TIME_MAX_AGE_MS = 24 * 3_600_000;
@@ -387,15 +370,6 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 		typeof schema.orders.$inferSelect
 	>;
 
-	broadcastOrder(c, {
-		type: "order:created",
-		orderId,
-		orderNumber,
-		status: "open",
-		payload: order,
-		timestamp: new Date().toISOString(),
-	});
-
 	logActivity(c, {
 		action: "CREATE",
 		entity: "ORDER",
@@ -583,15 +557,6 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 	// Paid/cancelled between the read and the write: nothing was changed.
 	if (!updated) return fail(c, "Order status conflict", 409);
 
-	broadcastOrder(c, {
-		type: "order:updated",
-		orderId: id,
-		orderNumber: updated.orderNumber,
-		status: updated.status,
-		payload: updated,
-		timestamp: new Date().toISOString(),
-	});
-
 	logActivity(c, {
 		action: "UPDATE",
 		entity: "ORDER",
@@ -679,14 +644,6 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 		}
 		return fail(c, "Order payment conflict", 409);
 	}
-	broadcastOrder(c, {
-		type: "order:paid",
-		orderId: id,
-		orderNumber: updated.orderNumber,
-		status: "paid",
-		payload: updated,
-		timestamp: new Date().toISOString(),
-	});
 
 	logActivity(c, {
 		action: "PROCESS_PAYMENT",
@@ -815,14 +772,6 @@ orderRoutes.post("/:id/update-status", async (c) => {
 		.returning();
 	if (!updated) return fail(c, "Order status conflict", 409);
 
-	broadcastOrder(c, {
-		type: "order:status_changed",
-		orderId: id,
-		orderNumber: updated.orderNumber,
-		status: targetStatus,
-		timestamp: new Date().toISOString(),
-	});
-
 	logActivity(c, {
 		action: targetStatus === "cancelled" ? "CANCEL" : "UPDATE",
 		entity: "ORDER",
@@ -921,14 +870,6 @@ orderRoutes.post("/:id/cancel", async (c) => {
 		]);
 		await db.batch(restock as [(typeof restock)[0], ...typeof restock]);
 	}
-
-	broadcastOrder(c, {
-		type: "order:cancelled",
-		orderId: id,
-		orderNumber: updated.orderNumber,
-		status: "cancelled",
-		timestamp: now,
-	});
 
 	logActivity(c, {
 		action: "CANCEL",

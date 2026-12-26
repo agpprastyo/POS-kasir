@@ -47,28 +47,6 @@ describe("POS-Kasir Worker", () => {
 		expect(res.status).toBe(401);
 	});
 
-	it("returns 401 on /api/v1/ws without a session and 426 when authenticated without websocket upgrade", async () => {
-		const res = await SELF.fetch("http://example.com/api/v1/ws");
-		expect(res.status).toBe(401);
-		await seedUser("u-ws", "cashier", { email: "ws@example.com" });
-		const authed = await SELF.fetch("http://localhost:8787/api/v1/ws", {
-			headers: { Cookie: await signInCookie("ws@example.com", "password123") },
-		});
-		expect(authed.status).toBe(426);
-	});
-
-	it("can call OrderSyncDO RPC broadcastOrderEvent", async () => {
-		const stub = (env as unknown as Env).ORDER_SYNC_DO.getByName("test-store");
-		const count = await stub.broadcastOrderEvent({
-			type: "order:created",
-			orderId: "ord-1",
-			orderNumber: "ORD-1",
-			status: "open",
-			timestamp: new Date().toISOString(),
-		});
-		expect(count).toBe(0);
-	});
-
 	it("blocks public sign-up once a user exists (bootstrap is the only exception, #129)", async () => {
 		const signUp = (email: string, name: string) =>
 			SELF.fetch("http://localhost:8787/api/auth/sign-up/email", {

@@ -54,7 +54,6 @@ const EXPECTED: Record<string, string> = {
 	"GET /api/v1/payment-methods": "pos.use|settings.manage",
 	"GET /api/v1/activity-logs": "activity_log.view",
 	"GET /api/v1/activity-logs/users": "activity_log.view",
-	"GET /api/v1/ws": "pos.use",
 
 	"GET /api/v1/users": "user.read",
 	"GET /api/v1/users/:id": "user.read",

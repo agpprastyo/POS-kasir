@@ -87,7 +87,7 @@ describe("manual pay 409 SHIFT_REQUIRED", () => {
 	});
 });
 
-describe("orders HTTP polling (#672)", () => {
+describe("orders HTTP polling (issue 672)", () => {
 	it("PNTC: WS-P02 configures 15s polling, paused in background, keeps focus refetch", () => {
 		const list = ordersListQueryOptions();
 		expect(list.refetchInterval).toBe(ORDERS_POLL_INTERVAL_MS);

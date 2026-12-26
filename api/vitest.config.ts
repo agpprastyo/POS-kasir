@@ -10,6 +10,8 @@ export default defineWorkersConfig(async () => {
 
 	return {
 		test: {
+			// Cap workers locally to avoid spawning ~11 Miniflare/workerd instances on 16 GB machines.
+			maxWorkers: process.env.CI ? undefined : 2,
 			poolOptions: {
 				workers: {
 					wrangler: { configPath: "./wrangler.jsonc" },

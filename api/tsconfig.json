@@ -11,6 +11,7 @@
 		"esModuleInterop": true,
 		"resolveJsonModule": true,
 		"isolatedModules": true,
+		"incremental": true,
 		"noEmit": true
 	},
 	"include": ["src/**/*.ts", "test/**/*.ts", "worker-configuration.d.ts"]

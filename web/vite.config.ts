@@ -244,7 +244,7 @@ const config = defineConfig({
 		slimDeps(),
 	],
 	build: {
-		minify: "terser",
+		minify: process.env.FAST_BUILD ? "esbuild" : "terser",
 		terserOptions: {
 			compress: { passes: 5, pure_getters: true, toplevel: true },
 			mangle: { toplevel: true },

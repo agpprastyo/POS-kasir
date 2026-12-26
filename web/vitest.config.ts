@@ -13,6 +13,12 @@ export default mergeConfig(
 				"tests/smoke/**",
 			],
 			passWithNoTests: true,
+			// Cap forks locally so jsdom test processes do not saturate RAM.
+			poolOptions: {
+				forks: {
+					maxForks: process.env.CI ? undefined : 2,
+				},
+			},
 		},
 	}),
 );

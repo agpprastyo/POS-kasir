@@ -16,6 +16,8 @@ export interface PrintableOrder {
 	}>;
 	grossTotal: number;
 	discountAmount: number;
+	taxAmount?: number;
+	serviceChargeAmount?: number;
 	netTotal: number;
 	cashReceived?: number | null;
 	changeDue?: number | null;
@@ -97,6 +99,12 @@ export function buildEscPosReceipt(order: PrintableOrder): {
 	pushText(padLine("Subtotal", formatRp(order.grossTotal)));
 	if (order.discountAmount > 0) {
 		pushText(padLine("Diskon", `-${formatRp(order.discountAmount)}`));
+	}
+	if ((order.serviceChargeAmount ?? 0) > 0) {
+		pushText(padLine("Layanan", formatRp(order.serviceChargeAmount ?? 0)));
+	}
+	if ((order.taxAmount ?? 0) > 0) {
+		pushText(padLine("Pajak", formatRp(order.taxAmount ?? 0)));
 	}
 	pushBytes(ESC, 0x45, 0x01);
 	pushText(padLine("TOTAL", formatRp(order.netTotal)));

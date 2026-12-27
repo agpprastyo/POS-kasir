@@ -1076,6 +1076,8 @@ orderRoutes.get("/:id/print-data", async (c) => {
 		})),
 		grossTotal: order.grossTotal,
 		discountAmount: order.discountAmount,
+		taxAmount: order.taxAmount,
+		serviceChargeAmount: order.serviceChargeAmount,
 		netTotal: order.netTotal,
 		cashReceived: order.cashReceived,
 		changeDue: order.changeDue,

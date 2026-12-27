@@ -15,6 +15,8 @@ export const RBAC_RULES: Record<string, Need> = {
 	"PUT /cancellation-reasons/{id}": "settings.manage",
 	"DELETE /cancellation-reasons/{id}": "settings.manage",
 	"GET /payment-methods": ["pos.use", "settings.manage"],
+	"POST /payment-methods": "settings.manage",
+	"PUT /payment-methods/{id}": "settings.manage",
 	"GET /categories": ["data.read", "category.read"],
 	"GET /categories/count": ["data.read", "category.read"],
 	"POST /categories": "category.create",

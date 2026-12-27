@@ -1,14 +1,24 @@
-import { type ActivityLogsResponse, activityLogsQuery } from "@lokakas/shared";
+import {
+	type ActivityLogsResponse,
+	activityLogsQuery,
+	paymentMethodCreate,
+	paymentMethodUpdate,
+} from "@lokakas/shared";
 import { and, desc, eq, getTableColumns, gte, lte, or, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
+import { logActivity } from "../lib/activity";
 import { createWorkspaceDb, DEFAULT_WORKSPACE_ID } from "../lib/db";
 import { requireFeature } from "../lib/features";
 import { fail, ok } from "../lib/response";
 import { getAsset } from "../lib/storage";
-import { requireAuth, requirePermission } from "../middleware/auth";
+import {
+	hasPermission,
+	requireAuth,
+	requirePermission,
+} from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 const activityLogUsersQuery = z.object({
@@ -23,13 +33,112 @@ miscRoutes.get(
 	requireAuth,
 	requirePermission("pos.use", "settings.manage"),
 	async (c) => {
+		const includeInactive = c.req.query("includeInactive") === "true";
+		if (includeInactive && !hasPermission(c.get("user"), "settings.manage")) {
+			return fail(c, "Forbidden: requires settings.manage permission", 403);
+		}
 		const db = createWorkspaceDb(c);
-		const rows = await db
-			.select()
-			.from(schema.paymentMethods)
-			.where(eq(schema.paymentMethods.isActive, true))
-			.orderBy(schema.paymentMethods.id);
+		const rows = includeInactive
+			? await db
+					.select()
+					.from(schema.paymentMethods)
+					.orderBy(schema.paymentMethods.sortOrder, schema.paymentMethods.id)
+			: await db
+					.select()
+					.from(schema.paymentMethods)
+					.where(eq(schema.paymentMethods.isActive, true))
+					.orderBy(schema.paymentMethods.sortOrder, schema.paymentMethods.id);
 		return ok(c, rows);
+	},
+);
+
+miscRoutes.post(
+	"/api/v1/payment-methods",
+	requireAuth,
+	requirePermission("settings.manage"),
+	async (c) => {
+		const raw = await c.req.json().catch(() => null);
+		const parsed = paymentMethodCreate.safeParse(raw);
+		if (!parsed.success) {
+			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+		}
+		const db = createWorkspaceDb(c);
+		const now = new Date().toISOString();
+		const [created] = await db
+			.insert(schema.paymentMethods)
+			.values({
+				name: parsed.data.name,
+				type: parsed.data.type,
+				isActive: parsed.data.isActive,
+				sortOrder: parsed.data.sortOrder,
+				config:
+					parsed.data.config == null
+						? null
+						: JSON.stringify(parsed.data.config),
+				createdAt: now,
+				updatedAt: now,
+			})
+			.returning();
+		if (!created) return fail(c, "Failed to create payment method", 500);
+		logActivity(c, {
+			action: "CREATE",
+			entity: "SETTINGS",
+			entityId: String(created.id),
+			details: {
+				paymentMethodName: created.name,
+				type: created.type,
+				isActive: created.isActive,
+			},
+		});
+		return ok(c, created, "Payment method created", 201);
+	},
+);
+
+miscRoutes.put(
+	"/api/v1/payment-methods/:id",
+	requireAuth,
+	requirePermission("settings.manage"),
+	async (c) => {
+		const id = Number(c.req.param("id"));
+		if (!Number.isInteger(id) || id <= 0) {
+			return fail(c, "Invalid payment method id", 400);
+		}
+		const raw = await c.req.json().catch(() => null);
+		const parsed = paymentMethodUpdate.safeParse(raw);
+		if (!parsed.success) {
+			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+		}
+		const db = createWorkspaceDb(c);
+		const patch: Partial<typeof schema.paymentMethods.$inferInsert> = {
+			updatedAt: new Date().toISOString(),
+		};
+		if (parsed.data.name !== undefined) patch.name = parsed.data.name;
+		if (parsed.data.type !== undefined) patch.type = parsed.data.type;
+		if (parsed.data.isActive !== undefined)
+			patch.isActive = parsed.data.isActive;
+		if (parsed.data.sortOrder !== undefined)
+			patch.sortOrder = parsed.data.sortOrder;
+		if (parsed.data.config !== undefined) {
+			patch.config =
+				parsed.data.config === null ? null : JSON.stringify(parsed.data.config);
+		}
+		const [updated] = await db
+			.update(schema.paymentMethods)
+			.set(patch)
+			.where(eq(schema.paymentMethods.id, id))
+			.returning();
+		if (!updated) return fail(c, "Payment method not found", 404);
+		logActivity(c, {
+			action: "UPDATE",
+			entity: "SETTINGS",
+			entityId: String(updated.id),
+			details: {
+				paymentMethodName: updated.name,
+				type: updated.type,
+				isActive: updated.isActive,
+			},
+		});
+		return ok(c, updated, "Payment method updated");
 	},
 );
 

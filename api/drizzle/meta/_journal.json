@@ -127,6 +127,13 @@
       "when": 1798336285874,
       "tag": "0017_order_item_note",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798343660137,
+      "tag": "0018_payment_methods_config",
+      "breakpoints": true
     }
   ]
 }

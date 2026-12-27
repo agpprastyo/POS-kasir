@@ -242,6 +242,11 @@ export const paymentMethods = sqliteTable(
 		id: integer("id").primaryKey({ autoIncrement: true }),
 		workspaceId: workspaceId(),
 		name: text("name").notNull(),
+		type: text("type", { enum: ["cash", "qris", "manual"] })
+			.notNull()
+			.default("manual"),
+		config: text("config"),
+		sortOrder: integer("sort_order").notNull().default(0),
 		isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
 		createdAt: timestamp(),
 		updatedAt: updatedTimestamp(),

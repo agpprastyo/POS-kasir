@@ -52,6 +52,8 @@ const DIRECT_ON_APP = [
 // (or a stale line here) goes red.
 const EXPECTED: Record<string, string> = {
 	"GET /api/v1/payment-methods": "pos.use|settings.manage",
+	"POST /api/v1/payment-methods": "settings.manage",
+	"PUT /api/v1/payment-methods/:id": "settings.manage",
 	"GET /api/v1/activity-logs": "activity_log.view",
 	"GET /api/v1/activity-logs/users": "activity_log.view",
 

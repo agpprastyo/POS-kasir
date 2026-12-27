@@ -589,10 +589,21 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 	const db = createWorkspaceDb(c);
 	const now = new Date().toISOString();
 	const methodId = parsed.data.paymentMethodId ?? 1;
+	const [method] = await db
+		.select({
+			id: schema.paymentMethods.id,
+			type: schema.paymentMethods.type,
+			isActive: schema.paymentMethods.isActive,
+		})
+		.from(schema.paymentMethods)
+		.where(eq(schema.paymentMethods.id, methodId))
+		.limit(1);
+	if (!method) return fail(c, "Payment method not found", 404);
+	if (!method.isActive) return fail(c, "Payment method is not active", 400);
 	// Payer's own open shift, else the creation shift if still open, else NULL.
 	const payShift = sql`coalesce((SELECT id FROM shifts WHERE user_id = ${c.get("user").id} AND workspace_id = ${db.workspaceId} AND status = 'open'), ${keepOpenShift})`;
 	// Cash needs a drawer (#489): same guarded UPDATE, so it cannot race /shifts/end.
-	const needsShift = methodId === CASH_METHOD_ID;
+	const needsShift = method.type === "cash" || methodId === CASH_METHOD_ID;
 	// Happy path is one guarded UPDATE (status, cash >= total, change computed in SQL).
 	// Only when it matches nothing do we read the order to pick the exact error.
 	const [updated] = await db

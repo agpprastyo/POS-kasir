@@ -77,22 +77,24 @@ export function PermissionMatrix({
 				</thead>
 				<tbody>
 					{MATRIX_RESOURCES.map((r) => (
-						<tr key={r}>
-							<th scope="row" className="py-1.5 text-left font-medium">
+						<tr key={r} className="h-11">
+							<th scope="row" className="py-2 text-left font-medium">
 								{t(`roles.resources.${r}`)}
 							</th>
 							{MATRIX_ACTIONS.map((a) => (
 								<td key={a} className="px-1 text-center">
-									<div className="flex justify-center">{box(cellOf(r, a))}</div>
+									<div className="flex h-11 items-center justify-center">
+										{box(cellOf(r, a))}
+									</div>
 								</td>
 							))}
 						</tr>
 					))}
 				</tbody>
 			</table>
-			<div className="grid gap-3">
+			<div className="grid">
 				{SINGLE_PERMISSIONS.map((p) => (
-					<div key={p} className="flex items-center gap-3">
+					<div key={p} className="flex min-h-11 items-center gap-3">
 						{box(p, `perm-${p}`)}
 						<Label htmlFor={`perm-${p}`} className="font-normal">
 							{t(`roles.permissions.${p}`)}

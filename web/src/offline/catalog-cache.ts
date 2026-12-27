@@ -12,6 +12,9 @@ import { useSyncExternalStore } from "react";
 // (not installed) or `idb`; the store is one keyed object store and the API
 // surface needed here is get/put/clear. Swap for a persist client if generic
 // query persistence is ever wanted.
+// Keys (`products`, `product-{id}`, etc.) are intentionally not prefixed per user or permission:
+// the whole store is cleared on logout/401 via `clearCatalogCache()` and guarded by `generation`
+// against late writes. If multi-user offline switching is ever added, key entries by user id.
 const DB = "pos-catalog";
 const STORE = "catalog";
 

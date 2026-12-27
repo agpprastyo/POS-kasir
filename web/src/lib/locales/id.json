@@ -802,7 +802,19 @@
 		"kept_shift": "{{count}} penjualan lain (perlu ditinjau atau milik pengguna lain) tetap di perangkat ini. Tidak menghalangi. Uang tunainya belum masuk Uang Diharapkan.",
 		"guard_failed": "Gagal memeriksa penjualan belum tersinkron. Jika lanjut, penjualan itu tetap di perangkat ini dan terkirim setelah Anda masuk lagi.",
 		"guard_failed_shift": "Gagal memeriksa penjualan belum tersinkron. Jika lanjut, penjualan offline yang belum terkirim tidak masuk Uang Diharapkan.",
-		"skip_guard": "Lanjut saja"
+		"skip_guard": "Lanjut saja",
+		"conflicts": {
+			"button": "Perlu ditinjau: {{count}}",
+			"title": "Transaksi Perlu Ditinjau",
+			"empty": "Tidak ada transaksi yang perlu ditinjau.",
+			"export": "Ekspor JSON",
+			"close": "Tutup",
+			"retry": "Coba lagi",
+			"delete": "Hapus",
+			"confirm_delete": "Konfirmasi hapus",
+			"cancel": "Batal",
+			"stale_warning": "Lebih dari 23 jam. Periksa di server sebelum mengirim ulang agar tidak duplikat."
+		}
 	},
 	"errors": {
 		"unexpected_error": {

@@ -12,6 +12,7 @@ import { PaymentMethodsCard } from "@/components/settings/PaymentMethodsCard.tsx
 import { PrinterSettingsCard } from "@/components/settings/PrinterSettingsCard.tsx";
 import { SettingsHeader } from "@/components/settings/SettingsHeader";
 import { SmtpSettingsCard } from "@/components/settings/SmtpSettingsCard.tsx";
+import { TaxSettingsCard } from "@/components/settings/TaxSettingsCard.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useRBAC } from "@/lib/auth/rbac";
 import { guardRoute } from "@/lib/auth/route-guard";
@@ -130,6 +131,7 @@ function SettingsPage() {
 							{canAccessApi("GET", "/settings/midtrans") && (
 								<MidtransSettingsCard />
 							)}
+							{canAccessApi("GET", "/settings/tax") && <TaxSettingsCard />}
 						</div>
 					</TabsContent>
 				)}

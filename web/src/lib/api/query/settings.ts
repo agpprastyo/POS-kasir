@@ -12,6 +12,7 @@ import type {
 	SmtpSettingsResponse,
 	SmtpSettingsUpdate,
 	SmtpTestEmailRequest,
+	TaxSettings,
 } from "@lokakas/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { http, printerApi } from "@/lib/api/client";
@@ -23,6 +24,7 @@ export const generalSettingsQueryKey = ["general-settings"];
 export const midtransSettingsQueryKey = ["midtrans-settings"];
 export const smtpSettingsQueryKey = ["smtp-settings"];
 export const notificationSettingsQueryKey = ["notification-settings"];
+export const taxSettingsQueryKey = ["tax-settings"];
 
 export function useBrandingSettingsQuery() {
 	const { canAccessApi } = useRBAC();
@@ -345,6 +347,36 @@ export function useTestNotificationMutation() {
 				}>
 			>("/settings/notifications/test");
 			return res.data.data;
+		},
+	});
+	return { ...mutation, isAllowed };
+}
+
+export function useTaxSettingsQuery() {
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("GET", "/settings/tax");
+	const query = useQuery({
+		queryKey: taxSettingsQueryKey,
+		queryFn: async () => {
+			const res = await http.get<Envelope<TaxSettings>>("/settings/tax");
+			return res.data.data;
+		},
+		enabled: isAllowed,
+	});
+	return { ...query, isAllowed };
+}
+
+export function useUpdateTaxSettingsMutation() {
+	const queryClient = useQueryClient();
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("PUT", "/settings/tax");
+	const mutation = useMutation({
+		mutationFn: async (data: TaxSettings) => {
+			const res = await http.put<Envelope<TaxSettings>>("/settings/tax", data);
+			return res.data.data;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: taxSettingsQueryKey });
 		},
 	});
 	return { ...mutation, isAllowed };

@@ -325,6 +325,19 @@
 		}
 	},
 	"settings": {
+		"tax": {
+			"title": "Tax (VAT) & Service Charge",
+			"description": "Configure tax rate, tax-inclusive pricing, and service charge.",
+			"enabled": "Enable tax",
+			"rate": "Tax rate (%)",
+			"inclusive": "Prices include tax (inclusive)",
+			"service_charge_enabled": "Enable service charge",
+			"service_charge_rate": "Service charge rate (%)",
+			"save": "Save Tax",
+			"saving": "Saving...",
+			"saved": "Tax settings saved",
+			"save_failed": "Failed to save tax settings"
+		},
 		"notif": {
 			"title": "Daily Report Notifications",
 			"enabled": "Enable notifications",

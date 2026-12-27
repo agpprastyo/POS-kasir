@@ -41,6 +41,8 @@ const PUBLIC = new Set([
 // Handlers registered directly on `app` in app.ts (Better Auth, public by design).
 const DIRECT_ON_APP = [
 	'app.post("/api/auth/sign-in/email"',
+	'app.post("/api/auth/request-password-reset"',
+	'app.post("/api/auth/reset-password"',
 	'app.post("/api/auth/sign-in/social"',
 	'app.on(["POST", "GET"], "/api/auth/*"',
 	// Own permissions of the signed-in user; `requireAuth` only (#357).

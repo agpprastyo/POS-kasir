@@ -325,6 +325,19 @@
 		}
 	},
 	"settings": {
+		"tax": {
+			"title": "Pajak (PPN) & Biaya Layanan",
+			"description": "Atur tarif PPN, apakah harga sudah termasuk pajak, dan biaya layanan.",
+			"enabled": "Aktifkan PPN",
+			"rate": "Tarif PPN (%)",
+			"inclusive": "Harga sudah termasuk pajak (inklusif)",
+			"service_charge_enabled": "Aktifkan biaya layanan",
+			"service_charge_rate": "Tarif biaya layanan (%)",
+			"save": "Simpan Pajak",
+			"saving": "Menyimpan...",
+			"saved": "Pengaturan pajak disimpan",
+			"save_failed": "Gagal menyimpan pengaturan pajak"
+		},
 		"notif": {
 			"title": "Notifikasi Laporan Harian",
 			"enabled": "Aktifkan notifikasi",

@@ -134,6 +134,13 @@
       "when": 1798343660137,
       "tag": "0018_payment_methods_config",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1798382614590,
+      "tag": "0019_orders_tax_service_charge",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import {
+	DEFAULT_TAX_SETTINGS,
 	type MidtransSnap,
 	midtransNotification,
 	type Order,
@@ -9,6 +10,8 @@ import {
 	orderCreate,
 	orderUpdateStatus,
 	payManual,
+	type TaxSettings,
+	taxSettings,
 } from "@lokakas/shared";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -16,9 +19,10 @@ import * as z from "zod";
 import { schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { getCachedJson } from "../lib/cache";
-import { createWorkspaceDb } from "../lib/db";
+import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { buildEscPosReceipt } from "../lib/escpos";
 import { created, fail, ok } from "../lib/response";
+import { calculateTaxAndServiceCharge } from "../lib/tax";
 import { findOrderWorkspaces } from "../lib/workspace";
 import {
 	hasPermission,
@@ -30,6 +34,21 @@ import type { AppEnv } from "../types";
 import { CASH_METHOD_ID } from "./shifts";
 
 export const orderRoutes = new Hono<AppEnv>();
+
+async function loadTaxSettings(db: WorkspaceDb): Promise<TaxSettings> {
+	const [row] = await db
+		.select()
+		.from(schema.settings)
+		.where(eq(schema.settings.key, "tax"))
+		.limit(1);
+	if (!row) return DEFAULT_TAX_SETTINGS;
+	try {
+		const parsed = taxSettings.safeParse(JSON.parse(row.value) as unknown);
+		return parsed.success ? parsed.data : DEFAULT_TAX_SETTINGS;
+	} catch {
+		return DEFAULT_TAX_SETTINGS;
+	}
+}
 
 function constantTimeEqual(a: string, b: string): boolean {
 	if (a.length !== b.length) return false;
@@ -301,6 +320,11 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 		});
 	}
 
+	const tax = calculateTaxAndServiceCharge(
+		grossTotal,
+		await loadTaxSettings(db),
+	);
+
 	const batchOps = [
 		// Interleave UPDATE + history so repeated products get cumulative prev/new
 		...stockDeductions.flatMap((d) => [
@@ -333,7 +357,9 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 				status: "open",
 				grossTotal,
 				discountAmount: 0,
-				netTotal: grossTotal,
+				taxAmount: tax.taxAmount,
+				serviceChargeAmount: tax.serviceChargeAmount,
+				netTotal: tax.grandTotal,
 				clientCreatedAt,
 				clientOrderId,
 			})
@@ -516,6 +542,10 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 	}
 
 	const discount = promo ? computeDiscount(promo, order.grossTotal) : 0;
+	const tax = calculateTaxAndServiceCharge(
+		Math.max(0, order.grossTotal - discount),
+		await loadTaxSettings(db),
+	);
 	const shares = splitDiscount(
 		items.map((i) => i.subtotal),
 		discount,
@@ -532,7 +562,9 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 			.set({
 				appliedPromotionId: promo?.id ?? null,
 				discountAmount: discount,
-				netTotal: sql`${schema.orders.grossTotal} - ${discount}`,
+				taxAmount: tax.taxAmount,
+				serviceChargeAmount: tax.serviceChargeAmount,
+				netTotal: tax.grandTotal,
 				updatedAt: new Date().toISOString(),
 			})
 			.where(

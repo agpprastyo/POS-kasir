@@ -54,6 +54,7 @@ function LoginPage() {
 			<LoginForm
 				t={t}
 				auth={auth}
+				locale={locale}
 				onSubmitSuccess={async () => {
 					await router.invalidate();
 					await router.navigate({

@@ -143,6 +143,7 @@ export function createAuth(env: WorkerEnv, mail?: AuthMail) {
 				: {}),
 			...(mail
 				? {
+						revokeSessionsOnPasswordReset: true,
 						sendResetPassword: async ({
 							user,
 							url,

@@ -302,3 +302,42 @@ export const useUpdatePasswordMutation = () => {
 		},
 	});
 };
+
+// --- MUTATION: Request Password Reset (/api/auth/request-password-reset) ---
+export const useRequestPasswordResetMutation = () => {
+	return useMutation<
+		{ status?: boolean; message?: string },
+		HttpError<ApiErrorResponse>,
+		{ email: string; redirectTo: string; turnstileToken?: string }
+	>({
+		mutationKey: ["auth", "request-password-reset"],
+		mutationFn: async ({ email, redirectTo, turnstileToken }) => {
+			const res = await authHttp.post(
+				"/request-password-reset",
+				{ email, redirectTo },
+				turnstileToken
+					? { headers: { "cf-turnstile-response": turnstileToken } }
+					: undefined,
+			);
+			return res.data;
+		},
+	});
+};
+
+// --- MUTATION: Reset Password (/api/auth/reset-password) ---
+export const useResetPasswordMutation = () => {
+	return useMutation<
+		{ status?: boolean },
+		HttpError<ApiErrorResponse>,
+		{ token: string; newPassword: string }
+	>({
+		mutationKey: ["auth", "reset-password"],
+		mutationFn: async ({ token, newPassword }) => {
+			const res = await authHttp.post("/reset-password", {
+				token,
+				newPassword,
+			});
+			return res.data;
+		},
+	});
+};

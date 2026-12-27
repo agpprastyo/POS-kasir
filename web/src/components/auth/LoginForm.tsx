@@ -1,4 +1,5 @@
 import { useForm } from "@tanstack/react-form";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import * as z from "zod";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
@@ -20,13 +21,19 @@ interface LoginFormProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	auth: any;
 	onSubmitSuccess: () => void;
+	locale?: string;
 }
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as
 	| string
 	| undefined;
 
-export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
+export function LoginForm({
+	t,
+	auth,
+	onSubmitSuccess,
+	locale,
+}: LoginFormProps) {
 	const [serverError, setServerError] = useState<string | null>(null);
 	const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 	const [resetKey, setResetKey] = useState(0);
@@ -148,9 +155,20 @@ export function LoginForm({ t, auth, onSubmitSuccess }: LoginFormProps) {
 						name="password"
 						children={(field) => (
 							<div className="space-y-2">
-								<Label htmlFor={field.name} className="text-sm font-medium">
-									{t("auth.password")}
-								</Label>
+								<div className="flex items-center justify-between gap-2">
+									<Label htmlFor={field.name} className="text-sm font-medium">
+										{t("auth.password")}
+									</Label>
+									{locale && (
+										<Link
+											to="/$locale/forgot-password"
+											params={{ locale }}
+											className="text-sm font-medium text-primary hover:underline"
+										>
+											{t("auth.forgot_password")}
+										</Link>
+									)}
+								</div>
 								<Input
 									id={field.name}
 									name={field.name}

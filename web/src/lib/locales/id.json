@@ -325,6 +325,23 @@
 		}
 	},
 	"settings": {
+		"notif": {
+			"title": "Notifikasi Laporan Harian",
+			"enabled": "Aktifkan notifikasi",
+			"hour": "Jam kirim (0–23)",
+			"email": "Kirim via Email",
+			"telegram": "Kirim via Telegram",
+			"token": "Bot token",
+			"chat_id": "Chat ID",
+			"sales": "Ringkasan penjualan",
+			"low_stock": "Stok hampir habis",
+			"shifts": "Ringkasan shift",
+			"save": "Simpan Notifikasi",
+			"saved": "Notifikasi disimpan",
+			"sent": "Notifikasi tes terkirim",
+			"clear": "Hapus Token",
+			"failed": "Gagal memproses"
+		},
 		"smtp": {
 			"title": "SMTP (Email)",
 			"description": "Konfigurasi SMTP. Password disimpan terenkripsi.",

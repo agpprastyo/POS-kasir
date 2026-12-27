@@ -145,11 +145,16 @@ export function TransactionTable({
 								<div className="flex flex-col gap-1 text-sm text-muted-foreground">
 									{/* biome-ignore lint/suspicious/noExplicitAny: legacy any */}
 									{order.items?.slice(0, 2).map((item: any, idx: number) => (
-										<span key={idx}>
+										<span key={idx} className="block">
 											{item.quantity}x{" "}
 											<span className="text-foreground">
 												{item.product_name}
 											</span>
+											{item.note && (
+												<span className="block text-xs text-muted-foreground italic truncate max-w-xs">
+													{item.note}
+												</span>
+											)}
 										</span>
 									))}
 									{(order.items?.length || 0) > 2 && (

@@ -6,6 +6,10 @@ import type {
 	MidtransSettingsResponse,
 	MidtransSettingsUpdate,
 	PrinterSettings,
+	SmtpDnsCheckResponse,
+	SmtpSettingsResponse,
+	SmtpSettingsUpdate,
+	SmtpTestEmailRequest,
 } from "@lokakas/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { http, printerApi } from "@/lib/api/client";
@@ -15,6 +19,7 @@ export const brandingSettingsQueryKey = ["branding-settings"];
 export const printerSettingsQueryKey = ["printer-settings"];
 export const generalSettingsQueryKey = ["general-settings"];
 export const midtransSettingsQueryKey = ["midtrans-settings"];
+export const smtpSettingsQueryKey = ["smtp-settings"];
 
 export function useBrandingSettingsQuery() {
 	const { canAccessApi } = useRBAC();
@@ -216,6 +221,75 @@ export function useUpdateMidtransSettingsMutation() {
 		},
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: midtransSettingsQueryKey });
+		},
+	});
+
+	return { ...mutation, isAllowed };
+}
+
+export function useSmtpSettingsQuery() {
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("GET", "/settings/smtp");
+	const query = useQuery({
+		queryKey: smtpSettingsQueryKey,
+		queryFn: async () => {
+			const res =
+				await http.get<Envelope<SmtpSettingsResponse>>("/settings/smtp");
+			return res.data.data;
+		},
+		enabled: isAllowed,
+	});
+	return { ...query, isAllowed };
+}
+
+export function useUpdateSmtpSettingsMutation() {
+	const queryClient = useQueryClient();
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("PUT", "/settings/smtp");
+
+	const mutation = useMutation({
+		mutationFn: async (data: SmtpSettingsUpdate) => {
+			const res = await http.put<Envelope<SmtpSettingsResponse>>(
+				"/settings/smtp",
+				data,
+			);
+			return res.data.data;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: smtpSettingsQueryKey });
+		},
+	});
+
+	return { ...mutation, isAllowed };
+}
+
+export function useCheckSmtpDnsMutation() {
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("POST", "/settings/smtp/check-dns");
+
+	const mutation = useMutation({
+		mutationFn: async () => {
+			const res = await http.post<Envelope<SmtpDnsCheckResponse>>(
+				"/settings/smtp/check-dns",
+			);
+			return res.data.data;
+		},
+	});
+
+	return { ...mutation, isAllowed };
+}
+
+export function useSendSmtpTestEmailMutation() {
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("POST", "/settings/smtp/test");
+
+	const mutation = useMutation({
+		mutationFn: async (data: SmtpTestEmailRequest) => {
+			const res = await http.post<Envelope<{ sent: boolean }>>(
+				"/settings/smtp/test",
+				data,
+			);
+			return res.data.data;
 		},
 	});
 

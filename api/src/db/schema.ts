@@ -73,9 +73,25 @@ export const user = sqliteTable("user", {
 		.default("role-cashier")
 		.references(() => roles.id),
 	isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+	twoFactorEnabled: integer("two_factor_enabled", { mode: "boolean" })
+		.notNull()
+		.default(false),
 	createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 	updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+export const twoFactor = sqliteTable(
+	"two_factor",
+	{
+		id: text("id").primaryKey(),
+		secret: text("secret").notNull(),
+		backupCodes: text("backup_codes").notNull(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+	},
+	(table) => [index("idx_two_factor_user_id").on(table.userId)],
+);
 
 export const session = sqliteTable(
 	"session",

@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { bearer } from "better-auth/plugins";
+import { bearer, twoFactor } from "better-auth/plugins";
 import { and, eq } from "drizzle-orm";
 import { createDb, schema } from "../db";
 import type { WorkerEnv } from "../types";
@@ -64,7 +64,13 @@ export function createAuth(env: WorkerEnv, mail?: AuthMail) {
 		basePath: "/api/auth",
 		trustedOrigins,
 		// Native clients: sign-in answers with `set-auth-token`; `Authorization: Bearer <token>` is then resolved to the same session as the cookie.
-		plugins: [bearer({ requireSignature: true })],
+		plugins: [
+			bearer({ requireSignature: true }),
+			twoFactor({
+				issuer: appName,
+				backupCodeOptions: { storeBackupCodes: "encrypted" },
+			}),
+		],
 		// Google ID-token sign-in for native clients (#520). Off while GOOGLE_CLIENT_ID is unset.
 		// No clientSecret: the ID-token path only checks signature, iss, aud, exp (max age 1h).
 		...(env.GOOGLE_CLIENT_ID
@@ -174,11 +180,15 @@ export function createAuth(env: WorkerEnv, mail?: AuthMail) {
 				}
 				if (typeof user.id !== "string") return;
 				const [row] = await db
-					.select({ isActive: schema.user.isActive })
+					.select({
+						isActive: schema.user.isActive,
+						twoFactorEnabled: schema.user.twoFactorEnabled,
+					})
 					.from(schema.user)
 					.where(eq(schema.user.id, user.id))
 					.limit(1);
 				if (row && !row.isActive) return { error: "account_deactivated" };
+				if (row?.twoFactorEnabled) return { error: "two_factor_required" };
 				// One Google identity per user: a second `sub` with the same email (recycled address) must not attach to a linked user.
 				if (source.action === "link-account") {
 					const [linked] = await db

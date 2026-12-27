@@ -51,3 +51,37 @@ export async function getAsset(
 export async function deleteAsset(r2: R2Bucket, key: string): Promise<void> {
 	await r2.delete(key);
 }
+
+/** Private key for generated report exports (`exports/` is excluded from `PUBLIC_ASSET_PREFIXES`). */
+export const reportExportKey = (
+	workspaceId: string | undefined,
+	filename: string,
+) => {
+	const safe = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+	return assetKey(workspaceId, `exports/${safe}`);
+};
+
+export async function putReportExport(
+	r2: R2Bucket,
+	workspaceId: string | undefined,
+	filename: string,
+	body: string | ArrayBuffer | ReadableStream,
+	contentType: string,
+): Promise<{ key: string }> {
+	const key = reportExportKey(workspaceId, filename);
+	await r2.put(key, body, {
+		httpMetadata: {
+			contentType,
+			contentDisposition: `attachment; filename="${filename.replace(/[^a-zA-Z0-9._-]/g, "_")}"`,
+		},
+	});
+	return { key };
+}
+
+export async function getReportExport(
+	r2: R2Bucket,
+	workspaceId: string | undefined,
+	filename: string,
+): Promise<R2ObjectBody | null> {
+	return r2.get(reportExportKey(workspaceId, filename));
+}

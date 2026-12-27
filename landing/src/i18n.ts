@@ -18,6 +18,8 @@ export interface Dict {
 		themeToLight: string;
 		langLabel: string;
 		pricing: string;
+		menu: string;
+		closeMenu: string;
 	};
 	hero: { title: string; lead: string; demo: string; repo: string };
 	workbench: {
@@ -87,6 +89,7 @@ export interface Dict {
 		privacy: string;
 		terms: string;
 		legalLabel: string;
+		madeBy: string;
 	};
 	legal: Legal;
 }
@@ -107,6 +110,8 @@ const id: Dict = {
 		themeToLight: "Terang",
 		langLabel: "Bahasa",
 		pricing: "Harga",
+		menu: "Menu",
+		closeMenu: "Tutup",
 	},
 	hero: {
 		title: "Kasir yang berjalan di edge, dari pesanan sampai settlement.",
@@ -296,6 +301,7 @@ const id: Dict = {
 		privacy: "Kebijakan Privasi",
 		terms: "Syarat & Ketentuan",
 		legalLabel: "Informasi hukum",
+		madeBy: "Dibuat oleh",
 	},
 	legal: legalId,
 };
@@ -316,6 +322,8 @@ const en: Dict = {
 		themeToLight: "Light",
 		langLabel: "Language",
 		pricing: "Pricing",
+		menu: "Menu",
+		closeMenu: "Close",
 	},
 	hero: {
 		title: "A point of sale that runs at the edge, from order to settlement.",
@@ -505,6 +513,7 @@ const en: Dict = {
 		privacy: "Privacy Policy",
 		terms: "Terms & Conditions",
 		legalLabel: "Legal",
+		madeBy: "Built by",
 	},
 	legal: legalEn,
 };

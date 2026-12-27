@@ -13,6 +13,8 @@ const DEPLOY_URL =
 	"https://deploy.workers.cloudflare.com/?url=https://github.com/agpprastyo/POS-kasir";
 const EMAIL = "support@lokakas.id";
 const SELF_HOST_URL = `${REPO_URL}/blob/master/docs/self-host.md`;
+const MAKER_URL = "https://agprastyo.com";
+const EXT = { target: "_blank", rel: "noopener noreferrer" } as const;
 const PAGES = ["privacy", "terms"] as const;
 type Page = (typeof PAGES)[number];
 type Route = { lang: Lang; page: Page | "home" | "notFound" };
@@ -140,74 +142,129 @@ function TopBar({
 	dark: boolean;
 	onToggle: () => void;
 }) {
+	const [menuOpen, setMenuOpen] = useState(false);
+	const navLink =
+		"inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-medium text-ink underline-offset-4 hover:underline";
+	const langNav = (
+		<nav aria-label={t.nav.langLabel} className="font-mono text-sm text-ink">
+			{(["id", "en"] as const).map((l, i) => (
+				<span key={l}>
+					{i > 0 && " / "}
+					<a
+						href={pathFor(l, page === "notFound" ? "home" : page)}
+						lang={l}
+						hrefLang={l}
+						aria-current={l === lang ? "true" : undefined}
+						className={`inline-flex min-h-11 min-w-11 items-center justify-center ${
+							l === lang
+								? "font-semibold underline underline-offset-4"
+								: "hover:underline"
+						}`}
+					>
+						{l.toUpperCase()}
+					</a>
+				</span>
+			))}
+		</nav>
+	);
 	return (
-		<header className="sticky top-0 z-20 flex min-h-12 flex-wrap items-center justify-between gap-x-3 border-b border-hairline bg-paper px-4 py-1 sm:px-6">
-			<a
-				href={pathFor(lang)}
-				className="inline-flex min-h-11 min-w-11 items-center gap-2 font-mono text-sm font-semibold text-ink"
-			>
-				<img src="/logo.svg" alt="" className="h-6 w-6" />
-				LokaKas
-			</a>
-			<span className="hidden font-mono text-xs uppercase tracking-widest text-ink-2 md:block">
-				{t.nav.tagline}
-			</span>
-			<nav className="flex flex-wrap items-center gap-x-3 sm:gap-x-5">
-				<nav
-					aria-label={t.nav.langLabel}
-					className="font-mono text-sm text-ink"
+		<header className="sticky top-0 z-20 border-b border-hairline bg-paper">
+			<div className="flex min-h-12 items-center justify-between gap-3 px-4 py-1 sm:px-6">
+				<a
+					href={pathFor(lang)}
+					className="inline-flex min-h-11 min-w-11 shrink-0 items-center gap-2 font-mono text-sm font-semibold text-ink"
 				>
-					{(["id", "en"] as const).map((l, i) => (
-						<span key={l}>
-							{i > 0 && " / "}
-							<a
-								href={pathFor(l, page === "notFound" ? "home" : page)}
-								lang={l}
-								hrefLang={l}
-								aria-current={l === lang ? "true" : undefined}
-								className={`inline-flex min-h-11 min-w-11 items-center justify-center ${
-									l === lang
-										? "font-semibold underline underline-offset-4"
-										: "hover:underline"
-								}`}
-							>
-								{l.toUpperCase()}
-							</a>
-						</span>
-					))}
+					<img src="/logo.svg" alt="" className="h-6 w-6" />
+					LokaKas
+				</a>
+				<span className="hidden font-mono text-xs uppercase tracking-widest text-ink-2 lg:block">
+					{t.nav.tagline}
+				</span>
+				<nav className="hidden items-center gap-x-4 md:flex lg:gap-x-5">
+					{langNav}
+					<button
+						type="button"
+						onClick={onToggle}
+						className={`${navLink} cursor-pointer`}
+					>
+						{dark ? t.nav.themeToLight : t.nav.themeToDark}
+					</button>
+					<a href={`${pathFor(lang)}#pricing`} className={navLink}>
+						{t.nav.pricing}
+					</a>
+					<a href={`${pathFor(lang)}#faq`} className={navLink}>
+						{t.nav.faq}
+					</a>
+					<a href={REPO_URL} {...EXT} className={navLink}>
+						{t.nav.repo} ↗
+					</a>
+					<a
+						href={DEMO_URL}
+						{...EXT}
+						className={`${btn} bg-accent font-semibold text-on-accent hover:bg-accent-hover`}
+					>
+						{t.nav.demo} ↗
+					</a>
 				</nav>
-				<button
-					type="button"
-					onClick={onToggle}
-					className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-sm font-medium text-ink underline-offset-4 hover:underline"
+				<div className="flex items-center gap-2 md:hidden">
+					<a
+						href={DEMO_URL}
+						{...EXT}
+						className={`${btn} bg-accent font-semibold text-on-accent hover:bg-accent-hover`}
+					>
+						{t.nav.demo} ↗
+					</a>
+					<button
+						type="button"
+						aria-expanded={menuOpen}
+						aria-controls="mobile-nav"
+						onClick={() => setMenuOpen((o) => !o)}
+						className={`${btn} min-w-11 cursor-pointer border border-hairline bg-paper text-ink hover:bg-raised`}
+					>
+						{menuOpen ? t.nav.closeMenu : t.nav.menu}
+					</button>
+				</div>
+			</div>
+			{menuOpen && (
+				<nav
+					id="mobile-nav"
+					aria-label={t.nav.menu}
+					className="flex flex-col border-t border-hairline bg-paper px-4 pb-3 pt-1 md:hidden"
 				>
-					{dark ? t.nav.themeToLight : t.nav.themeToDark}
-				</button>
-				<a
-					href={`${pathFor(lang)}#pricing`}
-					className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-medium text-ink underline-offset-4 hover:underline"
-				>
-					{t.nav.pricing}
-				</a>
-				<a
-					href={`${pathFor(lang)}#faq`}
-					className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-medium text-ink underline-offset-4 hover:underline"
-				>
-					{t.nav.faq}
-				</a>
-				<a
-					href={REPO_URL}
-					className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-medium text-ink underline-offset-4 hover:underline"
-				>
-					{t.nav.repo}
-				</a>
-				<a
-					href={DEMO_URL}
-					className={`${btn} bg-inverse text-on-inverse hover:bg-inverse-hover`}
-				>
-					{t.nav.demo} ↗
-				</a>
-			</nav>
+					<div className="flex items-center justify-between border-b border-hairline py-1">
+						{langNav}
+						<button
+							type="button"
+							onClick={onToggle}
+							className={`${navLink} cursor-pointer`}
+						>
+							{dark ? t.nav.themeToLight : t.nav.themeToDark}
+						</button>
+					</div>
+					<a
+						href={`${pathFor(lang)}#pricing`}
+						onClick={() => setMenuOpen(false)}
+						className="inline-flex min-h-11 items-center border-b border-hairline text-sm font-medium text-ink"
+					>
+						{t.nav.pricing}
+					</a>
+					<a
+						href={`${pathFor(lang)}#faq`}
+						onClick={() => setMenuOpen(false)}
+						className="inline-flex min-h-11 items-center border-b border-hairline text-sm font-medium text-ink"
+					>
+						{t.nav.faq}
+					</a>
+					<a
+						href={REPO_URL}
+						{...EXT}
+						onClick={() => setMenuOpen(false)}
+						className="inline-flex min-h-11 items-center text-sm font-medium text-ink"
+					>
+						{t.nav.repo} ↗
+					</a>
+				</nav>
+			)}
 		</header>
 	);
 }
@@ -382,12 +439,14 @@ function Hero({ t }: { t: Dict }) {
 					<div className="flex flex-wrap gap-3">
 						<a
 							href={DEMO_URL}
+							{...EXT}
 							className={`${btn} min-h-11 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
 						>
 							{t.hero.demo}
 						</a>
 						<a
 							href={REPO_URL}
+							{...EXT}
 							className={`${btn} min-h-11 border border-ink px-4 text-ink hover:bg-inverse hover:text-on-inverse`}
 						>
 							{t.hero.repo}
@@ -421,6 +480,7 @@ function Benefits({ t }: { t: Dict["benefits"] }) {
 				<p className="text-sm text-ink-2">{t.lead}</p>
 				<a
 					href={DEMO_URL}
+					{...EXT}
 					className={`${btn} min-h-11 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
 				>
 					{t.demo}
@@ -487,12 +547,14 @@ function Pricing({ t }: { t: Dict["pricing"] }) {
 				<div className="flex flex-wrap gap-3">
 					<a
 						href={SELF_HOST_URL}
+						{...EXT}
 						className={`${btn} min-h-11 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
 					>
 						{t.selfHost}
 					</a>
 					<a
 						href={REPO_URL}
+						{...EXT}
 						className={`${btn} min-h-11 border border-ink px-4 text-ink hover:bg-inverse hover:text-on-inverse`}
 					>
 						{t.repo}
@@ -625,7 +687,11 @@ function Tabs({ t }: { t: Dict["demo"] }) {
 				<DemoRow label={t.email} value={email} t={t} />
 				<DemoRow label={t.password} value={PASSWORD} t={t} />
 			</div>
-			<a href={DEMO_URL} className={`${btn} ${darkBtn} mt-5 min-h-11 px-4`}>
+			<a
+				href={DEMO_URL}
+				{...EXT}
+				className={`${btn} ${darkBtn} mt-5 min-h-11 px-4`}
+			>
 				{t.open} ↗
 			</a>
 		</div>
@@ -681,7 +747,11 @@ function SelfHost({ t, copy }: { t: Dict["selfHost"]; copy: Dict["demo"] }) {
 			</div>
 			<CliBlock title={t.setupTitle} label={t.commands} lines={t.setup} />
 			<CliBlock title={t.deployTitle} label={t.commands} lines={t.deploy} />
-			<a href={DEPLOY_URL} className={`${btn} ${darkBtn} mt-5 min-h-11 px-4`}>
+			<a
+				href={DEPLOY_URL}
+				{...EXT}
+				className={`${btn} ${darkBtn} mt-5 min-h-11 px-4`}
+			>
 				{t.button} ↗
 			</a>
 		</div>
@@ -715,12 +785,14 @@ function TechBand({ t }: { t: Dict }) {
 				<div className="mt-5 flex flex-wrap gap-3">
 					<a
 						href={DEMO_URL}
+						{...EXT}
 						className={`${btn} min-h-11 bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover`}
 					>
 						{t.cta.demo}
 					</a>
 					<a
 						href={REPO_URL}
+						{...EXT}
 						className={`${btn} min-h-11 border border-band-line-2 px-4 text-on-band-soft hover:bg-band-hover`}
 					>
 						{t.cta.repo}
@@ -738,43 +810,61 @@ function TechBand({ t }: { t: Dict }) {
 }
 
 const footLink =
-	"inline-flex min-h-11 min-w-11 items-center justify-center hover:text-on-band-strong hover:underline";
+	"inline-flex min-h-11 items-center gap-1 text-on-band-soft underline-offset-4 hover:text-on-band-strong hover:underline";
 
 function Footer({ t, lang }: { t: Dict; lang: Lang }) {
 	return (
-		<footer className="on-dark grid gap-x-6 gap-y-2 border-t border-band-line bg-band px-4 py-4 text-sm text-on-band-2 sm:px-6 md:grid-cols-2">
-			<div>
-				<p className="font-semibold text-on-band">{t.footer.business}</p>
-				<p className="font-mono">lokakas.id</p>
-				<p>{t.footer.version}</p>
-			</div>
-			<div className="flex flex-col md:items-end">
-				<p className="inline-flex min-h-11 items-center gap-2">
-					{t.footer.contact}:
-					<a
-						href={`mailto:${EMAIL}`}
-						className="underline underline-offset-4 hover:text-on-band-strong"
-					>
-						{t.footer.email}
-					</a>
-				</p>
+		<footer className="on-dark border-t border-band-line bg-band text-sm text-on-band-2">
+			<div className="grid gap-6 px-4 py-8 sm:px-6 md:grid-cols-3">
+				<div className="flex flex-col gap-1">
+					<p className="inline-flex items-center gap-2 font-mono text-sm font-semibold text-on-band">
+						<img src="/logo.svg" alt="" className="h-5 w-5" />
+						{t.footer.business}
+					</p>
+					<p className="font-mono text-xs text-on-band-2">lokakas.id</p>
+					<p className="font-mono text-xs text-on-band-3">{t.footer.version}</p>
+				</div>
 				<nav
 					aria-label={t.footer.legalLabel}
-					className="flex flex-wrap gap-x-2 md:justify-end"
+					className="grid grid-cols-2 gap-x-4 sm:max-w-sm md:max-w-none"
 				>
 					<a href={pathFor(lang, "privacy")} className={footLink}>
 						{t.footer.privacy}
 					</a>
+					<a href={DEMO_URL} {...EXT} className={footLink}>
+						{t.nav.demo} ↗
+					</a>
 					<a href={pathFor(lang, "terms")} className={footLink}>
 						{t.footer.terms}
 					</a>
-					<a href={DEMO_URL} className={footLink}>
-						{t.nav.demo}
-					</a>
-					<a href={REPO_URL} className={footLink}>
-						{t.nav.repo}
+					<a href={REPO_URL} {...EXT} className={footLink}>
+						{t.nav.repo} ↗
 					</a>
 				</nav>
+				<div className="flex flex-col items-start md:items-end">
+					<p className="font-mono text-xs uppercase tracking-widest text-on-band-3">
+						{t.footer.contact}
+					</p>
+					<a
+						href={`mailto:${EMAIL}`}
+						className="inline-flex min-h-11 items-center text-on-band-soft underline underline-offset-4 hover:text-on-band-strong"
+					>
+						{t.footer.email}
+					</a>
+				</div>
+			</div>
+			<div className="flex flex-col gap-1 border-t border-band-line px-4 py-3 text-xs text-on-band-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+				<p>© {t.footer.business}</p>
+				<p>
+					{t.footer.madeBy}{" "}
+					<a
+						href={MAKER_URL}
+						{...EXT}
+						className="inline-flex min-h-11 items-center font-mono text-on-band-soft underline underline-offset-4 hover:text-on-band-strong sm:min-h-0"
+					>
+						agprastyo.com ↗
+					</a>
+				</p>
 			</div>
 		</footer>
 	);

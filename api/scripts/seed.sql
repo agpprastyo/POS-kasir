@@ -5,11 +5,11 @@ INSERT OR IGNORE INTO categories (id, name) VALUES
   (2, 'Minuman'),
   (3, 'Snack');
 
-INSERT OR IGNORE INTO payment_methods (id, name, is_active) VALUES
-  (1, 'Tunai', 1),
-  (2, 'QRIS', 1),
-  (3, 'Transfer Bank', 1),
-  (4, 'Debit / EDC', 1);
+INSERT OR IGNORE INTO payment_methods (id, name, type, is_active, sort_order) VALUES
+  (1, 'Tunai', 'cash', 1, 0),
+  (2, 'QRIS', 'qris', 1, 1),
+  (3, 'Transfer Bank', 'manual', 1, 2),
+  (4, 'Debit / EDC', 'manual', 1, 3);
 
 INSERT OR IGNORE INTO cancellation_reasons (id, reason, description, is_active) VALUES
   (1, 'Pelanggan Membatalkan', 'Pelanggan berubah pikiran sebelum diproses', 1),

@@ -49,10 +49,10 @@ export const CATEGORIES = [
 
 // Rows seeded by `api/scripts/seed.sql` (`GET /payment-methods` returns the table rows).
 export const PAYMENT_METHODS = [
-	{ id: 1, name: "Tunai", isActive: true },
-	{ id: 2, name: "QRIS", isActive: true },
-	{ id: 3, name: "Transfer Bank", isActive: true },
-	{ id: 4, name: "Debit / EDC", isActive: true },
+	{ id: 1, name: "Tunai", type: "cash", isActive: true, sortOrder: 0 },
+	{ id: 2, name: "QRIS", type: "qris", isActive: true, sortOrder: 1 },
+	{ id: 3, name: "Transfer Bank", type: "manual", isActive: true, sortOrder: 2 },
+	{ id: 4, name: "Debit / EDC", type: "manual", isActive: true, sortOrder: 3 },
 ];
 
 // Worker API shape (`api/src/routes/products.ts`): flat camelCase rows.

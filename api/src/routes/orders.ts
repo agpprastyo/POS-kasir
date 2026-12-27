@@ -895,6 +895,104 @@ orderRoutes.post("/:id/cancel", async (c) => {
 	return ok(c, updated, "Order cancelled");
 });
 
+orderRoutes.post(
+	"/:id/refund",
+	requirePermission("order.refund"),
+	async (c) => {
+		const id = c.req.param("id");
+		const parsed = z
+			.object({
+				cancellationReasonId: z.number().int().positive(),
+				cancellationNotes: z.string().trim().max(500).optional(),
+			})
+			.safeParse(await c.req.json().catch(() => null));
+		if (!parsed.success)
+			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+		const body = parsed.data;
+
+		const db = createWorkspaceDb(c);
+		const [reason] = await db
+			.select({ id: schema.cancellationReasons.id })
+			.from(schema.cancellationReasons)
+			.where(
+				and(
+					eq(schema.cancellationReasons.id, body.cancellationReasonId),
+					eq(schema.cancellationReasons.isActive, true),
+				),
+			)
+			.limit(1);
+		if (!reason)
+			return fail(c, "Cancellation reason not found or inactive", 400);
+
+		const [existing] = await db
+			.select()
+			.from(schema.orders)
+			.where(eq(schema.orders.id, id))
+			.limit(1);
+		if (!existing) return fail(c, "Order not found", 404);
+		if (existing.status !== "paid") {
+			return fail(
+				c,
+				`Only paid orders can be refunded (current status: '${existing.status}')`,
+				400,
+			);
+		}
+
+		const items = await db
+			.select()
+			.from(schema.orderItems)
+			.where(eq(schema.orderItems.orderId, id));
+		const now = new Date().toISOString();
+
+		const [updated] = await db
+			.update(schema.orders)
+			.set({
+				status: "refunded",
+				cancellationReasonId: body.cancellationReasonId,
+				cancellationNotes: body.cancellationNotes,
+				updatedAt: now,
+			})
+			.where(and(eq(schema.orders.id, id), eq(schema.orders.status, "paid")))
+			.returning();
+		if (!updated) return fail(c, "Order status conflict", 409);
+
+		if (items.length > 0) {
+			const userId = c.get("user").id;
+			const restock = items.flatMap((item) => [
+				db
+					.update(schema.products)
+					.set({
+						stock: sql`${schema.products.stock} + ${item.quantity}`,
+						updatedAt: now,
+					})
+					.where(eq(schema.products.id, item.productId)),
+				db.insert(schema.stockHistory).values({
+					id: crypto.randomUUID(),
+					productId: item.productId,
+					userId,
+					changeAmount: item.quantity,
+					previousStock: sql`(SELECT stock FROM products WHERE id = ${item.productId}) - ${item.quantity}`,
+					newStock: sql`(SELECT stock FROM products WHERE id = ${item.productId})`,
+					reason: `Refund ${updated.orderNumber}`,
+				}),
+			]);
+			await db.batch(restock as [(typeof restock)[0], ...typeof restock]);
+		}
+
+		logActivity(c, {
+			action: "UPDATE",
+			entity: "ORDER",
+			entityId: id,
+			details: {
+				status: "refunded",
+				orderNumber: updated.orderNumber,
+				cancellationReasonId: updated.cancellationReasonId,
+			},
+		});
+		return ok(c, updated, "Order refunded");
+	},
+);
+
 /**
  * Web Bluetooth Print Data endpoint:
  * Returns ESC/POS binary commands (base64) + structured receipt data.

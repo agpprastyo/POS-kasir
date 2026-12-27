@@ -100,6 +100,7 @@ const EXPECTED: Record<string, string> = {
 	"POST /api/v1/orders": "pos.use",
 	"GET /api/v1/orders": "pos.use",
 	"GET /api/v1/orders/:id": "pos.use",
+	"POST /api/v1/orders/:id/refund": "pos.use&order.refund",
 	"POST /api/v1/orders/:id/apply-promotion": "pos.use",
 	"POST /api/v1/orders/:id/pay/manual": "pos.use",
 	"POST /api/v1/orders/:id/pay/midtrans": "pos.use",

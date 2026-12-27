@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
 	pay: vi.fn(),
-	methods: [{ id: 1, name: "Tunai" }],
+	methods: [{ id: 1, name: "Tunai", type: "cash" }] as {
+		id: number;
+		name: string;
+		type: "cash" | "qris" | "manual";
+		config?: string | null;
+	}[],
 	toastError: vi.fn(),
 	toastSuccess: vi.fn(),
 	apply: vi.fn(),
@@ -38,8 +43,10 @@ vi.mock("@/lib/api/query/settings", () => ({
 }));
 vi.mock("@/lib/api/query/payment-methods", () => ({
 	usePaymentMethodsListQuery: () => ({ data: m.methods }),
-	paymentKind: (n?: string) =>
-		n === "Tunai" ? "cash" : n === "QRIS" ? "qris" : "manual",
+	paymentKind: (method?: { type?: string } | null) =>
+		method?.type === "cash" || method?.type === "qris" ? method.type : "manual",
+	parsePaymentMethodConfig: (raw?: string | null) =>
+		raw ? JSON.parse(raw) : {},
 }));
 vi.mock("@/lib/api/query/promotions", () => ({
 	usePromotionsListQuery: () => ({ data: { promotions: m.promos } }),
@@ -73,7 +80,7 @@ const payBtn = () => screen.getByText("order.payment_dialog.pay");
 
 beforeEach(() => {
 	vi.resetAllMocks();
-	m.methods = [{ id: 1, name: "Tunai" }];
+	m.methods = [{ id: 1, name: "Tunai", type: "cash" }];
 	m.promos = [];
 	m.applyPending = false;
 	m.order = {
@@ -136,12 +143,20 @@ describe("PaymentDialog cash payment", () => {
 
 describe("PaymentDialog non-cash seed methods", () => {
 	it("Transfer Bank confirms the net total without a cash input", async () => {
-		m.methods = [{ id: 3, name: "Transfer Bank" }];
+		m.methods = [
+			{
+				id: 3,
+				name: "Transfer Bank",
+				type: "manual",
+				config: JSON.stringify({ instructions: "BCA 123456" }),
+			},
+		];
 		m.pay.mockResolvedValue({ net_total: 36000 });
 		open();
 		expect(
 			screen.queryByPlaceholderText("order.payment_dialog.enter_amount"),
 		).toBeNull();
+		expect(screen.getByText("BCA 123456")).toBeTruthy();
 		fireEvent.click(screen.getByText("order.payment_dialog.confirm_payment"));
 		await vi.waitFor(() => expect(m.pay).toHaveBeenCalled());
 		expect(m.pay).toHaveBeenCalledWith({

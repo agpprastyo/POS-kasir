@@ -52,11 +52,19 @@ export type MidtransPaymentResponse = {
 	transaction_id?: string;
 };
 
+export type PaymentMethodType = "cash" | "qris" | "manual";
+
 export type PaymentMethodResponse = {
-	created_at?: string;
 	id?: number;
-	is_active?: boolean;
 	name?: string;
+	type?: PaymentMethodType;
+	isActive?: boolean;
+	is_active?: boolean;
+	sortOrder?: number;
+	config?: string | null;
+	createdAt?: string;
+	updatedAt?: string;
+	created_at?: string;
 };
 
 export type CancellationReasonResponse = {

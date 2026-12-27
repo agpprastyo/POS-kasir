@@ -1,5 +1,6 @@
 import type { Context, Next } from "hono";
 import { createMiddleware } from "hono/factory";
+import { verifyPlayIntegrity } from "../lib/playIntegrity";
 import { fail } from "../lib/response";
 import type { AppEnv } from "../types";
 
@@ -62,9 +63,29 @@ async function guard(
 	}
 	const secret = turnstile ? c.env.TURNSTILE_SECRET : undefined;
 	if (secret) {
-		const token = c.req.header("cf-turnstile-response");
-		if (!token || !(await verifyTurnstile(secret, token, clientIp))) {
-			return fail(c, "Turnstile verification failed", 403);
+		const env = c.env as AppEnv["Bindings"] & {
+			PLAY_INTEGRITY_PACKAGE_NAME?: string;
+			PLAY_INTEGRITY_ACCESS_TOKEN?: string;
+		};
+		const integrityToken = c.req.header("x-play-integrity-token");
+		if (
+			integrityToken &&
+			env.PLAY_INTEGRITY_PACKAGE_NAME &&
+			env.PLAY_INTEGRITY_ACCESS_TOKEN
+		) {
+			const ok = await verifyPlayIntegrity(integrityToken, {
+				packageName: env.PLAY_INTEGRITY_PACKAGE_NAME,
+				accessToken: env.PLAY_INTEGRITY_ACCESS_TOKEN,
+				expectedNonce: c.req.header("x-play-integrity-nonce"),
+			});
+			if (!ok) {
+				return fail(c, "Play Integrity verification failed", 403);
+			}
+		} else {
+			const token = c.req.header("cf-turnstile-response");
+			if (!token || !(await verifyTurnstile(secret, token, clientIp))) {
+				return fail(c, "Turnstile verification failed", 403);
+			}
 		}
 	}
 	await next();

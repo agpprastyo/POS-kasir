@@ -1,10 +1,8 @@
-import { useTheme } from "next-themes";
 import { useEffect } from "react";
 import { useBrandingSettingsQuery } from "@/lib/api/query/settings";
 
 export function ThemeManager() {
 	const { data: branding } = useBrandingSettingsQuery();
-	const { resolvedTheme } = useTheme();
 
 	useEffect(() => {
 		if (!branding) return;
@@ -17,7 +15,7 @@ export function ThemeManager() {
 			link.href = branding.app_logo;
 			document.getElementsByTagName("head")[0].appendChild(link);
 		}
-	}, [branding, resolvedTheme]);
+	}, [branding]);
 
 	return null;
 }

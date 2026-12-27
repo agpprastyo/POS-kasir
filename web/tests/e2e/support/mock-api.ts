@@ -51,7 +51,13 @@ export const CATEGORIES = [
 export const PAYMENT_METHODS = [
 	{ id: 1, name: "Tunai", type: "cash", isActive: true, sortOrder: 0 },
 	{ id: 2, name: "QRIS", type: "qris", isActive: true, sortOrder: 1 },
-	{ id: 3, name: "Transfer Bank", type: "manual", isActive: true, sortOrder: 2 },
+	{
+		id: 3,
+		name: "Transfer Bank",
+		type: "manual",
+		isActive: true,
+		sortOrder: 2,
+	},
 	{ id: 4, name: "Debit / EDC", type: "manual", isActive: true, sortOrder: 3 },
 ];
 

@@ -325,6 +325,34 @@
 		}
 	},
 	"settings": {
+		"general": {
+			"title": "General Settings",
+			"description": "Configure the application name and default timezone for this workspace.",
+			"app_name": "Application Name",
+			"timezone": "Timezone",
+			"save": "Save Settings",
+			"saving": "Saving...",
+			"saved": "General settings saved",
+			"save_failed": "Failed to save general settings"
+		},
+		"midtrans": {
+			"title": "Midtrans (QRIS)",
+			"description": "Server keys are stored encrypted and never displayed again. When unset, the Worker env value is used as fallback.",
+			"production_mode": "Production Mode",
+			"production_hint": "Enable for live transactions. Disable for sandbox.",
+			"server_key": "Midtrans Server Key",
+			"server_key_placeholder_set": "Saved — enter only to replace",
+			"server_key_placeholder_unset": "SB-Mid-server-...",
+			"key_set": "Set",
+			"key_unset": "Not set",
+			"source_label": "Active source: {{source}}",
+			"save": "Save Midtrans",
+			"saving": "Saving...",
+			"saved": "Midtrans settings saved",
+			"save_failed": "Failed to save Midtrans settings",
+			"clear_key": "Clear DB Key",
+			"key_cleared": "Midtrans DB key cleared"
+		},
 		"title": "Settings",
 		"description": "Manage application settings and configurations.",
 		"tabs": {

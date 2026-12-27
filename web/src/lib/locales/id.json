@@ -325,6 +325,34 @@
 		}
 	},
 	"settings": {
+		"general": {
+			"title": "Pengaturan Umum",
+			"description": "Atur nama aplikasi dan zona waktu default workspace ini.",
+			"app_name": "Nama Aplikasi",
+			"timezone": "Zona Waktu",
+			"save": "Simpan Pengaturan",
+			"saving": "Menyimpan...",
+			"saved": "Pengaturan umum berhasil disimpan",
+			"save_failed": "Gagal menyimpan pengaturan umum"
+		},
+		"midtrans": {
+			"title": "Midtrans (QRIS)",
+			"description": "Server key disimpan terenkripsi dan tidak pernah ditampilkan kembali. Jika kosong, nilai env Worker dipakai sebagai fallback.",
+			"production_mode": "Mode Produksi",
+			"production_hint": "Aktifkan untuk transaksi live. Matikan untuk sandbox.",
+			"server_key": "Server Key Midtrans",
+			"server_key_placeholder_set": "Tersimpan — isi hanya untuk mengganti",
+			"server_key_placeholder_unset": "SB-Mid-server-...",
+			"key_set": "Tersimpan",
+			"key_unset": "Belum diisi",
+			"source_label": "Sumber aktif: {{source}}",
+			"save": "Simpan Midtrans",
+			"saving": "Menyimpan...",
+			"saved": "Pengaturan Midtrans berhasil disimpan",
+			"save_failed": "Gagal menyimpan pengaturan Midtrans",
+			"clear_key": "Hapus Kunci DB",
+			"key_cleared": "Kunci Midtrans dari DB dihapus"
+		},
 		"title": "Pengaturan",
 		"description": "Kelola pengaturan dan konfigurasi aplikasi.",
 		"tabs": {

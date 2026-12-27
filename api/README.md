@@ -1,6 +1,6 @@
 # LokaKas Cloudflare Workers Backend (`api/`)
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/agprastyo/POS-kasir/tree/feat/cloudflare-revamp/api)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/agpprastyo/lokakas/tree/feat/cloudflare-revamp/api)
 
 Backend LokaKas **single-tenant** (1 deployment = 1 bisnis UMKM) yang berjalan 100% di atas **Cloudflare Developer Platform**:
 

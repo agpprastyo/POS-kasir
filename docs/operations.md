@@ -154,7 +154,7 @@ Only trusted refs may use the `staging` and `production` environments. Without a
 Apply (repo admin; `PUT` replaces the environment settings, so no reviewers or wait timers are set):
 
 ```sh
-R=repos/agpprastyo/POS-kasir/environments
+R=repos/agpprastyo/lokakas/environments
 gh api -X PUT $R/staging -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
 gh api -X POST $R/staging/deployment-branch-policies -f name=master -f type=branch
 gh api -X PUT $R/production -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'

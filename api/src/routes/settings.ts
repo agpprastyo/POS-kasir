@@ -4,7 +4,11 @@ import {
 	backupSettings,
 	brandingSettings,
 	DEFAULT_BACKUP_SETTINGS,
+	type GeneralSettings,
+	generalSettings,
 	type LogoUpload,
+	type MidtransSettingsResponse,
+	midtransSettingsUpdate,
 	type PrinterSettings,
 	printerSettings,
 } from "@lokakas/shared";
@@ -15,6 +19,7 @@ import { logActivity } from "../lib/activity";
 import { getCachedJson, setCachedJson } from "../lib/cache";
 import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { fail, ok } from "../lib/response";
+import { encryptSecret } from "../lib/secrets";
 import { uploadAsset, validateImageUpload } from "../lib/storage";
 import {
 	requireAuth,
@@ -286,5 +291,150 @@ settingRoutes.put(
 				details: { fields },
 			});
 		return ok(c, body, "Backup settings updated");
+	},
+);
+
+const DEFAULT_TIMEZONE = "Asia/Jakarta";
+
+settingRoutes.get(
+	"/general",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const db = createWorkspaceDb(c);
+		const stored = await readSetting(db, "general");
+		const value: GeneralSettings = {
+			appName:
+				typeof stored.appName === "string" && stored.appName.trim()
+					? stored.appName
+					: (c.env.APP_NAME ?? "LokaKas"),
+			timezone:
+				typeof stored.timezone === "string" && stored.timezone.trim()
+					? stored.timezone
+					: DEFAULT_TIMEZONE,
+		};
+		return ok(c, value);
+	},
+);
+
+settingRoutes.put(
+	"/general",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const parsed = generalSettings.safeParse(
+			await c.req.json().catch(() => null),
+		);
+		if (!parsed.success) return fail(c, "Invalid general settings", 400);
+		const body = parsed.data;
+
+		const db = createWorkspaceDb(c);
+		const fields = changedKeys(await readSetting(db, "general"), body);
+		const serialized = JSON.stringify(body);
+		await db
+			.insert(schema.settings)
+			.values({ key: "general", value: serialized })
+			.onConflictDoUpdate({
+				target: [schema.settings.workspaceId, schema.settings.key],
+				set: { value: serialized, updatedAt: new Date().toISOString() },
+			});
+		if (fields.length)
+			logActivity(c, {
+				action: "UPDATE",
+				entity: "SETTINGS",
+				entityId: "general",
+				details: { fields },
+			});
+		return ok(c, body, "General settings updated");
+	},
+);
+
+settingRoutes.get(
+	"/midtrans",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const db = createWorkspaceDb(c);
+		const stored = await readSetting(db, "midtrans");
+		const hasDbKey =
+			typeof stored.serverKeyEnc === "string" && stored.serverKeyEnc.length > 0;
+		const hasEnvKey = Boolean(c.env.MIDTRANS_SERVER_KEY);
+		const isProduction =
+			typeof stored.isProduction === "boolean"
+				? stored.isProduction
+				: c.env.MIDTRANS_IS_PRODUCTION === "true";
+		const res: MidtransSettingsResponse = {
+			isProduction,
+			serverKeySet: hasDbKey || hasEnvKey,
+			source: hasDbKey ? "db" : hasEnvKey ? "env" : "none",
+		};
+		return ok(c, res);
+	},
+);
+
+settingRoutes.put(
+	"/midtrans",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const parsed = midtransSettingsUpdate.safeParse(
+			await c.req.json().catch(() => null),
+		);
+		if (!parsed.success) return fail(c, "Invalid Midtrans settings", 400);
+		const body = parsed.data;
+
+		const db = createWorkspaceDb(c);
+		const before = await readSetting(db, "midtrans");
+		let serverKeyEnc =
+			typeof before.serverKeyEnc === "string" ? before.serverKeyEnc : undefined;
+		const fields: string[] = [];
+
+		if (before.isProduction !== body.isProduction) {
+			fields.push("isProduction");
+		}
+		if (body.clearServerKey) {
+			if (serverKeyEnc) fields.push("serverKey");
+			serverKeyEnc = undefined;
+		} else if (body.serverKey && body.serverKey.length > 0) {
+			if (!c.env.BETTER_AUTH_SECRET) {
+				return fail(c, "Encryption secret is not configured", 500);
+			}
+			serverKeyEnc = await encryptSecret(
+				body.serverKey,
+				c.env.BETTER_AUTH_SECRET,
+			);
+			fields.push("serverKey");
+		}
+
+		const next: Record<string, unknown> = {
+			isProduction: body.isProduction,
+			...(serverKeyEnc ? { serverKeyEnc } : {}),
+		};
+		const serialized = JSON.stringify(next);
+		await db
+			.insert(schema.settings)
+			.values({ key: "midtrans", value: serialized })
+			.onConflictDoUpdate({
+				target: [schema.settings.workspaceId, schema.settings.key],
+				set: { value: serialized, updatedAt: new Date().toISOString() },
+			});
+
+		// Never log secret values; only record field names and status.
+		if (fields.length)
+			logActivity(c, {
+				action: "UPDATE",
+				entity: "SETTINGS",
+				entityId: "midtrans",
+				details: {
+					fields,
+					...(fields.includes("serverKey") && {
+						serverKey: serverKeyEnc ? "set" : "removed",
+					}),
+				},
+			});
+
+		const hasEnvKey = Boolean(c.env.MIDTRANS_SERVER_KEY);
+		const res: MidtransSettingsResponse = {
+			isProduction: body.isProduction,
+			serverKeySet: Boolean(serverKeyEnc) || hasEnvKey,
+			source: serverKeyEnc ? "db" : hasEnvKey ? "env" : "none",
+		};
+		return ok(c, res, "Midtrans settings updated");
 	},
 );

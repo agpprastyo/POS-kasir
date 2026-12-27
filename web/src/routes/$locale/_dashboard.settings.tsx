@@ -5,6 +5,8 @@ import { BackupCard } from "@/components/settings/BackupCard.tsx";
 import { BrandingSettingsCard } from "@/components/settings/BrandingSettingsCard.tsx";
 import { CancellationReasonsCard } from "@/components/settings/CancellationReasonsCard.tsx";
 import { CategoriesCard } from "@/components/settings/CategoriesCard.tsx";
+import { GeneralSettingsCard } from "@/components/settings/GeneralSettingsCard.tsx";
+import { MidtransSettingsCard } from "@/components/settings/MidtransSettingsCard.tsx";
 import { PaymentMethodsCard } from "@/components/settings/PaymentMethodsCard.tsx";
 import { PrinterSettingsCard } from "@/components/settings/PrinterSettingsCard.tsx";
 import { SettingsHeader } from "@/components/settings/SettingsHeader";
@@ -123,12 +125,18 @@ function SettingsPage() {
 					<TabsContent value="payment-methods">
 						<div className="grid gap-6">
 							<PaymentMethodsCard />
+							{canAccessApi("GET", "/settings/midtrans") && (
+								<MidtransSettingsCard />
+							)}
 						</div>
 					</TabsContent>
 				)}
 				{canViewBranding && (
 					<TabsContent value="branding">
 						<div className="grid gap-6">
+							{canAccessApi("GET", "/settings/general") && (
+								<GeneralSettingsCard />
+							)}
 							<BrandingSettingsCard />
 						</div>
 					</TabsContent>

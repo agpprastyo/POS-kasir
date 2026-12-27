@@ -1,7 +1,10 @@
 import type {
 	BrandingSettings,
 	Envelope,
+	GeneralSettings,
 	LogoUpload,
+	MidtransSettingsResponse,
+	MidtransSettingsUpdate,
 	PrinterSettings,
 } from "@lokakas/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +13,8 @@ import { useRBAC } from "@/lib/auth/rbac";
 
 export const brandingSettingsQueryKey = ["branding-settings"];
 export const printerSettingsQueryKey = ["printer-settings"];
+export const generalSettingsQueryKey = ["general-settings"];
+export const midtransSettingsQueryKey = ["midtrans-settings"];
 
 export function useBrandingSettingsQuery() {
 	const { canAccessApi } = useRBAC();
@@ -141,4 +146,78 @@ export function useDiscoverPrintersQuery(enabled: boolean = false) {
 		staleTime: 0,
 	});
 	return { ...query, isAllowed };
+}
+
+export function useGeneralSettingsQuery() {
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("GET", "/settings/general");
+	const query = useQuery({
+		queryKey: generalSettingsQueryKey,
+		queryFn: async () => {
+			const res =
+				await http.get<Envelope<GeneralSettings>>("/settings/general");
+			return res.data.data;
+		},
+		enabled: isAllowed,
+	});
+	return { ...query, isAllowed };
+}
+
+export function useUpdateGeneralSettingsMutation() {
+	const queryClient = useQueryClient();
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("PUT", "/settings/general");
+
+	const mutation = useMutation({
+		mutationFn: async (data: GeneralSettings) => {
+			const res = await http.put<Envelope<GeneralSettings>>(
+				"/settings/general",
+				data,
+			);
+			return res.data.data;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: generalSettingsQueryKey });
+		},
+	});
+
+	return { ...mutation, isAllowed };
+}
+
+export function useMidtransSettingsQuery() {
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("GET", "/settings/midtrans");
+	const query = useQuery({
+		queryKey: midtransSettingsQueryKey,
+		queryFn: async () => {
+			const res =
+				await http.get<Envelope<MidtransSettingsResponse>>(
+					"/settings/midtrans",
+				);
+			return res.data.data;
+		},
+		enabled: isAllowed,
+	});
+	return { ...query, isAllowed };
+}
+
+export function useUpdateMidtransSettingsMutation() {
+	const queryClient = useQueryClient();
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("PUT", "/settings/midtrans");
+
+	const mutation = useMutation({
+		mutationFn: async (data: MidtransSettingsUpdate) => {
+			const res = await http.put<Envelope<MidtransSettingsResponse>>(
+				"/settings/midtrans",
+				data,
+			);
+			return res.data.data;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: midtransSettingsQueryKey });
+		},
+	});
+
+	return { ...mutation, isAllowed };
 }

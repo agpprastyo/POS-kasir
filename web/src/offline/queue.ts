@@ -13,7 +13,11 @@ import { syncOutbox } from "./sync";
  * queue count for the shell indicator, single-flight `syncNow`, a retry timer,
  * and the `online` / tab-visible / app-load triggers. Dynamic-import only.
  */
-export type QueueState = { count: number; syncing: boolean };
+export type QueueState = {
+	count: number;
+	conflictCount: number;
+	syncing: boolean;
+};
 
 /** Shortest and fallback delay before a retry when the processor gave no hint. */
 export const MIN_RETRY_MS = 2e3;
@@ -21,7 +25,7 @@ export const FALLBACK_RETRY_MS = 15e3;
 /** get-session deadline: a blackholed network must not wedge `inflight` (sync.ts guards its own requests). */
 export const SESSION_TIMEOUT_MS = 10e3;
 
-let state: QueueState = { count: 0, syncing: false };
+let state: QueueState = { count: 0, conflictCount: 0, syncing: false };
 const listeners = new Set<() => void>();
 const subscribe = (cb: () => void) => {
 	listeners.add(cb);
@@ -31,7 +35,12 @@ const subscribe = (cb: () => void) => {
 };
 const set = (next: Partial<QueueState>) => {
 	const merged = { ...state, ...next };
-	if (merged.count === state.count && merged.syncing === state.syncing) return;
+	if (
+		merged.count === state.count &&
+		merged.conflictCount === state.conflictCount &&
+		merged.syncing === state.syncing
+	)
+		return;
 	state = merged;
 	for (const l of listeners) l();
 };
@@ -46,13 +55,46 @@ export const useQueueState = () =>
 /** Re-reads the outbox size (call after enqueue); 0 when IndexedDB is unavailable. */
 export async function refreshCount(): Promise<number> {
 	let count = 0;
+	let conflictCount = 0;
 	try {
-		count = (await list()).length;
+		const entries = await list();
+		count = entries.length;
+		conflictCount = entries.filter((e) => e.state === "conflict").length;
 	} catch {
 		// Private mode or blocked storage: nothing queued that we can see.
 	}
-	set({ count });
+	set({ count, conflictCount });
 	return count;
+}
+
+/** Reads every conflict entry currently waiting for manual review. */
+export const listConflicts = async () =>
+	(await list()).filter((e) => e.state === "conflict");
+
+/** Moves a conflict entry back to pending so the next sync retries it. */
+export async function retryConflict(clientOrderId: string): Promise<void> {
+	const { update } = await import("./outbox");
+	await update(clientOrderId, (e) =>
+		e.state === "conflict"
+			? {
+					...e,
+					state: "pending",
+					conflict: undefined,
+					leaseUntil: undefined,
+					attempts: 0,
+					nextAttemptAt: 0,
+				}
+			: undefined,
+	);
+	await refreshCount();
+	void syncNow(true);
+}
+
+/** Deletes a conflict entry from the local outbox (caller enforces order.cancel permission). */
+export async function removeConflict(clientOrderId: string): Promise<void> {
+	const { remove } = await import("./outbox");
+	await remove(clientOrderId);
+	await refreshCount();
 }
 
 /** Session user of this tab: the `me` query keeps its data after the 401, no sync run needed. */

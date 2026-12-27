@@ -807,7 +807,19 @@
 		"kept_shift": "{{count}} other sale(s) (needs review or another user) stay on this device. Not blocking. Their cash is not in the expected cash.",
 		"guard_failed": "Could not check unsynced sales. If you continue, they stay on this device and sync after you sign in again.",
 		"guard_failed_shift": "Could not check unsynced sales. If you continue, unsynced offline sales will not be in the expected cash.",
-		"skip_guard": "Continue anyway"
+		"skip_guard": "Continue anyway",
+		"conflicts": {
+			"button": "Needs review: {{count}}",
+			"title": "Orders Needing Review",
+			"empty": "No orders waiting for review.",
+			"export": "Export JSON",
+			"close": "Close",
+			"retry": "Retry",
+			"delete": "Delete",
+			"confirm_delete": "Confirm delete",
+			"cancel": "Cancel",
+			"stale_warning": "Older than 23 hours. Check the server before retrying to avoid duplicates."
+		}
 	},
 	"errors": {
 		"unexpected_error": {

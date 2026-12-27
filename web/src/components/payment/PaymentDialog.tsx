@@ -38,6 +38,7 @@ import {
 	useOrderDetailQuery,
 } from "@/lib/api/query/orders";
 import {
+	parsePaymentMethodConfig,
 	paymentKind,
 	usePaymentMethodsListQuery,
 } from "@/lib/api/query/payment-methods";
@@ -249,7 +250,7 @@ function PaymentDialogForm({
 
 		const totalAmount = order?.net_total || 0;
 		const kind = paymentKind(
-			paymentMethods?.find((m) => m.id === activeMethodId)?.name,
+			paymentMethods?.find((m) => m.id === activeMethodId),
 		);
 
 		if (kind === "qris") {
@@ -442,113 +443,136 @@ function PaymentDialogForm({
 						))}
 					</TabsList>
 					<div className="mt-4">
-						{paymentMethods?.map((method) => (
-							<TabsContent key={method.id} value={method.name || ""}>
-								<div className="flex flex-col items-center p-4 border rounded-none bg-muted/10 gap-4">
-									{paymentKind(method.name) === "cash" && (
-										<div className="w-full max-w-xs space-y-4 pt-2">
-											<div className="space-y-2">
-												<label className="text-sm font-medium">
-													{t("order.payment_dialog.cash_received")}
-												</label>
-												<Input
-													// no-autofocus removed!
-													type="text"
-													inputMode="numeric"
-													value={
-														cashReceived
-															? formatNumber(Number(cashReceived))
-															: ""
-													}
-													onChange={(e) => {
-														payKey.current = null;
-														setCashReceived(e.target.value.replace(/\D/g, ""));
-													}}
-													className="text-center text-xl font-bold h-12 font-mono"
-													placeholder={t("order.payment_dialog.enter_amount")}
-												/>
-											</div>
-											<div className="flex justify-between items-center text-sm py-3">
-												<span className="text-muted-foreground">
-													{t("order.payment_dialog.change")}
-												</span>
-												<span className="font-bold text-sm text-primary font-mono">
-													{formatRupiah(
-														Math.max(
-															0,
-															Number(cashReceived) - (order?.net_total || 0),
-														),
-													)}
-												</span>
-											</div>
-										</div>
-									)}
-
-									{paymentKind(method.name) === "manual" && (
-										<div className="flex flex-col items-center gap-2 py-2 w-full">
-											<span className="text-sm text-muted-foreground text-center">
-												{t("order.payment_dialog.manual_confirm_hint", {
-													method: method.name,
-												})}
-											</span>
-											<Button
-												size="sm"
-												className="w-full h-11"
-												onClick={handlePayment}
-												disabled={
-													confirmManualPaymentMutation.isPending ||
-													applyPromotionMutation.isPending
-												}
-											>
-												{confirmManualPaymentMutation.isPending ? (
-													<Loader2 className="h-4 w-4 animate-spin mr-2" />
-												) : null}
-												{t("order.payment_dialog.confirm_payment")}
-											</Button>
-										</div>
-									)}
-
-									{paymentKind(method.name) === "qris" && (
-										<div className="bg-receipt p-2 rounded-none mt-2 mx-auto flex items-center justify-center">
-											{qrisUrl ? (
-												<div className="flex flex-col items-center gap-2">
-													<div className="h-48 w-48">
-														<img
-															src={qrisUrl}
-															alt={t("order.qr_code_alt")}
-															className="w-full h-full object-contain"
-														/>
-													</div>
-													<span className="text-sm text-muted-foreground font-medium">
-														{t("order.payment_dialog.scan_qr_dynamic")}
+						{paymentMethods?.map((method) => {
+							const kind = paymentKind(method);
+							const cfg = parsePaymentMethodConfig(method.config);
+							return (
+								<TabsContent key={method.id} value={method.name || ""}>
+									<div className="flex flex-col items-center p-4 border rounded-none bg-muted/10 gap-4">
+										{kind === "cash" && (
+											<div className="w-full max-w-xs space-y-4 pt-2">
+												<div className="space-y-2">
+													<label className="text-sm font-medium">
+														{t("order.payment_dialog.cash_received")}
+													</label>
+													<Input
+														// no-autofocus removed!
+														type="text"
+														inputMode="numeric"
+														value={
+															cashReceived
+																? formatNumber(Number(cashReceived))
+																: ""
+														}
+														onChange={(e) => {
+															payKey.current = null;
+															setCashReceived(
+																e.target.value.replace(/\D/g, ""),
+															);
+														}}
+														className="text-center text-xl font-bold h-12 font-mono"
+														placeholder={t("order.payment_dialog.enter_amount")}
+													/>
+												</div>
+												<div className="flex justify-between items-center text-sm py-3">
+													<span className="text-muted-foreground">
+														{t("order.payment_dialog.change")}
 													</span>
-													<p className="text-xs text-muted-foreground break-all max-w-[200px] text-center mt-1 select-all">
-														{qrisUrl}
+													<span className="font-bold text-sm text-primary font-mono">
+														{formatRupiah(
+															Math.max(
+																0,
+																Number(cashReceived) - (order?.net_total || 0),
+															),
+														)}
+													</span>
+												</div>
+											</div>
+										)}
+
+										{kind === "manual" && (
+											<div className="flex flex-col items-center gap-2 py-2 w-full">
+												<span className="text-sm text-muted-foreground text-center">
+													{t("order.payment_dialog.manual_confirm_hint", {
+														method: method.name,
+													})}
+												</span>
+												{cfg.instructions && (
+													<p className="w-full whitespace-pre-line rounded-none border border-border bg-background p-3 text-center text-xs text-foreground">
+														{cfg.instructions}
 													</p>
-												</div>
-											) : (
-												<div className="flex flex-col items-center gap-2 py-4">
-													<Button
-														size="sm"
-														className="h-11"
-														onClick={handlePayment}
-														disabled={initiateMidtransPaymentMutation.isPending}
-													>
-														{initiateMidtransPaymentMutation.isPending ? (
-															<Loader2 className="h-4 w-4 animate-spin mr-2" />
-														) : null}
-														{t("order.payment_dialog.generate_qris")}
-													</Button>
-													<span className="text-sm text-muted-foreground text-center">
-														{t("order.payment_dialog.click_to_generate")}
-													</span>
-												</div>
-											)}
-										</div>
-									)}
-								</div>
-							</TabsContent>
-						))}
+												)}
+												<Button
+													size="sm"
+													className="w-full h-11"
+													onClick={handlePayment}
+													disabled={
+														confirmManualPaymentMutation.isPending ||
+														applyPromotionMutation.isPending
+													}
+												>
+													{confirmManualPaymentMutation.isPending ? (
+														<Loader2 className="h-4 w-4 animate-spin mr-2" />
+													) : null}
+													{t("order.payment_dialog.confirm_payment")}
+												</Button>
+											</div>
+										)}
+
+										{kind === "qris" && (
+											<div className="bg-receipt p-2 rounded-none mt-2 mx-auto flex items-center justify-center">
+												{qrisUrl ? (
+													<div className="flex flex-col items-center gap-2">
+														<div className="h-48 w-48">
+															<img
+																src={qrisUrl}
+																alt={t("order.qr_code_alt")}
+																className="w-full h-full object-contain"
+															/>
+														</div>
+														<span className="text-sm text-muted-foreground font-medium">
+															{t("order.payment_dialog.scan_qr_dynamic")}
+														</span>
+														<p className="text-xs text-muted-foreground break-all max-w-[200px] text-center mt-1 select-all">
+															{qrisUrl}
+														</p>
+													</div>
+												) : (
+													<div className="flex flex-col items-center gap-2 py-4">
+														{cfg.qrisImageUrl && (
+															<div className="h-48 w-48 mb-2">
+																<img
+																	src={cfg.qrisImageUrl}
+																	alt={method.name || t("order.qr_code_alt")}
+																	className="w-full h-full object-contain"
+																/>
+															</div>
+														)}
+														<Button
+															size="sm"
+															className="h-11"
+															onClick={handlePayment}
+															disabled={
+																initiateMidtransPaymentMutation.isPending
+															}
+														>
+															{initiateMidtransPaymentMutation.isPending ? (
+																<Loader2 className="h-4 w-4 animate-spin mr-2" />
+															) : null}
+															{t("order.payment_dialog.generate_qris")}
+														</Button>
+														<span className="text-sm text-muted-foreground text-center">
+															{cfg.instructions ||
+																t("order.payment_dialog.click_to_generate")}
+														</span>
+													</div>
+												)}
+											</div>
+										)}
+									</div>
+								</TabsContent>
+							);
+						})}
 					</div>
 				</Tabs>
 			</div>
@@ -576,9 +600,8 @@ function PaymentDialogForm({
 							: t("order.payment_dialog.close")}
 					</Button>
 
-					{paymentKind(
-						paymentMethods?.find((m) => m.id === activeMethodId)?.name,
-					) === "cash" && (
+					{paymentKind(paymentMethods?.find((m) => m.id === activeMethodId)) ===
+						"cash" && (
 						<Button
 							type="button"
 							className="flex-1 h-11"

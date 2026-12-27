@@ -59,7 +59,7 @@ export default function OfflineCashDialog({
 		price: (i.product.price ?? 0) + (i.variant?.additional_price ?? 0),
 	}));
 	const total = lines.reduce((n, l) => n + l.price * l.quantity, 0);
-	const cashMethod = methods?.find((m) => paymentKind(m.name) === "cash");
+	const cashMethod = methods?.find((m) => paymentKind(m) === "cash");
 
 	const submit = async () => {
 		const userId = qc.getQueryData(meQueryOptions().queryKey)?.id;

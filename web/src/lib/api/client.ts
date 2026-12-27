@@ -88,7 +88,14 @@ export const ordersApi = {
 		ax.post(`/orders/${e(id)}/update-status`, body),
 };
 export const paymentMethodsApi = {
-	paymentMethodsGet: () => ax.get("/payment-methods"),
+	paymentMethodsGet: (includeInactive?: boolean) =>
+		ax.get(
+			"/payment-methods",
+			includeInactive ? { params: { includeInactive: "true" } } : undefined,
+		),
+	paymentMethodsCreate: (body: unknown) => ax.post("/payment-methods", body),
+	paymentMethodsUpdate: (id: number, body: unknown) =>
+		ax.put(`/payment-methods/${id}`, body),
 };
 const range = (path: string) => (startDate: string, endDate: string) =>
 	ax.get(path, { params: { startDate, endDate } });

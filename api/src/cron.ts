@@ -1,8 +1,18 @@
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, lte, sql } from "drizzle-orm";
 import { createDb, schema } from "./db";
 import { runScheduledBackups, safeErrorMessage } from "./lib/backup";
+import {
+	dispatchDailyReport,
+	formatDailyReportText,
+	sendTelegramMessage,
+	shouldRunAtHour,
+} from "./lib/notifications";
+import { decryptSecret } from "./lib/secrets";
+import { sendMail } from "./lib/smtp";
 import { IDEMPOTENCY_TTL_MS } from "./middleware/idempotency";
 import { expectedCashSql } from "./routes/shifts";
+
+const LOW_STOCK_THRESHOLD = 5;
 
 export async function handleScheduled(
 	_controller: ScheduledController,
@@ -27,7 +37,6 @@ export async function handleScheduled(
 
 	// Backup first and isolated: a failing shift/idempotency step must not skip it, and vice versa.
 	// Harian selalu, mingguan Minggu, bulanan tanggal 1 (UTC, jam cron 19:00 UTC = 02:00 WIB di wrangler.jsonc).
-	// ponytail: belum ada notifikasi (#133); kegagalan = activity log `BACKUP` + cron dilaporkan gagal.
 	await step("cron_backup", async () => {
 		const { made, failed } = await runScheduledBackups(env);
 		console.log(
@@ -43,12 +52,229 @@ export async function handleScheduled(
 
 	await step("cron_auto_close_shifts", () => closeStaleShifts(env));
 	await step("cron_cleanup_idempotency_keys", () => cleanupIdempotency(env));
+	await step("cron_daily_notifications", () =>
+		sendScheduledDailyNotifications(env, new Date()),
+	);
 
 	if (failures.length > 0) {
 		throw new Error(
 			`cron: ${failures.length} step(s) failed: ${failures.map((e) => safeErrorMessage(e)).join(" | ")}`,
 		);
 	}
+}
+
+function parseJson(raw: string | undefined): Record<string, unknown> {
+	if (!raw) return {};
+	try {
+		return JSON.parse(raw) as Record<string, unknown>;
+	} catch {
+		return {};
+	}
+}
+
+export async function sendScheduledDailyNotifications(
+	env: Env & { BETTER_AUTH_SECRET?: string },
+	now: Date,
+): Promise<void> {
+	if (!env.BETTER_AUTH_SECRET) return;
+	const db = createDb(env.DB);
+	const rows = await db
+		.select()
+		.from(schema.settings)
+		.where(eq(schema.settings.key, "notifications"));
+
+	const date = now.toISOString().slice(0, 10);
+	let sentWorkspaces = 0;
+
+	for (const row of rows) {
+		const cfg = parseJson(row.value);
+		if (!cfg.enabled) continue;
+
+		const wsId = row.workspaceId;
+		const [generalRow] = await db
+			.select()
+			.from(schema.settings)
+			.where(
+				and(
+					eq(schema.settings.workspaceId, wsId),
+					eq(schema.settings.key, "general"),
+				),
+			)
+			.limit(1);
+		const general = parseJson(generalRow?.value);
+		const timezone =
+			typeof general.timezone === "string" && general.timezone.trim()
+				? general.timezone
+				: "Asia/Jakarta";
+		const sendHour =
+			typeof cfg.sendHour === "number" &&
+			cfg.sendHour >= 0 &&
+			cfg.sendHour <= 23
+				? cfg.sendHour
+				: 21;
+
+		if (!shouldRunAtHour(now, timezone, sendHour)) continue;
+
+		const appName =
+			typeof general.appName === "string" && general.appName.trim()
+				? general.appName
+				: (env.APP_NAME ?? "LokaKas");
+
+		let salesTotal: number | undefined;
+		let transactionCount: number | undefined;
+		if (cfg.includeSales !== false) {
+			const [agg] = await db
+				.select({
+					total: sql<number>`coalesce(sum(${schema.orders.netTotal}), 0)`,
+					count: sql<number>`count(*)`,
+				})
+				.from(schema.orders)
+				.where(
+					and(
+						eq(schema.orders.workspaceId, wsId),
+						eq(schema.orders.status, "paid"),
+						sql`date(${schema.orders.createdAt}) = ${date}`,
+					),
+				);
+			salesTotal = Number(agg?.total ?? 0);
+			transactionCount = Number(agg?.count ?? 0);
+		}
+
+		let lowStockCount: number | undefined;
+		if (cfg.includeLowStock !== false) {
+			const [low] = await db
+				.select({ count: sql<number>`count(*)` })
+				.from(schema.products)
+				.where(
+					and(
+						eq(schema.products.workspaceId, wsId),
+						isNull(schema.products.deletedAt),
+						lte(schema.products.stock, LOW_STOCK_THRESHOLD),
+					),
+				);
+			lowStockCount = Number(low?.count ?? 0);
+		}
+
+		let shiftsClosedCount: number | undefined;
+		if (cfg.includeShifts !== false) {
+			const [sh] = await db
+				.select({ count: sql<number>`count(*)` })
+				.from(schema.shifts)
+				.where(
+					and(
+						eq(schema.shifts.workspaceId, wsId),
+						eq(schema.shifts.status, "closed"),
+						sql`date(${schema.shifts.endTime}) = ${date}`,
+					),
+				);
+			shiftsClosedCount = Number(sh?.count ?? 0);
+		}
+
+		const text = formatDailyReportText({
+			date,
+			appName,
+			salesTotal,
+			transactionCount,
+			lowStockCount,
+			shiftsClosedCount,
+		});
+
+		const senders: Array<{
+			channel: "email" | "telegram";
+			send: () => Promise<void>;
+		}> = [];
+
+		if (
+			cfg.telegramEnabled &&
+			typeof cfg.telegramBotTokenEnc === "string" &&
+			typeof cfg.telegramChatId === "string" &&
+			cfg.telegramChatId
+		) {
+			const enc = cfg.telegramBotTokenEnc;
+			const chatId = cfg.telegramChatId;
+			const secret = env.BETTER_AUTH_SECRET;
+			senders.push({
+				channel: "telegram",
+				send: async () => {
+					const token = await decryptSecret(enc, secret);
+					await sendTelegramMessage(token, chatId, text);
+				},
+			});
+		}
+
+		const recipients = Array.isArray(cfg.emailRecipients)
+			? cfg.emailRecipients.filter((x): x is string => typeof x === "string")
+			: [];
+		if (cfg.emailEnabled && recipients.length > 0) {
+			const [smtpRow] = await db
+				.select()
+				.from(schema.settings)
+				.where(
+					and(
+						eq(schema.settings.workspaceId, wsId),
+						eq(schema.settings.key, "smtp"),
+					),
+				)
+				.limit(1);
+			const smtp = parseJson(smtpRow?.value);
+			if (
+				typeof smtp.host === "string" &&
+				typeof smtp.username === "string" &&
+				typeof smtp.fromEmail === "string" &&
+				typeof smtp.passwordEnc === "string"
+			) {
+				const host = smtp.host;
+				const port = smtp.port === 465 ? 465 : 587;
+				const secure =
+					typeof smtp.secure === "boolean" ? smtp.secure : port === 465;
+				const username = smtp.username;
+				const fromEmail = smtp.fromEmail;
+				const fromName =
+					typeof smtp.fromName === "string" && smtp.fromName
+						? smtp.fromName
+						: undefined;
+				const passwordEnc = smtp.passwordEnc;
+				const secret = env.BETTER_AUTH_SECRET;
+				senders.push({
+					channel: "email",
+					send: async () => {
+						const password = await decryptSecret(passwordEnc, secret);
+						for (const to of recipients) {
+							await sendMail(
+								{ host, port, secure, username, password, fromEmail, fromName },
+								{
+									to,
+									subject: `${appName} — Laporan Harian (${date})`,
+									text,
+								},
+							);
+						}
+					},
+				});
+			}
+		}
+
+		if (senders.length > 0) {
+			const results = await dispatchDailyReport(senders);
+			sentWorkspaces++;
+			console.log(
+				JSON.stringify({
+					event: "cron_daily_notification",
+					workspaceId: wsId,
+					results: results.map((r) => ({ channel: r.channel, ok: r.ok })),
+					timestamp: new Date().toISOString(),
+				}),
+			);
+		}
+	}
+
+	console.log(
+		JSON.stringify({
+			event: "cron_daily_notifications",
+			sentWorkspaces,
+			timestamp: new Date().toISOString(),
+		}),
+	);
 }
 
 // Maintenance over every workspace on purpose (stale shifts and expired keys are global facts); allowlisted in scripts/check-schema-gates.sh.

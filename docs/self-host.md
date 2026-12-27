@@ -23,12 +23,12 @@ Inventaris resource Cloudflare/GitHub repo asli (bahasa Inggris): [infrastructur
 
 ## 2. Instalasi pertama
 
-1. **Fork** repository `agpprastyo/POS-kasir` ke akun GitHub Anda.
+1. **Fork** repository `agpprastyo/lokakas` ke akun GitHub Anda.
 2. **Buat API Token** (dash.cloudflare.com → *My Profile → API Tokens → Create Token*, template *Edit Cloudflare Workers*, tambah izin D1, KV, R2). Catat juga **Account ID**. D1, KV, dan R2 tidak dibuat lewat dashboard: dibuat oleh skrip di langkah 3.
 3. **Bootstrap resource** (terminal, sekali; aman diulang). Skrip membuat D1 `pos-kasir-db-prod`, KV `pos-kasir-kv-prod`, dan R2 `pos-kasir-assets-prod` (dilewati bila sudah ada), menulis ID-nya ke `env.production` di `api/wrangler.jsonc`, menerapkan migrasi D1 remote, lalu menanyakan secret Worker (langkah 6) lewat prompt `wrangler` interaktif. Nilai secret tidak pernah dibaca, dicetak, atau disimpan oleh skrip.
 
    ```sh
-   git clone https://github.com/<akun-anda>/POS-kasir.git && cd POS-kasir
+   git clone https://github.com/<akun-anda>/lokakas.git && cd lokakas
    bun install
    cd api
    npx wrangler login   # atau export CLOUDFLARE_API_TOKEN dan CLOUDFLARE_ACCOUNT_ID

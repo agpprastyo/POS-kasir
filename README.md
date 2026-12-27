@@ -1,7 +1,7 @@
 # LokaKas (Point of Sales System)
 
-[![CI - API](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-api.yml/badge.svg)](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-api.yml)
-[![CI - Web](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-web.yml/badge.svg)](https://github.com/agpprastyo/POS-kasir/actions/workflows/ci-web.yml)
+[![CI - API](https://github.com/agpprastyo/lokakas/actions/workflows/ci-api.yml/badge.svg)](https://github.com/agpprastyo/lokakas/actions/workflows/ci-api.yml)
+[![CI - Web](https://github.com/agpprastyo/lokakas/actions/workflows/ci-web.yml/badge.svg)](https://github.com/agpprastyo/lokakas/actions/workflows/ci-web.yml)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 [![Hono](https://img.shields.io/badge/Hono-4-E36002?logo=hono&logoColor=white)](https://hono.dev/)
 [![Cloudflare D1](https://img.shields.io/badge/Cloudflare-D1-F38020?logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/d1/)
@@ -12,7 +12,7 @@
 
 **LokaKas** adalah aplikasi Point of Sales (POS) modern berbasis serverless yang dirancang untuk **UMKM** dan bisnis ritel. Dibangun di atas **Cloudflare Edge Network** dengan biaya operasional minimal (gratis di Cloudflare Free Tier) tanpa perlu mengelola server.
 
-> Nama produk sekarang LokaKas, dengan domain `lokakas.id`. Nama repo (`POS-kasir`), nama Worker (`pos-kasir-*`), dan nama database tidak berubah.
+> Nama produk sekarang LokaKas, dengan domain `lokakas.id`. Nama Worker (`pos-kasir-*`) dan nama database tidak berubah.
 
 > Transisi: produksi masih berjalan di host lama `*.agprastyo.com` sampai tag rilis berikutnya; host lama dihentikan setelah itu, tanpa redirect.
 
@@ -78,7 +78,7 @@ Daftar lengkap resource Cloudflare/GitHub dan langkah manualnya: [docs/infrastru
 
 UMKM dapat menjalankan LokaKas secara mandiri menggunakan **Cloudflare Free Tier**:
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/agpprastyo/POS-kasir)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/agpprastyo/lokakas)
 
 Atau melalui GitHub Actions. **Baca [docs/self-host.md](docs/self-host.md) lengkap lebih dulu dan kerjakan langkah 1–4 di bawah sesuai urutannya** — tanpa mengubah ID D1/KV, `CORS_ORIGIN`, dan `routes` di `wrangler.jsonc` fork Anda, deploy memakai konfigurasi milik repo asli dan akan gagal. Ringkasannya:
 
@@ -112,8 +112,8 @@ Atau melalui GitHub Actions. **Baca [docs/self-host.md](docs/self-host.md) lengk
 
 ```bash
 # 1. Clone repository
-git clone https://github.com/agpprastyo/POS-kasir.git
-cd POS-kasir
+git clone https://github.com/agpprastyo/lokakas.git
+cd lokakas
 
 # 2. Install semua dependensi dari root (bun workspaces)
 bun install

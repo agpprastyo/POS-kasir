@@ -48,4 +48,4 @@ Custom RBAC shipped in stages: schema and API in `0007_rbac` (v0.6.1), web menus
 | `chore`, `refactor`, `test` | `type:chore`, `type:refactor`, `type:test` | Chores |
 | `build`, `style`, `revert`, unlabeled | `type:build`, `type:style`, `type:revert` | Other |
 
-Preview: `gh api repos/agpprastyo/POS-kasir/releases/generate-notes -f tag_name=vX.Y.Z -f target_commitish=master`.
+Preview: `gh api repos/agpprastyo/lokakas/releases/generate-notes -f tag_name=vX.Y.Z -f target_commitish=master`.

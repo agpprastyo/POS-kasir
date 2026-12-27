@@ -5,12 +5,12 @@ import type { Doc, Legal } from "./legal.ts";
 
 const ORIGIN = "https://lokakas.id";
 const DEMO_URL = import.meta.env.VITE_DEMO_URL || "https://app.lokakas.id";
-const REPO_URL = "https://github.com/agpprastyo/POS-kasir";
+const REPO_URL = "https://github.com/agpprastyo/lokakas";
 const ROLES = ["Admin", "Manager", "Cashier"] as const;
 // Public on purpose: the production instance is a demo.
 const PASSWORD = "passwordrahasia";
 const DEPLOY_URL =
-	"https://deploy.workers.cloudflare.com/?url=https://github.com/agpprastyo/POS-kasir";
+	"https://deploy.workers.cloudflare.com/?url=https://github.com/agpprastyo/lokakas";
 const EMAIL = "support@lokakas.id";
 const SELF_HOST_URL = `${REPO_URL}/blob/master/docs/self-host.md`;
 const MAKER_URL = "https://agprastyo.com";

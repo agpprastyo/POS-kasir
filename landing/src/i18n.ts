@@ -218,8 +218,8 @@ const id: Dict = {
 		setupTitle: "Setup",
 		deployTitle: "Deploy",
 		setup: [
-			"git clone https://github.com/agpprastyo/POS-kasir.git",
-			"cd POS-kasir && bun install",
+			"git clone https://github.com/agpprastyo/lokakas.git",
+			"cd lokakas && bun install",
 			"cd api && npx wrangler login",
 			"npx wrangler d1 create pos_kasir_db",
 			"npx wrangler kv namespace create KV",
@@ -430,8 +430,8 @@ const en: Dict = {
 		setupTitle: "Setup",
 		deployTitle: "Deploy",
 		setup: [
-			"git clone https://github.com/agpprastyo/POS-kasir.git",
-			"cd POS-kasir && bun install",
+			"git clone https://github.com/agpprastyo/lokakas.git",
+			"cd lokakas && bun install",
 			"cd api && npx wrangler login",
 			"npx wrangler d1 create pos_kasir_db",
 			"npx wrangler kv namespace create KV",

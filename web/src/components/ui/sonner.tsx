@@ -125,6 +125,64 @@ export const toastStore = {
 	},
 };
 
+const ToastRow = ({ item }: { item: ToastItem }) => {
+	const [shown, setShown] = useState(false);
+	useEffect(() => {
+		const raf = requestAnimationFrame(() => setShown(true));
+		return () => cancelAnimationFrame(raf);
+	}, []);
+
+	return (
+		<div
+			data-sonner-toast=""
+			data-type={item.type}
+			data-mounted={shown ? "true" : "false"}
+			role="status"
+			aria-live="polite"
+			style={item.style}
+			className={`cn-toast pointer-events-auto flex w-fit max-w-full items-center gap-2 rounded-sharp border border-border bg-popover px-3 py-2 text-xs leading-tight text-popover-foreground transition-[opacity,transform] duration-200 motion-reduce:transition-none ${shown ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"}`}
+		>
+			{item.type === "success" && (
+				<CircleCheckIcon className="size-4 shrink-0" />
+			)}
+			{item.type === "error" && (
+				<OctagonXIcon className="size-4 shrink-0 text-destructive" />
+			)}
+			{item.type === "loading" && (
+				<Loader2Icon className="size-4 shrink-0 animate-spin" />
+			)}
+			<div className="min-w-0 flex-1">
+				<div>{item.message}</div>
+				{item.description && (
+					<div className="mt-0.5 text-xs text-muted-foreground">
+						{item.description}
+					</div>
+				)}
+			</div>
+			{item.action && (
+				<button
+					type="button"
+					onClick={() => {
+						item.action?.onClick();
+						remove(item.id);
+					}}
+					className="shrink-0 rounded-sharp border border-border px-2 py-1 text-xs font-medium hover:bg-muted"
+				>
+					{item.action.label}
+				</button>
+			)}
+			<button
+				type="button"
+				aria-label="Close"
+				onClick={() => remove(item.id)}
+				className="shrink-0 p-0.5 text-muted-foreground hover:text-foreground"
+			>
+				<XIcon className="size-3.5" />
+			</button>
+		</div>
+	);
+};
+
 const Toaster = () => {
 	const [list, setList] = useState<ToastItem[]>([]);
 
@@ -145,53 +203,7 @@ const Toaster = () => {
 			className="toaster pointer-events-none fixed right-4 bottom-4 z-50 flex max-w-[min(22rem,calc(100vw-2rem))] flex-col items-end gap-2"
 		>
 			{list.map((item) => (
-				<div
-					key={item.id}
-					data-sonner-toast=""
-					data-type={item.type}
-					role="status"
-					aria-live="polite"
-					style={item.style}
-					className="cn-toast pointer-events-auto flex w-fit max-w-full items-center gap-2 rounded-sharp border border-border bg-popover px-3 py-2 text-xs leading-tight text-popover-foreground"
-				>
-					{item.type === "success" && (
-						<CircleCheckIcon className="size-4 shrink-0" />
-					)}
-					{item.type === "error" && (
-						<OctagonXIcon className="size-4 shrink-0 text-destructive" />
-					)}
-					{item.type === "loading" && (
-						<Loader2Icon className="size-4 shrink-0 animate-spin" />
-					)}
-					<div className="min-w-0 flex-1">
-						<div>{item.message}</div>
-						{item.description && (
-							<div className="mt-0.5 text-xs text-muted-foreground">
-								{item.description}
-							</div>
-						)}
-					</div>
-					{item.action && (
-						<button
-							type="button"
-							onClick={() => {
-								item.action?.onClick();
-								remove(item.id);
-							}}
-							className="shrink-0 rounded-sharp border border-border px-2 py-1 text-xs font-medium hover:bg-muted"
-						>
-							{item.action.label}
-						</button>
-					)}
-					<button
-						type="button"
-						aria-label="Close"
-						onClick={() => remove(item.id)}
-						className="shrink-0 p-0.5 text-muted-foreground hover:text-foreground"
-					>
-						<XIcon className="size-3.5" />
-					</button>
-				</div>
+				<ToastRow key={item.id} item={item} />
 			))}
 		</section>
 	);

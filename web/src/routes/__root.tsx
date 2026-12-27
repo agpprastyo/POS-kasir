@@ -1,11 +1,11 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
-import { ThemeProvider } from "next-themes";
 import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { ThemeManager } from "@/components/ThemeManager.tsx";
 import { AuthProvider } from "@/context/AuthContext";
 import { ShiftProvider } from "@/context/ShiftContext";
+import { ThemeProvider } from "@/context/ThemeContext";
 
 const Toaster = lazy(() => import("@/components/ui/sonner"));
 const DevToolsPanel = import.meta.env.DEV
@@ -23,7 +23,7 @@ export const Route = createRootRouteWithContext<{
 function RootComponent() {
 	return (
 		<>
-			<ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+			<ThemeProvider>
 				<AuthProvider>
 					<ShiftProvider>
 						<ThemeManager />

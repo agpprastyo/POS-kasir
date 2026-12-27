@@ -56,13 +56,13 @@ Optional sender injected by the host; the API has no SMTP/provider of its own (#
 ```ts
 import { createApp, type SendEmail } from "lokakas-api/embed";
 
-const sendEmail: SendEmail = async ({ to, subject, text }) => {
-	await resend.emails.send({ from: "LokaKas <no-reply@example.com>", to, subject, text });
+const sendEmail: SendEmail = async ({ to, subject, text, html }) => {
+	await resend.emails.send({ from: "LokaKas <no-reply@example.com>", to, subject, text, html });
 };
 const app = createApp({ sendEmail });
 ```
 
-- Set: Better Auth `sendResetPassword` (`POST /api/auth/request-password-reset`) and `sendVerificationEmail` (`/send-verification-email`) call it with plain-text Indonesian messages (`api/src/lib/emailTemplates.ts`). The link is built from `BETTER_AUTH_URL`; the reset link lands on the API `reset-password/:token` route, which redirects to the `redirectTo` the client sent (needs a trusted origin, i.e. in `CORS_ORIGIN`).
+- Set: Better Auth `sendResetPassword` (`POST /api/auth/request-password-reset`) and `sendVerificationEmail` (`/send-verification-email`) call it with Indonesian messages (`api/src/lib/emailTemplates.ts`) carrying both `text` (plain-text fallback) and optional `html` (table-based, inline CSS, dark-mode progressive enhancement). Hosts should forward both parts; hosts that ignore `html` remain compatible. The link is built from `BETTER_AUTH_URL`; the reset link lands on the API `reset-password/:token` route, which redirects to the `redirectTo` the client sent (needs a trusted origin, i.e. in `CORS_ORIGIN`).
 - Unset: unchanged. No email is sent and `request-password-reset` answers `400 RESET_PASSWORD_DISABLED`.
 - The send runs in `waitUntil` (no wait, no timing signal for unknown emails). A throwing or rejecting sender never fails the request: one log line (`email send failed`, kind, error name), never the address, token or link. Without an `ExecutionContext` (e.g. `app.request` in tests) the send is dropped.
 - `requireEmailVerification?: boolean` (default `false`): unverified emails cannot sign in (`403`). Honoured only together with `sendEmail` (nobody could verify otherwise). CE standalone never sets it: users created by an admin have unverified emails, so enabling it there would lock them out. The host must verify or backfill `user.email_verified` for existing users before turning it on. `sendOnSignUp` stays unset; Better Auth then sends the verification email on sign-up/sign-in attempts when this is on.

@@ -18,7 +18,14 @@ import { useShiftContext } from "@/context/ShiftContext";
 import { useStartShift } from "@/hooks/useShift";
 
 const startShiftSchema = z.object({
-	startCash: z.number().min(0, "Start cash must be non-negative"),
+	startCash: z.string().refine(
+		(v) => {
+			if (v === "") return true;
+			const n = Number(v);
+			return Number.isFinite(n) && n >= 0;
+		},
+		{ message: "Start cash must be non-negative" },
+	),
 });
 
 export const OpenShiftModal: React.FC = () => {
@@ -28,7 +35,7 @@ export const OpenShiftModal: React.FC = () => {
 
 	const form = useForm({
 		defaultValues: {
-			startCash: 0,
+			startCash: "",
 		},
 		validators: {
 			onChange: startShiftSchema,
@@ -36,7 +43,7 @@ export const OpenShiftModal: React.FC = () => {
 
 		onSubmit: async ({ value }) => {
 			startShift(
-				{ startingCash: value.startCash },
+				{ startingCash: value.startCash === "" ? 0 : Number(value.startCash) },
 				{
 					onSuccess: () => {
 						setOpenShiftModalOpen(false);
@@ -59,7 +66,10 @@ export const OpenShiftModal: React.FC = () => {
 			open={openShiftModalOpen}
 			onOpenChange={(o) => (o ? setOpenShiftModalOpen(true) : close())}
 		>
-			<DialogContent className="sm:max-w-[425px]" {...guard}>
+			<DialogContent
+				className="sm:max-w-[425px] max-h-[90dvh] overflow-y-auto"
+				{...guard}
+			>
 				<DialogHeader>
 					<DialogTitle>{t("shift.open_modal.title")}</DialogTitle>
 					<DialogDescription>{t("shift.open_modal.desc")}</DialogDescription>
@@ -82,10 +92,14 @@ export const OpenShiftModal: React.FC = () => {
 								<Input
 									id={field.name}
 									type="number"
+									inputMode="numeric"
+									min={0}
 									name={field.name}
 									value={field.state.value}
 									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(Number(e.target.value))}
+									onChange={(e) =>
+										field.handleChange(e.target.value.replace(/^0+(?=\d)/, ""))
+									}
 									placeholder="0"
 								/>
 								{field.state.meta.errors.length > 0 && (

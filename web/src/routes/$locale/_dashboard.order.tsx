@@ -272,9 +272,9 @@ function OrderPage() {
 	};
 
 	return (
-		<div className="flex h-[calc(100vh-4rem)] gap-2 relative">
+		<div className="flex lg:h-[calc(100dvh-4rem)] gap-2 relative">
 			{/* Left: Product Grid */}
-			<div className="flex-1 flex flex-col gap-4 overflow-hidden bg-background min-h-0">
+			<div className="flex-1 flex flex-col gap-4 lg:overflow-hidden bg-background lg:min-h-0">
 				<ProductSearch
 					searchTerm={searchTerm}
 					onSearchChange={setSearchTerm}

@@ -121,7 +121,7 @@ function DashboardLayout() {
 		<div
 			style={isSidebarCollapsed ? undefined : resize.style}
 			className={cn(
-				"grid h-screen w-full overflow-hidden",
+				"grid h-dvh w-full overflow-hidden",
 				!resize.resizing && "transition-all duration-300",
 				isSidebarCollapsed
 					? "md:grid-cols-[80px_1fr]"
@@ -141,7 +141,7 @@ function DashboardLayout() {
 			/>
 
 			<div className="min-w-0 overflow-hidden">
-				<div className="flex flex-col bg-card/50 backdrop-blur-sm overflow-hidden h-[calc(100vh)]">
+				<div className="flex flex-col bg-card/50 md:backdrop-blur-sm overflow-hidden h-dvh">
 					<main className="flex flex-1 flex-col gap-4 p-4 sm:p-5 lg:gap-6 lg:p-6 relative overflow-y-auto overflow-x-hidden min-w-0">
 						<DashboardMobileNav
 							t={t}

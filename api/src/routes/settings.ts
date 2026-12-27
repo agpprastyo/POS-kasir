@@ -9,6 +9,8 @@ import {
 	type LogoUpload,
 	type MidtransSettingsResponse,
 	midtransSettingsUpdate,
+	type NotificationSettingsResponse,
+	notificationSettingsUpdate,
 	type PrinterSettings,
 	printerSettings,
 	type SmtpSettingsResponse,
@@ -21,6 +23,11 @@ import { schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { getCachedJson, setCachedJson } from "../lib/cache";
 import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
+import {
+	dispatchDailyReport,
+	formatDailyReportText,
+	sendTelegramMessage,
+} from "../lib/notifications";
 import { fail, ok } from "../lib/response";
 import { decryptSecret, encryptSecret } from "../lib/secrets";
 import { checkEmailDns, sendMail } from "../lib/smtp";
@@ -600,5 +607,214 @@ settingRoutes.post(
 			console.error("smtp test failed:", message);
 			return fail(c, message, 502);
 		}
+	},
+);
+
+function toNotificationResponse(
+	stored: Record<string, unknown>,
+): NotificationSettingsResponse {
+	return {
+		enabled: Boolean(stored.enabled),
+		sendHour:
+			typeof stored.sendHour === "number" &&
+			stored.sendHour >= 0 &&
+			stored.sendHour <= 23
+				? stored.sendHour
+				: 21,
+		emailEnabled: Boolean(stored.emailEnabled),
+		emailRecipients: Array.isArray(stored.emailRecipients)
+			? stored.emailRecipients.filter((x): x is string => typeof x === "string")
+			: [],
+		telegramEnabled: Boolean(stored.telegramEnabled),
+		telegramBotTokenSet:
+			typeof stored.telegramBotTokenEnc === "string" &&
+			stored.telegramBotTokenEnc.length > 0,
+		telegramChatId:
+			typeof stored.telegramChatId === "string" ? stored.telegramChatId : "",
+		includeSales: stored.includeSales !== false,
+		includeLowStock: stored.includeLowStock !== false,
+		includeShifts: stored.includeShifts !== false,
+	};
+}
+
+settingRoutes.get(
+	"/notifications",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const db = createWorkspaceDb(c);
+		const stored = await readSetting(db, "notifications");
+		return ok(c, toNotificationResponse(stored));
+	},
+);
+
+settingRoutes.put(
+	"/notifications",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const parsed = notificationSettingsUpdate.safeParse(
+			await c.req.json().catch(() => null),
+		);
+		if (!parsed.success) return fail(c, "Invalid notification settings", 400);
+		const body = parsed.data;
+
+		const db = createWorkspaceDb(c);
+		const before = await readSetting(db, "notifications");
+		let telegramBotTokenEnc =
+			typeof before.telegramBotTokenEnc === "string"
+				? before.telegramBotTokenEnc
+				: undefined;
+		const fields: string[] = [];
+
+		for (const k of [
+			"enabled",
+			"sendHour",
+			"emailEnabled",
+			"emailRecipients",
+			"telegramEnabled",
+			"telegramChatId",
+			"includeSales",
+			"includeLowStock",
+			"includeShifts",
+		] as const) {
+			if (JSON.stringify(before[k]) !== JSON.stringify(body[k])) fields.push(k);
+		}
+
+		if (body.clearTelegramBotToken) {
+			if (telegramBotTokenEnc) fields.push("telegramBotToken");
+			telegramBotTokenEnc = undefined;
+		} else if (body.telegramBotToken && body.telegramBotToken.length > 0) {
+			if (!c.env.BETTER_AUTH_SECRET) {
+				return fail(c, "Encryption secret is not configured", 500);
+			}
+			telegramBotTokenEnc = await encryptSecret(
+				body.telegramBotToken,
+				c.env.BETTER_AUTH_SECRET,
+			);
+			fields.push("telegramBotToken");
+		}
+
+		const next: Record<string, unknown> = {
+			enabled: body.enabled,
+			sendHour: body.sendHour,
+			emailEnabled: body.emailEnabled,
+			emailRecipients: body.emailRecipients,
+			telegramEnabled: body.telegramEnabled,
+			telegramChatId: body.telegramChatId ?? "",
+			includeSales: body.includeSales,
+			includeLowStock: body.includeLowStock,
+			includeShifts: body.includeShifts,
+			...(telegramBotTokenEnc ? { telegramBotTokenEnc } : {}),
+		};
+		const serialized = JSON.stringify(next);
+		await db
+			.insert(schema.settings)
+			.values({ key: "notifications", value: serialized })
+			.onConflictDoUpdate({
+				target: [schema.settings.workspaceId, schema.settings.key],
+				set: { value: serialized, updatedAt: new Date().toISOString() },
+			});
+
+		if (fields.length)
+			logActivity(c, {
+				action: "UPDATE",
+				entity: "SETTINGS",
+				entityId: "notifications",
+				details: {
+					fields,
+					...(fields.includes("telegramBotToken") && {
+						telegramBotToken: telegramBotTokenEnc ? "set" : "removed",
+					}),
+				},
+			});
+
+		return ok(c, toNotificationResponse(next), "Notification settings updated");
+	},
+);
+
+settingRoutes.post(
+	"/notifications/test",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const db = createWorkspaceDb(c);
+		const notifStored = await readSetting(db, "notifications");
+		const cfg = toNotificationResponse(notifStored);
+		const general = await readSetting(db, "general");
+		const appName =
+			typeof general.appName === "string" && general.appName.trim()
+				? general.appName
+				: (c.env.APP_NAME ?? "LokaKas");
+		const today = new Date().toISOString().slice(0, 10);
+		const text = formatDailyReportText({
+			date: today,
+			appName,
+			salesTotal: cfg.includeSales ? 125000 : undefined,
+			transactionCount: cfg.includeSales ? 5 : undefined,
+			lowStockCount: cfg.includeLowStock ? 2 : undefined,
+			shiftsClosedCount: cfg.includeShifts ? 1 : undefined,
+		});
+
+		const senders: Array<{
+			channel: "email" | "telegram";
+			send: () => Promise<void>;
+		}> = [];
+
+		if (cfg.telegramEnabled && cfg.telegramBotTokenSet && cfg.telegramChatId) {
+			senders.push({
+				channel: "telegram",
+				send: async () => {
+					if (!c.env.BETTER_AUTH_SECRET) {
+						throw new Error("Encryption secret is not configured");
+					}
+					const token = await decryptSecret(
+						notifStored.telegramBotTokenEnc as string,
+						c.env.BETTER_AUTH_SECRET,
+					);
+					await sendTelegramMessage(token, cfg.telegramChatId, text);
+				},
+			});
+		}
+
+		if (cfg.emailEnabled && cfg.emailRecipients.length > 0) {
+			const smtpStored = await readSetting(db, "smtp");
+			const smtp = toSmtpResponse(smtpStored);
+			if (smtp.host && smtp.username && smtp.fromEmail && smtp.passwordSet) {
+				senders.push({
+					channel: "email",
+					send: async () => {
+						if (!c.env.BETTER_AUTH_SECRET) {
+							throw new Error("Encryption secret is not configured");
+						}
+						const password = await decryptSecret(
+							smtpStored.passwordEnc as string,
+							c.env.BETTER_AUTH_SECRET,
+						);
+						for (const to of cfg.emailRecipients) {
+							await sendMail(
+								{
+									host: smtp.host,
+									port: smtp.port,
+									secure: smtp.secure,
+									username: smtp.username,
+									password,
+									fromEmail: smtp.fromEmail,
+									fromName: smtp.fromName || undefined,
+								},
+								{
+									to,
+									subject: `${appName} — Tes Laporan Harian (${today})`,
+									text,
+								},
+							);
+						}
+					},
+				});
+			}
+		}
+
+		if (senders.length === 0) {
+			return fail(c, "No notification channel is configured", 400);
+		}
+		const results = await dispatchDailyReport(senders);
+		return ok(c, { results });
 	},
 );

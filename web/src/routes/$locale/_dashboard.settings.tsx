@@ -7,6 +7,7 @@ import { CancellationReasonsCard } from "@/components/settings/CancellationReaso
 import { CategoriesCard } from "@/components/settings/CategoriesCard.tsx";
 import { GeneralSettingsCard } from "@/components/settings/GeneralSettingsCard.tsx";
 import { MidtransSettingsCard } from "@/components/settings/MidtransSettingsCard.tsx";
+import { NotificationSettingsCard } from "@/components/settings/NotificationSettingsCard.tsx";
 import { PaymentMethodsCard } from "@/components/settings/PaymentMethodsCard.tsx";
 import { PrinterSettingsCard } from "@/components/settings/PrinterSettingsCard.tsx";
 import { SettingsHeader } from "@/components/settings/SettingsHeader";
@@ -139,6 +140,9 @@ function SettingsPage() {
 								<GeneralSettingsCard />
 							)}
 							{canAccessApi("GET", "/settings/smtp") && <SmtpSettingsCard />}
+							{canAccessApi("GET", "/settings/notifications") && (
+								<NotificationSettingsCard />
+							)}
 							<BrandingSettingsCard />
 						</div>
 					</TabsContent>

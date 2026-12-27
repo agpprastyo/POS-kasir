@@ -5,6 +5,8 @@ import type {
 	LogoUpload,
 	MidtransSettingsResponse,
 	MidtransSettingsUpdate,
+	NotificationSettingsResponse,
+	NotificationSettingsUpdate,
 	PrinterSettings,
 	SmtpDnsCheckResponse,
 	SmtpSettingsResponse,
@@ -20,6 +22,7 @@ export const printerSettingsQueryKey = ["printer-settings"];
 export const generalSettingsQueryKey = ["general-settings"];
 export const midtransSettingsQueryKey = ["midtrans-settings"];
 export const smtpSettingsQueryKey = ["smtp-settings"];
+export const notificationSettingsQueryKey = ["notification-settings"];
 
 export function useBrandingSettingsQuery() {
 	const { canAccessApi } = useRBAC();
@@ -293,5 +296,56 @@ export function useSendSmtpTestEmailMutation() {
 		},
 	});
 
+	return { ...mutation, isAllowed };
+}
+
+export function useNotificationSettingsQuery() {
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("GET", "/settings/notifications");
+	const query = useQuery({
+		queryKey: notificationSettingsQueryKey,
+		queryFn: async () => {
+			const res = await http.get<Envelope<NotificationSettingsResponse>>(
+				"/settings/notifications",
+			);
+			return res.data.data;
+		},
+		enabled: isAllowed,
+	});
+	return { ...query, isAllowed };
+}
+
+export function useUpdateNotificationSettingsMutation() {
+	const queryClient = useQueryClient();
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("PUT", "/settings/notifications");
+	const mutation = useMutation({
+		mutationFn: async (data: NotificationSettingsUpdate) => {
+			const res = await http.put<Envelope<NotificationSettingsResponse>>(
+				"/settings/notifications",
+				data,
+			);
+			return res.data.data;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: notificationSettingsQueryKey });
+		},
+	});
+	return { ...mutation, isAllowed };
+}
+
+export function useTestNotificationMutation() {
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("POST", "/settings/notifications/test");
+	const mutation = useMutation({
+		mutationFn: async () => {
+			const res = await http.post<
+				Envelope<{
+					results: Array<{ channel: string; ok: boolean; error?: string }>;
+				}>
+			>("/settings/notifications/test");
+			return res.data.data;
+		},
+	});
 	return { ...mutation, isAllowed };
 }

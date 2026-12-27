@@ -325,6 +325,23 @@
 		}
 	},
 	"settings": {
+		"notif": {
+			"title": "Daily Report Notifications",
+			"enabled": "Enable notifications",
+			"hour": "Send hour (0–23)",
+			"email": "Send via Email",
+			"telegram": "Send via Telegram",
+			"token": "Bot token",
+			"chat_id": "Chat ID",
+			"sales": "Sales summary",
+			"low_stock": "Low stock alerts",
+			"shifts": "Shift summary",
+			"save": "Save Notifications",
+			"saved": "Notifications saved",
+			"sent": "Test sent",
+			"clear": "Clear Token",
+			"failed": "Request failed"
+		},
 		"smtp": {
 			"title": "SMTP (Email)",
 			"description": "SMTP settings. Passwords are stored encrypted.",

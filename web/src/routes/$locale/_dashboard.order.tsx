@@ -323,7 +323,7 @@ function OrderPage() {
 			</div>
 
 			{/* Cart Mobile Toggle */}
-			<div className="lg:hidden fixed bottom-6 right-6 z-50">
+			<div className="lg:hidden fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-6 z-50">
 				<Sheet>
 					<SheetTrigger asChild>
 						<Button size="lg" className="rounded-none h-14 w-14 p-0 relative">

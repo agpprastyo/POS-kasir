@@ -25,7 +25,7 @@ export function ProductGrid({
 	t,
 }: ProductGridProps) {
 	return (
-		<div className="h-full overflow-y-auto">
+		<div className="lg:h-full lg:overflow-y-auto pb-24 lg:pb-0">
 			<div className="p-4">
 				<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 min-[1440px]:grid-cols-4 min-[1700px]:grid-cols-5 gap-4 pb-4">
 					{inStockProducts.map((product) => (

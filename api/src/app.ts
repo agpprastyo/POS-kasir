@@ -199,8 +199,10 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 		await next();
 	});
 
-	// Rate limit + Turnstile for login only; falls through to the Better Auth handler below.
+	// Rate limit + Turnstile for login and password reset request; falls through to the Better Auth handler below.
 	app.post("/api/auth/sign-in/email", loginGuard);
+	app.post("/api/auth/request-password-reset", loginGuard);
+	app.post("/api/auth/reset-password", loginRateLimit);
 	// Native Google ID-token sign-in (#520): same limiter, no Turnstile.
 	app.post("/api/auth/sign-in/social", loginRateLimit, async (c, next) => {
 		// ID-token path only: the redirect flow needs a client secret and would end in a 500.

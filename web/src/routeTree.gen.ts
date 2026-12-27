@@ -11,7 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LocaleRouteImport } from './routes/$locale'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as LocaleResetPasswordRouteImport } from './routes/$locale/reset-password'
 import { Route as LocaleLoginRouteImport } from './routes/$locale/login'
+import { Route as LocaleForgotPasswordRouteImport } from './routes/$locale/forgot-password'
 import { Route as LocaleDashboardRouteImport } from './routes/$locale/_dashboard'
 import { Route as LocaleDashboardIndexRouteImport } from './routes/$locale/_dashboard.index'
 import { Route as LocaleDashboardUsersRouteImport } from './routes/$locale/_dashboard.users'
@@ -39,9 +41,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LocaleResetPasswordRoute = LocaleResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => LocaleRoute,
+} as any)
 const LocaleLoginRoute = LocaleLoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const LocaleForgotPasswordRoute = LocaleForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
   getParentRoute: () => LocaleRoute,
 } as any)
 const LocaleDashboardRoute = LocaleDashboardRouteImport.update({
@@ -134,7 +146,9 @@ const LocaleDashboardProductIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$locale': typeof LocaleDashboardRouteWithChildren
+  '/$locale/forgot-password': typeof LocaleForgotPasswordRoute
   '/$locale/login': typeof LocaleLoginRoute
+  '/$locale/reset-password': typeof LocaleResetPasswordRoute
   '/$locale/account': typeof LocaleDashboardAccountRoute
   '/$locale/activity-logs': typeof LocaleDashboardActivityLogsRoute
   '/$locale/customers': typeof LocaleDashboardCustomersRoute
@@ -154,7 +168,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$locale': typeof LocaleDashboardIndexRoute
+  '/$locale/forgot-password': typeof LocaleForgotPasswordRoute
   '/$locale/login': typeof LocaleLoginRoute
+  '/$locale/reset-password': typeof LocaleResetPasswordRoute
   '/$locale/account': typeof LocaleDashboardAccountRoute
   '/$locale/activity-logs': typeof LocaleDashboardActivityLogsRoute
   '/$locale/customers': typeof LocaleDashboardCustomersRoute
@@ -175,7 +191,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$locale': typeof LocaleRouteWithChildren
   '/$locale/_dashboard': typeof LocaleDashboardRouteWithChildren
+  '/$locale/forgot-password': typeof LocaleForgotPasswordRoute
   '/$locale/login': typeof LocaleLoginRoute
+  '/$locale/reset-password': typeof LocaleResetPasswordRoute
   '/$locale/_dashboard/account': typeof LocaleDashboardAccountRoute
   '/$locale/_dashboard/activity-logs': typeof LocaleDashboardActivityLogsRoute
   '/$locale/_dashboard/customers': typeof LocaleDashboardCustomersRoute
@@ -197,7 +215,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$locale'
+    | '/$locale/forgot-password'
     | '/$locale/login'
+    | '/$locale/reset-password'
     | '/$locale/account'
     | '/$locale/activity-logs'
     | '/$locale/customers'
@@ -217,7 +237,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/$locale'
+    | '/$locale/forgot-password'
     | '/$locale/login'
+    | '/$locale/reset-password'
     | '/$locale/account'
     | '/$locale/activity-logs'
     | '/$locale/customers'
@@ -237,7 +259,9 @@ export interface FileRouteTypes {
     | '/'
     | '/$locale'
     | '/$locale/_dashboard'
+    | '/$locale/forgot-password'
     | '/$locale/login'
+    | '/$locale/reset-password'
     | '/$locale/_dashboard/account'
     | '/$locale/_dashboard/activity-logs'
     | '/$locale/_dashboard/customers'
@@ -276,11 +300,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$locale/reset-password': {
+      id: '/$locale/reset-password'
+      path: '/reset-password'
+      fullPath: '/$locale/reset-password'
+      preLoaderRoute: typeof LocaleResetPasswordRouteImport
+      parentRoute: typeof LocaleRoute
+    }
     '/$locale/login': {
       id: '/$locale/login'
       path: '/login'
       fullPath: '/$locale/login'
       preLoaderRoute: typeof LocaleLoginRouteImport
+      parentRoute: typeof LocaleRoute
+    }
+    '/$locale/forgot-password': {
+      id: '/$locale/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/$locale/forgot-password'
+      preLoaderRoute: typeof LocaleForgotPasswordRouteImport
       parentRoute: typeof LocaleRoute
     }
     '/$locale/_dashboard': {
@@ -440,12 +478,16 @@ const LocaleDashboardRouteWithChildren = LocaleDashboardRoute._addFileChildren(
 
 interface LocaleRouteChildren {
   LocaleDashboardRoute: typeof LocaleDashboardRouteWithChildren
+  LocaleForgotPasswordRoute: typeof LocaleForgotPasswordRoute
   LocaleLoginRoute: typeof LocaleLoginRoute
+  LocaleResetPasswordRoute: typeof LocaleResetPasswordRoute
 }
 
 const LocaleRouteChildren: LocaleRouteChildren = {
   LocaleDashboardRoute: LocaleDashboardRouteWithChildren,
+  LocaleForgotPasswordRoute: LocaleForgotPasswordRoute,
   LocaleLoginRoute: LocaleLoginRoute,
+  LocaleResetPasswordRoute: LocaleResetPasswordRoute,
 }
 
 const LocaleRouteWithChildren =

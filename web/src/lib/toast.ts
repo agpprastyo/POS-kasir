@@ -1,26 +1,48 @@
-import type { toast as sonner } from "sonner";
+import type { CSSProperties } from "react";
 
-// sonner (~10 KB gzip) is loaded after first paint: callers use this shim, the Toaster
-// (components/ui/sonner.tsx) calls toasterMounted() once subscribed so no toast is dropped.
+export type ToastType = "success" | "error" | "loading";
+
+export type ToastOptions = {
+	id?: string | number;
+	duration?: number;
+	description?: string;
+	style?: CSSProperties;
+	closeButton?: boolean;
+	position?: string;
+	action?: { label: string; onClick: () => void };
+};
+
+type PromiseData<T> = {
+	loading: string;
+	success: string | ((val: T) => string);
+	error?: string | ((err: unknown) => string);
+	finally?: () => void;
+};
+
+type Store = {
+	success: (message: string, options?: ToastOptions) => string | number;
+	error: (message: string, options?: ToastOptions) => string | number;
+	dismiss: (id?: string | number) => void;
+	promise: <T>(p: Promise<T>, data: PromiseData<T>) => string | number;
+};
+
 let mounted: () => void;
 const ready = new Promise<void>((r) => {
 	mounted = r;
 });
 export const toasterMounted = () => mounted();
 const load = () =>
-	Promise.all([ready, import("sonner")]).then(([, m]) => m.toast);
+	Promise.all([ready, import("@/components/ui/sonner")]).then(
+		([, m]) => m.toastStore as Store,
+	);
 
 export const toast = {
-	success: (...a: Parameters<typeof sonner.success>) =>
-		void load().then((t) => t.success(...a)),
-	error: (...a: Parameters<typeof sonner.error>) =>
-		void load().then((t) => t.error(...a)),
-	dismiss: (...a: Parameters<typeof sonner.dismiss>) =>
-		void load().then((t) => t.dismiss(...a)),
-	promise: <T>(
-		p: Promise<T>,
-		data: Parameters<typeof sonner.promise<T>>[1],
-	) => {
+	success: (message: string, options?: ToastOptions) =>
+		void load().then((t) => t.success(message, options)),
+	error: (message: string, options?: ToastOptions) =>
+		void load().then((t) => t.error(message, options)),
+	dismiss: (id?: string | number) => void load().then((t) => t.dismiss(id)),
+	promise: <T>(p: Promise<T>, data: PromiseData<T>) => {
 		p.catch(() => {});
 		void load().then((t) => t.promise(p, data));
 	},

@@ -343,3 +343,16 @@ Refs #652. Titik awal: master (JS awal 159,27 KB, JS total 318,93 KB). Tanpa fit
 |---|---|---|
 | JS awal | 159,27 | 154,51 |
 | JS total | 318,93 | 309,47 |
+
+## Pangkas bundle web tahap 4 (#676)
+
+Refs #676. Titik awal: master (JS awal 154,96 KB, JS total 310,28 KB / 97,3% batas 319 KB). Tanpa fitur yang dihapus.
+
+- `sonner` (~10,22 KB gz) diganti store pub/sub ringan di `src/lib/toast.ts` + `<Toaster />` di `src/components/ui/sonner.tsx` (tetap mempertahankan atribut `data-sonner-toast`, antrean sebelum mount, `id`, `duration`, `description`, `style`, `action`, `dismiss`, `promise`). Chunk `toast` 10,22 → 1,10 KB gz.
+- `react-easy-crop` (~8,2 KB gz) diganti cropper pointer-drag + zoom native di `src/components/common/ImageCropperDialog.tsx` (tipe `Area` dipindah ke `src/lib/utils.ts`). Stub `normalize-wheel` yang hanya dipakai `react-easy-crop` dihapus dari `vite.config.ts`.
+- Batas `totalJsKb` di `perf/budget.json` diperketat 319 → 305 KB gz (tetap memberi ruang ~9 KB untuk tahap offline `#318`/`#319`).
+
+| Metrik (gzip KB) | Sebelum | Sesudah | Batas lama | Batas baru |
+|---|---|---|---|---|
+| JS awal | 154,96 | 154,95 | 159,8 | 159,8 |
+| JS total | 310,28 | 295,76 | 319 | 305 |

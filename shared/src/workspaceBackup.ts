@@ -24,7 +24,10 @@ const category = z.strictObject({
 });
 const paymentMethod = z.strictObject({
 	name: text.min(1),
+	type: z.enum(["cash", "qris", "manual"]).optional(),
 	isActive: bool,
+	config: opt(text),
+	sortOrder: int.min(0).optional(),
 	createdAt: ts,
 	updatedAt: ts,
 });
@@ -182,7 +185,8 @@ const setting = z.strictObject({
 	updatedAt: ts,
 });
 
-const rows = <T extends z.ZodType>(t: T) => z.array(t).max(WORKSPACE_RESTORE_MAX_ROWS);
+const rows = <T extends z.ZodType>(t: T) =>
+	z.array(t).max(WORKSPACE_RESTORE_MAX_ROWS);
 
 export const workspaceBackupData = z.strictObject({
 	categories: rows(category),

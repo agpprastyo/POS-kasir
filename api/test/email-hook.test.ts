@@ -52,13 +52,16 @@ describe("createApp({ sendEmail }) (#664)", () => {
 		expect(res.status).toBe(200);
 		expect(sendEmail).toHaveBeenCalledOnce();
 		const [msg] = sendEmail.mock.calls[0] as unknown as [
-			{ to: string; subject: string; text: string },
+			{ to: string; subject: string; text: string; html?: string },
 		];
 		expect(msg.to).toBe("mail-u1@example.com");
 		expect(msg.subject).toContain("kata sandi");
 		expect(msg.text).toContain("Halo Budi");
 		expect(msg.text).toMatch(
 			/http:\/\/localhost:8787\/api\/auth\/reset-password\/\w+/,
+		);
+		expect(msg.html).toMatch(
+			/href="http:\/\/localhost:8787\/api\/auth\/reset-password\/\w+/,
 		);
 	});
 

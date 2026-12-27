@@ -5,10 +5,10 @@ const SECRET = "test-better-auth-secret-32-chars-minimum!!";
 
 describe("secrets encryption (#130)", () => {
 	it("round-trips plaintext with AES-GCM and prefixes output", async () => {
-		const cipher = await encryptSecret("SB-Mid-server-xyz123", SECRET);
+		const cipher = await encryptSecret("test-gateway-key-value", SECRET);
 		expect(cipher.startsWith("enc:v1:")).toBe(true);
-		expect(cipher).not.toContain("SB-Mid-server-xyz123");
-		expect(await decryptSecret(cipher, SECRET)).toBe("SB-Mid-server-xyz123");
+		expect(cipher).not.toContain("test-gateway-key-value");
+		expect(await decryptSecret(cipher, SECRET)).toBe("test-gateway-key-value");
 	});
 
 	it("uses a fresh IV on every encryption", async () => {

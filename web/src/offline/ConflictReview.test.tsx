@@ -44,7 +44,7 @@ const makeEntry = (overrides: Partial<OutboxEntry> = {}): OutboxEntry => ({
 	...overrides,
 });
 
-describe("ConflictReviewDialog (#319)", () => {
+describe("ConflictReviewDialog (issue 319)", () => {
 	// PNTC: OFFL-P11
 	it("OFFL-P11 lists conflicts with product/reason/detail, retries, and exports JSON", async () => {
 		const entry = makeEntry();

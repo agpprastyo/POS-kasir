@@ -31,7 +31,8 @@ const Toaster = () => {
 					key={item.id}
 					data-sonner-toast=""
 					data-type={item.type}
-					role={item.type === "error" ? "alert" : "status"}
+					role="status"
+					aria-live="polite"
 					style={item.style}
 					className="cn-toast pointer-events-auto flex items-center gap-2.5 rounded-sharp border border-border bg-popover px-3.5 py-2.5 text-sm text-popover-foreground"
 				>

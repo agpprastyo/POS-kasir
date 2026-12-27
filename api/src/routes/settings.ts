@@ -4,6 +4,7 @@ import {
 	backupSettings,
 	brandingSettings,
 	DEFAULT_BACKUP_SETTINGS,
+	DEFAULT_TAX_SETTINGS,
 	type GeneralSettings,
 	generalSettings,
 	type LogoUpload,
@@ -16,6 +17,8 @@ import {
 	type SmtpSettingsResponse,
 	smtpSettingsUpdate,
 	smtpTestEmailRequest,
+	type TaxSettings,
+	taxSettings,
 } from "@lokakas/shared";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -818,3 +821,42 @@ settingRoutes.post(
 		return ok(c, { results });
 	},
 );
+
+settingRoutes.get(
+	"/tax",
+	requirePermission("pos.use", "data.read", "settings.manage"),
+	async (c) => {
+		const db = createWorkspaceDb(c);
+		const stored = await readSetting(db, "tax");
+		const parsed = taxSettings.safeParse(stored);
+		return ok(c, parsed.success ? parsed.data : { ...DEFAULT_TAX_SETTINGS });
+	},
+);
+
+settingRoutes.put("/tax", requirePermission("settings.manage"), async (c) => {
+	const parsed = taxSettings.safeParse(await c.req.json().catch(() => null));
+	if (!parsed.success) return fail(c, "Invalid tax settings", 400);
+	const body: TaxSettings = parsed.data;
+
+	const db = createWorkspaceDb(c);
+	const fields = changedKeys(
+		{ ...DEFAULT_TAX_SETTINGS, ...(await readSetting(db, "tax")) },
+		body,
+	);
+	const serialized = JSON.stringify(body);
+	await db
+		.insert(schema.settings)
+		.values({ key: "tax", value: serialized })
+		.onConflictDoUpdate({
+			target: [schema.settings.workspaceId, schema.settings.key],
+			set: { value: serialized, updatedAt: new Date().toISOString() },
+		});
+	if (fields.length)
+		logActivity(c, {
+			action: "UPDATE",
+			entity: "SETTINGS",
+			entityId: "tax",
+			details: { fields },
+		});
+	return ok(c, body, "Tax settings updated");
+});

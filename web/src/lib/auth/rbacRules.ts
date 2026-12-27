@@ -82,6 +82,8 @@ export const RBAC_RULES: Record<string, Need> = {
 	"GET /settings/notifications": "settings.manage",
 	"PUT /settings/notifications": "settings.manage",
 	"POST /settings/notifications/test": "settings.manage",
+	"GET /settings/tax": ["pos.use", "data.read", "settings.manage"],
+	"PUT /settings/tax": "settings.manage",
 	"GET /settings/branding": ["pos.use", "data.read", "settings.manage"],
 	"PUT /settings/branding": "settings.manage",
 	"POST /settings/branding/logo": "settings.manage",

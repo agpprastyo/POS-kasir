@@ -92,6 +92,35 @@ export const smtpTestEmailRequest = z.object({
 	to: z.string().trim().email().max(255),
 });
 
+/** Body `PUT /settings/notifications`. `telegramBotToken` opsional: bila kosong, token lama dipertahankan. */
+export const notificationSettingsUpdate = z.object({
+	enabled: z.boolean(),
+	sendHour: z.number().int().min(0).max(23),
+	emailEnabled: z.boolean(),
+	emailRecipients: z.array(z.string().trim().email().max(255)).max(10),
+	telegramEnabled: z.boolean(),
+	telegramBotToken: z.string().trim().max(256).optional(),
+	clearTelegramBotToken: z.boolean().optional(),
+	telegramChatId: z.string().trim().max(64).optional(),
+	includeSales: z.boolean(),
+	includeLowStock: z.boolean(),
+	includeShifts: z.boolean(),
+});
+
+/** Data `GET /settings/notifications` — tidak pernah mengembalikan `telegramBotToken`. */
+export const notificationSettingsResponse = z.object({
+	enabled: z.boolean(),
+	sendHour: z.number().int().min(0).max(23),
+	emailEnabled: z.boolean(),
+	emailRecipients: z.array(z.string()),
+	telegramEnabled: z.boolean(),
+	telegramBotTokenSet: z.boolean(),
+	telegramChatId: z.string(),
+	includeSales: z.boolean(),
+	includeLowStock: z.boolean(),
+	includeShifts: z.boolean(),
+});
+
 export type BrandingSettings = z.infer<typeof brandingSettings>;
 export type PrinterPaperWidth = z.infer<typeof printerPaperWidth>;
 export type PrinterPrintMethod = z.infer<typeof printerPrintMethod>;
@@ -104,3 +133,9 @@ export type SmtpSettingsUpdate = z.infer<typeof smtpSettingsUpdate>;
 export type SmtpSettingsResponse = z.infer<typeof smtpSettingsResponse>;
 export type SmtpDnsCheckResponse = z.infer<typeof smtpDnsCheckResponse>;
 export type SmtpTestEmailRequest = z.infer<typeof smtpTestEmailRequest>;
+export type NotificationSettingsUpdate = z.infer<
+	typeof notificationSettingsUpdate
+>;
+export type NotificationSettingsResponse = z.infer<
+	typeof notificationSettingsResponse
+>;

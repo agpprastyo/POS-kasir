@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Menu } from "lucide-react";
+import { useState } from "react";
 import { ShiftControl } from "@/components/dashboard/ShiftControl";
 import { SettingsPanel } from "@/components/SettingsPanel.tsx";
 import { Button } from "@/components/ui/button";
@@ -35,8 +36,9 @@ export function DashboardMobileNav({
 	user,
 	handleLogout,
 }: DashboardMobileNavProps) {
+	const [open, setOpen] = useState(false);
 	return (
-		<Sheet>
+		<Sheet open={open} onOpenChange={setOpen}>
 			<SheetTrigger asChild>
 				<Button
 					variant="outline"
@@ -59,6 +61,7 @@ export function DashboardMobileNav({
 						to="/$locale"
 						// biome-ignore lint/suspicious/noExplicitAny: legacy any
 						params={{ locale } as any}
+						onClick={() => setOpen(false)}
 						className="flex min-h-11 items-center gap-3 font-heading font-bold"
 					>
 						{branding?.app_logo ? (
@@ -92,6 +95,7 @@ export function DashboardMobileNav({
 								// biome-ignore lint/suspicious/noExplicitAny: legacy any
 								params={{ locale } as any}
 								activeOptions={{ exact: item.to === "/$locale" }}
+								onClick={() => setOpen(false)}
 								className={cn(
 									"flex min-h-11 items-center gap-3 px-3 py-2.5 text-sm font-medium text-foreground transition-colors",
 									"hover:bg-accent",

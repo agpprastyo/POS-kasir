@@ -292,6 +292,7 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 			subtotal,
 			discountAmount: 0,
 			netSubtotal: subtotal,
+			note: item.note || null,
 		});
 
 		stockDeductions.push({

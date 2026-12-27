@@ -23,6 +23,8 @@ export const orderCreate = z.object({
 				productId: z.string(),
 				quantity: z.number().int().positive(),
 				optionIds: z.array(z.string()).optional(),
+				/** Optional per-line note (e.g. "no sugar"). Trimmed; whitespace-only stored as null. */
+				note: z.string().trim().max(200).optional(),
 			}),
 		)
 		.min(1),
@@ -104,6 +106,7 @@ export const orderItem = z.object({
 	subtotal: z.number().int(),
 	discountAmount: z.number().int(),
 	netSubtotal: z.number().int(),
+	note: z.string().nullable().optional(),
 });
 
 /** Respons `GET /orders/:id`, `POST /orders`, `POST /orders/:id/apply-promotion`. */

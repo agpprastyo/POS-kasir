@@ -160,15 +160,51 @@ describe("rbacRules mirror the API gates", () => {
 	it("AUTH-P61 a role holding a rule's key calls it; super admin calls every rule", () => {
 		for (const [key, need] of Object.entries(RBAC_RULES)) {
 			const [method, path] = key.split(" ") as ["GET", string];
-			for (const p of typeof need === "string" ? [need] : need)
+			if (typeof need === "object" && "all" in need) {
 				expect(
-					hasApiAccess({ role: "x", permissions: [p] }, method, path),
-					`${key} with ${p}`,
+					hasApiAccess({ role: "x", permissions: [...need.all] }, method, path),
+					`${key} with all`,
 				).toBe(true);
+				for (const p of need.all)
+					expect(
+						hasApiAccess({ role: "x", permissions: [p] }, method, path),
+						`${key} with only ${p}`,
+					).toBe(false);
+			} else {
+				for (const p of typeof need === "string" ? [need] : need)
+					expect(
+						hasApiAccess({ role: "x", permissions: [p] }, method, path),
+						`${key} with ${p}`,
+					).toBe(true);
+			}
 			expect(hasApiAccess({ role: "super_admin" }, method, path), key).toBe(
 				true,
 			);
 		}
+	});
+
+	it("POST /orders/{id}/refund requires both pos.use and order.refund", () => {
+		expect(
+			hasApiAccess(
+				{ role: "x", permissions: ["order.refund"] },
+				"POST",
+				"/orders/{id}/refund",
+			),
+		).toBe(false);
+		expect(
+			hasApiAccess(
+				{ role: "x", permissions: ["pos.use"] },
+				"POST",
+				"/orders/{id}/refund",
+			),
+		).toBe(false);
+		expect(
+			hasApiAccess(
+				{ role: "x", permissions: ["pos.use", "order.refund"] },
+				"POST",
+				"/orders/{id}/refund",
+			),
+		).toBe(true);
 	});
 
 	// PNTC: AUTH-N99

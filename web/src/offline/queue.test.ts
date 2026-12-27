@@ -287,6 +287,12 @@ describe("queue", () => {
 		await syncNow();
 		expect(h.toast).toHaveBeenCalledTimes(1);
 		expect(h.toast.mock.calls[0][1]).toMatchObject({ id: "sync-forbidden" });
+		await syncNow();
+		expect(h.toast).toHaveBeenCalledTimes(1);
+		h.sync.mockResolvedValueOnce({ synced: 0, conflicts: 0 });
+		await syncNow();
+		await syncNow();
+		expect(h.toast).toHaveBeenCalledTimes(2);
 		expect(retryTimers()).toBe(0);
 		expect(await refreshCount()).toBe(2);
 	});

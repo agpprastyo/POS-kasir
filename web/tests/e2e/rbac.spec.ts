@@ -409,6 +409,10 @@ test.describe("customer delete dialog", () => {
 		await expect(
 			page.getByText("Anda tidak memiliki izin untuk tindakan ini."),
 		).toBeVisible();
+		await expect(page.getByText(/Gagal menghapus pelanggan/i)).toHaveCount(0);
+		await expect(
+			page.getByText("Terjadi kesalahan yang tidak terduga"),
+		).toHaveCount(0);
 	});
 
 	test("CUST-N13 role without customer.delete has no delete action", async ({

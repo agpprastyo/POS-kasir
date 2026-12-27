@@ -84,11 +84,16 @@ export async function promptRelogin(userId = liveUserId()): Promise<boolean> {
 	return true;
 }
 
-/** 403 (pos.use removed or deactivated): entries stay queued, user is told, no retry timer. */
+let forbiddenWarnedKey: string | undefined;
+
+/** 403 (pos.use removed or deactivated): entries stay queued, user is told once per state change, no retry timer. */
 async function warnForbidden(userId: string) {
 	const { blocking: count } = await guardCounts(userId).catch(() => ({
 		blocking: 0,
 	}));
+	const key = `${userId}:${count}`;
+	if (forbiddenWarnedKey === key) return;
+	forbiddenWarnedKey = key;
 	toast.error(i18n.t("offline.forbidden", { count }), {
 		id: "sync-forbidden",
 		duration: 15e3,
@@ -139,6 +144,7 @@ async function run(force: boolean): Promise<void> {
 		});
 		if (r.stopped === "unauthorized") return void (await promptRelogin(userId));
 		if (r.stopped === "forbidden") return void (await warnForbidden(userId));
+		forbiddenWarnedKey = undefined;
 		retryAt =
 			r.retryAt ?? (r.stopped ? Date.now() + FALLBACK_RETRY_MS : undefined);
 	} catch (e) {

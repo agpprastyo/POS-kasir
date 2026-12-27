@@ -46,6 +46,32 @@ export function check({
 	return errors;
 }
 
+/** Compares parsed per-route `requirePermission(...)` guards in API routes against `RBAC_RULES`. */
+export function checkApiGuards({ apiGuards, rbacRules }) {
+	const errors = [];
+	const toList = (need) =>
+		typeof need === "string" ? [need] : "all" in need ? need.all : need;
+	for (const { key, perms } of apiGuards) {
+		const webNeed = rbacRules[key];
+		if (!webNeed) {
+			errors.push(`RBAC_RULES: missing ${key} (api: ${perms.join(", ")})`);
+			continue;
+		}
+		const apiSorted = [...new Set(perms)].sort();
+		const webSorted = [...new Set(toList(webNeed))].sort();
+		const matches =
+			typeof webNeed === "object" && "all" in webNeed
+				? apiSorted.every((p) => webSorted.includes(p))
+				: JSON.stringify(apiSorted) === JSON.stringify(webSorted);
+		if (!matches) {
+			errors.push(
+				`RBAC_RULES[${key}]: api requires [${apiSorted.join(", ")}] vs web [${webSorted.join(", ")}]`,
+			);
+		}
+	}
+	return errors;
+}
+
 if (process.argv[2] === "--self-test") {
 	const roles = {
 		permissions: { "a.read": "A", "pos.use": "P" },
@@ -71,6 +97,33 @@ if (process.argv[2] === "--self-test") {
 	assert.equal(bad({ actions: { read: "R", wipe: "W" } }).length, 1);
 	assert.equal(bad({ form: { own_role_hint: "h" } }).length, 1);
 	assert.equal(check({ ...ok, pntcRows: ["| X-P01 | `a.read` |"] }).length, 1);
+	assert.deepEqual(
+		checkApiGuards({
+			apiGuards: [
+				{ key: "GET /a", perms: ["a.read", "data.read"] },
+				{ key: "POST /r", perms: ["pos.use"] },
+			],
+			rbacRules: {
+				"GET /a": ["data.read", "a.read"],
+				"POST /r": { all: ["pos.use", "order.refund"] },
+			},
+		}),
+		[],
+	);
+	assert.equal(
+		checkApiGuards({
+			apiGuards: [{ key: "GET /missing", perms: ["a.read"] }],
+			rbacRules: {},
+		}).length,
+		1,
+	);
+	assert.equal(
+		checkApiGuards({
+			apiGuards: [{ key: "GET /a", perms: ["a.read"] }],
+			rbacRules: { "GET /a": ["data.read"] },
+		}).length,
+		1,
+	);
 	console.log("permission-sync self-test ok");
 	process.exit(0);
 }
@@ -80,6 +133,9 @@ const { permissions } = await import(join(root, "shared/src/permissions.ts"));
 const { MATRIX_ACTIONS, MATRIX_RESOURCES, SINGLE_PERMISSIONS } = await import(
 	join(root, "web/src/components/roles/matrix.ts")
 );
+const { RBAC_RULES } = await import(
+	join(root, "web/src/lib/auth/rbacRules.ts")
+);
 const locale = (l) =>
 	JSON.parse(readFileSync(join(root, `web/src/lib/locales/${l}.json`), "utf8"))
 		.roles;
@@ -88,19 +144,71 @@ const pntcRows = readdirSync(dir)
 	.filter((f) => f.endsWith(".md"))
 	.flatMap((f) => readFileSync(join(dir, f), "utf8").split("\n"))
 	.filter((l) => /^\| *[A-Z]{2,6}-[PN]\d+ *\|/.test(l));
-const errors = check({
-	shared: [...permissions],
-	matrix: [
-		...MATRIX_RESOURCES.flatMap((r) => MATRIX_ACTIONS.map((a) => `${r}.${a}`)),
-		...SINGLE_PERMISSIONS,
-	],
-	resources: [...MATRIX_RESOURCES],
-	actions: [...MATRIX_ACTIONS],
-	locales: { en: locale("en"), id: locale("id") },
-	pntcRows,
-});
+
+const routeFiles = {
+	miscRoutes: "api/src/routes/misc.ts",
+	userRoutes: "api/src/routes/users.ts",
+	roleRoutes: "api/src/routes/roles.ts",
+	categoryRoutes: "api/src/routes/categories.ts",
+	cancellationReasonRoutes: "api/src/routes/cancellationReasons.ts",
+	productRoutes: "api/src/routes/products.ts",
+	orderRoutes: "api/src/routes/orders.ts",
+	promotionRoutes: "api/src/routes/promotions.ts",
+	shiftRoutes: "api/src/routes/shifts.ts",
+	customerRoutes: "api/src/routes/customers.ts",
+	reportRoutes: "api/src/routes/reports.ts",
+	settingRoutes: "api/src/routes/settings.ts",
+	backupRoutes: "api/src/routes/backups.ts",
+	workspaceBackupRoutes: "api/src/routes/workspaceBackup.ts",
+};
+const normApiPath = (prefix, p) => {
+	const raw = (prefix === "/" ? "" : prefix) + (p === "/" ? "" : p);
+	return (
+		raw.replace(/^\/api\/v1/, "").replace(/:([a-zA-Z0-9_]+)/g, "{$1}") || "/"
+	);
+};
+const appSrc = readFileSync(join(root, "api/src/app.ts"), "utf8");
+const apiGuards = [];
+for (const [, prefix, varName] of appSrc.matchAll(
+	/app\.route\("([^"]+)",\s*(\w+)\)/g,
+)) {
+	const rel = routeFiles[varName];
+	if (!rel) continue;
+	const src = readFileSync(join(root, rel), "utf8");
+	const re = new RegExp(
+		`${varName}\\.(get|post|put|patch|delete)\\(\\s*"([^"]+)"\\s*,([\\s\\S]*?)requirePermission\\(([^)]+)\\)`,
+		"g",
+	);
+	for (const [, method, path, between, permArgs] of src.matchAll(re)) {
+		if (between.includes("});") || between.includes("=>")) continue;
+		const perms = [...permArgs.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+		apiGuards.push({
+			key: `${method.toUpperCase()} ${normApiPath(prefix, path)}`,
+			perms,
+		});
+	}
+}
+
+const errors = [
+	...check({
+		shared: [...permissions],
+		matrix: [
+			...MATRIX_RESOURCES.flatMap((r) =>
+				MATRIX_ACTIONS.map((a) => `${r}.${a}`),
+			),
+			...SINGLE_PERMISSIONS,
+		],
+		resources: [...MATRIX_RESOURCES],
+		actions: [...MATRIX_ACTIONS],
+		locales: { en: locale("en"), id: locale("id") },
+		pntcRows,
+	}),
+	...checkApiGuards({ apiGuards, rbacRules: RBAC_RULES }),
+];
 if (errors.length) {
 	for (const e of errors) console.error(`::error::permission sync: ${e}`);
 	process.exit(1);
 }
-console.log(`permission sync ok: ${permissions.length} permissions`);
+console.log(
+	`permission sync ok: ${permissions.length} permissions, ${apiGuards.length} api route guards`,
+);

@@ -902,27 +902,35 @@ orderRoutes.post(
 		const id = c.req.param("id");
 		const parsed = z
 			.object({
-				cancellationReasonId: z.number().int().positive(),
+				cancellationReasonId: z.number().int().positive().optional(),
 				cancellationNotes: z.string().trim().max(500).optional(),
+				reason: z.string().trim().min(1).max(500).optional(),
 			})
+			.refine(
+				(d) => d.cancellationReasonId !== undefined || d.reason !== undefined,
+				{ message: "Either cancellationReasonId or reason is required" },
+			)
 			.safeParse(await c.req.json().catch(() => null));
 		if (!parsed.success)
 			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
 		const body = parsed.data;
+		const notes = body.cancellationNotes ?? body.reason;
 
 		const db = createWorkspaceDb(c);
-		const [reason] = await db
-			.select({ id: schema.cancellationReasons.id })
-			.from(schema.cancellationReasons)
-			.where(
-				and(
-					eq(schema.cancellationReasons.id, body.cancellationReasonId),
-					eq(schema.cancellationReasons.isActive, true),
-				),
-			)
-			.limit(1);
-		if (!reason)
-			return fail(c, "Cancellation reason not found or inactive", 400);
+		if (body.cancellationReasonId !== undefined) {
+			const [reason] = await db
+				.select({ id: schema.cancellationReasons.id })
+				.from(schema.cancellationReasons)
+				.where(
+					and(
+						eq(schema.cancellationReasons.id, body.cancellationReasonId),
+						eq(schema.cancellationReasons.isActive, true),
+					),
+				)
+				.limit(1);
+			if (!reason)
+				return fail(c, "Cancellation reason not found or inactive", 400);
+		}
 
 		const [existing] = await db
 			.select()
@@ -949,7 +957,7 @@ orderRoutes.post(
 			.set({
 				status: "refunded",
 				cancellationReasonId: body.cancellationReasonId,
-				cancellationNotes: body.cancellationNotes,
+				cancellationNotes: notes,
 				updatedAt: now,
 			})
 			.where(and(eq(schema.orders.id, id), eq(schema.orders.status, "paid")))

@@ -142,7 +142,7 @@ const Toaster = () => {
 	return (
 		<section
 			aria-label="Notifications"
-			className="toaster pointer-events-none fixed right-4 bottom-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2"
+			className="toaster pointer-events-none fixed right-4 bottom-4 z-50 flex max-w-[min(22rem,calc(100vw-2rem))] flex-col items-end gap-2"
 		>
 			{list.map((item) => (
 				<div
@@ -152,7 +152,7 @@ const Toaster = () => {
 					role="status"
 					aria-live="polite"
 					style={item.style}
-					className="cn-toast pointer-events-auto flex items-center gap-2 rounded-sharp border border-border bg-popover px-3 py-2 text-xs leading-snug text-popover-foreground"
+					className="cn-toast pointer-events-auto flex w-fit max-w-full items-center gap-2 rounded-sharp border border-border bg-popover px-3 py-2 text-xs leading-tight text-popover-foreground"
 				>
 					{item.type === "success" && (
 						<CircleCheckIcon className="size-4 shrink-0" />

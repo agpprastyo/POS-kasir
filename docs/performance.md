@@ -354,5 +354,5 @@ Refs #676. Titik awal: master (JS awal 154,96 KB, JS total 310,28 KB / 97,3% bat
 
 | Metrik (gzip KB) | Sebelum | Sesudah | Batas lama | Batas baru |
 |---|---|---|---|---|
-| JS awal | 154,96 | 155,27 | 159,8 | 159,8 |
-| JS total | 310,28 | 295,63 | 319 | 305 |
+| JS awal | 154,96 | 154,95 | 159,8 | 159,8 |
+| JS total | 310,28 | 295,76 | 319 | 305 |

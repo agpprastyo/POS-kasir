@@ -32,14 +32,9 @@ function DashboardIndex() {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	const user = queryClient.getQueryData(meQueryOptions().queryKey) as any;
 
-	const [endDate, setEndDate] = useState<string>(
-		new Date().toISOString().split("T")[0],
-	);
-	const [startDate, setStartDate] = useState<string>(
-		new Date(new Date().setDate(new Date().getDate() - 30))
-			.toISOString()
-			.split("T")[0],
-	);
+	const today = new Date().toISOString().split("T")[0];
+	const [endDate, setEndDate] = useState<string>(today);
+	const [startDate, setStartDate] = useState<string>(today);
 
 	// Reports endpoints are manager+ (`api/src/routes/reports.ts`); cashier gets no widgets and no calls.
 	const canViewReports = canAccessRoute(user, "/$locale/reports");

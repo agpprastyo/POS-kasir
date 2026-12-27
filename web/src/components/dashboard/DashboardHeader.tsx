@@ -22,7 +22,7 @@ export function DashboardHeader({
 		<div className="flex flex-col justify-between gap-4 border border-hairline bg-panel p-4 sm:p-6 md:flex-row md:items-end md:p-8">
 			<PageHeader
 				className="min-w-0"
-				titleClassName="md:text-3xl"
+				titleClassName="text-xl sm:text-2xl md:text-3xl truncate"
 				title={
 					<>
 						{t("auth.welcome_back", "Welcome back")}, {username}!

@@ -50,6 +50,48 @@ export const midtransSettingsResponse = z.object({
 	source: z.enum(["db", "env", "none"]),
 });
 
+/** Body `PUT /settings/smtp`. `password` opsional: bila kosong, password lama dipertahankan. */
+export const smtpSettingsUpdate = z.object({
+	host: z.string().trim().min(1).max(255),
+	port: z.union([z.literal(465), z.literal(587)]),
+	secure: z.boolean(),
+	username: z.string().trim().min(1).max(255),
+	password: z.string().max(512).optional(),
+	clearPassword: z.boolean().optional(),
+	fromEmail: z.string().trim().email().max(255),
+	fromName: z.string().trim().max(120).optional(),
+	dkimSelector: z.string().trim().max(64).optional(),
+});
+
+/** Data `GET /settings/smtp` — tidak pernah mengembalikan `password`. */
+export const smtpSettingsResponse = z.object({
+	host: z.string(),
+	port: z.union([z.literal(465), z.literal(587)]),
+	secure: z.boolean(),
+	username: z.string(),
+	passwordSet: z.boolean(),
+	fromEmail: z.string(),
+	fromName: z.string(),
+	dkimSelector: z.string(),
+});
+
+export const dnsCheckStatus = z.object({
+	status: z.enum(["pass", "missing", "skipped", "error"]),
+	record: z.string().optional(),
+});
+
+export const smtpDnsCheckResponse = z.object({
+	domain: z.string(),
+	spf: dnsCheckStatus,
+	dkim: dnsCheckStatus,
+	dmarc: dnsCheckStatus,
+	warnings: z.array(z.string()),
+});
+
+export const smtpTestEmailRequest = z.object({
+	to: z.string().trim().email().max(255),
+});
+
 export type BrandingSettings = z.infer<typeof brandingSettings>;
 export type PrinterPaperWidth = z.infer<typeof printerPaperWidth>;
 export type PrinterPrintMethod = z.infer<typeof printerPrintMethod>;
@@ -58,3 +100,7 @@ export type LogoUpload = z.infer<typeof logoUpload>;
 export type GeneralSettings = z.infer<typeof generalSettings>;
 export type MidtransSettingsUpdate = z.infer<typeof midtransSettingsUpdate>;
 export type MidtransSettingsResponse = z.infer<typeof midtransSettingsResponse>;
+export type SmtpSettingsUpdate = z.infer<typeof smtpSettingsUpdate>;
+export type SmtpSettingsResponse = z.infer<typeof smtpSettingsResponse>;
+export type SmtpDnsCheckResponse = z.infer<typeof smtpDnsCheckResponse>;
+export type SmtpTestEmailRequest = z.infer<typeof smtpTestEmailRequest>;

@@ -11,6 +11,9 @@ import {
 	midtransSettingsUpdate,
 	type PrinterSettings,
 	printerSettings,
+	type SmtpSettingsResponse,
+	smtpSettingsUpdate,
+	smtpTestEmailRequest,
 } from "@lokakas/shared";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -19,7 +22,8 @@ import { logActivity } from "../lib/activity";
 import { getCachedJson, setCachedJson } from "../lib/cache";
 import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { fail, ok } from "../lib/response";
-import { encryptSecret } from "../lib/secrets";
+import { decryptSecret, encryptSecret } from "../lib/secrets";
+import { checkEmailDns, sendMail } from "../lib/smtp";
 import { uploadAsset, validateImageUpload } from "../lib/storage";
 import {
 	requireAuth,
@@ -436,5 +440,165 @@ settingRoutes.put(
 			source: serverKeyEnc ? "db" : hasEnvKey ? "env" : "none",
 		};
 		return ok(c, res, "Midtrans settings updated");
+	},
+);
+
+function toSmtpResponse(stored: Record<string, unknown>): SmtpSettingsResponse {
+	const port = stored.port === 465 ? 465 : 587;
+	return {
+		host: typeof stored.host === "string" ? stored.host : "",
+		port,
+		secure: typeof stored.secure === "boolean" ? stored.secure : port === 465,
+		username: typeof stored.username === "string" ? stored.username : "",
+		passwordSet:
+			typeof stored.passwordEnc === "string" && stored.passwordEnc.length > 0,
+		fromEmail: typeof stored.fromEmail === "string" ? stored.fromEmail : "",
+		fromName: typeof stored.fromName === "string" ? stored.fromName : "",
+		dkimSelector:
+			typeof stored.dkimSelector === "string" ? stored.dkimSelector : "",
+	};
+}
+
+settingRoutes.get("/smtp", requirePermission("settings.manage"), async (c) => {
+	const db = createWorkspaceDb(c);
+	const stored = await readSetting(db, "smtp");
+	return ok(c, toSmtpResponse(stored));
+});
+
+settingRoutes.put("/smtp", requirePermission("settings.manage"), async (c) => {
+	const parsed = smtpSettingsUpdate.safeParse(
+		await c.req.json().catch(() => null),
+	);
+	if (!parsed.success) return fail(c, "Invalid SMTP settings", 400);
+	const body = parsed.data;
+
+	const db = createWorkspaceDb(c);
+	const before = await readSetting(db, "smtp");
+	let passwordEnc =
+		typeof before.passwordEnc === "string" ? before.passwordEnc : undefined;
+	const fields: string[] = [];
+
+	for (const k of [
+		"host",
+		"port",
+		"secure",
+		"username",
+		"fromEmail",
+		"fromName",
+		"dkimSelector",
+	] as const) {
+		if (before[k] !== body[k]) fields.push(k);
+	}
+
+	if (body.clearPassword) {
+		if (passwordEnc) fields.push("password");
+		passwordEnc = undefined;
+	} else if (body.password && body.password.length > 0) {
+		if (!c.env.BETTER_AUTH_SECRET) {
+			return fail(c, "Encryption secret is not configured", 500);
+		}
+		passwordEnc = await encryptSecret(body.password, c.env.BETTER_AUTH_SECRET);
+		fields.push("password");
+	}
+
+	const next: Record<string, unknown> = {
+		host: body.host,
+		port: body.port,
+		secure: body.secure,
+		username: body.username,
+		fromEmail: body.fromEmail,
+		fromName: body.fromName ?? "",
+		dkimSelector: body.dkimSelector ?? "",
+		...(passwordEnc ? { passwordEnc } : {}),
+	};
+	const serialized = JSON.stringify(next);
+	await db
+		.insert(schema.settings)
+		.values({ key: "smtp", value: serialized })
+		.onConflictDoUpdate({
+			target: [schema.settings.workspaceId, schema.settings.key],
+			set: { value: serialized, updatedAt: new Date().toISOString() },
+		});
+
+	if (fields.length)
+		logActivity(c, {
+			action: "UPDATE",
+			entity: "SETTINGS",
+			entityId: "smtp",
+			details: {
+				fields,
+				...(fields.includes("password") && {
+					password: passwordEnc ? "set" : "removed",
+				}),
+			},
+		});
+
+	return ok(c, toSmtpResponse(next), "SMTP settings updated");
+});
+
+settingRoutes.post(
+	"/smtp/check-dns",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const db = createWorkspaceDb(c);
+		const stored = await readSetting(db, "smtp");
+		const fromEmail =
+			typeof stored.fromEmail === "string" ? stored.fromEmail : "";
+		if (!fromEmail) return fail(c, "SMTP fromEmail is not configured", 400);
+		const dkimSelector =
+			typeof stored.dkimSelector === "string" ? stored.dkimSelector : undefined;
+		const username =
+			typeof stored.username === "string" ? stored.username : undefined;
+		const result = await checkEmailDns(fromEmail, dkimSelector, username);
+		return ok(c, result);
+	},
+);
+
+settingRoutes.post(
+	"/smtp/test",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const parsed = smtpTestEmailRequest.safeParse(
+			await c.req.json().catch(() => null),
+		);
+		if (!parsed.success) return fail(c, "Invalid recipient email", 400);
+
+		const db = createWorkspaceDb(c);
+		const stored = await readSetting(db, "smtp");
+		const cfg = toSmtpResponse(stored);
+		if (!cfg.host || !cfg.username || !cfg.fromEmail || !cfg.passwordSet) {
+			return fail(c, "SMTP is not fully configured", 400);
+		}
+		if (!c.env.BETTER_AUTH_SECRET) {
+			return fail(c, "Encryption secret is not configured", 500);
+		}
+
+		try {
+			const password = await decryptSecret(
+				stored.passwordEnc as string,
+				c.env.BETTER_AUTH_SECRET,
+			);
+			await sendMail(
+				{
+					host: cfg.host,
+					port: cfg.port,
+					secure: cfg.secure,
+					username: cfg.username,
+					password,
+					fromEmail: cfg.fromEmail,
+					fromName: cfg.fromName || undefined,
+				},
+				{
+					to: parsed.data.to,
+					subject: "LokaKas SMTP Test",
+					text: "Ini adalah email uji dari pengaturan SMTP LokaKas.",
+				},
+			);
+			return ok(c, { sent: true }, "Test email sent");
+		} catch (err) {
+			const message = err instanceof Error ? err.message : "SMTP send failed";
+			console.error("smtp test failed:", message);
+			return fail(c, message, 502);
+		}
 	},
 );

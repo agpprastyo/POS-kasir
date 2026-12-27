@@ -157,6 +157,8 @@ const EXPECTED: Record<string, string> = {
 	"GET /api/v1/settings/notifications": "settings.manage",
 	"PUT /api/v1/settings/notifications": "settings.manage",
 	"POST /api/v1/settings/notifications/test": "settings.manage",
+	"GET /api/v1/settings/tax": "pos.use|data.read|settings.manage",
+	"PUT /api/v1/settings/tax": "settings.manage",
 	"GET /api/v1/backups": "settings.manage",
 	"POST /api/v1/backups/run": "settings.manage",
 	"GET /api/v1/backups/:kind/:date/download": "settings.manage",

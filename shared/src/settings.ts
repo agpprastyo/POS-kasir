@@ -121,6 +121,23 @@ export const notificationSettingsResponse = z.object({
 	includeShifts: z.boolean(),
 });
 
+/** Body `PUT /settings/tax` dan data `GET /settings/tax`. */
+export const taxSettings = z.object({
+	enabled: z.boolean(),
+	taxRatePercent: z.number().min(0).max(100),
+	taxInclusive: z.boolean(),
+	serviceChargeEnabled: z.boolean(),
+	serviceChargePercent: z.number().min(0).max(100),
+});
+
+export const DEFAULT_TAX_SETTINGS: TaxSettings = {
+	enabled: false,
+	taxRatePercent: 11,
+	taxInclusive: false,
+	serviceChargeEnabled: false,
+	serviceChargePercent: 0,
+};
+
 export type BrandingSettings = z.infer<typeof brandingSettings>;
 export type PrinterPaperWidth = z.infer<typeof printerPaperWidth>;
 export type PrinterPrintMethod = z.infer<typeof printerPrintMethod>;
@@ -139,3 +156,4 @@ export type NotificationSettingsUpdate = z.infer<
 export type NotificationSettingsResponse = z.infer<
 	typeof notificationSettingsResponse
 >;
+export type TaxSettings = z.infer<typeof taxSettings>;

@@ -1,7 +1,13 @@
 import { type ClassValue, clsx } from "clsx";
 import i18n from "i18next";
-import type { Area } from "react-easy-crop";
 import { twMerge } from "tailwind-merge";
+
+export interface Area {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
 
 export function cn(...inputs: ClassValue[]) {
 	return twMerge(clsx(inputs));

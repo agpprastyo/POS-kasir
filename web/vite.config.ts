@@ -61,10 +61,6 @@ const STUBS: [RegExp, string][] = [
 		/\/@tanstack\/devtools-event-client\/dist\/esm\/(index|plugin)\.js$/,
 		"export class EventClient{on(){return()=>{}}emit(){}}",
 	],
-	[
-		/\/normalize-wheel\/(index|src\/normalizeWheel)\.js$/,
-		"export default function(e){var sX=0,sY=0,pX=0,pY=0;if('detail'in e)sY=e.detail;if('wheelDelta'in e)sY=-e.wheelDelta/120;if('wheelDeltaY'in e)sY=-e.wheelDeltaY/120;if('wheelDeltaX'in e)sX=-e.wheelDeltaX/120;if('axis'in e&&e.axis===e.HORIZONTAL_AXIS){sX=sY;sY=0}pX=sX*10;pY=sY*10;if('deltaY'in e)pY=e.deltaY;if('deltaX'in e)pX=e.deltaX;if((pX||pY)&&e.deltaMode){if(e.deltaMode==1){pX*=40;pY*=40}else{pX*=800;pY*=800}}if(pX&&!sX)sX=pX<1?-1:1;if(pY&&!sY)sY=pY<1?-1:1;return{spinX:sX,spinY:sY,pixelX:pX,pixelY:pY}}",
-	],
 	// zod's cycle memoizer only serves recursive schemas (z.lazy/z.json), which no schema uses.
 	[
 		/\/zod\/v4\/core\/memoizer\.js$/,
@@ -270,8 +266,7 @@ const config = defineConfig({
 							? "vendor-framework"
 							: undefined;
 					if (eagerSet(api).has(id)) return "main";
-					if (/\/node_modules\/sonner\/|\/ui\/sonner\.tsx$/.test(id))
-						return "toast";
+					if (/\/ui\/sonner\.tsx$/.test(id)) return "toast";
 					if (id.includes("/src/offline/")) return "offline";
 					if (/\/locales\/en\.json$/.test(id)) return "locale-en";
 					if (loginSet(api).has(id)) return;

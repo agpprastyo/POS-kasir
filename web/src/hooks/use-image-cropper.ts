@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
-import type { Area } from "react-easy-crop";
-import { getCroppedImg, readFile } from "@/lib/utils";
+import { type Area, getCroppedImg, readFile } from "@/lib/utils";
 
 export function useImageCropper() {
 	const [imageSrc, setImageSrc] = useState<string | null>(null);

@@ -157,6 +157,7 @@ const orderItem = z.strictObject({
 	subtotal: int.min(0),
 	discountAmount: int.min(0),
 	netSubtotal: int.min(0),
+	note: opt(text),
 });
 const orderItemOption = z.strictObject({
 	id,

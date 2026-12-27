@@ -374,6 +374,7 @@ export function toOrderList(
 				product_name: i.productName,
 				quantity: i.quantity,
 				price: i.priceAtSale,
+				note: i.note ?? null,
 			})),
 		})),
 		pagination,
@@ -405,6 +406,7 @@ export const toOrderDetail = (o: OrderRow) => ({
 		price: i.priceAtSale,
 		subtotal: i.subtotal,
 		net_subtotal: i.netSubtotal,
+		note: i.note ?? null,
 	})),
 });
 
@@ -416,6 +418,7 @@ export function toCreateOrderPayload(
 		product: { id?: string };
 		variant?: { id?: string };
 		quantity: number;
+		note?: string;
 	}[],
 	type: OrderType | "takeaway",
 	customerId?: string | null,
@@ -427,6 +430,7 @@ export function toCreateOrderPayload(
 			productId: i.product.id as string,
 			quantity: i.quantity,
 			optionIds: i.variant?.id ? [i.variant.id] : undefined,
+			note: i.note?.trim() || undefined,
 		})),
 	};
 }

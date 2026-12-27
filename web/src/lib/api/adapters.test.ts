@@ -232,6 +232,17 @@ describe("checkout payloads follow the Worker zod schemas", () => {
 		});
 	});
 
+	it("createOrderSchema: trims note and omits whitespace-only note", () => {
+		const body = toCreateOrderPayload(
+			[
+				{ product: { id: "p1" }, quantity: 1, note: "  no sugar  " },
+				{ product: { id: "p2" }, quantity: 1, note: "   " },
+			],
+			"dine_in",
+		);
+		expect(body.items.map((i) => i.note)).toEqual(["no sugar", undefined]);
+	});
+
 	it("walk-in customer and dine_in are left as-is, no snake_case keys", () => {
 		const body = toCreateOrderPayload(
 			[{ product: { id: "p1" }, quantity: 1 }],

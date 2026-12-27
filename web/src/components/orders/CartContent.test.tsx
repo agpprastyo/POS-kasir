@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CartContent } from "./CartContent";
 
@@ -108,5 +108,31 @@ describe("CartContent cart line", () => {
 		expect(
 			screen.getByTestId("cart-line").querySelector(".bg-muted"),
 		).toBeNull();
+	});
+
+	it("opens note input and reports edits via updateNote", () => {
+		const onNote = vi.fn();
+		render(
+			<CartContent
+				cart={[long as never]}
+				t={(k: string) => k}
+				selectedCustomerId={null}
+				setSelectedCustomerId={vi.fn()}
+				selectedOrderType={"dine_in" as never}
+				setSelectedOrderType={vi.fn()}
+				updateQuantity={vi.fn()}
+				updateNote={onNote}
+				removeFromCart={vi.fn()}
+				calculateTotal={() => 0}
+				handleCheckout={vi.fn()}
+				canCheckout
+			/>,
+			{ wrapper },
+		);
+		fireEvent.click(screen.getByTestId("cart-note-toggle"));
+		const input = screen.getByTestId("cart-note-input") as HTMLInputElement;
+		expect(input.maxLength).toBe(200);
+		fireEvent.change(input, { target: { value: "tanpa gula" } });
+		expect(onNote).toHaveBeenCalledWith("p", "tanpa gula", "v");
 	});
 });

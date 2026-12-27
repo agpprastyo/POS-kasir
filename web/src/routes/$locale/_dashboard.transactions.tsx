@@ -55,6 +55,7 @@ type OrderWithItems = {
 		quantity: number;
 		product_option_name?: string;
 		price: number;
+		note?: string | null;
 	}>;
 	payment_amount?: number;
 	queue_number?: string;

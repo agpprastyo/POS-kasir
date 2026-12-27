@@ -204,6 +204,16 @@ function OrderPage() {
 		});
 	};
 
+	const updateNote = (productId: string, note: string, variantId?: string) => {
+		setCart((prev) =>
+			prev.map((item) =>
+				item.product.id === productId && item.variant?.id === variantId
+					? { ...item, note }
+					: item,
+			),
+		);
+	};
+
 	const calculateTotal = () => {
 		return cart.reduce((total, item) => {
 			const price =
@@ -341,6 +351,7 @@ function OrderPage() {
 							selectedOrderType={selectedOrderType}
 							setSelectedOrderType={setSelectedOrderType}
 							updateQuantity={updateQuantity}
+							updateNote={updateNote}
 							removeFromCart={removeFromCart}
 							calculateTotal={calculateTotal}
 							handleCheckout={handleCheckout}
@@ -360,6 +371,7 @@ function OrderPage() {
 					selectedOrderType={selectedOrderType}
 					setSelectedOrderType={setSelectedOrderType}
 					updateQuantity={updateQuantity}
+					updateNote={updateNote}
 					removeFromCart={removeFromCart}
 					calculateTotal={calculateTotal}
 					handleCheckout={handleCheckout}

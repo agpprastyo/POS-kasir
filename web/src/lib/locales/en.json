@@ -712,6 +712,8 @@
 		"current_order": "Current Order",
 		"items": "items",
 		"empty_cart": "Cart is empty",
+		"note_add": "Add note",
+		"note_placeholder": "Note (e.g. no sugar)",
 		"subtotal": "Subtotal",
 		"total": "Total",
 		"charge": "Charge",

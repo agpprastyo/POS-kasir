@@ -707,6 +707,8 @@
 		"current_order": "Pesanan Saat Ini",
 		"items": "item",
 		"empty_cart": "Keranjang kosong",
+		"note_add": "Tambah catatan",
+		"note_placeholder": "Catatan (mis. tanpa gula)",
 		"subtotal": "Subtotal",
 		"total": "Total",
 		"charge": "Bayar",

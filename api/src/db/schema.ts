@@ -438,6 +438,7 @@ export const orderItems = sqliteTable(
 		subtotal: integer("subtotal").notNull(),
 		discountAmount: integer("discount_amount").notNull().default(0),
 		netSubtotal: integer("net_subtotal").notNull(),
+		note: text("note"),
 	},
 	(table) => [index("idx_order_items_order_id").on(table.orderId)],
 );

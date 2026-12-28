@@ -776,3 +776,125 @@ reportRoutes.get("/export", requirePermission("report.view"), async (c) => {
 		},
 	});
 });
+
+reportRoutes.get(
+	"/tax-summary",
+	requirePermission("report.view"),
+	async (c) => {
+		const start = c.req.query("startDate");
+		const end = c.req.query("endDate");
+		const format = c.req.query("format");
+		const db = createWorkspaceDb(c);
+
+		const filters = [eq(schema.orders.status, "paid")];
+		if (start && /^\d{4}-\d{2}-\d{2}$/.test(start)) {
+			filters.push(gte(schema.orders.createdAt, `${start}T00:00:00.000Z`));
+		}
+		if (end && /^\d{4}-\d{2}-\d{2}$/.test(end)) {
+			filters.push(lte(schema.orders.createdAt, `${end}T23:59:59.999Z`));
+		}
+
+		const rows = await db
+			.select({
+				createdAt: schema.orders.createdAt,
+				grossTotal: schema.orders.grossTotal,
+				discountAmount: schema.orders.discountAmount,
+				taxAmount: schema.orders.taxAmount,
+				serviceChargeAmount: schema.orders.serviceChargeAmount,
+				netTotal: schema.orders.netTotal,
+			})
+			.from(schema.orders)
+			.where(and(...filters));
+
+		const byMonth = new Map<
+			string,
+			{
+				month: string;
+				orderCount: number;
+				grossTotal: number;
+				discountAmount: number;
+				taxAmount: number;
+				serviceChargeAmount: number;
+				netTotal: number;
+			}
+		>();
+		const totals = {
+			orderCount: 0,
+			grossTotal: 0,
+			discountAmount: 0,
+			taxAmount: 0,
+			serviceChargeAmount: 0,
+			netTotal: 0,
+		};
+
+		for (const r of rows) {
+			const month = r.createdAt.slice(0, 7);
+			const bucket = byMonth.get(month) ?? {
+				month,
+				orderCount: 0,
+				grossTotal: 0,
+				discountAmount: 0,
+				taxAmount: 0,
+				serviceChargeAmount: 0,
+				netTotal: 0,
+			};
+			const gross = Number(r.grossTotal ?? 0);
+			const discount = Number(r.discountAmount ?? 0);
+			const tax = Number(r.taxAmount ?? 0);
+			const sc = Number(r.serviceChargeAmount ?? 0);
+			const net = Number(r.netTotal ?? 0);
+
+			bucket.orderCount += 1;
+			bucket.grossTotal += gross;
+			bucket.discountAmount += discount;
+			bucket.taxAmount += tax;
+			bucket.serviceChargeAmount += sc;
+			bucket.netTotal += net;
+			byMonth.set(month, bucket);
+
+			totals.orderCount += 1;
+			totals.grossTotal += gross;
+			totals.discountAmount += discount;
+			totals.taxAmount += tax;
+			totals.serviceChargeAmount += sc;
+			totals.netTotal += net;
+		}
+
+		const months = [...byMonth.values()].sort((a, b) =>
+			a.month.localeCompare(b.month),
+		);
+
+		if (format === "csv") {
+			const csv = buildCsv(
+				[
+					"month",
+					"order_count",
+					"gross_total",
+					"discount_amount",
+					"tax_amount",
+					"service_charge_amount",
+					"net_total",
+				],
+				months.map((m) => [
+					m.month,
+					m.orderCount,
+					m.grossTotal,
+					m.discountAmount,
+					m.taxAmount,
+					m.serviceChargeAmount,
+					m.netTotal,
+				]),
+			);
+			return new Response(csv, {
+				status: 200,
+				headers: {
+					"content-type": "text/csv; charset=utf-8",
+					"content-disposition":
+						'attachment; filename="tax-summary-report.csv"',
+				},
+			});
+		}
+
+		return ok(c, { months, totals });
+	},
+);

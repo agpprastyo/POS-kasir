@@ -6,7 +6,7 @@ import {
 	toggleWidgetSize,
 } from "./dashboardLayout";
 
-describe("dashboardLayout (#134)", () => {
+describe("dashboardLayout", () => {
 	it("moves a widget up and down without mutating input", () => {
 		const down = moveWidget(DEFAULT_DASHBOARD_LAYOUT, "stats", "down");
 		expect(down[0]?.id).toBe("sales_chart");

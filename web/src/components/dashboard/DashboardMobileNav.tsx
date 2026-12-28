@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Menu } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ShiftControl } from "@/components/dashboard/ShiftControl";
 import { SettingsPanel } from "@/components/SettingsPanel.tsx";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,72 @@ export function DashboardMobileNav({
 	handleLogout,
 }: DashboardMobileNavProps) {
 	const [open, setOpen] = useState(false);
+
+	useEffect(() => {
+		let start: { x: number; y: number; skip: boolean } | null = null;
+
+		const isInsideExcluded = (target: EventTarget | null) => {
+			let el = target instanceof HTMLElement ? target : null;
+			while (el) {
+				const tag = el.tagName;
+				if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+					return true;
+				}
+				if (!open && el.getAttribute("role") === "dialog") {
+					return true;
+				}
+				if (
+					el.scrollWidth > el.clientWidth + 1 &&
+					/(auto|scroll)/.test(getComputedStyle(el).overflowX)
+				) {
+					return true;
+				}
+				el = el.parentElement;
+			}
+			return false;
+		};
+
+		const onTouchStart = (e: TouchEvent) => {
+			if (window.innerWidth >= 768 || e.touches.length !== 1) {
+				start = null;
+				return;
+			}
+			const touch = e.touches[0];
+			if (!touch) return;
+			start = {
+				x: touch.clientX,
+				y: touch.clientY,
+				skip: isInsideExcluded(e.target),
+			};
+		};
+
+		const onTouchEnd = (e: TouchEvent) => {
+			if (!start || e.changedTouches.length !== 1) {
+				start = null;
+				return;
+			}
+			const touch = e.changedTouches[0];
+			const s = start;
+			start = null;
+			if (!touch) return;
+			const dx = touch.clientX - s.x;
+			const dy = touch.clientY - s.y;
+			if (Math.abs(dx) <= 60 || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+			if (!open && !s.skip && s.x >= 24 && s.x <= 80 && dx > 60) {
+				setOpen(true);
+			} else if (open && dx < -60) {
+				setOpen(false);
+			}
+		};
+
+		window.addEventListener("touchstart", onTouchStart, { passive: true });
+		window.addEventListener("touchend", onTouchEnd, { passive: true });
+		return () => {
+			window.removeEventListener("touchstart", onTouchStart);
+			window.removeEventListener("touchend", onTouchEnd);
+		};
+	}, [open]);
+
 	return (
 		<Sheet open={open} onOpenChange={setOpen}>
 			<SheetTrigger asChild>

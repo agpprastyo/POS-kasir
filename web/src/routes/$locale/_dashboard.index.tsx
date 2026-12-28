@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { DashboardPaymentChart } from "@/components/dashboard/DashboardPaymentChart";
@@ -8,6 +7,7 @@ import { DashboardQuickActions } from "@/components/dashboard/DashboardQuickActi
 import { DashboardSalesChart } from "@/components/dashboard/DashboardSalesChart";
 import { DashboardStats } from "@/components/dashboard/DashboardStats";
 import { DashboardTopProducts } from "@/components/dashboard/DashboardTopProducts";
+import { useDateRange } from "@/context/DateRangeContext";
 import { meQueryOptions } from "@/lib/api/query/auth";
 import {
 	useDashboardSummaryQuery,
@@ -32,9 +32,11 @@ function DashboardIndex() {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	const user = queryClient.getQueryData(meQueryOptions().queryKey) as any;
 
-	const today = new Date().toISOString().split("T")[0];
-	const [endDate, setEndDate] = useState<string>(today);
-	const [startDate, setStartDate] = useState<string>(today);
+	const {
+		dateRange: { start: startDate, end: endDate },
+		setStartDate,
+		setEndDate,
+	} = useDateRange();
 
 	// Reports endpoints are manager+ (`api/src/routes/reports.ts`); cashier gets no widgets and no calls.
 	const canViewReports = canAccessRoute(user, "/$locale/reports");

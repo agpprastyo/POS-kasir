@@ -12,6 +12,7 @@ import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { CloseShiftModal } from "@/components/modals/CloseShiftModal";
 import { OpenShiftModal } from "@/components/modals/OpenShiftModal";
 import { useAuth } from "@/context/AuthContext";
+import { DateRangeProvider } from "@/context/DateRangeContext";
 import { useNavigationMenu } from "@/hooks/useNavigationMenu";
 import { useSidebarWidth } from "@/hooks/useSidebarWidth";
 import { meQueryOptions } from "@/lib/api/query/auth";
@@ -153,7 +154,9 @@ function DashboardLayout() {
 						/>
 
 						<div className="mt-12 md:mt-0 flex-1 min-w-0">
-							<Outlet />
+							<DateRangeProvider>
+								<Outlet />
+							</DateRangeProvider>
 						</div>
 					</main>
 				</div>

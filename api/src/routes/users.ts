@@ -532,3 +532,36 @@ userRoutes.delete("/:id", requirePermission("user.delete"), async (c) => {
 	logActivity(c, { action: "DELETE", entity: "USER", entityId: id });
 	return ok(c, null, "User deactivated");
 });
+
+userRoutes.delete("/:id/mfa", requirePermission("user.update"), async (c) => {
+	const actor = c.get("user");
+	if (!actor.isSuperAdmin) {
+		return fail(c, "Forbidden: only a super admin can reset MFA", 403);
+	}
+	const id = c.req.param("id");
+	const db = createWorkspaceDb(c);
+	const [found] = await db
+		.select({ id: schema.user.id })
+		.from(schema.workspaceMembers)
+		.innerJoin(schema.user, eq(schema.workspaceMembers.userId, schema.user.id))
+		.where(eq(schema.user.id, id))
+		.limit(1);
+	if (!found) return fail(c, "User not found", 404);
+
+	await db.batch([
+		db.delete(schema.twoFactor).where(eq(schema.twoFactor.userId, id)),
+		db
+			.update(schema.user)
+			.set({ twoFactorEnabled: false, updatedAt: new Date() })
+			.where(eq(schema.user.id, id)),
+		db.delete(schema.session).where(eq(schema.session.userId, id)),
+	]);
+
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "USER",
+		entityId: id,
+		details: { event: "MFA_RESET" },
+	});
+	return ok(c, null, "MFA reset successfully");
+});

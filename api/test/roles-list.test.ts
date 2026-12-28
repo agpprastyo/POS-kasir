@@ -45,7 +45,7 @@ describe("GET /api/v1/roles read access (#357)", () => {
 		expect(list.status).toBe(200);
 		const { data } = (await list.json()) as { data: { name: string }[] };
 		expect(data.map((r) => r.name)).toEqual(
-			expect.arrayContaining(["cashier", "role-um"]),
+			expect.arrayContaining(["super_admin", "role-um"]),
 		);
 
 		expect((await call("GET", "/roles/permissions", cookie)).status).toBe(403);

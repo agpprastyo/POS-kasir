@@ -379,6 +379,11 @@ describe("custom RBAC (#129 stage 1)", () => {
 			"pos.use",
 			"data.read",
 		]);
+		await db()
+			.prepare(
+				"INSERT OR IGNORE INTO roles (id, name, permissions, is_system) VALUES ('role-cashier', 'cashier', '[\"pos.use\",\"data.read\"]', 0)",
+			)
+			.run();
 		await mkUser("mgr3@example.com", mgrRoleId);
 		const mgrCookie = await signInCookie("mgr3@example.com");
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paymentMethodType } from "./paymentMethods";
 
 /** Ekspor/pulihkan data satu workspace (JSON). Instance-wide backup tetap di `backups.ts`. */
 export const WORKSPACE_BACKUP_FORMAT = "pos-kasir.workspace-export";
@@ -24,7 +25,7 @@ const category = z.strictObject({
 });
 const paymentMethod = z.strictObject({
 	name: text.min(1),
-	type: z.enum(["cash", "qris", "manual"]).optional(),
+	type: paymentMethodType.optional(),
 	isActive: bool,
 	config: opt(text),
 	sortOrder: int.min(0).optional(),

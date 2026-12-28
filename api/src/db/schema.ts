@@ -263,7 +263,17 @@ export const paymentMethods = sqliteTable(
 		id: integer("id").primaryKey({ autoIncrement: true }),
 		workspaceId: workspaceId(),
 		name: text("name").notNull(),
-		type: text("type", { enum: ["cash", "qris", "manual"] })
+		type: text("type", {
+			enum: [
+				"cash",
+				"qris",
+				"qris_static",
+				"qris_dynamic",
+				"ewallet",
+				"edc",
+				"manual",
+			],
+		})
 			.notNull()
 			.default("manual"),
 		config: text("config"),

@@ -1,12 +1,22 @@
 import { z } from "zod";
 
-export const paymentMethodType = z.enum(["cash", "qris", "manual"]);
+export const paymentMethodType = z.enum([
+	"cash",
+	"qris",
+	"qris_static",
+	"qris_dynamic",
+	"ewallet",
+	"edc",
+	"manual",
+]);
 export type PaymentMethodType = z.infer<typeof paymentMethodType>;
 
 export const paymentMethodConfig = z
 	.object({
 		qrisImageUrl: z.string().trim().max(500).optional(),
 		instructions: z.string().trim().max(500).optional(),
+		provider: z.string().trim().max(80).optional(),
+		requiresReference: z.boolean().optional(),
 	})
 	.strict()
 	.nullable()

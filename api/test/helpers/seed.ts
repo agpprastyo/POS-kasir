@@ -1,4 +1,5 @@
 import { env, SELF } from "cloudflare:test";
+import { builtinRolePermissions } from "@lokakas/shared";
 import { hashPassword } from "better-auth/crypto";
 import { expect } from "vitest";
 
@@ -13,21 +14,10 @@ type SeedUserOpts = {
 	isActive?: boolean;
 };
 
-const TEST_ROLE_FIXTURES: Record<string, { name: string; perms: string }> = {
-	"role-admin": {
-		name: "admin",
-		perms:
-			'["product.write","product.delete","category.write","customer.write","promotion.write","order.cancel","order.refund","report.view","user.view","user.manage","settings.manage","activity_log.view"]',
-	},
-	"role-manager": {
-		name: "manager",
-		perms:
-			'["product.write","category.write","customer.write","promotion.write","order.cancel","order.refund","report.view","user.view"]',
-	},
-	"role-cashier": {
-		name: "cashier",
-		perms: "[]",
-	},
+const TEST_ROLE_FIXTURES: Record<string, string> = {
+	"role-admin": "admin",
+	"role-manager": "manager",
+	"role-cashier": "cashier",
 };
 
 export async function seedUser(
@@ -38,13 +28,17 @@ export async function seedUser(
 	const hash = await hashPassword(PASSWORD);
 	const now = Date.now();
 	const roleId = opts.roleId ?? `role-${role}`;
-	const fixture = TEST_ROLE_FIXTURES[roleId];
-	if (fixture) {
+	const fixtureName = TEST_ROLE_FIXTURES[roleId];
+	if (fixtureName) {
 		await db()
 			.prepare(
 				"INSERT OR IGNORE INTO roles (id, name, permissions, is_system) VALUES (?, ?, ?, 0)",
 			)
-			.bind(roleId, fixture.name, fixture.perms)
+			.bind(
+				roleId,
+				fixtureName,
+				JSON.stringify(builtinRolePermissions[fixtureName] ?? []),
+			)
 			.run();
 	}
 	await db()

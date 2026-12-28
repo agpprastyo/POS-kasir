@@ -372,3 +372,40 @@ export const useStockHistoryQuery = (
 	});
 	return { ...query, isAllowed };
 };
+
+export interface CsvImportResult {
+	created: number;
+	updated: number;
+	errors: Array<{ row: number; message: string }>;
+}
+
+export async function exportProductsCsv(): Promise<void> {
+	const res = await http.get<string>("/products/export");
+	const blob = new Blob([res.data], { type: "text/csv;charset=utf-8" });
+	const url = URL.createObjectURL(blob);
+	const a = document.createElement("a");
+	a.href = url;
+	a.download = "products.csv";
+	document.body.appendChild(a);
+	a.click();
+	a.remove();
+	URL.revokeObjectURL(url);
+}
+
+export const useImportProductsCsvMutation = () => {
+	const qc = useQueryClient();
+	return useMutation<
+		CsvImportResult,
+		HttpError<ErrorEnvelope>,
+		{ csv: string; upsertBySku?: boolean }
+	>({
+		mutationFn: async (body) => {
+			const res = await http.post("/products/import", body);
+			return unwrap(res) as CsvImportResult;
+		},
+		onSuccess: async () => {
+			await qc.invalidateQueries({ queryKey: ["products"] });
+			await qc.invalidateQueries({ queryKey: ["categories"] });
+		},
+	});
+};

@@ -694,6 +694,11 @@
 		"title": "Produk",
 		"description": "Kelola inventaris produk Anda.",
 		"add_button": "Tambah Produk",
+		"export_csv": "Ekspor CSV",
+		"import_csv": "Impor CSV",
+		"csv_export_error": "Gagal mengekspor CSV produk.",
+		"csv_import_success": "Impor selesai: {{created}} baru, {{updated}} diperbarui, {{errors}} gagal.",
+		"csv_import_error": "Gagal mengimpor CSV produk.",
 		"tabs": {
 			"active": "Produk Aktif",
 			"trash": "Sampah ({{count}})",

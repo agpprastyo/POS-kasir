@@ -105,6 +105,8 @@ export const RBAC_RULES: Record<string, Need> = {
 	"DELETE /users/{id}": "user.delete",
 	"POST /users/{id}/toggle-status": "user.update",
 	"DELETE /users/{id}/mfa": "user.update",
+	"GET /users/{id}/sessions": "user.read",
+	"DELETE /users/{id}/sessions/{sessionId}": "user.update",
 	"GET /expenses": "report.view",
 	"GET /reports/export": "report.view",
 	"GET /reports/tax-summary": "report.view",

@@ -7,7 +7,7 @@ import {
 	userUpdate,
 } from "@lokakas/shared";
 import { hashPassword } from "better-auth/crypto";
-import { and, eq, exists, ne, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gt, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
@@ -590,3 +590,81 @@ userRoutes.delete("/:id/mfa", requirePermission("user.update"), async (c) => {
 	});
 	return ok(c, null, "MFA reset successfully");
 });
+
+userRoutes.get("/:id/sessions", requirePermission("user.read"), async (c) => {
+	const id = c.req.param("id");
+	const db = createWorkspaceDb(c);
+	const [found] = await db
+		.select({ id: schema.user.id })
+		.from(schema.workspaceMembers)
+		.innerJoin(schema.user, eq(schema.workspaceMembers.userId, schema.user.id))
+		.where(eq(schema.user.id, id))
+		.limit(1);
+	if (!found) return fail(c, "User not found", 404);
+
+	const currentSessionId = c.get("auth").sessionId;
+	const now = new Date();
+	const rows = await db
+		.select({
+			id: schema.session.id,
+			ipAddress: schema.session.ipAddress,
+			userAgent: schema.session.userAgent,
+			createdAt: schema.session.createdAt,
+			updatedAt: schema.session.updatedAt,
+			expiresAt: schema.session.expiresAt,
+		})
+		.from(schema.session)
+		.where(
+			and(eq(schema.session.userId, id), gt(schema.session.expiresAt, now)),
+		)
+		.orderBy(desc(schema.session.updatedAt));
+
+	return ok(
+		c,
+		rows.map((row) => ({
+			id: row.id,
+			ipAddress: row.ipAddress ?? null,
+			userAgent: row.userAgent ?? null,
+			createdAt: row.createdAt.toISOString(),
+			updatedAt: row.updatedAt.toISOString(),
+			expiresAt: row.expiresAt.toISOString(),
+			isCurrent: row.id === currentSessionId,
+		})),
+	);
+});
+
+userRoutes.delete(
+	"/:id/sessions/:sessionId",
+	requirePermission("user.update"),
+	async (c) => {
+		const id = c.req.param("id");
+		const sessionId = c.req.param("sessionId");
+		const db = createWorkspaceDb(c);
+		const [found] = await db
+			.select({ id: schema.user.id })
+			.from(schema.workspaceMembers)
+			.innerJoin(
+				schema.user,
+				eq(schema.workspaceMembers.userId, schema.user.id),
+			)
+			.where(eq(schema.user.id, id))
+			.limit(1);
+		if (!found) return fail(c, "User not found", 404);
+
+		const [deleted] = await db
+			.delete(schema.session)
+			.where(
+				and(eq(schema.session.id, sessionId), eq(schema.session.userId, id)),
+			)
+			.returning({ id: schema.session.id });
+		if (!deleted) return fail(c, "Session not found", 404);
+
+		logActivity(c, {
+			action: "DELETE",
+			entity: "USER",
+			entityId: id,
+			details: { event: "SESSION_REVOKED", sessionId },
+		});
+		return ok(c, null, "Session revoked");
+	},
+);

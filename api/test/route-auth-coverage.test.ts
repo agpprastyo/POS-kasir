@@ -76,6 +76,8 @@ const EXPECTED: Record<string, string> = {
 	"POST /api/v1/users/:id/toggle-status": "user.update",
 	"DELETE /api/v1/users/:id": "user.delete",
 	"DELETE /api/v1/users/:id/mfa": "user.update",
+	"GET /api/v1/users/:id/sessions": "user.read",
+	"DELETE /api/v1/users/:id/sessions/:sessionId": "user.update",
 
 	"GET /api/v1/roles/permissions": "role.manage",
 	"GET /api/v1/roles": "role.manage|user.create|user.update",

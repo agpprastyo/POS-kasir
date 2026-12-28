@@ -109,3 +109,49 @@ export async function findOrderWorkspaces(
 		.limit(2);
 	return rows.map((r) => r.workspaceId);
 }
+
+/**
+ * Create a new workspace and assign `super_admin` membership when a newly
+ * authenticated user has no existing memberships (#544).
+ */
+export async function provisionUserWorkspace(
+	d1: D1Database,
+	user: { id: string; name?: string | null; email?: string | null },
+	permissions: readonly Permission[],
+): Promise<string | null> {
+	const existing = await listMemberships(d1, user.id);
+	if (existing.length > 0) return null;
+
+	const db = createDb(d1);
+	const workspaceId = crypto.randomUUID();
+	const roleId = `role-sa-${workspaceId.slice(0, 8)}`;
+	const label = user.name?.trim() || user.email?.split("@")[0] || "My";
+	const slug = `ws-${workspaceId.slice(0, 8)}`;
+	const now = new Date().toISOString();
+
+	await db.batch([
+		db.insert(schema.workspaces).values({
+			id: workspaceId,
+			name: `${label}'s Workspace`,
+			slug,
+			createdAt: now,
+			updatedAt: now,
+		}),
+		db.insert(schema.roles).values({
+			id: roleId,
+			workspaceId,
+			name: "super_admin",
+			permissions: [...permissions],
+			isSystem: true,
+			createdAt: now,
+			updatedAt: now,
+		}),
+		db.insert(schema.workspaceMembers).values({
+			workspaceId,
+			userId: user.id,
+			roleId,
+		}),
+	]);
+
+	return workspaceId;
+}

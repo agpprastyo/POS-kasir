@@ -27,6 +27,8 @@ export interface WorkerEnv extends Env {
 	TURNSTILE_SECRET?: string;
 	/** Web OAuth client ID = `aud` of the Google ID token (#520). Unset = Google sign-in off. No client secret needed for the ID-token path. */
 	GOOGLE_CLIENT_ID?: string;
+	/** Set to "true" to let new users create their own workspace on first sign-in (#544). Default off. */
+	ALLOW_WORKSPACE_SIGNUP?: string;
 	/** Encrypts every D1 backup (#132). Missing = backups fail closed. */
 	BACKUP_PASSPHRASE?: string;
 }

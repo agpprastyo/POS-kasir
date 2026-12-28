@@ -496,7 +496,8 @@ userRoutes.post(
 userRoutes.delete("/:id", requirePermission("user.delete"), async (c) => {
 	const id = c.req.param("id");
 	const currentUser = c.get("user");
-	if (currentUser?.id === id) {
+	const isSelf = currentUser?.id === id;
+	if (isSelf && !currentUser?.isSuperAdmin) {
 		return fail(c, "Cannot delete your own account", 400);
 	}
 	const db = createWorkspaceDb(c);
@@ -516,7 +517,31 @@ userRoutes.delete("/:id", requirePermission("user.delete"), async (c) => {
 		.limit(1);
 	if (!found) return fail(c, "User not found", 404);
 	if (found.role === SUPER_ADMIN_ROLE) {
-		return fail(c, "Forbidden: cannot delete a super admin", 403);
+		if (!isSelf) {
+			return fail(c, "Forbidden: cannot delete a super admin", 403);
+		}
+		const [{ count: saCount = 0 } = { count: 0 }] = await db
+			.select({ count: sql<number>`count(*)` })
+			.from(schema.workspaceMembers)
+			.innerJoin(
+				schema.user,
+				eq(schema.workspaceMembers.userId, schema.user.id),
+			)
+			.innerJoin(
+				schema.roles,
+				eq(schema.workspaceMembers.roleId, schema.roles.id),
+			)
+			.where(
+				and(
+					eq(schema.roles.name, SUPER_ADMIN_ROLE),
+					eq(schema.user.isActive, true),
+				),
+			);
+		if (saCount <= 1) {
+			return fail(c, "Cannot delete the last super admin", 400);
+		}
+	} else if (isSelf) {
+		return fail(c, "Cannot delete your own account", 400);
 	}
 	if (!holdsAllPermissions(currentUser, found.permissions as Permission[])) {
 		return fail(c, TARGET_FORBIDDEN, 403);

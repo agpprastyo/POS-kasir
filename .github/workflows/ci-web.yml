@@ -11,51 +11,9 @@ on:
   push:
     branches:
       - master
-    paths:
-      - "web/**"
-      - "!web/**/*.md"
-      - "!web/**/*.txt"
-      - "!web/**/LICENSE*"
-      - "!web/**/.gitignore"
-      - "shared/**"
-      - "package.json"
-      - "bun.lock"
-      - "design/**"
-      - "api/test/**"
-      - "docs/pntc/**"
-      - "!docs/pntc/runs/**"
-      - "pntc/**"
-      - "scripts/pntc-check.sh"
-      - "scripts/check-permission-sync.mjs"
-      - "scripts/check-offline-fetch-timeout.sh"
-      - "perf/**"
-      - "scripts/bundle-budget.mjs"
-      - "scripts/lhci-summary.mjs"
-      - ".github/workflows/ci-web.yml"
   pull_request:
     branches:
       - master
-    paths:
-      - "web/**"
-      - "!web/**/*.md"
-      - "!web/**/*.txt"
-      - "!web/**/LICENSE*"
-      - "!web/**/.gitignore"
-      - "shared/**"
-      - "package.json"
-      - "bun.lock"
-      - "design/**"
-      - "api/test/**"
-      - "docs/pntc/**"
-      - "!docs/pntc/runs/**"
-      - "pntc/**"
-      - "scripts/pntc-check.sh"
-      - "scripts/check-permission-sync.mjs"
-      - "scripts/check-offline-fetch-timeout.sh"
-      - "perf/**"
-      - "scripts/bundle-budget.mjs"
-      - "scripts/lhci-summary.mjs"
-      - ".github/workflows/ci-web.yml"
 
 jobs:
   web:

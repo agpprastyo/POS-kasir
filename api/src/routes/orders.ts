@@ -1055,7 +1055,11 @@ orderRoutes.get("/:id/print-data", async (c) => {
 		storeName?: string;
 		storeAddress?: string;
 		storePhone?: string;
+		receiptHeader?: string;
 		receiptFooter?: string;
+		showLogo?: boolean;
+		showCashier?: boolean;
+		showOrderNumber?: boolean;
 	}>(c.env.KV, `settings:${c.get("workspaceId")}:branding`);
 
 	const user = c.get("user");
@@ -1067,7 +1071,11 @@ orderRoutes.get("/:id/print-data", async (c) => {
 		storeName: branding?.storeName ?? c.env.APP_NAME ?? "LokaKas",
 		storeAddress: branding?.storeAddress,
 		storePhone: branding?.storePhone,
+		receiptHeader: branding?.receiptHeader,
 		receiptFooter: branding?.receiptFooter,
+		showLogo: branding?.showLogo ?? true,
+		showCashier: branding?.showCashier ?? true,
+		showOrderNumber: branding?.showOrderNumber ?? true,
 		items: items.map((i) => ({
 			name: i.productName,
 			quantity: i.quantity,

@@ -6,7 +6,10 @@ export interface PrintableOrder {
 	storeName: string;
 	storeAddress?: string;
 	storePhone?: string;
+	receiptHeader?: string;
 	receiptFooter?: string;
+	showCashier?: boolean;
+	showOrderNumber?: boolean;
 	items: Array<{
 		name: string;
 		quantity: number;
@@ -65,13 +68,18 @@ export function buildEscPosReceipt(order: PrintableOrder): {
 
 	if (order.storeAddress) pushText(order.storeAddress);
 	if (order.storePhone) pushText(order.storePhone);
+	if (order.receiptHeader) pushText(order.receiptHeader);
 	pushText("--------------------------------");
 
 	// Left align
 	pushBytes(ESC, 0x61, 0x00);
-	pushText(padLine("No:", order.orderNumber));
+	if (order.showOrderNumber !== false) {
+		pushText(padLine("No:", order.orderNumber));
+	}
 	pushText(padLine("Tgl:", order.createdAt.slice(0, 16).replace("T", " ")));
-	pushText(padLine("Kasir:", order.cashierName));
+	if (order.showCashier !== false) {
+		pushText(padLine("Kasir:", order.cashierName));
+	}
 	pushText(padLine("Tipe:", order.type));
 	pushText("--------------------------------");
 

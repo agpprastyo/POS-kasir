@@ -1,10 +1,14 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { guardRoute } from "@/lib/auth/route-guard";
+
+const guardRoles = guardRoute("/$locale/roles");
 
 export const Route = createFileRoute("/$locale/_dashboard/roles")({
-	beforeLoad: ({ params }) => {
+	beforeLoad: (args) => {
+		guardRoles(args);
 		throw redirect({
 			to: "/$locale/users",
-			params: { locale: params.locale },
+			params: { locale: args.params.locale },
 			search: {
 				page: 1,
 				limit: 20,

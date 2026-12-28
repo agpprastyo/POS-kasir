@@ -21,6 +21,7 @@ import { backupRoutes } from "./routes/backups";
 import { cancellationReasonRoutes } from "./routes/cancellationReasons";
 import { categoryRoutes } from "./routes/categories";
 import { customerRoutes } from "./routes/customers";
+import { expenseRoutes } from "./routes/expenses";
 import { healthRoutes } from "./routes/health";
 import { miscRoutes } from "./routes/misc";
 import { orderRoutes } from "./routes/orders";
@@ -366,6 +367,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 	app.route("/api/v1/promotions", promotionRoutes);
 	app.route("/api/v1/shifts", shiftRoutes);
 	app.route("/api/v1/customers", customerRoutes);
+	app.route("/api/v1/expenses", expenseRoutes);
 	app.route("/api/v1/reports", reportRoutes);
 	app.route("/api/v1/settings", settingRoutes);
 	app.route("/api/v1/backups", backupRoutes);

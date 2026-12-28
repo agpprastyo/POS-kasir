@@ -138,6 +138,9 @@ const EXPECTED: Record<string, string> = {
 	"GET /api/v1/reports/cancellations": "report.view",
 	"GET /api/v1/reports/profit-summary": "report.view",
 	"GET /api/v1/reports/profit-products": "report.view",
+	"GET /api/v1/expenses": "report.view",
+	"POST /api/v1/expenses": "settings.manage",
+	"DELETE /api/v1/expenses/:id": "settings.manage",
 	"GET /api/v1/reports/promotions": "report.view",
 	"GET /api/v1/reports/shift-summary": "report.view",
 

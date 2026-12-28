@@ -12,8 +12,8 @@ export default defineWorkersConfig(async () => {
 		test: {
 			// Parallel Miniflare/workerd instances on CI can exceed the default 5s timeout on heavy suites.
 			testTimeout: 15_000,
-			// Cap workers locally to avoid spawning ~11 Miniflare/workerd instances on 16 GB machines.
-			maxWorkers: process.env.CI ? undefined : 2,
+			// Cap workers locally and in CI to avoid Miniflare/workerd IPC drops ("Network connection lost.") on heavy suites (#829).
+			maxWorkers: 2,
 			poolOptions: {
 				workers: {
 					wrangler: { configPath: "./wrangler.jsonc" },

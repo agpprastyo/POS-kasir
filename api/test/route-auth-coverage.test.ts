@@ -268,17 +268,14 @@ describe("route auth coverage (#393, #640)", () => {
 			});
 			expect(cookie).not.toBe("");
 			const perms = builtinRolePermissions.cashier ?? [];
-			const bad = (
-				await Promise.all(
-					gated.map(async (r) => {
-						const { status } = await send(r.key, cookie);
-						const allowed = satisfies(perms, r.clauses);
-						return allowed ? status === 403 : status !== 403;
-					}),
-				)
-			)
-				.map((isBad, i) => (isBad ? (gated[i]?.key ?? "") : ""))
-				.filter(Boolean);
+			const bad: string[] = [];
+			for (const r of gated) {
+				const { status } = await send(r.key, cookie);
+				const allowed = satisfies(perms, r.clauses);
+				if (allowed ? status === 403 : status !== 403) {
+					bad.push(r.key);
+				}
+			}
 			expect(bad).toEqual([]);
 		},
 		SLOW,

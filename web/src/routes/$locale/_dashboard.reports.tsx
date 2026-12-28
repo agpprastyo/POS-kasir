@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CancellationReport } from "@/components/reports/CancellationReport";
 import { PerformanceReport } from "@/components/reports/PerformanceReport";
@@ -11,6 +10,7 @@ import { SalesReport } from "@/components/reports/SalesReport";
 import { ShiftReport } from "@/components/reports/ShiftReport";
 import { StockReport } from "@/components/reports/StockReport";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useDateRange } from "@/context/DateRangeContext";
 import {
 	useCancellationReportsQuery,
 	useCashierPerformanceQuery,
@@ -34,13 +34,7 @@ export const Route = createFileRoute("/$locale/_dashboard/reports")({
 function ReportsPage() {
 	const { t } = useTranslation();
 
-	// Default: today in the app timezone (Asia/Jakarta, as the Worker groups days), not UTC.
-	const [dateRange, setDateRange] = useState(() => {
-		const today = new Date().toLocaleDateString("en-CA", {
-			timeZone: "Asia/Jakarta",
-		});
-		return { start: today, end: today };
-	});
+	const { dateRange, setDateRange } = useDateRange();
 
 	const {
 		data: salesData,

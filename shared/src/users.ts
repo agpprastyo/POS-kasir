@@ -25,6 +25,7 @@ export const authUserKeys = [
 	"updatedAt",
 	"roleId",
 	"isActive",
+	"twoFactorEnabled",
 	"role",
 ] as const;
 

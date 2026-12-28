@@ -4,10 +4,11 @@ import * as z from "zod";
 import { schema } from "../db";
 import { createWorkspaceDb } from "../lib/db";
 import { created, fail, ok } from "../lib/response";
-import { requirePermission } from "../middleware/auth";
+import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 export const expenseRoutes = new Hono<AppEnv>();
+expenseRoutes.use("*", requireAuth);
 
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const createExpenseBody = z.object({

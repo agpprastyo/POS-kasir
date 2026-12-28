@@ -29,7 +29,9 @@ export async function loginViaUi(page: Page, role: Role) {
 	await page.goto("/id/login");
 	await page.locator("#email").fill(user.email);
 	await page.locator("#password").fill(user.password);
-	await page.getByRole("button", { name: "Masuk" }).click();
+	const submit = page.getByRole("button", { name: "Masuk" });
+	await expect(submit).toBeEnabled({ timeout: 30_000 });
+	await submit.click();
 	await expect(page, `login as ${role}`).toHaveURL(/\/id$/, {
 		timeout: 30_000,
 	});

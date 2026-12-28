@@ -25,6 +25,10 @@
       "purpose": "any maskable"
     }
   ],
+  "id": "/",
+  "description": "Point of Sale & kasir offline-first untuk bisnis lokal",
+  "categories": ["business", "finance", "productivity"],
+  "orientation": "any",
   "start_url": ".",
   "display": "standalone",
   "theme_color": "#09090b",

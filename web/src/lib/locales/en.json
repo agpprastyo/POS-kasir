@@ -343,6 +343,21 @@
 		}
 	},
 	"settings": {
+		"receipt": {
+			"title": "Receipt Customization",
+			"description": "Configure store info, header/footer text, and visible receipt fields.",
+			"store_name": "Store Name",
+			"store_address": "Store Address",
+			"store_phone": "Store Phone",
+			"header": "Header Message",
+			"footer": "Footer Message",
+			"show_logo": "Show Logo",
+			"show_cashier": "Show Cashier Name",
+			"show_order_number": "Show Order Number",
+			"preview": "Receipt Preview",
+			"save_success": "Receipt settings saved.",
+			"save_error": "Failed to save receipt settings."
+		},
 		"tax": {
 			"title": "Tax (VAT) & Service Charge",
 			"description": "Configure tax rate, tax-inclusive pricing, and service charge.",

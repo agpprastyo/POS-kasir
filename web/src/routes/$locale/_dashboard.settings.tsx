@@ -10,6 +10,7 @@ import { MidtransSettingsCard } from "@/components/settings/MidtransSettingsCard
 import { NotificationSettingsCard } from "@/components/settings/NotificationSettingsCard.tsx";
 import { PaymentMethodsCard } from "@/components/settings/PaymentMethodsCard.tsx";
 import { PrinterSettingsCard } from "@/components/settings/PrinterSettingsCard.tsx";
+import { ReceiptSettingsCard } from "@/components/settings/ReceiptSettingsCard.tsx";
 import { SettingsHeader } from "@/components/settings/SettingsHeader";
 import { SmtpSettingsCard } from "@/components/settings/SmtpSettingsCard.tsx";
 import { TaxSettingsCard } from "@/components/settings/TaxSettingsCard.tsx";
@@ -153,6 +154,7 @@ function SettingsPage() {
 					<TabsContent value="printer">
 						<div className="grid gap-6">
 							<PrinterSettingsCard />
+							<ReceiptSettingsCard />
 						</div>
 					</TabsContent>
 				)}

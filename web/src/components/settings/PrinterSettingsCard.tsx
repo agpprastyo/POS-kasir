@@ -244,7 +244,7 @@ function PrinterSettingsForm({
 						}
 						className="w-full"
 					>
-						<TabsList className="grid w-full grid-cols-2">
+						<TabsList className="grid h-auto w-full grid-cols-1 sm:grid-cols-2">
 							<TabsTrigger value="BE" className="flex items-center gap-2">
 								<Network className="h-4 w-4" />
 								<span>

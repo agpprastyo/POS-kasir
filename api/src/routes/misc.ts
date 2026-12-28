@@ -11,7 +11,6 @@ import * as z from "zod";
 import { schema } from "../db";
 import { logActivity } from "../lib/activity";
 import { createWorkspaceDb, DEFAULT_WORKSPACE_ID } from "../lib/db";
-import { requireFeature } from "../lib/features";
 import { fail, ok } from "../lib/response";
 import { getAsset } from "../lib/storage";
 import {
@@ -146,7 +145,6 @@ miscRoutes.get(
 	"/api/v1/activity-logs",
 	requireAuth,
 	requirePermission("activity_log.view"),
-	requireFeature("activity_log"),
 	async (c) => {
 		const parsed = activityLogsQuery.safeParse(c.req.query());
 		if (!parsed.success)
@@ -214,7 +212,6 @@ miscRoutes.get(
 	"/api/v1/activity-logs/users",
 	requireAuth,
 	requirePermission("activity_log.view"),
-	requireFeature("activity_log"),
 	async (c) => {
 		const parsed = activityLogUsersQuery.safeParse(c.req.query());
 		if (!parsed.success)

@@ -76,13 +76,17 @@ expenseRoutes.post("/", requirePermission("settings.manage"), async (c) => {
 	return created(c, inserted);
 });
 
-expenseRoutes.delete("/:id", requirePermission("settings.manage"), async (c) => {
-	const id = c.req.param("id");
-	const db = createWorkspaceDb(c);
-	const [deleted] = await db
-		.delete(schema.expenses)
-		.where(eq(schema.expenses.id, id))
-		.returning({ id: schema.expenses.id });
-	if (!deleted) return fail(c, "Expense not found", 404);
-	return ok(c, null, "Expense deleted");
-});
+expenseRoutes.delete(
+	"/:id",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const id = c.req.param("id");
+		const db = createWorkspaceDb(c);
+		const [deleted] = await db
+			.delete(schema.expenses)
+			.where(eq(schema.expenses.id, id))
+			.returning({ id: schema.expenses.id });
+		if (!deleted) return fail(c, "Expense not found", 404);
+		return ok(c, null, "Expense deleted");
+	},
+);

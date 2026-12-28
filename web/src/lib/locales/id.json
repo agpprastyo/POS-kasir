@@ -343,6 +343,21 @@
 		}
 	},
 	"settings": {
+		"receipt": {
+			"title": "Kustomisasi Struk",
+			"description": "Atur info toko, pesan header/footer, dan tampilan elemen pada struk.",
+			"store_name": "Nama Toko",
+			"store_address": "Alamat Toko",
+			"store_phone": "Telepon Toko",
+			"header": "Pesan Header",
+			"footer": "Pesan Footer",
+			"show_logo": "Tampilkan Logo",
+			"show_cashier": "Tampilkan Nama Kasir",
+			"show_order_number": "Tampilkan Nomor Pesanan",
+			"preview": "Pratinjau Struk",
+			"save_success": "Pengaturan struk berhasil disimpan.",
+			"save_error": "Gagal menyimpan pengaturan struk."
+		},
 		"tax": {
 			"title": "Pajak (PPN) & Biaya Layanan",
 			"description": "Atur tarif PPN, apakah harga sudah termasuk pajak, dan biaya layanan.",

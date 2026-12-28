@@ -30,6 +30,16 @@ const ALLOWLIST: Record<string, string> = {
 		"session only (requireSession): every user lists their own workspaces before one is active",
 	"POST /api/v1/workspaces/switch":
 		"session only (requireSession): every user switches among their own workspaces",
+	"GET /api/v1/workspaces/:workspaceId/invitations":
+		"session only (requireSession) + requireWorkspaceOwner check in handler",
+	"POST /api/v1/workspaces/:workspaceId/invitations":
+		"session only (requireSession) + requireWorkspaceOwner check in handler",
+	"DELETE /api/v1/workspaces/:workspaceId/invitations/:id":
+		"session only (requireSession) + requireWorkspaceOwner check in handler",
+	"POST /api/v1/workspaces/invitations/accept":
+		"session only (requireSession): authenticated user accepts a valid invitation token",
+	"DELETE /api/v1/workspaces/:workspaceId/members/:targetUserId":
+		"session only (requireSession) + requireWorkspaceOwner check in handler",
 };
 // Public on purpose: must answer without a session. Everything else not allowlisted answers 401.
 const PUBLIC = new Set([

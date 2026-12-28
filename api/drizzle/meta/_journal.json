@@ -169,6 +169,13 @@
       "when": 1798425902532,
       "tag": "0023_orders_table_number",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798433819662,
+      "tag": "0024_mute_rattler",
+      "breakpoints": true
     }
   ]
 }

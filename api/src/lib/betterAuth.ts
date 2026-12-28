@@ -1,3 +1,4 @@
+import { permissions } from "@lokakas/shared";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer, twoFactor } from "better-auth/plugins";
@@ -9,6 +10,7 @@ import {
 	type SendEmail,
 	verifyEmailEmail,
 } from "./emailTemplates";
+import { provisionUserWorkspace } from "./workspace";
 
 // Better Auth routes that stay unreachable behind /api/auth (index.ts answers 404). Once a social provider exists they would let a
 // signed-in user link/unlink/refresh provider accounts, and /link-social skips `validateUserInfo`. "/callback/*" is the redirect flow we never use.
@@ -78,8 +80,8 @@ export function createAuth(env: WorkerEnv, mail?: AuthMail) {
 					socialProviders: {
 						google: {
 							clientId: env.GOOGLE_CLIENT_ID,
-							// Existing users only (admin creates users). Unlike disableImplicitSignUp, requestSignUp cannot override it.
-							disableSignUp: true,
+							// Existing users only by default (#520). Set ALLOW_WORKSPACE_SIGNUP=true to allow new users (#544).
+							disableSignUp: env.ALLOW_WORKSPACE_SIGNUP !== "true",
 						},
 					},
 					// Link only when Google says email_verified (no trustedProviders) and the local email is verified (library default, pinned).
@@ -88,19 +90,46 @@ export function createAuth(env: WorkerEnv, mail?: AuthMail) {
 						// Do not rewrite id_token/access_token on every sign-in (see databaseHooks below for the first write).
 						updateAccountOnSignIn: false,
 					},
-					// The raw Google ID token carries email/name/sub and is useless after 1 h: never keep it in D1 or its backups.
+				}
+			: {}),
+		// Strip raw Google tokens on create, and optionally provision a workspace for newly created users (#544).
+		...(env.GOOGLE_CLIENT_ID || env.ALLOW_WORKSPACE_SIGNUP === "true"
+			? {
 					databaseHooks: {
-						account: {
-							create: {
-								before: async () => ({
-									data: {
-										idToken: null,
-										accessToken: null,
-										refreshToken: null,
+						...(env.GOOGLE_CLIENT_ID
+							? {
+									account: {
+										create: {
+											before: async () => ({
+												data: {
+													idToken: null,
+													accessToken: null,
+													refreshToken: null,
+												},
+											}),
+										},
 									},
-								}),
-							},
-						},
+								}
+							: {}),
+						...(env.ALLOW_WORKSPACE_SIGNUP === "true"
+							? {
+									user: {
+										create: {
+											after: async (createdUser) => {
+												await provisionUserWorkspace(
+													env.DB,
+													{
+														id: createdUser.id,
+														name: createdUser.name,
+														email: createdUser.email,
+													},
+													permissions,
+												);
+											},
+										},
+									},
+								}
+							: {}),
 					},
 				}
 			: {}),

@@ -262,6 +262,11 @@ describe("table-driven authz (#637 items 2, 5, 6, 8)", () => {
 			.first();
 
 		// an actor holding every permission still cannot touch it
+		await db()
+			.prepare(
+				"INSERT OR IGNORE INTO roles (id, name, permissions, is_system) VALUES ('role-cashier', 'cashier', '[\"pos.use\",\"data.read\"]', 0)",
+			)
+			.run();
 		await setPerms("role-probe", permissions);
 		for (const [m, p, body] of [
 			["DELETE", "/api/v1/users/authz-super", undefined],

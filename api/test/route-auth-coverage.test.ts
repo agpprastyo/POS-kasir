@@ -79,6 +79,8 @@ const EXPECTED: Record<string, string> = {
 	"GET /api/v1/users/:id/sessions": "user.read",
 	"DELETE /api/v1/users/:id/sessions/:sessionId": "user.update",
 	"GET /api/v1/receivables": "customer.read",
+	"GET /api/v1/receivables/aging": "customer.read",
+	"POST /api/v1/receivables": "pos.use",
 	"POST /api/v1/receivables/:id/payments": "pos.use",
 
 	"GET /api/v1/roles/permissions": "role.manage",

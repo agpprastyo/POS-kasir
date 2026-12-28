@@ -14,6 +14,7 @@ import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
 import { logActivity } from "../lib/activity";
+import { buildCsv } from "../lib/csv";
 import { byRowid, createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { assertWithinLimit, limitOf } from "../lib/features";
 import { created, fail, ok } from "../lib/response";
@@ -185,6 +186,52 @@ productRoutes.post("/", requirePermission("product.create"), async (c) => {
 	});
 	return created(c, inserted);
 });
+
+productRoutes.get(
+	"/export",
+	requirePermission("data.read", "product.read"),
+	async (c) => {
+		const db = createWorkspaceDb(c);
+		const rows = await db
+			.select({
+				name: schema.products.name,
+				category: schema.categories.name,
+				sku: schema.products.sku,
+				barcode: schema.products.barcode,
+				price: schema.products.price,
+				costPrice: schema.products.costPrice,
+				stock: schema.products.stock,
+			})
+			.from(schema.products)
+			.leftJoin(
+				schema.categories,
+				eq(schema.products.categoryId, schema.categories.id),
+			)
+			.where(isNull(schema.products.deletedAt))
+			.orderBy(asc(schema.products.name));
+
+		const csv = buildCsv(
+			["name", "category", "sku", "barcode", "price", "cost_price", "stock"],
+			rows.map((r) => [
+				r.name,
+				r.category ?? "",
+				r.sku ?? "",
+				r.barcode ?? "",
+				r.price,
+				r.costPrice ?? 0,
+				r.stock,
+			]),
+		);
+
+		return new Response(csv, {
+			status: 200,
+			headers: {
+				"content-type": "text/csv; charset=utf-8",
+				"content-disposition": 'attachment; filename="products.csv"',
+			},
+		});
+	},
+);
 
 productRoutes.get(
 	"/:id",

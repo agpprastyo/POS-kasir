@@ -88,6 +88,7 @@ const EXPECTED: Record<string, string> = {
 
 	"GET /api/v1/products": "data.read|product.read",
 	"GET /api/v1/products/trash": "product.delete",
+	"GET /api/v1/products/export": "data.read|product.read",
 	"POST /api/v1/products": "product.create",
 	"GET /api/v1/products/:id": "data.read|product.read",
 	"PATCH /api/v1/products/:id": "product.update",

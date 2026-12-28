@@ -148,6 +148,13 @@
       "when": 1798386259946,
       "tag": "0020_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798423453214,
+      "tag": "0021_two_factor_columns",
+      "breakpoints": true
     }
   ]
 }

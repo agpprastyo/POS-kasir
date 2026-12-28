@@ -4,10 +4,11 @@ import * as z from "zod";
 import { schema } from "../db";
 import { createWorkspaceDb } from "../lib/db";
 import { created, fail, ok } from "../lib/response";
-import { requirePermission } from "../middleware/auth";
+import { requireAuth, requirePermission } from "../middleware/auth";
 import type { AppEnv } from "../types";
 
 export const expenseRoutes = new Hono<AppEnv>();
+expenseRoutes.use("*", requireAuth);
 
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const createExpenseBody = z.object({
@@ -76,13 +77,17 @@ expenseRoutes.post("/", requirePermission("settings.manage"), async (c) => {
 	return created(c, inserted);
 });
 
-expenseRoutes.delete("/:id", requirePermission("settings.manage"), async (c) => {
-	const id = c.req.param("id");
-	const db = createWorkspaceDb(c);
-	const [deleted] = await db
-		.delete(schema.expenses)
-		.where(eq(schema.expenses.id, id))
-		.returning({ id: schema.expenses.id });
-	if (!deleted) return fail(c, "Expense not found", 404);
-	return ok(c, null, "Expense deleted");
-});
+expenseRoutes.delete(
+	"/:id",
+	requirePermission("settings.manage"),
+	async (c) => {
+		const id = c.req.param("id");
+		const db = createWorkspaceDb(c);
+		const [deleted] = await db
+			.delete(schema.expenses)
+			.where(eq(schema.expenses.id, id))
+			.returning({ id: schema.expenses.id });
+		if (!deleted) return fail(c, "Expense not found", 404);
+		return ok(c, null, "Expense deleted");
+	},
+);

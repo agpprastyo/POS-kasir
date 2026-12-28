@@ -680,3 +680,83 @@ productRoutes.post(
 		return created(c, inserted);
 	},
 );
+
+const adjustStockBody = z.object({
+	mode: z.enum(["restock", "opname"]),
+	quantity: z.number().int().min(0),
+	reason: z.string().trim().max(200).optional(),
+	costPrice: z.number().int().min(0).optional(),
+});
+
+productRoutes.post(
+	"/:id/adjust-stock",
+	requirePermission("product.update"),
+	async (c) => {
+		const id = c.req.param("id");
+		const body = await c.req.json().catch(() => null);
+		const parsed = adjustStockBody.safeParse(body);
+		if (!parsed.success)
+			return fail(c, "Invalid stock adjustment payload", 400);
+		if (parsed.data.mode === "restock" && parsed.data.quantity <= 0) {
+			return fail(c, "Restock quantity must be positive", 400);
+		}
+		const db = createWorkspaceDb(c);
+		const [product] = await db
+			.select({ id: schema.products.id, stock: schema.products.stock })
+			.from(schema.products)
+			.where(and(eq(schema.products.id, id), isNull(schema.products.deletedAt)))
+			.limit(1);
+		if (!product) return fail(c, "Product not found", 404);
+
+		const previousStock = product.stock;
+		const newStock =
+			parsed.data.mode === "restock"
+				? previousStock + parsed.data.quantity
+				: parsed.data.quantity;
+		const changeAmount = newStock - previousStock;
+		const reason =
+			parsed.data.reason ||
+			(parsed.data.mode === "restock" ? "Restock" : "Stock opname");
+		const user = c.get("user");
+		const now = new Date().toISOString();
+
+		await db.batch([
+			db
+				.update(schema.products)
+				.set({
+					stock: newStock,
+					...(parsed.data.costPrice !== undefined
+						? { costPrice: parsed.data.costPrice }
+						: {}),
+					updatedAt: now,
+				})
+				.where(eq(schema.products.id, id)),
+			db.insert(schema.stockHistory).values({
+				id: crypto.randomUUID(),
+				productId: id,
+				userId: user.id,
+				changeAmount,
+				previousStock,
+				newStock,
+				reason,
+			}),
+		]);
+
+		logActivity(c, {
+			action: "UPDATE",
+			entity: "PRODUCT",
+			entityId: id,
+			details: {
+				mode: parsed.data.mode,
+				previousStock,
+				newStock,
+				changeAmount,
+			},
+		});
+		return ok(
+			c,
+			{ id, previousStock, newStock, changeAmount },
+			"Stock updated",
+		);
+	},
+);

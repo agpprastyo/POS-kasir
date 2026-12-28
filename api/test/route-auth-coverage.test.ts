@@ -97,6 +97,7 @@ const EXPECTED: Record<string, string> = {
 	"POST /api/v1/products/trash/:id/restore": "product.delete",
 	"POST /api/v1/products/:id/image": "product.update",
 	"GET /api/v1/products/:id/stock-history": "product.update",
+	"POST /api/v1/products/:id/adjust-stock": "product.update",
 	"POST /api/v1/products/:product_id/options": "product.update",
 
 	// Orders, shifts, history: `pos.use`. Refund and cancel-paid add order.refund / order.cancel inside the handler.

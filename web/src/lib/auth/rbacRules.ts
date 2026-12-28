@@ -46,6 +46,7 @@ export const RBAC_RULES: Record<string, Need> = {
 	"DELETE /products/{id}": "product.delete",
 	"POST /products/{id}/image": "product.update",
 	"GET /products/{id}/stock-history": "product.update",
+	"POST /products/{id}/adjust-stock": "product.update",
 	"POST /products/{product_id}/options": "product.update",
 	"PATCH /products/{product_id}/options/{option_id}": "product.update",
 	"POST /products/{product_id}/options/{option_id}/image": "product.update",

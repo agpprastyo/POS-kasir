@@ -33,13 +33,12 @@ export const Route = createFileRoute("/$locale/_dashboard/users")({
 	beforeLoad: (args: {
 		context: Parameters<typeof guardUsers>[0]["context"];
 		params: { locale: string };
-		search: { tab?: "users" | "roles" };
+		search?: { tab?: "users" | "roles" };
 	}) => {
-		if (args.search.tab === "roles") {
-			guardRoles(args);
-			return;
+		if (args.search?.tab === "roles") {
+			return guardRoles(args);
 		}
-		guardUsers(args);
+		return guardUsers(args);
 	},
 	validateSearch: (search) => ({
 		page: numSearch(search.page, 1),

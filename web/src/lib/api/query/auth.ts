@@ -197,6 +197,90 @@ export const useLoginMutation = () => {
 	});
 };
 
+// --- TWO-FACTOR AUTH (#592) ---
+export interface EnableTwoFactorResponse {
+	totpURI: string;
+	backupCodes: string[];
+}
+
+export const useEnableTwoFactorMutation = () => {
+	return useMutation<
+		EnableTwoFactorResponse,
+		HttpError<ApiErrorResponse>,
+		{ password: string }
+	>({
+		mutationFn: async (body) => {
+			const res = await authHttp.post("/two-factor/enable", body);
+			return res.data;
+		},
+	});
+};
+
+export const useVerifyTotpMutation = () => {
+	const qc = useQueryClient();
+	return useMutation<unknown, HttpError<ApiErrorResponse>, { code: string }>({
+		mutationFn: async (body) => {
+			const res = await authHttp.post("/two-factor/verify-totp", {
+				code: body.code,
+				trustDevice: false,
+			});
+			return res.data;
+		},
+		onSuccess: async () => {
+			await qc.invalidateQueries({ queryKey: ["auth", "me"] });
+		},
+	});
+};
+
+export const useVerifyBackupCodeMutation = () => {
+	const qc = useQueryClient();
+	return useMutation<unknown, HttpError<ApiErrorResponse>, { code: string }>({
+		mutationFn: async (body) => {
+			const res = await authHttp.post("/two-factor/verify-backup-code", {
+				code: body.code,
+				trustDevice: false,
+			});
+			return res.data;
+		},
+		onSuccess: async () => {
+			await qc.invalidateQueries({ queryKey: ["auth", "me"] });
+		},
+	});
+};
+
+export const useDisableTwoFactorMutation = () => {
+	const qc = useQueryClient();
+	return useMutation<
+		unknown,
+		HttpError<ApiErrorResponse>,
+		{ password: string }
+	>({
+		mutationFn: async (body) => {
+			const res = await authHttp.post("/two-factor/disable", body);
+			return res.data;
+		},
+		onSuccess: async () => {
+			await qc.invalidateQueries({ queryKey: ["auth", "me"] });
+		},
+	});
+};
+
+export const useGenerateBackupCodesMutation = () => {
+	return useMutation<
+		{ backupCodes: string[] },
+		HttpError<ApiErrorResponse>,
+		{ password: string }
+	>({
+		mutationFn: async (body) => {
+			const res = await authHttp.post(
+				"/two-factor/generate-backup-codes",
+				body,
+			);
+			return res.data;
+		},
+	});
+};
+
 // --- MUTATION: logout (/api/auth/sign-out) ---
 export const useLogoutMutation = () => {
 	const qc = useQueryClient();

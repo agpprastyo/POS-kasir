@@ -13,6 +13,23 @@ const AUTH = "http://localhost:8787/api/auth";
 
 // Storage is isolated per test in this pool, so seed the super admin in-test.
 async function ensureSuper() {
+	await db()
+		.prepare(
+			"INSERT OR IGNORE INTO roles (id, name, permissions, is_system) VALUES ('role-cashier', 'cashier', '[\"pos.use\",\"data.read\"]', 0)",
+		)
+		.run();
+	await db()
+		.prepare(
+			"INSERT OR IGNORE INTO roles (id, name, permissions, is_system) VALUES ('role-manager', 'manager', ?, 0)",
+		)
+		.bind(JSON.stringify(builtinRolePermissions.manager))
+		.run();
+	await db()
+		.prepare(
+			"INSERT OR IGNORE INTO roles (id, name, permissions, is_system) VALUES ('role-admin', 'admin', ?, 0)",
+		)
+		.bind(JSON.stringify(builtinRolePermissions.admin))
+		.run();
 	const existing = await db()
 		.prepare("SELECT id FROM user WHERE id = 'rbac-super'")
 		.first();
@@ -108,9 +125,7 @@ describe("custom RBAC (#129 stage 1)", () => {
 			isSystem: boolean;
 			permissions: string[];
 		}[];
-		expect(roles.map((r) => r.name).sort()).toEqual(
-			["admin", "cashier", "manager", "super_admin"].sort(),
-		);
+		expect(roles.map((r) => r.name).sort()).toEqual(["super_admin"]);
 		for (const r of roles) {
 			expect(r.isSystem).toBe(true);
 			role.parse(r);
@@ -118,10 +133,6 @@ describe("custom RBAC (#129 stage 1)", () => {
 		expect(roles.find((r) => r.name === "super_admin")?.permissions).toEqual([
 			...permissions,
 		]);
-		for (const n of ["admin", "manager", "cashier"])
-			expect(roles.find((r) => r.name === n)?.permissions).toEqual([
-				...(builtinRolePermissions[n] ?? []),
-			]);
 		expect(await data(await call("GET", "/roles/permissions", cookie))).toEqual(
 			[...permissions],
 		);

@@ -372,6 +372,26 @@ function PaymentDialogForm({
 						-{formatRupiah(order?.discount_amount || 0)}
 					</span>
 				</div>
+				{(order?.service_charge_amount ?? 0) > 0 && (
+					<div className="flex justify-between items-center text-sm">
+						<span className="text-muted-foreground">
+							{t("order.payment_dialog.service_charge")}
+						</span>
+						<span className="font-mono">
+							{formatRupiah(order?.service_charge_amount || 0)}
+						</span>
+					</div>
+				)}
+				{(order?.tax_amount ?? 0) > 0 && (
+					<div className="flex justify-between items-center text-sm">
+						<span className="text-muted-foreground">
+							{t("order.payment_dialog.tax")}
+						</span>
+						<span className="font-mono">
+							{formatRupiah(order?.tax_amount || 0)}
+						</span>
+					</div>
+				)}
 				<div className="space-y-2 pt-2 border-t border-dashed">
 					<Label htmlFor="payment-promotion" className="text-sm">
 						{t("order.payment_dialog.promotion")}

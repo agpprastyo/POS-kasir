@@ -939,6 +939,8 @@
 			"click_to_generate": "Click button above to generate QR code",
 			"generate_qris": "Generate QRIS",
 			"discount": "Discount",
+			"tax": "Tax (PPN)",
+			"service_charge": "Service Charge",
 			"promotion": "Promotion",
 			"promotion_none": "No promotion",
 			"promotion_min": "min. {{amount}}",

@@ -30,6 +30,7 @@ import {
 } from "drizzle-orm";
 import { Hono } from "hono";
 import { schema } from "../db";
+import { buildCsv } from "../lib/csv";
 import { byRowid, createWorkspaceDb } from "../lib/db";
 import { requireFeature } from "../lib/features";
 import { fail, ok } from "../lib/response";
@@ -681,4 +682,97 @@ reportRoutes.get("/shift-summary", async (c) => {
 		totalSales: Number(r.totalSales ?? 0),
 	}));
 	return ok(c, report);
+});
+
+reportRoutes.get("/export", requirePermission("report.view"), async (c) => {
+	const type = c.req.query("type") === "expenses" ? "expenses" : "orders";
+	const start = c.req.query("startDate");
+	const end = c.req.query("endDate");
+	const db = createWorkspaceDb(c);
+
+	if (type === "expenses") {
+		const filters = [];
+		if (start && /^\d{4}-\d{2}-\d{2}$/.test(start)) {
+			filters.push(gte(schema.expenses.date, start));
+		}
+		if (end && /^\d{4}-\d{2}-\d{2}$/.test(end)) {
+			filters.push(lte(schema.expenses.date, end));
+		}
+		const rows = await db
+			.select({
+				date: schema.expenses.date,
+				category: schema.expenses.category,
+				amount: schema.expenses.amount,
+				note: schema.expenses.note,
+			})
+			.from(schema.expenses)
+			.where(filters.length > 0 ? and(...filters) : undefined)
+			.orderBy(desc(schema.expenses.date));
+		const csv = buildCsv(
+			["date", "category", "amount", "note"],
+			rows.map((r) => [r.date, r.category, r.amount, r.note ?? ""]),
+		);
+		return new Response(csv, {
+			status: 200,
+			headers: {
+				"content-type": "text/csv; charset=utf-8",
+				"content-disposition": 'attachment; filename="expenses-report.csv"',
+			},
+		});
+	}
+
+	const filters = [];
+	if (start && /^\d{4}-\d{2}-\d{2}$/.test(start)) {
+		filters.push(gte(schema.orders.createdAt, `${start}T00:00:00.000Z`));
+	}
+	if (end && /^\d{4}-\d{2}-\d{2}$/.test(end)) {
+		filters.push(lte(schema.orders.createdAt, `${end}T23:59:59.999Z`));
+	}
+	const rows = await db
+		.select({
+			orderNumber: schema.orders.orderNumber,
+			createdAt: schema.orders.createdAt,
+			type: schema.orders.type,
+			status: schema.orders.status,
+			grossTotal: schema.orders.grossTotal,
+			discountAmount: schema.orders.discountAmount,
+			taxAmount: schema.orders.taxAmount,
+			serviceChargeAmount: schema.orders.serviceChargeAmount,
+			netTotal: schema.orders.netTotal,
+		})
+		.from(schema.orders)
+		.where(filters.length > 0 ? and(...filters) : undefined)
+		.orderBy(desc(schema.orders.createdAt));
+
+	const csv = buildCsv(
+		[
+			"order_number",
+			"created_at",
+			"type",
+			"status",
+			"gross_total",
+			"discount_amount",
+			"tax_amount",
+			"service_charge_amount",
+			"net_total",
+		],
+		rows.map((r) => [
+			r.orderNumber,
+			r.createdAt,
+			r.type,
+			r.status,
+			r.grossTotal,
+			r.discountAmount,
+			r.taxAmount,
+			r.serviceChargeAmount,
+			r.netTotal,
+		]),
+	);
+	return new Response(csv, {
+		status: 200,
+		headers: {
+			"content-type": "text/csv; charset=utf-8",
+			"content-disposition": 'attachment; filename="orders-report.csv"',
+		},
+	});
 });

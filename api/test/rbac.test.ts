@@ -267,7 +267,7 @@ describe("custom RBAC (#129 stage 1)", () => {
 	it("AUTH-N31/P18 system roles cannot be deleted; roles in use cannot be deleted", async () => {
 		const superCookie = await ensureSuper();
 		expect(
-			(await call("DELETE", "/roles/role-cashier", superCookie)).status,
+			(await call("DELETE", "/roles/role-super-admin", superCookie)).status,
 		).toBe(403);
 		expect(
 			(
@@ -383,6 +383,12 @@ describe("custom RBAC (#129 stage 1)", () => {
 			.prepare(
 				"INSERT OR IGNORE INTO roles (id, name, permissions, is_system) VALUES ('role-cashier', 'cashier', '[\"pos.use\",\"data.read\"]', 0)",
 			)
+			.run();
+		await db()
+			.prepare(
+				"INSERT OR IGNORE INTO roles (id, name, permissions, is_system) VALUES ('role-admin', 'admin', ?, 0)",
+			)
+			.bind(JSON.stringify(builtinRolePermissions.admin))
 			.run();
 		await mkUser("mgr3@example.com", mgrRoleId);
 		const mgrCookie = await signInCookie("mgr3@example.com");

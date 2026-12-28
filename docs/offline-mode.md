@@ -332,3 +332,5 @@ Acceptance (dari issue): dokumen disetujui pemilik, lalu issue
 implementasi bertahap dibuat dari dokumen ini. Issue tahap 1-5 sudah
 dibuat (#316-#320); tahap 1 dan 5 selesai. Dokumen ini menutup #244
 sebagai dokumen riset dan rancangan.
+
+> **Catatan MFA (TOTP):** Sesi yang sudah aktif tetap bekerja offline; login baru dengan akun yang mengaktifkan 2FA membutuhkan koneksi ke server untuk verifikasi kode TOTP atau backup code.

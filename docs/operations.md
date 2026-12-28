@@ -175,3 +175,17 @@ Then dispatch `Bench API (staging)` from a non-master branch: it must be rejecte
 ## Sentry (optional)
 
 Not set up. Would add a dependency and send error data to a third party, so it needs owner approval first. Structured logs and the alert above cover the current need.
+
+## Break-glass MFA reset (TOTP)
+
+Normally a `super_admin` resets another user's MFA via `DELETE /api/v1/users/:id/mfa` (deletes `two_factor` rows, sets `two_factor_enabled = 0`, revokes all sessions, logs `MFA_RESET`).
+
+If the last `super_admin` loses their authenticator and backup codes, reset via D1 directly (owner only):
+
+```sh
+cd api
+bun x wrangler d1 execute DB --env production --remote --command \
+  "DELETE FROM two_factor WHERE user_id = '<USER_ID>'; UPDATE user SET two_factor_enabled = 0 WHERE id = '<USER_ID>'; DELETE FROM session WHERE user_id = '<USER_ID>';"
+```
+
+**`BETTER_AUTH_SECRET` rotation impact:** encrypted TOTP backup codes (`storeBackupCodes: "encrypted"`) and active sessions depend on `BETTER_AUTH_SECRET`. Rotating it invalidates existing sessions and encrypted backup codes; users with MFA enabled will need to regenerate backup codes (or be reset via the endpoint above).

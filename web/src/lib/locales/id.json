@@ -312,6 +312,24 @@
 			"error": "Gagal memperbarui avatar.",
 			"upload_button": "Unggah Foto Baru"
 		},
+		"mfa": {
+			"title": "Autentikasi Dua Faktor (TOTP)",
+			"description": "Lindungi akun dengan kode sekali pakai dari aplikasi autentikator.",
+			"password_label": "Kata Sandi Saat Ini",
+			"enable_button": "Aktifkan 2FA",
+			"disable_button": "Nonaktifkan 2FA",
+			"regenerate_button": "Buat Ulang Kode Cadangan",
+			"setup_hint": "Tambahkan URI berikut ke aplikasi autentikator, lalu masukkan kode 6 digit.",
+			"code_label": "Kode Autentikator",
+			"verify_button": "Verifikasi & Aktifkan",
+			"backup_codes_title": "Kode Cadangan",
+			"backup_codes_hint": "Simpan kode ini di tempat aman. Setiap kode hanya bisa dipakai sekali.",
+			"enabled_success": "2FA berhasil diaktifkan.",
+			"disabled_success": "2FA berhasil dinonaktifkan.",
+			"codes_regenerated": "Kode cadangan baru berhasil dibuat.",
+			"invalid_code": "Kode tidak valid.",
+			"error_fail": "Gagal memproses pengaturan 2FA."
+		},
 		"password": {
 			"title": "Password & Keamanan",
 			"description": "Ubah kata sandi Anda untuk menjaga keamanan akun.",

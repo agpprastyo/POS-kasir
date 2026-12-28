@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ShieldCheck, User } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AccountHeader } from "@/components/account/AccountHeader";
+import { TwoFactorCard } from "@/components/account/TwoFactorCard.tsx";
 import { UpdateAvatarCard } from "@/components/account/UpdateAvatarCard.tsx";
 import { UpdatePasswordCard } from "@/components/account/UpdatePasswordCard.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -60,6 +61,7 @@ function AccountPage() {
 				<TabsContent value="security">
 					<div className="grid gap-6">
 						<UpdatePasswordCard />
+						<TwoFactorCard enabled={Boolean(profile?.twoFactorEnabled)} />
 					</div>
 				</TabsContent>
 			</Tabs>

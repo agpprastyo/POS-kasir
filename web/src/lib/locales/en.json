@@ -312,6 +312,24 @@
 			"error": "Failed to update avatar.",
 			"upload_button": "Upload New Picture"
 		},
+		"mfa": {
+			"title": "Two-Factor Authentication (TOTP)",
+			"description": "Protect your account with one-time codes from an authenticator app.",
+			"password_label": "Current Password",
+			"enable_button": "Enable 2FA",
+			"disable_button": "Disable 2FA",
+			"regenerate_button": "Regenerate Backup Codes",
+			"setup_hint": "Add the URI below to your authenticator app, then enter the 6-digit code.",
+			"code_label": "Authenticator Code",
+			"verify_button": "Verify & Enable",
+			"backup_codes_title": "Backup Codes",
+			"backup_codes_hint": "Store these codes somewhere safe. Each code can only be used once.",
+			"enabled_success": "2FA enabled successfully.",
+			"disabled_success": "2FA disabled successfully.",
+			"codes_regenerated": "New backup codes generated.",
+			"invalid_code": "Invalid code.",
+			"error_fail": "Failed to update 2FA settings."
+		},
 		"password": {
 			"title": "Password & Security",
 			"description": "Change your password to keep your account secure.",

@@ -563,3 +563,26 @@ export const expenses = sqliteTable(
 		index("idx_expenses_workspace_date").on(table.workspaceId, table.date),
 	],
 );
+
+/** Workspace member invitations (#545). */
+export const invitations = sqliteTable(
+	"invitations",
+	{
+		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
+		email: text("email").notNull(),
+		roleId: text("role_id").notNull(),
+		token: text("token").notNull().unique(),
+		expiresAt: text("expires_at").notNull(),
+		acceptedAt: text("accepted_at"),
+		revokedAt: text("revoked_at"),
+		createdBy: text("created_by")
+			.notNull()
+			.references(() => user.id),
+		createdAt: timestamp(),
+	},
+	(table) => [
+		index("idx_invitations_workspace_id").on(table.workspaceId),
+		index("idx_invitations_email").on(table.email),
+	],
+);

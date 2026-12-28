@@ -46,6 +46,11 @@ describe("user responses and guards", () => {
 		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
 		adm = await seedAndSignIn("adm-usr", "admin", { name: "m" });
 		mgr = await seedAndSignIn("mgr-usr", "manager", { name: "m" });
+		await db()
+			.prepare(
+				"INSERT OR IGNORE INTO roles (id, name, permissions, is_system) VALUES ('role-cashier', 'cashier', '[\"pos.use\",\"data.read\"]', 0)",
+			)
+			.run();
 	});
 
 	it("GET /users and /users/:id match the shared schema, no secrets", async () => {

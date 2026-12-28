@@ -133,7 +133,9 @@ describe("feature-flag route gates (#626)", () => {
 		const names = (
 			(await list.json()) as { data: { name: string }[] }
 		).data.map((r) => r.name);
-		expect(names).toEqual(expect.arrayContaining(["cashier", "gate-custom"]));
+		expect(names).toEqual(
+			expect.arrayContaining(["super_admin", "gate-custom"]),
+		);
 		expect((await call("GET", "/roles/permissions")).status).toBe(200);
 	});
 

@@ -2,6 +2,11 @@
 -- `api/scripts/seed.sql` (payment methods, cancellation reasons, categories).
 -- Password for all three users: contract123 (better-auth scrypt hash, generated
 -- with `hashPassword` from better-auth/crypto). Local/CI only, never production.
+INSERT OR IGNORE INTO roles (id, name, permissions, is_system) VALUES
+  ('role-admin', 'admin', '["product.read","product.create","product.update","product.delete","category.read","category.create","category.update","category.delete","customer.read","customer.create","customer.update","customer.delete","promotion.read","promotion.create","promotion.update","promotion.delete","user.read","user.create","user.update","user.delete","pos.use","data.read","order.cancel","order.refund","report.view","settings.manage","activity_log.view"]', 0),
+  ('role-manager', 'manager', '["product.read","product.create","product.update","category.read","category.create","category.update","category.delete","customer.read","customer.create","customer.update","customer.delete","promotion.read","promotion.create","promotion.update","promotion.delete","user.read","pos.use","data.read","order.cancel","order.refund","report.view"]', 0),
+  ('role-cashier', 'cashier', '["pos.use","data.read"]', 0);
+
 INSERT OR IGNORE INTO user (id, name, email, email_verified, role_id, is_active, created_at, updated_at) VALUES
   ('contract-admin', 'Contract Admin', 'contract-admin@example.com', 1, 'role-admin', 1, CAST(strftime('%s', 'now') AS INTEGER) * 1000, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
   ('contract-manager', 'Contract Manager', 'contract-manager@example.com', 1, 'role-manager', 1, CAST(strftime('%s', 'now') AS INTEGER) * 1000, CAST(strftime('%s', 'now') AS INTEGER) * 1000),

@@ -10,6 +10,8 @@ export default defineWorkersConfig(async () => {
 
 	return {
 		test: {
+			// Parallel Miniflare/workerd instances on CI can exceed the default 5s timeout on heavy suites.
+			testTimeout: 15_000,
 			// Cap workers locally to avoid spawning ~11 Miniflare/workerd instances on 16 GB machines.
 			maxWorkers: process.env.CI ? undefined : 2,
 			poolOptions: {

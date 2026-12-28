@@ -287,7 +287,9 @@ describe("RBAC hardening (#398)", () => {
 			.run();
 		expect((await call("DELETE", "/roles/role-race", sup)).status).toBe(200);
 		expect((await call("DELETE", "/roles/role-race", sup)).status).toBe(404);
-		expect((await call("DELETE", "/roles/role-cashier", sup)).status).toBe(403);
+		expect((await call("DELETE", "/roles/role-super-admin", sup)).status).toBe(
+			403,
+		);
 		expect((await call("DELETE", "/roles/role-race")).status).toBe(401);
 		const cashier = await seedAndSignIn("cash", "cashier");
 		expect((await call("DELETE", "/roles/role-race", cashier)).status).toBe(

@@ -144,6 +144,7 @@ const EXPECTED: Record<string, string> = {
 	"DELETE /api/v1/expenses/:id": "settings.manage",
 	"GET /api/v1/reports/promotions": "report.view",
 	"GET /api/v1/reports/shift-summary": "report.view",
+	"GET /api/v1/reports/export": "report.view",
 
 	// Shell data every working screen loads: logo and name (checkout, catalogue) and the printer profile.
 	"GET /api/v1/settings/branding": "pos.use|data.read|settings.manage",

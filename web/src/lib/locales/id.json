@@ -934,6 +934,8 @@
 			"click_to_generate": "Klik tombol di atas untuk membuat kode QR",
 			"generate_qris": "Buat QRIS",
 			"discount": "Diskon",
+			"tax": "Pajak (PPN)",
+			"service_charge": "Biaya Layanan",
 			"promotion": "Promosi",
 			"promotion_none": "Tanpa promosi",
 			"promotion_min": "min. {{amount}}",

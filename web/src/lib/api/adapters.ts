@@ -57,6 +57,8 @@ export const asArray = (v: unknown): Row[] => (Array.isArray(v) ? v : []);
 /** Worker order row as the adapters tolerate it: list rows carry no `items`, fields may be missing. */
 type OrderRow = Partial<Omit<Order, "id">> & {
 	id?: string;
+	taxAmount?: number | null;
+	serviceChargeAmount?: number | null;
 	items?: Partial<OrderItem>[];
 };
 const asOrders = (v: unknown) => asArray(v) as OrderRow[];
@@ -392,6 +394,8 @@ export const toOrderDetail = (o: OrderRow) => ({
 	is_paid: o.status === "paid",
 	gross_total: o.grossTotal ?? 0,
 	discount_amount: o.discountAmount ?? 0,
+	tax_amount: o.taxAmount ?? 0,
+	service_charge_amount: o.serviceChargeAmount ?? 0,
 	net_total: o.netTotal ?? 0,
 	applied_promotion_id: o.appliedPromotionId ?? undefined,
 	payment_method_id: o.paymentMethodId ?? undefined,

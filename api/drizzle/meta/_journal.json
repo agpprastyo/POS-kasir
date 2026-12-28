@@ -176,6 +176,13 @@
       "when": 1798433819662,
       "tag": "0024_mute_rattler",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798434962292,
+      "tag": "0025_single_builtin_role",
+      "breakpoints": true
     }
   ]
 }

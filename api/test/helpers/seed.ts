@@ -13,6 +13,23 @@ type SeedUserOpts = {
 	isActive?: boolean;
 };
 
+const TEST_ROLE_FIXTURES: Record<string, { name: string; perms: string }> = {
+	"role-admin": {
+		name: "admin",
+		perms:
+			'["product.write","product.delete","category.write","customer.write","promotion.write","order.cancel","order.refund","report.view","user.view","user.manage","settings.manage","activity_log.view"]',
+	},
+	"role-manager": {
+		name: "manager",
+		perms:
+			'["product.write","category.write","customer.write","promotion.write","order.cancel","order.refund","report.view","user.view"]',
+	},
+	"role-cashier": {
+		name: "cashier",
+		perms: "[]",
+	},
+};
+
 export async function seedUser(
 	id: string,
 	role: string,
@@ -20,6 +37,16 @@ export async function seedUser(
 ) {
 	const hash = await hashPassword(PASSWORD);
 	const now = Date.now();
+	const roleId = opts.roleId ?? `role-${role}`;
+	const fixture = TEST_ROLE_FIXTURES[roleId];
+	if (fixture) {
+		await db()
+			.prepare(
+				"INSERT OR IGNORE INTO roles (id, name, permissions, is_system) VALUES (?, ?, ?, 0)",
+			)
+			.bind(roleId, fixture.name, fixture.perms)
+			.run();
+	}
 	await db()
 		.prepare(
 			"INSERT INTO user (id, name, email, email_verified, role_id, is_active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)",
@@ -28,7 +55,7 @@ export async function seedUser(
 			id,
 			opts.name ?? role,
 			opts.email ?? `${id}@example.com`,
-			opts.roleId ?? `role-${role}`,
+			roleId,
 			opts.isActive === false ? 0 : 1,
 			now,
 			now,

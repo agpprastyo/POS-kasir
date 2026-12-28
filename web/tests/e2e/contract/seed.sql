@@ -2,6 +2,11 @@
 -- `api/scripts/seed.sql` (payment methods, cancellation reasons, categories).
 -- Password for all three users: contract123 (better-auth scrypt hash, generated
 -- with `hashPassword` from better-auth/crypto). Local/CI only, never production.
+INSERT OR IGNORE INTO roles (id, name, permissions, is_system) VALUES
+  ('role-admin', 'admin', '["product.write","product.delete","category.write","customer.write","promotion.write","order.cancel","order.refund","report.view","user.view","user.manage","settings.manage","activity_log.view"]', 0),
+  ('role-manager', 'manager', '["product.write","category.write","customer.write","promotion.write","order.cancel","order.refund","report.view","user.view"]', 0),
+  ('role-cashier', 'cashier', '[]', 0);
+
 INSERT OR IGNORE INTO user (id, name, email, email_verified, role_id, is_active, created_at, updated_at) VALUES
   ('contract-admin', 'Contract Admin', 'contract-admin@example.com', 1, 'role-admin', 1, CAST(strftime('%s', 'now') AS INTEGER) * 1000, CAST(strftime('%s', 'now') AS INTEGER) * 1000),
   ('contract-manager', 'Contract Manager', 'contract-manager@example.com', 1, 'role-manager', 1, CAST(strftime('%s', 'now') AS INTEGER) * 1000, CAST(strftime('%s', 'now') AS INTEGER) * 1000),

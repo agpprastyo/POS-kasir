@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ListArea, prefetchList } from "@/components/ListArea";
 import { NewPagination } from "@/components/pagination.tsx";
+import { RolesTabContent } from "@/components/roles/RolesTabContent";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserActions } from "@/components/users/UserActions";
 import { UserFormDialog } from "@/components/users/UserFormDialog";
 import { UsersFilters } from "@/components/users/UsersFilters";
@@ -21,6 +23,7 @@ import { guardRoute } from "@/lib/auth/route-guard";
 import { numSearch, optEnumSearch, strSearch } from "@/lib/searchParams";
 
 const STATUSES = ["active", "deleted", "all"] as const;
+const TABS = ["users", "roles"] as const;
 
 // --- ROUTE DEFINITION ---
 export const Route = createFileRoute("/$locale/_dashboard/users")({
@@ -31,6 +34,7 @@ export const Route = createFileRoute("/$locale/_dashboard/users")({
 		search: strSearch(search.search),
 		role: strSearch(search.role),
 		status: optEnumSearch(search.status, STATUSES),
+		tab: optEnumSearch(search.tab, TABS),
 	}),
 
 	loaderDeps: ({ search }) => ({
@@ -110,51 +114,78 @@ function UsersPage() {
 		setIsDialogOpen(true);
 	};
 
+	const activeTab = searchParams.tab ?? "users";
+
 	return (
 		<div className="flex flex-col gap-6">
 			<UsersHeader
 				t={t}
 				onCreateClick={openCreateModal}
-				canCreate={canCreate}
+				canCreate={canCreate && activeTab === "users"}
 			/>
 
-			<UsersFilters
-				t={t}
-				search={searchParams.search}
-				onSearch={handleSearch}
-				role={searchParams.role}
-				onRoleChange={handleFilterRole}
-			/>
+			<Tabs
+				value={activeTab}
+				onValueChange={(val) =>
+					navigate({
+						search: (prev) => ({
+							...prev,
+							tab: val === "roles" ? "roles" : undefined,
+						}),
+						replace: true,
+					})
+				}
+				className="space-y-4"
+			>
+				<TabsList>
+					<TabsTrigger value="users">{t("users.title")}</TabsTrigger>
+					<TabsTrigger value="roles">{t("roles.title")}</TabsTrigger>
+				</TabsList>
 
-			<ListArea query={usersQuery}>
-				<UsersTable
-					users={users}
-					t={t}
-					renderActions={(user) =>
-						canEdit || canDelete || canToggle ? (
-							<UserActions
-								user={user}
-								onEdit={() => openEditModal(user)}
-								canEdit={canEdit}
-								canDelete={canDelete}
-								canToggle={canToggle}
-							/>
-						) : null
-					}
-				/>
-
-				{pagination && (
-					<NewPagination
-						pagination={pagination}
-						onClickPrev={() =>
-							handlePageChange((pagination.current_page || 1) - 1)
-						}
-						onClickNext={() =>
-							handlePageChange((pagination.current_page || 1) + 1)
-						}
+				<TabsContent value="users" className="space-y-6">
+					<UsersFilters
+						t={t}
+						search={searchParams.search}
+						onSearch={handleSearch}
+						role={searchParams.role}
+						onRoleChange={handleFilterRole}
 					/>
-				)}
-			</ListArea>
+
+					<ListArea query={usersQuery}>
+						<UsersTable
+							users={users}
+							t={t}
+							renderActions={(user) =>
+								canEdit || canDelete || canToggle ? (
+									<UserActions
+										user={user}
+										onEdit={() => openEditModal(user)}
+										canEdit={canEdit}
+										canDelete={canDelete}
+										canToggle={canToggle}
+									/>
+								) : null
+							}
+						/>
+
+						{pagination && (
+							<NewPagination
+								pagination={pagination}
+								onClickPrev={() =>
+									handlePageChange((pagination.current_page || 1) - 1)
+								}
+								onClickNext={() =>
+									handlePageChange((pagination.current_page || 1) + 1)
+								}
+							/>
+						)}
+					</ListArea>
+				</TabsContent>
+
+				<TabsContent value="roles">
+					<RolesTabContent />
+				</TabsContent>
+			</Tabs>
 
 			<UserFormDialog
 				open={isDialogOpen}

@@ -2,6 +2,7 @@
 	"common": {
 		"loading": "Memuat...",
 		"cancel": "Batal",
+		"done": "Selesai",
 		"save": "Simpan",
 		"delete": "Hapus",
 		"edit": "Ubah",
@@ -203,7 +204,10 @@
 		"total_orders": "Total Pesanan",
 		"active_cashiers": "Kasir Aktif",
 		"total_products": "Total Produk",
-		"brand_name": "LokaKas"
+		"brand_name": "LokaKas",
+		"customize": "Atur Dashboard",
+		"reset_layout": "Kembalikan Default",
+		"hidden_widgets": "Widget tersembunyi:"
 	},
 	"reports": {
 		"title": "Analitik Laporan",

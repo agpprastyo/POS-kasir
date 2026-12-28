@@ -2,6 +2,7 @@
 	"common": {
 		"loading": "Loading...",
 		"cancel": "Cancel",
+		"done": "Done",
 		"save": "Save",
 		"delete": "Delete",
 		"edit": "Edit",
@@ -203,7 +204,10 @@
 		"total_orders": "Total Orders",
 		"active_cashiers": "Active Cashiers",
 		"total_products": "Total Products",
-		"brand_name": "LokaKas"
+		"brand_name": "LokaKas",
+		"customize": "Customize Dashboard",
+		"reset_layout": "Reset Default",
+		"hidden_widgets": "Hidden widgets:"
 	},
 	"reports": {
 		"title": "Reports Analytics",

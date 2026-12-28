@@ -1,24 +1,23 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useTranslation } from "react-i18next";
-import { prefetchList } from "@/components/ListArea";
-import { RolesTabContent } from "@/components/roles/RolesTabContent";
-import { PageHeader } from "@/components/ui/page-header";
-import { rolesListQueryOptions } from "@/lib/api/query/roles";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { guardRoute } from "@/lib/auth/route-guard";
 
-export const Route = createFileRoute("/$locale/_dashboard/roles")({
-	beforeLoad: guardRoute("/$locale/roles"),
-	loader: ({ context: { queryClient }, cause }) =>
-		prefetchList(queryClient.ensureQueryData(rolesListQueryOptions()), cause),
-	component: RolesPage,
-});
+const guardRoles = guardRoute("/$locale/roles");
 
-function RolesPage() {
-	const { t } = useTranslation();
-	return (
-		<div className="flex flex-col gap-6">
-			<PageHeader title={t("roles.title")} subtitle={t("roles.description")} />
-			<RolesTabContent />
-		</div>
-	);
-}
+export const Route = createFileRoute("/$locale/_dashboard/roles")({
+	beforeLoad: async (args) => {
+		await guardRoles(args);
+		throw redirect({
+			to: "/$locale/users",
+			params: { locale: args.params.locale },
+			search: {
+				page: 1,
+				limit: 20,
+				search: undefined,
+				role: undefined,
+				status: undefined,
+				tab: "roles",
+			},
+			replace: true,
+		});
+	},
+});

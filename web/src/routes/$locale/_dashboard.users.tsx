@@ -25,9 +25,21 @@ import { numSearch, optEnumSearch, strSearch } from "@/lib/searchParams";
 const STATUSES = ["active", "deleted", "all"] as const;
 const TABS = ["users", "roles"] as const;
 
+const guardUsers = guardRoute("/$locale/users");
+const guardRoles = guardRoute("/$locale/roles");
+
 // --- ROUTE DEFINITION ---
 export const Route = createFileRoute("/$locale/_dashboard/users")({
-	beforeLoad: guardRoute("/$locale/users"),
+	beforeLoad: (args: {
+		context: Parameters<typeof guardUsers>[0]["context"];
+		params: { locale: string };
+		search?: { tab?: "users" | "roles" };
+	}) => {
+		if (args.search?.tab === "roles") {
+			return guardRoles(args);
+		}
+		return guardUsers(args);
+	},
 	validateSearch: (search) => ({
 		page: numSearch(search.page, 1),
 		limit: numSearch(search.limit, 10),

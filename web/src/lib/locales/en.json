@@ -699,6 +699,11 @@
 		"title": "Products",
 		"description": "Manage your product inventory.",
 		"add_button": "Add Product",
+		"export_csv": "Export CSV",
+		"import_csv": "Import CSV",
+		"csv_export_error": "Failed to export products CSV.",
+		"csv_import_success": "Import done: {{created}} created, {{updated}} updated, {{errors}} errors.",
+		"csv_import_error": "Failed to import products CSV.",
 		"tabs": {
 			"active": "Active Products",
 			"trash": "Trash ({{count}})",

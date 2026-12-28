@@ -187,7 +187,10 @@ export const useLoginMutation = () => {
 			);
 			return res.data;
 		},
-		onSuccess: async () => {
+		onSuccess: async (data) => {
+			if ((data as { twoFactorRedirect?: boolean })?.twoFactorRedirect) {
+				return;
+			}
 			// The new session replaces the old cookie: a pending sign-out must not kill it.
 			setPendingSignOut(false);
 			await qc.invalidateQueries({ queryKey: ["auth", "me"] });

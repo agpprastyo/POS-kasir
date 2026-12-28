@@ -14,6 +14,10 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+	useVerifyBackupCodeMutation,
+	useVerifyTotpMutation,
+} from "@/lib/api/query/auth";
 
 interface LoginFormProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -37,6 +41,11 @@ export function LoginForm({
 	const [serverError, setServerError] = useState<string | null>(null);
 	const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 	const [resetKey, setResetKey] = useState(0);
+	const [mfaRequired, setMfaRequired] = useState(false);
+	const [mfaCode, setMfaCode] = useState("");
+	const [useBackupCode, setUseBackupCode] = useState(false);
+	const verifyTotp = useVerifyTotpMutation();
+	const verifyBackup = useVerifyBackupCodeMutation();
 
 	const form = useForm({
 		defaultValues: {
@@ -52,10 +61,14 @@ export function LoginForm({
 		onSubmit: async ({ value }) => {
 			setServerError(null);
 			try {
-				await auth.login(
+				const res = await auth.login(
 					{ email: value.email, password: value.password },
 					TURNSTILE_SITE_KEY ? (turnstileToken ?? undefined) : undefined,
 				);
+				if (res?.twoFactorRedirect) {
+					setMfaRequired(true);
+					return;
+				}
 				onSubmitSuccess();
 				// biome-ignore lint/suspicious/noExplicitAny: legacy any
 			} catch (error: any) {
@@ -89,6 +102,97 @@ export function LoginForm({
 		email: "admin@example.com",
 		password: "passwordrahasia",
 	};
+
+	const handleMfaSubmit = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setServerError(null);
+		try {
+			if (useBackupCode) {
+				await verifyBackup.mutateAsync({ code: mfaCode.trim() });
+			} else {
+				await verifyTotp.mutateAsync({ code: mfaCode.trim() });
+			}
+			onSubmitSuccess();
+		} catch (err) {
+			const msg =
+				(err as { response?: { data?: { message?: string } } })?.response?.data
+					?.message ?? t("account.mfa.invalid_code");
+			setServerError(msg);
+		}
+	};
+
+	if (mfaRequired) {
+		const mfaBusy = verifyTotp.isPending || verifyBackup.isPending;
+		return (
+			<Card className="w-full max-w-md border-0 relative z-10">
+				<CardHeader className="text-center pb-2 pt-8">
+					<CardTitle className="text-2xl font-heading font-bold">
+						{t("account.mfa.title")}
+					</CardTitle>
+					<CardDescription className="text-sm">
+						{useBackupCode
+							? t("account.mfa.backup_codes_hint")
+							: t("account.mfa.description")}
+					</CardDescription>
+				</CardHeader>
+				<CardContent className="px-8 pb-6">
+					<form onSubmit={handleMfaSubmit} className="space-y-4">
+						<div className="space-y-1.5">
+							<Label htmlFor="login-mfa-code">
+								{useBackupCode
+									? t("account.mfa.backup_codes_title")
+									: t("account.mfa.code_label")}
+							</Label>
+							<Input
+								id="login-mfa-code"
+								inputMode={useBackupCode ? "text" : "numeric"}
+								autoComplete="one-time-code"
+								placeholder={useBackupCode ? "XXXX-XXXX" : "123456"}
+								value={mfaCode}
+								onChange={(e) => setMfaCode(e.target.value)}
+							/>
+						</div>
+						{serverError && (
+							<p className="text-sm text-destructive">{serverError}</p>
+						)}
+						<Button
+							type="submit"
+							className="w-full"
+							disabled={mfaBusy || !mfaCode.trim()}
+						>
+							{t("account.mfa.verify_button")}
+						</Button>
+						<div className="flex justify-between text-xs">
+							<button
+								type="button"
+								className="underline"
+								onClick={() => {
+									setUseBackupCode((v) => !v);
+									setMfaCode("");
+									setServerError(null);
+								}}
+							>
+								{useBackupCode
+									? t("account.mfa.code_label")
+									: t("account.mfa.backup_codes_title")}
+							</button>
+							<button
+								type="button"
+								className="underline"
+								onClick={() => {
+									setMfaRequired(false);
+									setMfaCode("");
+									setServerError(null);
+								}}
+							>
+								{t("common.cancel")}
+							</button>
+						</div>
+					</form>
+				</CardContent>
+			</Card>
+		);
+	}
 
 	return (
 		<Card className="w-full max-w-md border-0 relative z-10">

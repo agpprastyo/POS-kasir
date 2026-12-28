@@ -11,7 +11,10 @@ type AuthContextValue = {
 	user: UserProfile | null;
 	isAuthenticated: boolean;
 	isLoading: boolean;
-	login: (payload: LoginRequest, turnstileToken?: string) => Promise<void>;
+	login: (
+		payload: LoginRequest,
+		turnstileToken?: string,
+	) => Promise<{ twoFactorRedirect?: boolean } | undefined>;
 	logout: () => Promise<void>;
 };
 
@@ -33,7 +36,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		const isAuthenticated = !!profile && !isMeError;
 
 		const login = async (payload: LoginRequest, turnstileToken?: string) => {
-			await loginMutation.mutateAsync({ ...payload, turnstileToken });
+			const res = await loginMutation.mutateAsync({
+				...payload,
+				turnstileToken,
+			});
+			return res as { twoFactorRedirect?: boolean } | undefined;
 		};
 
 		const logout = async () => {

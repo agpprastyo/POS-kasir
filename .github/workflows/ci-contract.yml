@@ -16,41 +16,9 @@ on:
   push:
     branches:
       - master
-    paths:
-      - "api/**"
-      - "!api/**/*.md"
-      - "!api/**/*.txt"
-      - "!api/**/LICENSE*"
-      - "!api/**/.gitignore"
-      - "shared/**"
-      - "web/src/lib/api/**"
-      - "web/tests/e2e/contract/**"
-      - "web/tests/e2e/mock-contract.spec.ts"
-      - "web/tests/e2e/support/mock-api.ts"
-      - "web/playwright.contract.config.ts"
-      - "web/package.json"
-      - "package.json"
-      - "bun.lock"
-      - ".github/workflows/ci-contract.yml"
   pull_request:
     branches:
       - master
-    paths:
-      - "api/**"
-      - "!api/**/*.md"
-      - "!api/**/*.txt"
-      - "!api/**/LICENSE*"
-      - "!api/**/.gitignore"
-      - "shared/**"
-      - "web/src/lib/api/**"
-      - "web/tests/e2e/contract/**"
-      - "web/tests/e2e/mock-contract.spec.ts"
-      - "web/tests/e2e/support/mock-api.ts"
-      - "web/playwright.contract.config.ts"
-      - "web/package.json"
-      - "package.json"
-      - "bun.lock"
-      - ".github/workflows/ci-contract.yml"
 
 jobs:
   contract:

@@ -11,41 +11,9 @@ on:
   push:
     branches:
       - master
-    paths:
-      - "api/**"
-      - "!api/**/*.md"
-      - "!api/**/*.txt"
-      - "!api/**/LICENSE*"
-      - "!api/**/.gitignore"
-      - "shared/**"
-      - "package.json"
-      - "bun.lock"
-      - "web/wrangler.jsonc"
-      - "landing/wrangler.jsonc"
-      - "scripts/check-drizzle-migrations.sh"
-      - "scripts/check-schema-gates.sh"
-      - "scripts/pending-destructive-migrations.sh"
-      - "scripts/schema-gates-baseline.txt"
-      - ".github/workflows/ci-api.yml"
   pull_request:
     branches:
       - master
-    paths:
-      - "api/**"
-      - "!api/**/*.md"
-      - "!api/**/*.txt"
-      - "!api/**/LICENSE*"
-      - "!api/**/.gitignore"
-      - "shared/**"
-      - "package.json"
-      - "bun.lock"
-      - "web/wrangler.jsonc"
-      - "landing/wrangler.jsonc"
-      - "scripts/check-drizzle-migrations.sh"
-      - "scripts/check-schema-gates.sh"
-      - "scripts/pending-destructive-migrations.sh"
-      - "scripts/schema-gates-baseline.txt"
-      - ".github/workflows/ci-api.yml"
 
 jobs:
   api:

@@ -412,6 +412,7 @@ export const orders = sqliteTable(
 		discountAmount: integer("discount_amount").notNull().default(0),
 		taxAmount: integer("tax_amount").notNull().default(0),
 		serviceChargeAmount: integer("service_charge_amount").notNull().default(0),
+		tableNumber: text("table_number"),
 		netTotal: integer("net_total").notNull().default(0),
 		appliedPromotionId: text("applied_promotion_id").references(
 			() => promotions.id,

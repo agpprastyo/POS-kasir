@@ -1,0 +1,1 @@
+ALTER TABLE `orders` ADD `table_number` text;

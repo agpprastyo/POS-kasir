@@ -541,3 +541,24 @@ export const activityLogs = sqliteTable(
 		index("idx_activity_logs_created_at").on(table.createdAt),
 	],
 );
+
+export const expenses = sqliteTable(
+	"expenses",
+	{
+		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
+		date: text("date").notNull(),
+		category: text("category").notNull(),
+		amount: integer("amount").notNull(),
+		note: text("note"),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id),
+		shiftId: text("shift_id").references(() => shifts.id),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [
+		index("idx_expenses_workspace_date").on(table.workspaceId, table.date),
+	],
+);

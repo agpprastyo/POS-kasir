@@ -596,3 +596,59 @@ export const invitations = sqliteTable(
 		index("idx_invitations_email").on(table.email),
 	],
 );
+
+/** Customer receivables / kasbon (#726). */
+export const receivables = sqliteTable(
+	"receivables",
+	{
+		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
+		customerId: text("customer_id")
+			.notNull()
+			.references(() => customers.id),
+		orderId: text("order_id").references(() => orders.id),
+		totalAmount: integer("total_amount").notNull(),
+		paidAmount: integer("paid_amount").notNull().default(0),
+		status: text("status", { enum: ["unpaid", "partial", "paid"] })
+			.notNull()
+			.default("unpaid"),
+		dueDate: text("due_date"),
+		note: text("note"),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [
+		index("idx_receivables_workspace_customer").on(
+			table.workspaceId,
+			table.customerId,
+		),
+		index("idx_receivables_workspace_status").on(
+			table.workspaceId,
+			table.status,
+		),
+	],
+);
+
+/** Payments applied to a receivable / kasbon (#726). */
+export const receivablePayments = sqliteTable(
+	"receivable_payments",
+	{
+		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
+		receivableId: text("receivable_id")
+			.notNull()
+			.references(() => receivables.id, { onDelete: "cascade" }),
+		amount: integer("amount").notNull(),
+		paymentMethod: text("payment_method").notNull().default("cash"),
+		shiftId: text("shift_id").references(() => shifts.id),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id),
+		note: text("note"),
+		createdAt: timestamp(),
+	},
+	(table) => [
+		index("idx_receivable_payments_receivable").on(table.receivableId),
+		index("idx_receivable_payments_workspace").on(table.workspaceId),
+	],
+);

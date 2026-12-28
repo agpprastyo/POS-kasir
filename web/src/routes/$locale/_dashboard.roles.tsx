@@ -4,8 +4,8 @@ import { guardRoute } from "@/lib/auth/route-guard";
 const guardRoles = guardRoute("/$locale/roles");
 
 export const Route = createFileRoute("/$locale/_dashboard/roles")({
-	beforeLoad: (args) => {
-		guardRoles(args);
+	beforeLoad: async (args) => {
+		await guardRoles(args);
 		throw redirect({
 			to: "/$locale/users",
 			params: { locale: args.params.locale },

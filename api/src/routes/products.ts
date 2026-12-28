@@ -14,7 +14,7 @@ import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
 import { logActivity } from "../lib/activity";
-import { buildCsv } from "../lib/csv";
+import { buildCsv, parseCsv } from "../lib/csv";
 import { byRowid, createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { assertWithinLimit, limitOf } from "../lib/features";
 import { created, fail, ok } from "../lib/response";
@@ -230,6 +230,203 @@ productRoutes.get(
 				"content-disposition": 'attachment; filename="products.csv"',
 			},
 		});
+	},
+);
+
+const MAX_IMPORT_ROWS = 200;
+const csvImportBody = z.object({
+	csv: z.string().min(1).max(512_000),
+	upsertBySku: z.boolean().optional().default(false),
+});
+
+productRoutes.post(
+	"/import",
+	requirePermission("product.create"),
+	async (c) => {
+		const body = await c.req.json().catch(() => null);
+		const parsed = csvImportBody.safeParse(body);
+		if (!parsed.success) {
+			return fail(c, "Invalid CSV import payload", 400);
+		}
+		const table = parseCsv(parsed.data.csv);
+		if (table.length < 2) {
+			return fail(
+				c,
+				"CSV must contain a header row and at least one data row",
+				400,
+			);
+		}
+		const headers = (table[0] ?? []).map((h) => h.trim().toLowerCase());
+		const dataRows = table.slice(1);
+		if (dataRows.length > MAX_IMPORT_ROWS) {
+			return fail(c, `Maximum ${MAX_IMPORT_ROWS} rows per import`, 400);
+		}
+		const col = (name: string) => headers.indexOf(name);
+		const nameIdx = col("name");
+		const priceIdx = col("price");
+		if (nameIdx < 0 || priceIdx < 0) {
+			return fail(c, "CSV header must include 'name' and 'price'", 400);
+		}
+		const categoryIdx = col("category");
+		const skuIdx = col("sku");
+		const barcodeIdx = col("barcode");
+		const costIdx = col("cost_price");
+		const stockIdx = col("stock");
+
+		const db = createWorkspaceDb(c);
+		const existingCategories = await db
+			.select({ id: schema.categories.id, name: schema.categories.name })
+			.from(schema.categories);
+		const categoryMap = new Map(
+			existingCategories.map((cat) => [cat.name.trim().toLowerCase(), cat.id]),
+		);
+
+		const existingProducts = parsed.data.upsertBySku
+			? await db
+					.select({ id: schema.products.id, sku: schema.products.sku })
+					.from(schema.products)
+					.where(
+						and(
+							isNull(schema.products.deletedAt),
+							isNotNull(schema.products.sku),
+						),
+					)
+			: [];
+		const skuMap = new Map<string, string>();
+		for (const p of existingProducts) {
+			if (p.sku) skuMap.set(p.sku.trim(), p.id);
+		}
+
+		const errors: Array<{ row: number; message: string }> = [];
+		const valid: Array<{
+			name: string;
+			category: string;
+			sku: string | null;
+			barcode: string | null;
+			price: number;
+			costPrice: number;
+			stock: number;
+		}> = [];
+
+		for (let i = 0; i < dataRows.length; i++) {
+			const r = dataRows[i] ?? [];
+			const rowNum = i + 2;
+			const name = (r[nameIdx] ?? "").trim();
+			const priceRaw = Number((r[priceIdx] ?? "").trim());
+			const costRaw =
+				costIdx >= 0 ? Number((r[costIdx] ?? "0").trim() || "0") : 0;
+			const stockRaw =
+				stockIdx >= 0 ? Number((r[stockIdx] ?? "0").trim() || "0") : 0;
+			if (!name) {
+				errors.push({ row: rowNum, message: "Name is required" });
+				continue;
+			}
+			if (!Number.isFinite(priceRaw) || priceRaw < 0) {
+				errors.push({ row: rowNum, message: "Invalid price" });
+				continue;
+			}
+			if (!Number.isFinite(costRaw) || costRaw < 0) {
+				errors.push({ row: rowNum, message: "Invalid cost_price" });
+				continue;
+			}
+			if (!Number.isInteger(stockRaw) || stockRaw < 0) {
+				errors.push({ row: rowNum, message: "Invalid stock" });
+				continue;
+			}
+			const sku = skuIdx >= 0 ? (r[skuIdx] ?? "").trim() || null : null;
+			const barcode =
+				barcodeIdx >= 0 ? (r[barcodeIdx] ?? "").trim() || null : null;
+			const category = categoryIdx >= 0 ? (r[categoryIdx] ?? "").trim() : "";
+			valid.push({
+				name,
+				category,
+				sku,
+				barcode,
+				price: Math.round(priceRaw),
+				costPrice: Math.round(costRaw),
+				stock: stockRaw,
+			});
+		}
+
+		if (valid.length === 0) {
+			return fail(c, "No valid rows to import", 400);
+		}
+
+		const now = new Date().toISOString();
+		for (const item of valid) {
+			if (!item.category) continue;
+			const key = item.category.toLowerCase();
+			if (!categoryMap.has(key)) {
+				const [insertedCat] = await db
+					.insert(schema.categories)
+					.values({ name: item.category })
+					.returning({ id: schema.categories.id });
+				if (insertedCat) categoryMap.set(key, insertedCat.id);
+			}
+		}
+
+		const ops = [];
+		let createdCount = 0;
+		let updatedCount = 0;
+		for (const item of valid) {
+			const categoryId = item.category
+				? (categoryMap.get(item.category.toLowerCase()) ?? null)
+				: null;
+			const existingId =
+				parsed.data.upsertBySku && item.sku ? skuMap.get(item.sku) : undefined;
+			if (existingId) {
+				updatedCount++;
+				ops.push(
+					db
+						.update(schema.products)
+						.set({
+							name: item.name,
+							categoryId,
+							barcode: item.barcode,
+							price: item.price,
+							costPrice: item.costPrice,
+							stock: item.stock,
+							updatedAt: now,
+						})
+						.where(eq(schema.products.id, existingId)),
+				);
+			} else {
+				createdCount++;
+				ops.push(
+					db.insert(schema.products).values({
+						id: crypto.randomUUID(),
+						name: item.name,
+						categoryId,
+						sku: item.sku,
+						barcode: item.barcode,
+						price: item.price,
+						costPrice: item.costPrice,
+						stock: item.stock,
+					}),
+				);
+			}
+		}
+
+		if (ops.length > 0) {
+			await db.batch(ops as [(typeof ops)[0], ...typeof ops]);
+		}
+
+		logActivity(c, {
+			action: "CREATE",
+			entity: "PRODUCT",
+			entityId: "csv-import",
+			details: {
+				created: createdCount,
+				updated: updatedCount,
+				errors: errors.length,
+			},
+		});
+
+		return ok(
+			c,
+			{ created: createdCount, updated: updatedCount, errors },
+			"CSV import completed",
+		);
 	},
 );
 

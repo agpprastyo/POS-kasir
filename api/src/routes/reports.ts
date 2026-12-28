@@ -32,7 +32,6 @@ import { Hono } from "hono";
 import { schema } from "../db";
 import { buildCsv } from "../lib/csv";
 import { byRowid, createWorkspaceDb } from "../lib/db";
-import { requireFeature } from "../lib/features";
 import { fail, ok } from "../lib/response";
 import {
 	hasPermission,
@@ -308,16 +307,6 @@ reportRoutes.get(
 );
 
 reportRoutes.use("*", requirePermission("report.view"));
-
-// reports.advanced: profit, cancellation, promotion and shift reports. Mounted after auth and permission.
-for (const path of [
-	"/profit-summary",
-	"/profit-products",
-	"/cancellations",
-	"/promotions",
-	"/shift-summary",
-])
-	reportRoutes.use(path, requireFeature("reports.advanced"));
 
 reportRoutes.get("/dashboard-summary", async (c) => {
 	const db = createWorkspaceDb(c);

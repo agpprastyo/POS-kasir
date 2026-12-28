@@ -139,6 +139,7 @@ const order = z.strictObject({
 	discountAmount: int.min(0),
 	taxAmount: opt(int.min(0)),
 	serviceChargeAmount: opt(int.min(0)),
+	tableNumber: opt(z.string()),
 	netTotal: int.min(0),
 	appliedPromotionId: opt(id),
 	paymentMethodName: opt(text),

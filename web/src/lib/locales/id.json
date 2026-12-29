@@ -1355,5 +1355,12 @@
 			"min_stock": "Stok Minimum",
 			"cost": "Harga per Satuan (Rp)"
 		}
+	},
+	"suppliers": {
+		"messages": {
+			"create_success": "Pemasok berhasil ditambahkan",
+			"delete_success": "Pemasok berhasil dihapus",
+			"failed": "Gagal memproses pemasok"
+		}
 	}
 }

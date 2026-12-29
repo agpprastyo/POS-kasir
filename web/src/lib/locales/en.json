@@ -1355,5 +1355,12 @@
 			"min_stock": "Minimum Stock",
 			"cost": "Cost per Unit (Rp)"
 		}
+	},
+	"suppliers": {
+		"messages": {
+			"create_success": "Supplier added successfully",
+			"delete_success": "Supplier deleted successfully",
+			"failed": "Failed to process supplier"
+		}
 	}
 }

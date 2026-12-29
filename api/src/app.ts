@@ -33,6 +33,7 @@ import { roleRoutes } from "./routes/roles";
 import { settingRoutes } from "./routes/settings";
 import { shiftRoutes } from "./routes/shifts";
 import { userRoutes } from "./routes/users";
+import { voucherRoutes } from "./routes/vouchers";
 import { workspaceBackupRoutes } from "./routes/workspaceBackup";
 import { workspaceRoutes } from "./routes/workspaces";
 import type { AppEnv } from "./types";
@@ -366,6 +367,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 	app.route("/api/v1/products", productRoutes);
 	app.route("/api/v1/orders", orderRoutes);
 	app.route("/api/v1/promotions", promotionRoutes);
+	app.route("/api/v1/vouchers", voucherRoutes);
 	app.route("/api/v1/shifts", shiftRoutes);
 	app.route("/api/v1/customers", customerRoutes);
 	app.route("/api/v1/expenses", expenseRoutes);

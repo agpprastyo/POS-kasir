@@ -43,11 +43,11 @@ export function DashboardUserMenu({
 					</AvatarFallback>
 				</Avatar>
 				{(!isSidebarCollapsed || isMobile) && (
-					<div className="flex flex-col items-start truncate text-sm">
-						<span className="font-semibold truncate max-w-full">
-							{userName}
+					<div className="flex min-w-0 flex-1 flex-col items-start text-sm">
+						<span className="w-full truncate font-medium">{userName}</span>
+						<span className="w-full truncate text-xs text-muted-foreground">
+							{userRole}
 						</span>
-						<span className="text-sm text-muted-foreground">{userRole}</span>
 					</div>
 				)}
 			</div>
@@ -66,9 +66,7 @@ export function DashboardUserMenu({
 				)}
 				title={t("common.logout")}
 			>
-				<LogOut
-					className={cn("h-4 w-4", isMobile ? "h-5 w-5" : "text-foreground")}
-				/>
+				<LogOut className={cn("size-4", !isMobile && "text-foreground")} />
 				<span className="sr-only">{t("common.logout")}</span>
 			</Button>
 		</div>

@@ -1297,6 +1297,7 @@
 			"type_percentage": "Persentase (%)",
 			"value": "Nilai Diskon",
 			"usage_limit": "Kuota Pakai (opsional)"
-		}
+		},
+		"title": "Voucher"
 	}
 }

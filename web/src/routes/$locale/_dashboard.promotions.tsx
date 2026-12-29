@@ -7,6 +7,8 @@ import { PromotionFormDialog } from "@/components/promotions/PromotionFormDialog
 import { PromotionsActionDialogs } from "@/components/promotions/PromotionsActionDialogs";
 import { PromotionsHeader } from "@/components/promotions/PromotionsHeader";
 import { PromotionsTable } from "@/components/promotions/PromotionsTable";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { VouchersTabContent } from "@/components/vouchers/VouchersTabContent";
 import {
 	type Promotion,
 	promotionsListQueryOptions,
@@ -105,33 +107,46 @@ function PromotionsPage() {
 				canCreate={createMutation.isAllowed}
 			/>
 
-			<PromotionsTable
-				promotions={promotions}
-				t={t}
-				onDelete={handleDelete}
-				onEdit={(promo) => {
-					setEditing(promo);
-					setIsDialogOpen(true);
-				}}
-				onToggleActive={handleToggleActive}
-				togglePending={updateMutation.isPending}
-				canEdit={updateMutation.isAllowed}
-				canDelete={deleteMutation.isAllowed}
-			/>
+			<Tabs defaultValue="promotions" className="w-full">
+				<TabsList>
+					<TabsTrigger value="promotions">{t("promotions.title")}</TabsTrigger>
+					<TabsTrigger value="vouchers">{t("vouchers.title")}</TabsTrigger>
+				</TabsList>
 
-			{promotions.length > 0 && pagination && (
-				<NewPagination
-					pagination={pagination}
-					onClickPrev={() =>
-						// biome-ignore lint/suspicious/noExplicitAny: legacy any
-						handlePageChange(((pagination as any).current_page || 1) - 1)
-					}
-					onClickNext={() =>
-						// biome-ignore lint/suspicious/noExplicitAny: legacy any
-						handlePageChange(((pagination as any).current_page || 1) + 1)
-					}
-				/>
-			)}
+				<TabsContent value="promotions" className="flex flex-col gap-6 pt-4">
+					<PromotionsTable
+						promotions={promotions}
+						t={t}
+						onDelete={handleDelete}
+						onEdit={(promo) => {
+							setEditing(promo);
+							setIsDialogOpen(true);
+						}}
+						onToggleActive={handleToggleActive}
+						togglePending={updateMutation.isPending}
+						canEdit={updateMutation.isAllowed}
+						canDelete={deleteMutation.isAllowed}
+					/>
+
+					{promotions.length > 0 && pagination && (
+						<NewPagination
+							pagination={pagination}
+							onClickPrev={() =>
+								// biome-ignore lint/suspicious/noExplicitAny: legacy any
+								handlePageChange(((pagination as any).current_page || 1) - 1)
+							}
+							onClickNext={() =>
+								// biome-ignore lint/suspicious/noExplicitAny: legacy any
+								handlePageChange(((pagination as any).current_page || 1) + 1)
+							}
+						/>
+					)}
+				</TabsContent>
+
+				<TabsContent value="vouchers" className="pt-4">
+					<VouchersTabContent />
+				</TabsContent>
+			</Tabs>
 
 			<PromotionFormDialog
 				open={isDialogOpen}

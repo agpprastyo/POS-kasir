@@ -1297,6 +1297,7 @@
 			"type_percentage": "Percentage (%)",
 			"value": "Discount Value",
 			"usage_limit": "Usage Limit (optional)"
-		}
+		},
+		"title": "Vouchers"
 	}
 }

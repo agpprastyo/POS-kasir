@@ -26,7 +26,7 @@ export function ErrorPage({
 				<AlertCircle className="h-12 w-12 text-destructive" />
 			</div>
 			<div className="space-y-2">
-				<h1 className="text-4xl font-bold tracking-tighter text-destructive sm:text-5xl">
+				<h1 className="text-4xl font-bold tracking-tighter text-destructive no-underline sm:text-5xl">
 					{offline ? t("offline.badge") : t("common.error.title")}
 				</h1>
 				<h2 className="text-2xl font-semibold tracking-tight">

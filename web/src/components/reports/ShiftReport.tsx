@@ -91,7 +91,7 @@ export function ShiftReport({
 										{formatCurrency(shift.actual_cash_end ?? 0)}
 									</TableCell>
 									<TableCell
-										className={`text-right font-bold ${(shift.cash_difference ?? 0) < 0 ? "text-destructive" : (shift.cash_difference ?? 0) > 0 ? "text-emerald-500" : ""}`}
+										className={`text-right font-mono tabular-nums font-bold ${(shift.cash_difference ?? 0) < 0 ? "text-destructive" : (shift.cash_difference ?? 0) > 0 ? "text-success" : ""}`}
 									>
 										{formatCurrency(shift.cash_difference ?? 0)}
 									</TableCell>

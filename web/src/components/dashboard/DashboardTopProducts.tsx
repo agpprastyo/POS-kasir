@@ -23,7 +23,7 @@ export function DashboardTopProducts({
 	formatCurrency,
 }: DashboardTopProductsProps) {
 	return (
-		<Card className="col-span-1 flex min-w-0 flex-col border border-hairline ring-0 lg:col-span-3">
+		<Card className="col-span-1 flex min-w-0 flex-col border border-hairline ring-0">
 			<CardHeader>
 				<CardTitle className="text-base font-semibold">
 					{t("dashboard.widgets.top_products")}
@@ -45,18 +45,20 @@ export function DashboardTopProducts({
 								key={index}
 								className="flex items-center gap-3 py-3 first:pt-0"
 							>
-								<div className="flex h-9 w-9 shrink-0 items-center justify-center border border-hairline bg-panel font-mono text-sm font-medium">
+								<div className="flex h-9 w-9 shrink-0 items-center justify-center border border-hairline bg-panel font-mono text-sm font-medium tabular-nums">
 									{index + 1}
 								</div>
 								<div className="min-w-0 space-y-1">
 									<p className="truncate text-sm font-medium leading-none">
 										{product.product_name}
 									</p>
-									<p className="font-mono text-sm text-muted-foreground">
-										{product.total_quantity} sold
+									<p className="font-mono text-sm tabular-nums text-muted-foreground">
+										{t("dashboard.units_sold", {
+											count: product.total_quantity,
+										})}
 									</p>
 								</div>
-								<div className="ml-auto shrink-0 font-mono font-medium">
+								<div className="ml-auto shrink-0 font-mono font-medium tabular-nums">
 									{formatCurrency(product.total_revenue ?? 0)}
 								</div>
 							</div>

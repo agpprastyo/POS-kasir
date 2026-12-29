@@ -1274,6 +1274,29 @@
 			"create_success": "Voucher created successfully",
 			"failed": "Failed to process voucher",
 			"validate_failed": "Invalid voucher code"
+		},
+		"add_button": "Add Voucher",
+		"create_title": "Create New Voucher",
+		"empty": "No vouchers created yet.",
+		"cancel": "Cancel",
+		"save": "Save",
+		"status": {
+			"active": "Active",
+			"inactive": "Inactive"
+		},
+		"table": {
+			"code": "Code",
+			"discount": "Discount",
+			"usage": "Used",
+			"status": "Status"
+		},
+		"form": {
+			"code": "Voucher Code",
+			"type": "Discount Type",
+			"type_fixed": "Fixed (Rp)",
+			"type_percentage": "Percentage (%)",
+			"value": "Discount Value",
+			"usage_limit": "Usage Limit (optional)"
 		}
 	}
 }

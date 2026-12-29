@@ -1274,6 +1274,29 @@
 			"create_success": "Voucher berhasil dibuat",
 			"failed": "Gagal memproses voucher",
 			"validate_failed": "Kode voucher tidak valid"
+		},
+		"add_button": "Tambah Voucher",
+		"create_title": "Buat Voucher Baru",
+		"empty": "Belum ada voucher atau kupon.",
+		"cancel": "Batal",
+		"save": "Simpan",
+		"status": {
+			"active": "Aktif",
+			"inactive": "Nonaktif"
+		},
+		"table": {
+			"code": "Kode",
+			"discount": "Diskon",
+			"usage": "Terpakai",
+			"status": "Status"
+		},
+		"form": {
+			"code": "Kode Voucher",
+			"type": "Tipe Diskon",
+			"type_fixed": "Nominal (Rp)",
+			"type_percentage": "Persentase (%)",
+			"value": "Nilai Diskon",
+			"usage_limit": "Kuota Pakai (opsional)"
 		}
 	}
 }

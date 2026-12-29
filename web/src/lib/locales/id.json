@@ -1239,6 +1239,33 @@
 			"create_success": "Piutang berhasil dicatat",
 			"pay_success": "Pembayaran piutang berhasil dicatat",
 			"failed": "Gagal memproses piutang"
+		},
+		"empty": "Belum ada data piutang atau kasbon.",
+		"pay_button": "Bayar",
+		"pay_dialog_title": "Catat Pembayaran Piutang",
+		"pay_amount": "Nominal Pembayaran",
+		"pay_note": "Catatan (opsional)",
+		"cancel": "Batal",
+		"confirm_pay": "Simpan Pembayaran",
+		"status": {
+			"unpaid": "Belum Lunas",
+			"partial": "Sebagian",
+			"paid": "Lunas"
+		},
+		"table": {
+			"customer": "Pelanggan",
+			"total": "Total",
+			"paid": "Dibayar",
+			"remaining": "Sisa",
+			"status": "Status",
+			"actions": "Aksi"
+		},
+		"aging": {
+			"current": "Belum Jatuh Tempo",
+			"days_1_30": "1-30 Hari",
+			"days_31_60": "31-60 Hari",
+			"days_61_90": "61-90 Hari",
+			"days_over_90": "> 90 Hari"
 		}
 	}
 }

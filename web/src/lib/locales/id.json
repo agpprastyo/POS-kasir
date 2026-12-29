@@ -1268,5 +1268,12 @@
 			"days_over_90": "> 90 Hari"
 		},
 		"title": "Piutang"
+	},
+	"vouchers": {
+		"messages": {
+			"create_success": "Voucher berhasil dibuat",
+			"failed": "Gagal memproses voucher",
+			"validate_failed": "Kode voucher tidak valid"
+		}
 	}
 }

@@ -1266,6 +1266,7 @@
 			"days_31_60": "31-60 Hari",
 			"days_61_90": "61-90 Hari",
 			"days_over_90": "> 90 Hari"
-		}
+		},
+		"title": "Piutang"
 	}
 }

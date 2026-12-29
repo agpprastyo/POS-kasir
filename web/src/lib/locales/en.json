@@ -128,6 +128,7 @@
 		"roles": "Roles"
 	},
 	"transactions": {
+		"more_items": "+{{count}} more",
 		"title": "Transactions",
 		"subtitle": "Monitor orders and manage payments.",
 		"filter_user": "All Cashiers",

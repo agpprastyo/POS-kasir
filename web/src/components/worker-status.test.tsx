@@ -45,13 +45,17 @@ describe("Worker data renders without crashing", () => {
 
 	it("refunded order: labelled, no Bayar/unpaid badge", () => {
 		renderOrders("refunded", false);
-		expect(screen.getByText("transactions.status.refunded")).toBeTruthy();
+		expect(
+			screen.getAllByText("transactions.status.refunded").length,
+		).toBeGreaterThan(0);
 		expect(screen.queryByText("transactions.actions_button.pay")).toBeNull();
 		expect(screen.queryByText("transactions.status_badge.unpaid")).toBeNull();
 	});
 
 	it("ready order is still payable", () => {
 		renderOrders("ready", false);
-		expect(screen.getByText("transactions.actions_button.pay")).toBeTruthy();
+		expect(
+			screen.getAllByText("transactions.actions_button.pay").length,
+		).toBeGreaterThan(0);
 	});
 });

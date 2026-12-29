@@ -39,7 +39,7 @@ test.describe("Worker list data", () => {
 			],
 		});
 		await page.goto("/id/transactions?status=all");
-		await expect(page.getByText("Dikembalikan").first()).toBeVisible();
+		await expect(page.locator("table").getByText("Dikembalikan")).toBeVisible();
 		await expect(page.getByRole("button", { name: /^Bayar/ })).toHaveCount(0);
 	});
 });

@@ -123,7 +123,7 @@ function DashboardLayout() {
 			style={isSidebarCollapsed ? undefined : resize.style}
 			className={cn(
 				"grid h-dvh w-full overflow-hidden",
-				!resize.resizing && "transition-all duration-300",
+				!resize.resizing && "transition-colors duration-300",
 				isSidebarCollapsed
 					? "md:grid-cols-[80px_1fr]"
 					: "md:grid-cols-[var(--sidebar-w,220px)_1fr] lg:grid-cols-[var(--sidebar-w,280px)_1fr]",

@@ -90,7 +90,7 @@ export function Combobox({
 					aria-controls={`${id}-list`}
 					aria-label={ariaLabel}
 					className={cn(
-						"flex h-11 w-full items-center justify-between gap-1.5 rounded-sharp border border-input bg-input/20 px-2 py-1.5 text-left text-sm/relaxed whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-input/30 dark:hover:bg-input/50",
+						"flex h-11 w-full items-center justify-between gap-1.5 rounded-sharp border border-input bg-input/20 px-2 py-1.5 text-left text-sm/relaxed whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring dark:bg-input/30 dark:hover:bg-input/50",
 						!value && "text-muted-foreground",
 						className,
 					)}
@@ -129,7 +129,7 @@ export function Combobox({
 							pick(rows[active]?.value);
 						}
 					}}
-					className="h-11 w-full rounded-sharp border border-input bg-input/20 px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-input/30"
+					className="h-11 w-full rounded-sharp border border-input bg-input/20 px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring dark:bg-input/30"
 				/>
 				<div
 					id={`${id}-list`}

@@ -1305,6 +1305,26 @@
 			"create_success": "Customer group created successfully",
 			"delete_success": "Customer group deleted successfully",
 			"failed": "Failed to process customer group"
+		},
+		"add_button": "Add Group",
+		"create_title": "Create New Customer Group",
+		"empty": "No customer groups yet.",
+		"cancel": "Cancel",
+		"save": "Save",
+		"delete": "Delete group",
+		"table": {
+			"name": "Group Name",
+			"description": "Description",
+			"discount": "Discount",
+			"actions": "Actions"
+		},
+		"form": {
+			"name": "Group Name",
+			"description": "Description (optional)",
+			"type": "Discount Type",
+			"type_percentage": "Percentage (%)",
+			"type_fixed": "Fixed (Rp)",
+			"value": "Discount Value"
 		}
 	}
 }

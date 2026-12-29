@@ -1305,6 +1305,26 @@
 			"create_success": "Grup pelanggan berhasil dibuat",
 			"delete_success": "Grup pelanggan berhasil dihapus",
 			"failed": "Gagal memproses grup pelanggan"
+		},
+		"add_button": "Tambah Grup",
+		"create_title": "Buat Grup Pelanggan Baru",
+		"empty": "Belum ada grup pelanggan.",
+		"cancel": "Batal",
+		"save": "Simpan",
+		"delete": "Hapus grup",
+		"table": {
+			"name": "Nama Grup",
+			"description": "Deskripsi",
+			"discount": "Diskon",
+			"actions": "Aksi"
+		},
+		"form": {
+			"name": "Nama Grup",
+			"description": "Deskripsi (opsional)",
+			"type": "Tipe Diskon",
+			"type_percentage": "Persentase (%)",
+			"type_fixed": "Nominal (Rp)",
+			"value": "Nilai Diskon"
 		}
 	}
 }

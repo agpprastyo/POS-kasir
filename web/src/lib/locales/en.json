@@ -1268,5 +1268,12 @@
 			"days_over_90": "> 90 Days"
 		},
 		"title": "Receivables"
+	},
+	"vouchers": {
+		"messages": {
+			"create_success": "Voucher created successfully",
+			"failed": "Failed to process voucher",
+			"validate_failed": "Invalid voucher code"
+		}
 	}
 }

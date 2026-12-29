@@ -1361,6 +1361,25 @@
 			"create_success": "Supplier added successfully",
 			"delete_success": "Supplier deleted successfully",
 			"failed": "Failed to process supplier"
+		},
+		"add_button": "Add Supplier",
+		"create_title": "Add New Supplier",
+		"empty": "No suppliers yet.",
+		"cancel": "Cancel",
+		"save": "Save",
+		"delete": "Delete supplier",
+		"table": {
+			"name": "Name",
+			"phone": "Phone",
+			"email": "Email",
+			"address": "Address",
+			"actions": "Actions"
+		},
+		"form": {
+			"name": "Supplier Name",
+			"phone": "Phone Number",
+			"email": "Email",
+			"address": "Address"
 		}
 	}
 }

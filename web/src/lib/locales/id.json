@@ -1361,6 +1361,25 @@
 			"create_success": "Pemasok berhasil ditambahkan",
 			"delete_success": "Pemasok berhasil dihapus",
 			"failed": "Gagal memproses pemasok"
+		},
+		"add_button": "Tambah Pemasok",
+		"create_title": "Tambah Pemasok Baru",
+		"empty": "Belum ada data pemasok.",
+		"cancel": "Batal",
+		"save": "Simpan",
+		"delete": "Hapus pemasok",
+		"table": {
+			"name": "Nama",
+			"phone": "Telepon",
+			"email": "Email",
+			"address": "Alamat",
+			"actions": "Aksi"
+		},
+		"form": {
+			"name": "Nama Pemasok",
+			"phone": "Nomor Telepon",
+			"email": "Email",
+			"address": "Alamat"
 		}
 	}
 }

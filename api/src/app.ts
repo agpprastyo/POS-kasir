@@ -20,6 +20,7 @@ import { rateLimit } from "./middleware/rateLimit";
 import { backupRoutes } from "./routes/backups";
 import { cancellationReasonRoutes } from "./routes/cancellationReasons";
 import { categoryRoutes } from "./routes/categories";
+import { customerGroupRoutes } from "./routes/customerGroups";
 import { customerRoutes } from "./routes/customers";
 import { expenseRoutes } from "./routes/expenses";
 import { healthRoutes } from "./routes/health";
@@ -370,6 +371,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 	app.route("/api/v1/vouchers", voucherRoutes);
 	app.route("/api/v1/shifts", shiftRoutes);
 	app.route("/api/v1/customers", customerRoutes);
+	app.route("/api/v1/customer-groups", customerGroupRoutes);
 	app.route("/api/v1/expenses", expenseRoutes);
 	app.route("/api/v1/receivables", receivableRoutes);
 	app.route("/api/v1/reports", reportRoutes);

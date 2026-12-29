@@ -314,7 +314,9 @@
 			"description": "Perbarui foto profil Anda.",
 			"success": "Foto profil berhasil diperbarui!",
 			"error": "Gagal memperbarui avatar.",
-			"upload_button": "Unggah Foto Baru"
+			"upload_button": "Unggah Foto Baru",
+			"choose_file": "Pilih Foto",
+			"no_file": "Belum ada file dipilih"
 		},
 		"mfa": {
 			"title": "Autentikasi Dua Faktor (TOTP)",

@@ -51,7 +51,7 @@ function AccountPage() {
 				</TabsList>
 
 				<TabsContent value="account">
-					<div className="grid gap-6">
+					<div className="grid max-w-xl gap-6">
 						<UpdateAvatarCard
 							currentAvatar={profile?.avatar}
 							username={profile?.username}
@@ -59,7 +59,7 @@ function AccountPage() {
 					</div>
 				</TabsContent>
 				<TabsContent value="security">
-					<div className="grid gap-6">
+					<div className="grid max-w-xl gap-6">
 						<UpdatePasswordCard />
 						<TwoFactorCard enabled={Boolean(profile?.twoFactorEnabled)} />
 					</div>

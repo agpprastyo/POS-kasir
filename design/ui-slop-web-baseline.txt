@@ -12,9 +12,6 @@ web/src/components/promotions/PromotionFormDialog.tsx number-input-no-inputmode 
 web/src/components/receivables/ReceivablesTabContent.tsx number-input-no-inputmode 1
 web/src/components/settings/NotificationSettingsCard.tsx number-input-no-inputmode 1
 web/src/components/settings/PaymentMethodsCard.tsx number-input-no-inputmode 1
-web/src/components/settings/PrinterSettingsCard.tsx pulse-or-bounce 1
-web/src/components/settings/PrinterSettingsCard.tsx tracked-uppercase 2
-web/src/components/settings/PrinterSettingsCard.tsx transition-all 1
 web/src/components/settings/TaxSettingsCard.tsx number-input-no-inputmode 2
 web/src/components/ui/button.tsx micro-text 1
 web/src/components/ui/context-menu.tsx micro-text 1

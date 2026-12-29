@@ -74,6 +74,7 @@ export function TransactionTable({
 		);
 	}
 
+	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	const renderStatusBadge = (order: any) => (
 		<span
 			className={`inline-flex items-center px-2 py-0.5 font-mono text-xs font-medium ${
@@ -90,6 +91,7 @@ export function TransactionTable({
 		</span>
 	);
 
+	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	const renderActions = (order: any) => (
 		<>
 			{canPay && !isFinalStatus(order.status) && (
@@ -286,9 +288,9 @@ export function TransactionTable({
 									</TableCell>
 									<TableCell className="min-w-[160px] max-w-[240px]">
 										<div className="flex flex-col gap-1 text-sm text-muted-foreground">
-											{/* biome-ignore lint/suspicious/noExplicitAny: legacy any */}
 											{order.items
 												?.slice(0, 2)
+												// biome-ignore lint/suspicious/noExplicitAny: legacy any
 												.map((item: any, idx: number) => (
 													<span
 														key={`${order.id}-dt-item-${idx}`}

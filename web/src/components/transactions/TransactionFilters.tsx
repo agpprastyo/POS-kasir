@@ -38,15 +38,15 @@ export function TransactionFilters({
 								<SelectValue placeholder={t("transactions.filter_user")} />
 							</div>
 						</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="all">
-									{t("transactions.filter_user")}
+						<SelectContent>
+							<SelectItem value="all">
+								{t("transactions.filter_user")}
+							</SelectItem>
+							{users.map((user) => (
+								<SelectItem key={user.id} value={user.id || ""}>
+									{user.username}
 								</SelectItem>
-								{users.map((user) => (
-									<SelectItem key={user.id} value={user.id || ""}>
-										{user.username}
-									</SelectItem>
-								))}
+							))}
 						</SelectContent>
 					</Select>
 				)

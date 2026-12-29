@@ -24,6 +24,7 @@ import { customerGroupRoutes } from "./routes/customerGroups";
 import { customerRoutes } from "./routes/customers";
 import { expenseRoutes } from "./routes/expenses";
 import { healthRoutes } from "./routes/health";
+import { ingredientRoutes } from "./routes/ingredients";
 import { miscRoutes } from "./routes/misc";
 import { orderRoutes } from "./routes/orders";
 import { productRoutes } from "./routes/products";
@@ -366,6 +367,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 	app.route("/api/v1/categories", categoryRoutes);
 	app.route("/api/v1/cancellation-reasons", cancellationReasonRoutes);
 	app.route("/api/v1/products", productRoutes);
+	app.route("/api/v1/ingredients", ingredientRoutes);
 	app.route("/api/v1/orders", orderRoutes);
 	app.route("/api/v1/promotions", promotionRoutes);
 	app.route("/api/v1/vouchers", voucherRoutes);

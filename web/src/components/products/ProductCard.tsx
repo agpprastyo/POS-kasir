@@ -67,29 +67,31 @@ export function ProductCard({ product, onRestore }: ProductCardProps) {
 			</div>
 
 			<div className="flex flex-1 flex-col p-3">
-				<h3
-					className="line-clamp-2 break-words text-sm font-medium text-foreground"
-					title={product.name}
-				>
-					{product.name}
-				</h3>
-				<p
-					className="truncate text-xs font-normal text-muted-foreground"
-					// biome-ignore lint/suspicious/noExplicitAny: legacy any
-					title={(product as any).categories
+				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+					<h3
+						className="line-clamp-2 break-words text-sm font-medium text-foreground"
+						title={product.name}
+					>
+						{product.name}
+					</h3>
+					<p
+						className="truncate text-xs font-normal text-muted-foreground"
 						// biome-ignore lint/suspicious/noExplicitAny: legacy any
-						?.map((c: any) => c.name)
-						.join(", ")}
-				>
-					{/* biome-ignore lint/suspicious/noExplicitAny: legacy any */}
-					{(product as any).categories
-						// biome-ignore lint/suspicious/noExplicitAny: legacy any
-						?.map((c: any) => c.name)
-						.join(", ") || t("products.card.uncategorized")}
-				</p>
-				<p className="mt-auto pt-2 font-mono text-sm font-medium tabular-nums text-foreground">
-					{formatRupiah(product.price || 0)}
-				</p>
+						title={(product as any).categories
+							// biome-ignore lint/suspicious/noExplicitAny: legacy any
+							?.map((c: any) => c.name)
+							.join(", ")}
+					>
+						{/* biome-ignore lint/suspicious/noExplicitAny: legacy any */}
+						{(product as any).categories
+							// biome-ignore lint/suspicious/noExplicitAny: legacy any
+							?.map((c: any) => c.name)
+							.join(", ") || t("products.card.uncategorized")}
+					</p>
+					<p className="mt-auto pt-2 font-mono text-sm font-medium tabular-nums text-foreground">
+						{formatRupiah(product.price || 0)}
+					</p>
+				</div>
 			</div>
 		</div>
 	);

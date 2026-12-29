@@ -1239,6 +1239,33 @@
 			"create_success": "Receivable recorded successfully",
 			"pay_success": "Receivable payment recorded successfully",
 			"failed": "Failed to process receivable"
+		},
+		"empty": "No receivables recorded yet.",
+		"pay_button": "Pay",
+		"pay_dialog_title": "Record Receivable Payment",
+		"pay_amount": "Payment Amount",
+		"pay_note": "Note (optional)",
+		"cancel": "Cancel",
+		"confirm_pay": "Save Payment",
+		"status": {
+			"unpaid": "Unpaid",
+			"partial": "Partial",
+			"paid": "Paid"
+		},
+		"table": {
+			"customer": "Customer",
+			"total": "Total",
+			"paid": "Paid",
+			"remaining": "Remaining",
+			"status": "Status",
+			"actions": "Actions"
+		},
+		"aging": {
+			"current": "Current",
+			"days_1_30": "1-30 Days",
+			"days_31_60": "31-60 Days",
+			"days_61_90": "61-90 Days",
+			"days_over_90": "> 90 Days"
 		}
 	}
 }

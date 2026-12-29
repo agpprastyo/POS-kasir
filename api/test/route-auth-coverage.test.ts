@@ -132,6 +132,9 @@ const EXPECTED: Record<string, string> = {
 	"POST /api/v1/promotions": "promotion.create",
 	"PUT /api/v1/promotions/:id": "promotion.update",
 	"DELETE /api/v1/promotions/:id": "promotion.delete",
+	"GET /api/v1/vouchers": "promotion.read",
+	"POST /api/v1/vouchers": "promotion.create",
+	"POST /api/v1/vouchers/validate": "pos.use",
 
 	"GET /api/v1/shifts/current": "pos.use",
 	"POST /api/v1/shifts/start": "pos.use",

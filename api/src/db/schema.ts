@@ -652,3 +652,33 @@ export const receivablePayments = sqliteTable(
 		index("idx_receivable_payments_workspace").on(table.workspaceId),
 	],
 );
+
+/** Vouchers / coupon codes with quota and validity window (#729). */
+export const vouchers = sqliteTable(
+	"vouchers",
+	{
+		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
+		code: text("code").notNull(),
+		description: text("description"),
+		discountType: text("discount_type", {
+			enum: ["percentage", "fixed"],
+		}).notNull(),
+		discountValue: integer("discount_value").notNull(),
+		maxDiscountAmount: integer("max_discount_amount"),
+		minOrderAmount: integer("min_order_amount").notNull().default(0),
+		usageLimit: integer("usage_limit"),
+		usedCount: integer("used_count").notNull().default(0),
+		perCustomerLimit: integer("per_customer_limit"),
+		startDate: text("start_date"),
+		endDate: text("end_date"),
+		isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+		deletedAt: text("deleted_at"),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [
+		uniqueIndex("uq_vouchers_workspace_code").on(table.workspaceId, table.code),
+		index("idx_vouchers_deleted_at").on(table.deletedAt),
+	],
+);

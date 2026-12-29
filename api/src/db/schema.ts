@@ -3,6 +3,7 @@ import {
 	index,
 	integer,
 	primaryKey,
+	real,
 	sqliteTable,
 	text,
 	uniqueIndex,
@@ -704,6 +705,52 @@ export const customerGroups = sqliteTable(
 		uniqueIndex("uq_customer_groups_workspace_name").on(
 			table.workspaceId,
 			table.name,
+		),
+	],
+);
+
+/** Raw ingredients / bahan baku for BOM recipes (#734). */
+export const ingredients = sqliteTable(
+	"ingredients",
+	{
+		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
+		name: text("name").notNull(),
+		unit: text("unit").notNull(),
+		stock: real("stock").notNull().default(0),
+		costPerUnit: integer("cost_per_unit").notNull().default(0),
+		minStock: real("min_stock").notNull().default(0),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [
+		uniqueIndex("uq_ingredients_workspace_name").on(
+			table.workspaceId,
+			table.name,
+		),
+	],
+);
+
+/** Bill-of-materials recipe linking a product to its ingredients (#734). */
+export const productRecipes = sqliteTable(
+	"product_recipes",
+	{
+		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
+		productId: text("product_id")
+			.notNull()
+			.references(() => products.id, { onDelete: "cascade" }),
+		ingredientId: text("ingredient_id")
+			.notNull()
+			.references(() => ingredients.id, { onDelete: "cascade" }),
+		quantity: real("quantity").notNull(),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [
+		uniqueIndex("uq_product_recipes_product_ingredient").on(
+			table.productId,
+			table.ingredientId,
 		),
 	],
 );

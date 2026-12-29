@@ -204,6 +204,13 @@
       "when": 1798508934398,
       "tag": "0028_amazing_daredevil",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1798535861227,
+      "tag": "0029_big_veda",
+      "breakpoints": true
     }
   ]
 }

@@ -1299,5 +1299,12 @@
 			"usage_limit": "Usage Limit (optional)"
 		},
 		"title": "Vouchers"
+	},
+	"customer_groups": {
+		"messages": {
+			"create_success": "Customer group created successfully",
+			"delete_success": "Customer group deleted successfully",
+			"failed": "Failed to process customer group"
+		}
 	}
 }

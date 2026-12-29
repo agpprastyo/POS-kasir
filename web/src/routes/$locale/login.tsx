@@ -41,7 +41,6 @@ function LoginPage() {
 
 	return (
 		<div className="min-h-screen flex flex-col p-4 sm:p-6 relative bg-background">
-
 			<div className="self-end z-10 mb-4">
 				<SettingsPanel />
 			</div>

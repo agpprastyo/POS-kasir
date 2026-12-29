@@ -1325,6 +1325,7 @@
 			"type_percentage": "Persentase (%)",
 			"type_fixed": "Nominal (Rp)",
 			"value": "Nilai Diskon"
-		}
+		},
+		"title": "Grup"
 	}
 }

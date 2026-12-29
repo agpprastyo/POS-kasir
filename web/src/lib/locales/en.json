@@ -1325,6 +1325,7 @@
 			"type_percentage": "Percentage (%)",
 			"type_fixed": "Fixed (Rp)",
 			"value": "Discount Value"
-		}
+		},
+		"title": "Groups"
 	}
 }

@@ -30,7 +30,7 @@ export function UsersFilters({
 		<div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
 			<div className="flex flex-1 items-center gap-2">
 				<div className="relative w-full md:w-[300px]">
-					<Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+					<Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 					<Input
 						type="search"
 						placeholder={t("users.search_placeholder")}
@@ -40,7 +40,7 @@ export function UsersFilters({
 					/>
 				</div>
 				<Select value={role || "all"} onValueChange={onRoleChange}>
-					<SelectTrigger className="w-[150px]">
+					<SelectTrigger className="w-full md:w-[150px]">
 						<SelectValue placeholder={t("users.role_filter")} />
 					</SelectTrigger>
 					<SelectContent>

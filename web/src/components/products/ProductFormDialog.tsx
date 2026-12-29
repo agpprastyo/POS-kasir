@@ -455,7 +455,7 @@ export function ProductFormDialog({
 										</Label>
 										<div className="space-y-1">
 											<div className="relative">
-												<span className="absolute left-3 top-2.5 text-sm text-muted-foreground">
+												<span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
 													Rp
 												</span>
 												<Input
@@ -497,7 +497,7 @@ export function ProductFormDialog({
 										</Label>
 										<div className="space-y-1">
 											<div className="relative">
-												<span className="absolute left-3 top-2.5 text-sm text-muted-foreground">
+												<span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
 													Rp
 												</span>
 												<Input
@@ -634,7 +634,7 @@ export function ProductFormDialog({
 												/>
 											</div>
 											<div className="space-y-1 relative">
-												<span className="absolute left-3 top-2.5 text-sm text-muted-foreground">
+												<span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
 													Rp
 												</span>
 												<Input

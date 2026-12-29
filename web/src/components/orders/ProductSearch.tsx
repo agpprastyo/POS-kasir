@@ -23,11 +23,11 @@ export function ProductSearch({
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="relative">
-				<Search className="absolute left-2.5 top-3 h-6 w-6 text-muted-foreground" />
+				<Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 				<Input
 					type="search"
 					placeholder={t("order.search_placeholder")}
-					className="pl-12 py-6"
+					className="pl-9"
 					value={searchTerm}
 					onChange={(e) => onSearchChange(e.target.value)}
 				/>

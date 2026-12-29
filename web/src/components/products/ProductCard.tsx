@@ -15,16 +15,16 @@ export function ProductCard({ product, onRestore }: ProductCardProps) {
 	return (
 		<div
 			className={cn(
-				"group relative rounded-sharp bg-card border border-border/40 text-card-foreground transition-all duration-300 hover:border-border/80 overflow-hidden",
-				onRestore && "opacity-75 border-dashed bg-muted/30",
+				"group relative flex h-full flex-col overflow-hidden rounded-sharp border border-hairline bg-card text-card-foreground transition-colors duration-150 hover:border-foreground/40",
+				onRestore && "border-dashed bg-muted/30 opacity-75",
 			)}
 		>
-			<div className="aspect-square w-full relative bg-secondary/20 overflow-hidden">
+			<div className="relative aspect-square w-full overflow-hidden bg-panel">
 				{product.image_url ? (
 					<img
 						src={product.image_url}
 						alt={product.name}
-						className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+						className="h-full w-full object-cover"
 					/>
 				) : (
 					<div className="flex h-full w-full items-center justify-center text-muted-foreground/20">
@@ -38,7 +38,7 @@ export function ProductCard({ product, onRestore }: ProductCardProps) {
 							size="icon"
 							variant="secondary"
 							aria-label={t("products.actions.restore")}
-							className="rounded-sharp bg-background/90 backdrop-blur-sm hover:bg-accent hover:text-accent-foreground"
+							className="rounded-sharp bg-background hover:bg-accent hover:text-accent-foreground"
 							onClick={(e) => {
 								e.stopPropagation();
 								onRestore(product);
@@ -54,8 +54,8 @@ export function ProductCard({ product, onRestore }: ProductCardProps) {
 						<Badge
 							variant={product.stock === 0 ? "destructive" : "secondary"}
 							className={cn(
-								"px-1.5 py-0 text-xs font-medium border-0 backdrop-blur-sm h-5",
-								product.stock !== 0 && "bg-background/90 text-foreground/70",
+								"h-5 border-0 px-1.5 py-0 text-xs font-medium",
+								product.stock !== 0 && "bg-background text-foreground/80",
 							)}
 						>
 							{product.stock === 0
@@ -66,16 +66,16 @@ export function ProductCard({ product, onRestore }: ProductCardProps) {
 				</div>
 			</div>
 
-			<div className="p-3">
-				<div className="flex flex-col gap-0.5 min-w-0">
+			<div className="flex flex-1 flex-col p-3">
+				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 					<h3
-						className="text-sm font-medium text-foreground line-clamp-2 break-words"
+						className="line-clamp-2 break-words text-sm font-medium text-foreground"
 						title={product.name}
 					>
 						{product.name}
 					</h3>
 					<p
-						className="text-xs text-muted-foreground font-normal truncate"
+						className="truncate text-xs font-normal text-muted-foreground"
 						// biome-ignore lint/suspicious/noExplicitAny: legacy any
 						title={(product as any).categories
 							// biome-ignore lint/suspicious/noExplicitAny: legacy any
@@ -88,7 +88,7 @@ export function ProductCard({ product, onRestore }: ProductCardProps) {
 							?.map((c: any) => c.name)
 							.join(", ") || t("products.card.uncategorized")}
 					</p>
-					<p className="mt-1 text-sm font-medium text-foreground font-mono">
+					<p className="mt-auto pt-2 font-mono text-sm font-medium tabular-nums text-foreground">
 						{formatRupiah(product.price || 0)}
 					</p>
 				</div>

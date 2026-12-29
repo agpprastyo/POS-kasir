@@ -1,13 +1,6 @@
-web/src/components/activity-logs/ActivityLogsFilters.tsx misaligned-input-icon 1
 web/src/components/customer-groups/CustomerGroupsTabContent.tsx number-input-no-inputmode 1
-web/src/components/customers/CustomersFilters.tsx misaligned-input-icon 1
 web/src/components/modals/CloseShiftModal.tsx number-input-no-inputmode 1
 web/src/components/orders/CustomerPicker.tsx translucent-focus-ring 1
-web/src/components/products/ProductCard.tsx gradient-or-blur-blob 2
-web/src/components/products/ProductCard.tsx scale-hover-slop 1
-web/src/components/products/ProductCard.tsx transition-all 1
-web/src/components/products/ProductFilters.tsx misaligned-input-icon 1
-web/src/components/products/ProductFormDialog.tsx misaligned-input-icon 3
 web/src/components/promotions/PromotionFormDialog.tsx number-input-no-inputmode 3
 web/src/components/receivables/ReceivablesTabContent.tsx number-input-no-inputmode 1
 web/src/components/settings/NotificationSettingsCard.tsx number-input-no-inputmode 1
@@ -24,7 +17,6 @@ web/src/components/ui/menubar.tsx micro-text 1
 web/src/components/ui/menubar.tsx tracked-uppercase 1
 web/src/components/ui/slider.tsx raw-palette-color 1
 web/src/components/ui/toggle.tsx micro-text 1
-web/src/components/users/UsersFilters.tsx misaligned-input-icon 1
 web/src/components/vouchers/VouchersTabContent.tsx number-input-no-inputmode 2
 web/src/lib/locales/en.json external-demo-asset 1
 web/src/lib/locales/en.json locale-exclamation 10

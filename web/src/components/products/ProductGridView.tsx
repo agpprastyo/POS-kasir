@@ -25,7 +25,7 @@ export function ProductGridView({
 	}
 
 	return (
-		<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+		<div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
 			{/* biome-ignore lint/suspicious/noExplicitAny: legacy any */}
 			{products.map((product: any) =>
 				onRestore ? (
@@ -41,7 +41,7 @@ export function ProductGridView({
 						to="/$locale/product/$id"
 						params={(p) => ({ ...p, id: product.id })}
 						search={(prev) => prev}
-						className="block"
+						className="block h-full"
 					>
 						<ProductCard product={product} />
 					</Link>

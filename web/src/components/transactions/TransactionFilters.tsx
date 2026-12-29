@@ -31,24 +31,24 @@ export function TransactionFilters({
 			subtitle={t("transactions.subtitle")}
 			actions={
 				showUserFilter && (
-					<>
-						<UserIcon className="h-4 w-4 text-muted-foreground" />
-						<Select value={selectedUserId} onValueChange={onUserChange}>
-							<SelectTrigger className="w-[180px] rounded-sharp">
+					<Select value={selectedUserId} onValueChange={onUserChange}>
+						<SelectTrigger className="w-full rounded-sharp sm:w-[200px]">
+							<div className="flex min-w-0 items-center gap-2">
+								<UserIcon className="size-4 shrink-0 text-muted-foreground" />
 								<SelectValue placeholder={t("transactions.filter_user")} />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="all">
-									{t("transactions.filter_user")}
+							</div>
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="all">
+								{t("transactions.filter_user")}
+							</SelectItem>
+							{users.map((user) => (
+								<SelectItem key={user.id} value={user.id || ""}>
+									{user.username}
 								</SelectItem>
-								{users.map((user) => (
-									<SelectItem key={user.id} value={user.id || ""}>
-										{user.username}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</>
+							))}
+						</SelectContent>
+					</Select>
 				)
 			}
 		/>

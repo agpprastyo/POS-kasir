@@ -24,3 +24,5 @@ Closes #<!-- issue number -->
 - [ ] Self-review completed according to `.github/REVIEW_TEMPLATE.md` standards
 - [ ] PR parsial (`Refs #n`): komentar progres di issue sudah ditulis (apa selesai, apa sisa) dan checklist issue dicentang
 - [ ] PR yang memindah/mengembalikan isi (layout, section): tabel "ada di versi lama vs di PR ini" sudah ada di body
+- [ ] UI changes (`web/` / `landing/`): `sh design/check.sh` dan `sh design/check-ui-slop.sh` lolos (ratchet baseline hanya turun); sudah dicek pada mobile `375×812`, tablet `768×1024`, desktop `1280×800`, dan dark mode
+- [ ] Mobile UX (`web/`): tabel `< md` memakai kartu ringkas (tanpa scroll horizontal paksa), picker/filter mobile memakai Bottom `Drawer`, target sentuh `>= 44×44px`, input angka memiliki `inputMode`, dan angka uang memakai `font-mono tabular-nums` (atau `UI: n/a`)

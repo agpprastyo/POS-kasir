@@ -30,6 +30,13 @@
 - [ ] `landing/src/i18n.ts` (en + id) updated, or `Landing: n/a` with reason stated in the PR
 - [ ] Landing claims match the app (no feature claimed that does not exist)
 
+### Web UI & Mobile UX
+<!-- Mandatory for PRs touching web/src or landing/src (see docs/design-system.md) -->
+- [ ] `design/check.sh` and `design/check-ui-slop.sh` pass; no baseline was raised
+- [ ] Swiss-Industrial discipline kept: no blobs/gradients/backdrop-blur, no raw Tailwind colors, no accent spam or `< 24px` `text-brand`, solid `ring-ring`, calm copy without `!`
+- [ ] Mobile `375×812` UX verified: no clipped horizontal tables, CRUD chrome `<= 280px`, `>= 44px` touch targets, Bottom `Drawer` for mobile pickers/sheets, `inputMode` on numeric inputs
+- [ ] Dark mode & i18n (`id` + `en`) verified without hardcoded English strings or broken SVG contrast
+
 ### Verdict
 - [ ] **Approve** — Ready to merge
 - [ ] **Request Changes** — Requires fixes for the Blocker/Major items above

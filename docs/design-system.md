@@ -413,3 +413,44 @@ Zero violations of `design/check.sh`:
 ### Web baseline
 
 CI (`ci-web.yml`, step "Design violation baseline (Web)") counts the `sh design/check.sh web/src` output lines and compares them with `design/web-baseline.txt`. Count above the baseline fails; count below prints a notice: lower the file to the new count in the same PR. Ratchet: the baseline only goes down, never up without owner approval. Landing stays strict at 0.
+
+## UI slop & mobile-first guardrails (#840-#859)
+
+`design/check.sh` guards token syntax (radii, shadows, hex literals) and is held at `0` in both `landing/src` and `web/src`. A second static gate, **`design/check-ui-slop.sh`**, guards against recurring visual slop and mobile regressions that valid Tailwind classes can still introduce:
+
+```sh
+sh design/check-ui-slop.sh --self-test
+sh design/check-ui-slop.sh --baseline design/ui-slop-web-baseline.txt web/src
+sh design/check-ui-slop.sh --baseline design/ui-slop-landing-baseline.txt landing/src
+```
+
+Rules enforced by `design/check-ui-slop.sh`:
+
+| Rule ID | Forbidden pattern | Replacement |
+| --- | --- | --- |
+| `translucent-focus-ring` | `ring-ring/30`, `ring-ring/50`, etc. | Solid `focus-visible:ring-ring` (WCAG 3:1) |
+| `raw-palette-color` | Raw Tailwind palettes (`text-emerald-500`, `bg-blue-500`, `bg-white`, `text-black`) | Semantic tokens (`text-success`, `bg-card`, `text-foreground`) |
+| `gradient-or-blur-blob` | `bg-linear-to-*`, `bg-gradient-to-*`, `blur-xl/2xl/3xl`, `backdrop-blur-sm+` | Flat `bg-background` / `bg-card` + `border-hairline` |
+| `transition-all` | `transition-all` | Scoped transitions (`transition-colors`, `transition-transform`) |
+| `scale-hover-slop` | `hover:scale-105+`, `group-hover:scale-105+` | Subtle color/border response (`transition-colors`) |
+| `pulse-or-bounce` | `animate-pulse` / `animate-bounce` (except `ui/skeleton.tsx`) | Static semantic status dot (`bg-success` / `bg-destructive`) |
+| `tracked-uppercase` | `tracking-widest` or `uppercase` + `tracking-wider` | Calm sentence case (`text-xs` / `text-sm font-medium`) |
+| `font-extrabold` | `font-extrabold` (800 weight is not loaded) | `font-semibold` or `font-bold` |
+| `micro-text` | `text-[0.625rem]`, `text-[10px]`, `< 11px` | `text-xs` (12px) minimum for touch readability |
+| `external-demo-asset` | `github.com/shadcn.png`, `dundermifflin.com` | Local `<AvatarFallback>` / realistic localized placeholders |
+| `misaligned-input-icon` | `absolute ... top-2.5` inside `h-11` inputs | `top-1/2 -translate-y-1/2` |
+| `number-input-no-inputmode` | `<Input type="number">` without `inputMode` | Add `inputMode="numeric"` (currency/int) or `inputMode="decimal"` |
+| `locale-exclamation` | `!` in `web/src/lib/locales/*.json` | Calm, exclamation-free copy |
+
+Ratchet & escape hatch:
+- Known findings tracked in `#840`–`#859` are recorded per `<file> <rule> <count>` in `design/ui-slop-web-baseline.txt` and `design/ui-slop-landing-baseline.txt`.
+- Any **new** violation or count increase fails CI immediately. Any fixed violation fails CI until the baseline file is shrunk (`sh design/check-ui-slop.sh --print-baseline <dir>`).
+- For a genuinely justified exception, place `// ui-guard-ignore: <rule-id> (<reason>)` on the same or preceding line.
+
+### Runtime mobile-UX guardrail (`web/tests/e2e/ui-guardrails.spec.ts`)
+
+Playwright enforces layout invariants at `375×812` that static checks and `overflow.spec.ts` (which skips `overflow-x: auto` wrappers) cannot catch:
+- **No wide mobile tables:** HTML `<table>` elements must not overflow sideways on `375px`; operational lists must render `< md` compact cards so primary data and actions stay visible without horizontal scrolling.
+- **CRUD above-the-fold chrome budget (`<= 280px`):** On mobile list pages, the first data row/card must start at `y <= 280px` (`< 35%` of screen height). Compress mobile headers, move secondary actions (Export/Import CSV) into an overflow `⋮` menu, and pair Search + Filter button (opening a bottom `Drawer`) on one row.
+- **Mobile-native sheets & controls:** Use `web/src/components/ui/drawer.tsx` (`vaul` bottom sheet) on `< md` for date pickers, POS cart, variant pickers, and filter panels rather than floating desktop popovers; keep `FormSheet` footers `grid-cols-2` full-width on mobile; keep interactive touch targets `>= 44×44px`; use `font-mono tabular-nums` on currency/counts; ensure logos/SVGs react to `.dark` tokens.
+

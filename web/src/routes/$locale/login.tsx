@@ -40,14 +40,7 @@ function LoginPage() {
 	const router = useRouter();
 
 	return (
-		<div className="min-h-screen flex flex-col p-4 sm:p-6 relative bg-linear-to-br from-primary/5 via-background to-amber/5">
-			{/* Decorative elements */}
-			<div className="absolute inset-0 overflow-hidden pointer-events-none">
-				<div className="absolute -top-24 -left-24 w-96 h-96 rounded-sharp bg-primary/5 blur-3xl" />
-				<div className="absolute -bottom-24 -right-24 w-96 h-96 rounded-sharp bg-amber/5 blur-3xl" />
-				<div className="absolute top-1/4 right-1/4 w-64 h-64 rounded-sharp bg-primary/3 blur-2xl" />
-			</div>
-
+		<div className="min-h-screen flex flex-col p-4 sm:p-6 relative bg-background">
 			<div className="self-end z-10 mb-4">
 				<SettingsPanel />
 			</div>

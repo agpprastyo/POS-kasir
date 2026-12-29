@@ -57,7 +57,7 @@ function RootError({ error }: { error: any }) {
 			className="min-h-screen flex items-center justify-center p-6"
 		>
 			<div className="text-center max-w-md">
-				<h1 className="text-4xl font-extrabold text-foreground mb-2">
+				<h1 className="text-4xl font-semibold text-foreground mb-2">
 					{t("errors.unexpected_error.title")}
 				</h1>
 				<p className="text-muted-foreground mb-4">
@@ -82,7 +82,7 @@ function NotFound() {
 	return (
 		<div className="min-h-screen flex items-center justify-center p-6">
 			<div className="w-full max-w-md p-8 text-center">
-				<h1 className="text-6xl font-extrabold text-foreground">
+				<h1 className="text-6xl font-semibold text-foreground">
 					{t("errors.not_found.title")}
 				</h1>
 				<p className="mt-4 text-sm text-muted-foreground">

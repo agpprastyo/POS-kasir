@@ -68,7 +68,7 @@ function ResetPasswordPage() {
 	});
 
 	return (
-		<div className="min-h-screen flex flex-col p-4 sm:p-6 relative bg-linear-to-br from-primary/5 via-background to-amber/5">
+		<div className="min-h-screen flex flex-col p-4 sm:p-6 relative bg-background">
 			<div className="self-end z-10 mb-4">
 				<SettingsPanel />
 			</div>

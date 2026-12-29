@@ -1327,5 +1327,12 @@
 			"value": "Nilai Diskon"
 		},
 		"title": "Grup"
+	},
+	"ingredients": {
+		"messages": {
+			"create_success": "Bahan baku berhasil ditambahkan",
+			"delete_success": "Bahan baku berhasil dihapus",
+			"failed": "Gagal memproses bahan baku"
+		}
 	}
 }

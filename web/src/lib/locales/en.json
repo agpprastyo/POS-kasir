@@ -1327,5 +1327,12 @@
 			"value": "Discount Value"
 		},
 		"title": "Groups"
+	},
+	"ingredients": {
+		"messages": {
+			"create_success": "Ingredient added successfully",
+			"delete_success": "Ingredient deleted successfully",
+			"failed": "Failed to process ingredient"
+		}
 	}
 }

@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/ui/page-header";
 interface DashboardHeaderProps {
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	t: any;
-	username: string;
+	username?: string;
 	startDate: string;
 	endDate: string;
 	onDateChange: (range: { from: string; to: string }) => void;
@@ -13,7 +13,6 @@ interface DashboardHeaderProps {
 
 export function DashboardHeader({
 	t,
-	username,
 	startDate,
 	endDate,
 	onDateChange,
@@ -22,16 +21,9 @@ export function DashboardHeader({
 		<div className="flex flex-col justify-between gap-4 border border-hairline bg-panel p-4 sm:p-6 md:flex-row md:items-end md:p-8">
 			<PageHeader
 				className="min-w-0"
-				titleClassName="text-xl sm:text-2xl md:text-3xl truncate"
-				title={
-					<>
-						{t("auth.welcome_back", "Welcome back")}, {username}!
-					</>
-				}
-				subtitle={t(
-					"dashboard.welcome_subtitle",
-					"Here is what is happening with your store today.",
-				)}
+				titleClassName="text-xl sm:text-2xl md:text-3xl"
+				title={t("dashboard.title", "Overview")}
+				subtitle={t("dashboard.welcome_subtitle", "Store summary")}
 			/>
 
 			<div className="grid w-full gap-1 md:w-[260px]">

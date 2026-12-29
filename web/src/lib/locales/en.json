@@ -207,7 +207,9 @@
 		"brand_name": "LokaKas",
 		"customize": "Customize Dashboard",
 		"reset_layout": "Reset Default",
-		"hidden_widgets": "Hidden widgets:"
+		"hidden_widgets": "Hidden widgets:",
+		"title": "Overview",
+		"units_sold": "{{count}} sold"
 	},
 	"reports": {
 		"title": "Reports Analytics",

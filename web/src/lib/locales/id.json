@@ -207,7 +207,9 @@
 		"brand_name": "LokaKas",
 		"customize": "Atur Dashboard",
 		"reset_layout": "Kembalikan Default",
-		"hidden_widgets": "Widget tersembunyi:"
+		"hidden_widgets": "Widget tersembunyi:",
+		"title": "Ringkasan",
+		"units_sold": "{{count}} terjual"
 	},
 	"reports": {
 		"title": "Analitik Laporan",

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CustomerGroupsTabContent } from "@/components/customer-groups/CustomerGroupsTabContent";
 import { CustomerActions } from "@/components/customers/CustomerActions";
 import { CustomerFormDialog } from "@/components/customers/CustomerFormDialog";
 import { CustomersFilters } from "@/components/customers/CustomersFilters";
@@ -107,6 +108,7 @@ function CustomersPage() {
 					<TabsTrigger value="receivables">
 						{t("receivables.title")}
 					</TabsTrigger>
+					<TabsTrigger value="groups">{t("customer_groups.title")}</TabsTrigger>
 				</TabsList>
 
 				<TabsContent value="customers" className="flex flex-col gap-6 pt-4">
@@ -148,6 +150,10 @@ function CustomersPage() {
 
 				<TabsContent value="receivables" className="pt-4">
 					<ReceivablesTabContent />
+				</TabsContent>
+
+				<TabsContent value="groups" className="pt-4">
+					<CustomerGroupsTabContent />
 				</TabsContent>
 			</Tabs>
 

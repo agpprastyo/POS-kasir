@@ -54,6 +54,12 @@ jobs:
       - name: Design guardrail
         run: sh design/check.sh landing/src
 
+      # UI slop static ratchet (#845): design/ui-slop-landing-baseline.txt may only shrink.
+      - name: UI slop guardrail (Landing)
+        run: |
+          sh design/check-ui-slop.sh --self-test
+          sh design/check-ui-slop.sh --baseline design/ui-slop-landing-baseline.txt landing/src
+
       - name: Contrast AA (design tokens)
         run: python3 design/contrast.py
 

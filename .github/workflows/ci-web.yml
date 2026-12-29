@@ -63,6 +63,13 @@ jobs:
           [ "$n" -le "$b" ] || { echo "::error::$n violations > baseline $b. Fix them (see docs/design-system.md); do not raise the baseline."; exit 1; }
           [ "$n" -ge "$b" ] || echo "::notice::$n < baseline $b. Lower design/web-baseline.txt to $n in this PR."
 
+      # UI slop & mobile-first static ratchet (#840-#859): design/ui-slop-web-baseline.txt
+      # may only shrink. Rules: docs/design-system.md.
+      - name: UI slop guardrail (Web)
+        run: |
+          sh design/check-ui-slop.sh --self-test
+          sh design/check-ui-slop.sh --baseline design/ui-slop-web-baseline.txt web/src
+
       - name: Run Frontend Tests (Vitest)
         working-directory: ./web
         run: bun run test

@@ -1233,5 +1233,12 @@
 			"promotion": "Promosi",
 			"user": "Pengguna"
 		}
+	},
+	"receivables": {
+		"messages": {
+			"create_success": "Piutang berhasil dicatat",
+			"pay_success": "Pembayaran piutang berhasil dicatat",
+			"failed": "Gagal memproses piutang"
+		}
 	}
 }

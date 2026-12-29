@@ -1233,5 +1233,12 @@
 			"promotion": "Promotions",
 			"user": "Users"
 		}
+	},
+	"receivables": {
+		"messages": {
+			"create_success": "Receivable recorded successfully",
+			"pay_success": "Receivable payment recorded successfully",
+			"failed": "Failed to process receivable"
+		}
 	}
 }

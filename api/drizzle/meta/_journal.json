@@ -211,6 +211,13 @@
       "when": 1798535861227,
       "tag": "0029_big_veda",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1798538233472,
+      "tag": "0030_greedy_blue_shield",
+      "breakpoints": true
     }
   ]
 }

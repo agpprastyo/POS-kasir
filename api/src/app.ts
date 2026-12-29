@@ -34,6 +34,7 @@ import { reportRoutes } from "./routes/reports";
 import { roleRoutes } from "./routes/roles";
 import { settingRoutes } from "./routes/settings";
 import { shiftRoutes } from "./routes/shifts";
+import { supplierRoutes } from "./routes/suppliers";
 import { userRoutes } from "./routes/users";
 import { voucherRoutes } from "./routes/vouchers";
 import { workspaceBackupRoutes } from "./routes/workspaceBackup";
@@ -368,6 +369,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<AppEnv> {
 	app.route("/api/v1/cancellation-reasons", cancellationReasonRoutes);
 	app.route("/api/v1/products", productRoutes);
 	app.route("/api/v1/ingredients", ingredientRoutes);
+	app.route("/api/v1/suppliers", supplierRoutes);
 	app.route("/api/v1/orders", orderRoutes);
 	app.route("/api/v1/promotions", promotionRoutes);
 	app.route("/api/v1/vouchers", voucherRoutes);

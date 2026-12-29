@@ -141,6 +141,9 @@ const EXPECTED: Record<string, string> = {
 	"GET /api/v1/ingredients": "product.read",
 	"POST /api/v1/ingredients": "product.create",
 	"DELETE /api/v1/ingredients/:id": "product.delete",
+	"GET /api/v1/suppliers": "product.read",
+	"POST /api/v1/suppliers": "product.create",
+	"DELETE /api/v1/suppliers/:id": "product.delete",
 
 	"GET /api/v1/shifts/current": "pos.use",
 	"POST /api/v1/shifts/start": "pos.use",

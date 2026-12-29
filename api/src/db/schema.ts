@@ -754,3 +754,59 @@ export const productRecipes = sqliteTable(
 		),
 	],
 );
+
+/** Suppliers / pemasok master data (#735). */
+export const suppliers = sqliteTable(
+	"suppliers",
+	{
+		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
+		name: text("name").notNull(),
+		phone: text("phone"),
+		email: text("email"),
+		address: text("address"),
+		note: text("note"),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [
+		uniqueIndex("uq_suppliers_workspace_name").on(
+			table.workspaceId,
+			table.name,
+		),
+	],
+);
+
+/** Purchase orders to suppliers (#735). */
+export const purchaseOrders = sqliteTable(
+	"purchase_orders",
+	{
+		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
+		supplierId: text("supplier_id")
+			.notNull()
+			.references(() => suppliers.id),
+		poNumber: text("po_number").notNull(),
+		status: text("status", {
+			enum: ["draft", "ordered", "received", "cancelled"],
+		})
+			.notNull()
+			.default("draft"),
+		totalAmount: integer("total_amount").notNull().default(0),
+		note: text("note"),
+		orderedAt: text("ordered_at"),
+		receivedAt: text("received_at"),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [
+		uniqueIndex("uq_purchase_orders_workspace_number").on(
+			table.workspaceId,
+			table.poNumber,
+		),
+		index("idx_purchase_orders_workspace_status").on(
+			table.workspaceId,
+			table.status,
+		),
+	],
+);

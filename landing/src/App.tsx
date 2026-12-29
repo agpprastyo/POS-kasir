@@ -177,7 +177,7 @@ function TopBar({
 					<img src="/logo.svg" alt="" className="h-6 w-6" />
 					LokaKas
 				</a>
-				<span className="hidden font-mono text-xs uppercase tracking-widest text-ink-2 lg:block">
+				<span className="hidden font-mono text-xs text-ink-2 lg:block">
 					{t.nav.tagline}
 				</span>
 				<nav className="hidden items-center gap-x-4 md:flex lg:gap-x-5">
@@ -461,9 +461,9 @@ function Hero({ t }: { t: Dict }) {
 
 function SpecStrip({ specs }: { specs: Dict["specs"] }) {
 	return (
-		<section className="grid grid-cols-1 divide-y divide-hairline border-b border-hairline sm:grid-cols-2 sm:divide-y-0 sm:divide-x lg:grid-cols-4">
+		<section className="grid grid-cols-1 gap-px border-b border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-4">
 			{specs.map((s) => (
-				<div key={s.title} className="px-4 py-6 sm:px-6 sm:py-8">
+				<div key={s.title} className="bg-paper px-4 py-6 sm:px-6 sm:py-8">
 					<h2 className="text-sm font-semibold text-ink">{s.title}</h2>
 					<p className="mt-2 text-sm text-ink-2">{s.body}</p>
 				</div>
@@ -842,9 +842,7 @@ function Footer({ t, lang }: { t: Dict; lang: Lang }) {
 					</a>
 				</nav>
 				<div className="flex flex-col items-start md:items-end">
-					<p className="font-mono text-xs uppercase tracking-widest text-on-band-3">
-						{t.footer.contact}
-					</p>
+					<p className="font-mono text-xs text-on-band-3">{t.footer.contact}</p>
 					<a
 						href={`mailto:${EMAIL}`}
 						className="inline-flex min-h-11 items-center text-on-band-soft underline underline-offset-4 hover:text-on-band-strong"

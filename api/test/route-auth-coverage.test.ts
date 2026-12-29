@@ -135,6 +135,9 @@ const EXPECTED: Record<string, string> = {
 	"GET /api/v1/vouchers": "promotion.read",
 	"POST /api/v1/vouchers": "promotion.create",
 	"POST /api/v1/vouchers/validate": "pos.use",
+	"GET /api/v1/customer-groups": "customer.read",
+	"POST /api/v1/customer-groups": "customer.create",
+	"DELETE /api/v1/customer-groups/:id": "customer.delete",
 
 	"GET /api/v1/shifts/current": "pos.use",
 	"POST /api/v1/shifts/start": "pos.use",

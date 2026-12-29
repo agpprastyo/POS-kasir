@@ -682,3 +682,28 @@ export const vouchers = sqliteTable(
 		index("idx_vouchers_deleted_at").on(table.deletedAt),
 	],
 );
+
+/** Customer groups (e.g. reseller, member) with default discount (#730). */
+export const customerGroups = sqliteTable(
+	"customer_groups",
+	{
+		id: text("id").primaryKey(),
+		workspaceId: workspaceId(),
+		name: text("name").notNull(),
+		description: text("description"),
+		discountType: text("discount_type", {
+			enum: ["percentage", "fixed"],
+		})
+			.notNull()
+			.default("percentage"),
+		discountValue: integer("discount_value").notNull().default(0),
+		createdAt: timestamp(),
+		updatedAt: updatedTimestamp(),
+	},
+	(table) => [
+		uniqueIndex("uq_customer_groups_workspace_name").on(
+			table.workspaceId,
+			table.name,
+		),
+	],
+);

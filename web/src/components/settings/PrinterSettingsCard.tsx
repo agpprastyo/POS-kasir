@@ -213,22 +213,15 @@ function PrinterSettingsForm({
 	};
 
 	return (
-		<Card>
+		<Card className="min-w-0">
 			<CardHeader className="pb-4">
-				<div className="flex justify-between items-center">
-					<div>
-						<CardTitle>{t("settings.printer.title")}</CardTitle>
-						<CardDescription>
-							{t("settings.printer.description")}
-						</CardDescription>
-					</div>
-					<Printer className="h-8 w-8 text-muted-foreground opacity-20" />
-				</div>
+				<CardTitle>{t("settings.printer.title")}</CardTitle>
+				<CardDescription>{t("settings.printer.description")}</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-6">
 				{/* Method Selection at the top */}
 				<div className="space-y-3">
-					<Label className="text-sm font-bold uppercase tracking-widest text-muted-foreground">
+					<Label className="text-sm font-medium text-foreground">
 						{t("settings.printer.print_method", {
 							defaultValue: "Printer Connection Mode",
 						})}
@@ -287,7 +280,7 @@ function PrinterSettingsForm({
 										size="sm"
 										onClick={handleDiscover}
 										disabled={isDiscovering}
-										className="h-10 px-6"
+										className="h-11 px-6"
 									>
 										{isDiscovering ? (
 											<RefreshCw className="h-4 w-4 animate-spin mr-2" />
@@ -304,7 +297,7 @@ function PrinterSettingsForm({
 
 								{discoveredPrinters && discoveredPrinters.length > 0 && (
 									<div className="space-y-2">
-										<Label className="text-xs font-bold uppercase text-muted-foreground">
+										<Label className="text-xs font-medium text-muted-foreground">
 											{t("settings.printer.discovered_count", {
 												defaultValue: "Printers Found",
 											})}{" "}
@@ -322,7 +315,7 @@ function PrinterSettingsForm({
 															value: p.ip,
 														})
 													}
-													className={`flex items-center justify-between p-3 rounded-sharp border transition-all text-sm ${state.connection === p.ip ? "border-l-2 border-l-brand bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50"}`}
+													className={`flex items-center justify-between p-3 rounded-sharp border transition-colors text-sm ${state.connection === p.ip ? "border-l-2 border-l-brand bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50"}`}
 												>
 													<div className="flex items-center gap-3">
 														<Printer className="h-4 w-4 text-muted-foreground" />
@@ -340,7 +333,7 @@ function PrinterSettingsForm({
 								)}
 
 								<div className="space-y-2 pt-2">
-									<Label htmlFor="connection" className="text-sm font-semibold">
+									<Label htmlFor="connection" className="text-sm font-medium">
 										{t("settings.printer.connection", {
 											defaultValue: "Manual IP / URI",
 										})}
@@ -356,7 +349,7 @@ function PrinterSettingsForm({
 											})
 										}
 										placeholder={t("settings.printer.connection_placeholder")}
-										className="h-10"
+										className="h-11"
 										disabled={!canEdit}
 									/>
 									<p className="text-xs text-muted-foreground">
@@ -369,21 +362,21 @@ function PrinterSettingsForm({
 								value="FE"
 								className="space-y-4 animate-in fade-in duration-300"
 							>
-								<div className="space-y-4 border p-5 rounded-sharp bg-muted/20">
-									<div className="flex items-center justify-between">
+								<div className="space-y-4 border border-hairline p-4 rounded-sharp bg-muted/20 sm:p-5">
+									<div className="flex flex-wrap items-center justify-between gap-2">
 										<div className="flex items-center gap-2">
-											<Bluetooth className="h-5 w-5 text-primary" />
-											<Label className="font-semibold text-sm">
+											<Bluetooth className="size-4 text-muted-foreground" />
+											<Label className="text-sm font-medium">
 												{t("settings.printer.bluetooth", {
 													defaultValue: "Bluetooth Printer",
 												})}
 											</Label>
 										</div>
 										<div className="flex items-center gap-2">
-											<div
-												className={`h-2.5 w-2.5 rounded-sharp ${state.feConnected ? "bg-primary animate-pulse" : "bg-destructive"}`}
+											<span
+												className={`size-2 shrink-0 ${state.feConnected ? "bg-success" : "bg-destructive"}`}
 											/>
-											<span className="text-xs uppercase tracking-wider font-bold">
+											<span className="font-mono text-xs text-muted-foreground">
 												{state.feConnected
 													? t("common.connected", { defaultValue: "Connected" })
 													: t("common.disconnected", {
@@ -393,8 +386,8 @@ function PrinterSettingsForm({
 										</div>
 									</div>
 
-									<div className="flex items-center justify-between bg-background p-4 rounded-sharp border">
-										<span className="text-sm font-medium truncate mr-4">
+									<div className="flex flex-col gap-3 rounded-sharp border border-hairline bg-background p-4 sm:flex-row sm:items-center sm:justify-between">
+										<span className="min-w-0 truncate text-sm font-medium">
 											{state.feConnected
 												? state.feDeviceName ||
 													t("settings.printer.unknown_device")
@@ -404,6 +397,7 @@ function PrinterSettingsForm({
 										</span>
 										<Button
 											size="sm"
+											className="h-11 w-full shrink-0 sm:w-auto"
 											variant={state.feConnected ? "outline" : "default"}
 											onClick={handleConnectPrinter}
 										>
@@ -416,7 +410,7 @@ function PrinterSettingsForm({
 													})}
 										</Button>
 									</div>
-									<p className="text-xs text-muted-foreground italic">
+									<p className="text-xs text-muted-foreground">
 										{t("settings.printer.fe_help", {
 											defaultValue:
 												"Make sure your Bluetooth printer is on and discoverable by this browser.",
@@ -428,9 +422,9 @@ function PrinterSettingsForm({
 					</Tabs>
 				</div>
 
-				<div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-					<div className="space-y-2">
-						<Label className="text-sm font-semibold">
+				<div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
+					<div className="min-w-0 space-y-2">
+						<Label className="text-sm font-medium">
 							{t("settings.printer.paper_width")}
 						</Label>
 						<Select
@@ -440,8 +434,8 @@ function PrinterSettingsForm({
 								dispatch({ type: "SET_FIELD", field: "paperWidth", value: v })
 							}
 						>
-							<SelectTrigger className="h-12">
-								<SelectValue />
+							<SelectTrigger className="h-11 w-full">
+								<SelectValue placeholder="58mm" />
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value="58mm">
@@ -454,8 +448,8 @@ function PrinterSettingsForm({
 						</Select>
 					</div>
 
-					<div className="flex items-center justify-between rounded-sharp border p-4 bg-muted/5">
-						<div className="space-y-0.5">
+					<div className="flex min-w-0 items-center justify-between gap-3 rounded-sharp border border-hairline p-4 bg-muted/5">
+						<div className="min-w-0 space-y-0.5">
 							<Label className="text-sm font-medium">
 								{t("settings.printer.auto_print")}
 							</Label>
@@ -464,6 +458,7 @@ function PrinterSettingsForm({
 							</p>
 						</div>
 						<Switch
+							className="shrink-0"
 							disabled={!canEdit}
 							checked={state.autoPrint}
 							onCheckedChange={(v) =>
@@ -478,7 +473,7 @@ function PrinterSettingsForm({
 						variant="ghost"
 						onClick={testPrint}
 						size="sm"
-						className="text-muted-foreground hover:text-foreground"
+						className="h-11 text-muted-foreground hover:text-foreground"
 					>
 						<Printer className="h-4 w-4 mr-2" />
 						{t("settings.printer.test_print")}
@@ -487,7 +482,7 @@ function PrinterSettingsForm({
 						<Button
 							onClick={handleSave}
 							disabled={updateMutation.isPending}
-							className="px-8 h-10"
+							className="h-11 px-8"
 						>
 							{updateMutation.isPending && (
 								<Loader2 className="h-4 w-4 animate-spin mr-2" />

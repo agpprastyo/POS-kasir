@@ -1,5 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Ban, CreditCard, Palette, Printer, ShieldCheck } from "lucide-react";
+import {
+	Ban,
+	CreditCard,
+	DatabaseBackup,
+	Palette,
+	Printer,
+	Tag,
+} from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { BackupCard } from "@/components/settings/BackupCard.tsx";
 import { BrandingSettingsCard } from "@/components/settings/BrandingSettingsCard.tsx";
@@ -50,9 +58,17 @@ function SettingsPage() {
 		canViewBackup && "backup",
 	].filter(Boolean);
 	const tab = visible.includes(wanted) ? wanted : (visible[0] as string);
+	const tabsListRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		const active = tabsListRef.current?.querySelector<HTMLElement>(
+			'[data-state="active"]',
+		);
+		active?.scrollIntoView({ inline: "nearest", block: "nearest" });
+	}, [tab]);
 
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="flex min-w-0 flex-col gap-6">
 			<SettingsHeader t={t} />
 
 			<Tabs
@@ -60,9 +76,9 @@ function SettingsPage() {
 				onValueChange={(val) =>
 					navigate({ search: (old) => ({ ...old, tab: val }), replace: true })
 				}
-				className="space-y-4"
+				className="min-w-0 space-y-4"
 			>
-				<TabsList>
+				<TabsList ref={tabsListRef}>
 					{canViewCancellations && (
 						<TabsTrigger
 							value="cancellation"
@@ -75,7 +91,7 @@ function SettingsPage() {
 
 					{canViewCategories && (
 						<TabsTrigger value="category" className="flex items-center gap-2">
-							<ShieldCheck className="h-4 w-4" />
+							<Tag className="h-4 w-4" />
 							{t("settings.tabs.category")}
 						</TabsTrigger>
 					)}
@@ -106,28 +122,29 @@ function SettingsPage() {
 
 					{canViewBackup && (
 						<TabsTrigger value="backup" className="flex items-center gap-2">
+							<DatabaseBackup className="h-4 w-4" />
 							{t("settings.tabs.backup")}
 						</TabsTrigger>
 					)}
 				</TabsList>
 
 				{canViewCancellations && (
-					<TabsContent value="cancellation">
-						<div className="grid gap-6">
+					<TabsContent value="cancellation" className="min-w-0">
+						<div className="grid min-w-0 gap-6">
 							<CancellationReasonsCard />
 						</div>
 					</TabsContent>
 				)}
 				{canViewCategories && (
-					<TabsContent value="category">
-						<div className="grid gap-6">
+					<TabsContent value="category" className="min-w-0">
+						<div className="grid min-w-0 gap-6">
 							<CategoriesCard />
 						</div>
 					</TabsContent>
 				)}
 				{canViewPaymentMethods && (
-					<TabsContent value="payment-methods">
-						<div className="grid gap-6">
+					<TabsContent value="payment-methods" className="min-w-0">
+						<div className="grid min-w-0 gap-6">
 							<PaymentMethodsCard />
 							{canAccessApi("GET", "/settings/midtrans") && (
 								<MidtransSettingsCard />
@@ -137,8 +154,8 @@ function SettingsPage() {
 					</TabsContent>
 				)}
 				{canViewBranding && (
-					<TabsContent value="branding">
-						<div className="grid gap-6">
+					<TabsContent value="branding" className="min-w-0">
+						<div className="grid min-w-0 gap-6">
 							{canAccessApi("GET", "/settings/general") && (
 								<GeneralSettingsCard />
 							)}
@@ -151,16 +168,16 @@ function SettingsPage() {
 					</TabsContent>
 				)}
 				{canViewPrinter && (
-					<TabsContent value="printer">
-						<div className="grid gap-6">
+					<TabsContent value="printer" className="min-w-0">
+						<div className="grid min-w-0 gap-6">
 							<PrinterSettingsCard />
 							<ReceiptSettingsCard />
 						</div>
 					</TabsContent>
 				)}
 				{canViewBackup && (
-					<TabsContent value="backup">
-						<div className="grid gap-6">
+					<TabsContent value="backup" className="min-w-0">
+						<div className="grid min-w-0 gap-6">
 							<BackupCard />
 						</div>
 					</TabsContent>

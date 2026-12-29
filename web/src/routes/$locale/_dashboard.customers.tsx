@@ -9,6 +9,8 @@ import { CustomersHeader } from "@/components/customers/CustomersHeader";
 import { CustomersTable } from "@/components/customers/CustomersTable";
 import { ListArea, prefetchList } from "@/components/ListArea";
 import { NewPagination } from "@/components/pagination.tsx";
+import { ReceivablesTabContent } from "@/components/receivables/ReceivablesTabContent";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Customer } from "@/lib/api/query/customers";
 import {
 	type CustomersListParams,
@@ -99,40 +101,55 @@ function CustomersPage() {
 				canCreate={canCreate}
 			/>
 
-			<CustomersFilters
-				t={t}
-				search={searchParams.search}
-				onSearch={handleSearch}
-			/>
+			<Tabs defaultValue="customers" className="w-full">
+				<TabsList>
+					<TabsTrigger value="customers">{t("customers.title")}</TabsTrigger>
+					<TabsTrigger value="receivables">
+						{t("receivables.title")}
+					</TabsTrigger>
+				</TabsList>
 
-			<ListArea query={customersQuery}>
-				<CustomersTable
-					customers={customers}
-					t={t}
-					renderActions={(customer) =>
-						canEdit || canDelete ? (
-							<CustomerActions
-								customer={customer}
-								onEdit={() => openEditModal(customer)}
-								canEdit={canEdit}
-								canDelete={canDelete}
-							/>
-						) : null
-					}
-				/>
-
-				{pagination && (
-					<NewPagination
-						pagination={pagination}
-						onClickPrev={() =>
-							handlePageChange((pagination.current_page || 1) - 1)
-						}
-						onClickNext={() =>
-							handlePageChange((pagination.current_page || 1) + 1)
-						}
+				<TabsContent value="customers" className="flex flex-col gap-6 pt-4">
+					<CustomersFilters
+						t={t}
+						search={searchParams.search}
+						onSearch={handleSearch}
 					/>
-				)}
-			</ListArea>
+
+					<ListArea query={customersQuery}>
+						<CustomersTable
+							customers={customers}
+							t={t}
+							renderActions={(customer) =>
+								canEdit || canDelete ? (
+									<CustomerActions
+										customer={customer}
+										onEdit={() => openEditModal(customer)}
+										canEdit={canEdit}
+										canDelete={canDelete}
+									/>
+								) : null
+							}
+						/>
+
+						{pagination && (
+							<NewPagination
+								pagination={pagination}
+								onClickPrev={() =>
+									handlePageChange((pagination.current_page || 1) - 1)
+								}
+								onClickNext={() =>
+									handlePageChange((pagination.current_page || 1) + 1)
+								}
+							/>
+						)}
+					</ListArea>
+				</TabsContent>
+
+				<TabsContent value="receivables" className="pt-4">
+					<ReceivablesTabContent />
+				</TabsContent>
+			</Tabs>
 
 			<CustomerFormDialog
 				open={isDialogOpen}

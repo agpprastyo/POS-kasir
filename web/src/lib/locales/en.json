@@ -1266,6 +1266,7 @@
 			"days_31_60": "31-60 Days",
 			"days_61_90": "61-90 Days",
 			"days_over_90": "> 90 Days"
-		}
+		},
+		"title": "Receivables"
 	}
 }

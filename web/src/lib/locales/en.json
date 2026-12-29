@@ -1333,6 +1333,27 @@
 			"create_success": "Ingredient added successfully",
 			"delete_success": "Ingredient deleted successfully",
 			"failed": "Failed to process ingredient"
+		},
+		"add_button": "Add Ingredient",
+		"create_title": "Add Raw Ingredient",
+		"empty": "No ingredients yet.",
+		"cancel": "Cancel",
+		"save": "Save",
+		"delete": "Delete ingredient",
+		"table": {
+			"name": "Name",
+			"unit": "Unit",
+			"stock": "Stock",
+			"cost": "Unit Cost",
+			"min_stock": "Min Stock",
+			"actions": "Actions"
+		},
+		"form": {
+			"name": "Ingredient Name",
+			"unit": "Unit",
+			"stock": "Initial Stock",
+			"min_stock": "Minimum Stock",
+			"cost": "Cost per Unit (Rp)"
 		}
 	}
 }

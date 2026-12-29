@@ -1333,6 +1333,27 @@
 			"create_success": "Bahan baku berhasil ditambahkan",
 			"delete_success": "Bahan baku berhasil dihapus",
 			"failed": "Gagal memproses bahan baku"
+		},
+		"add_button": "Tambah Bahan",
+		"create_title": "Tambah Bahan Baku",
+		"empty": "Belum ada bahan baku.",
+		"cancel": "Batal",
+		"save": "Simpan",
+		"delete": "Hapus bahan baku",
+		"table": {
+			"name": "Nama",
+			"unit": "Satuan",
+			"stock": "Stok",
+			"cost": "Harga/Satuan",
+			"min_stock": "Stok Min.",
+			"actions": "Aksi"
+		},
+		"form": {
+			"name": "Nama Bahan",
+			"unit": "Satuan",
+			"stock": "Stok Awal",
+			"min_stock": "Stok Minimum",
+			"cost": "Harga per Satuan (Rp)"
 		}
 	}
 }

@@ -1,4 +1,1 @@
-# UI slop ratchet baseline for landing/src (tracked in #845).
-# Format: <file> <rule> <count>. May only shrink; never add entries.
-# Regenerate after fixing issues: sh design/check-ui-slop.sh --print-baseline landing/src
-landing/src/App.tsx tracked-uppercase 3
+landing/src/App.tsx tracked-uppercase 1

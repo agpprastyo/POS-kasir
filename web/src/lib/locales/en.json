@@ -314,7 +314,9 @@
 			"description": "Update your profile picture.",
 			"success": "Profile picture updated successfully!",
 			"error": "Failed to update avatar.",
-			"upload_button": "Upload New Picture"
+			"upload_button": "Upload New Picture",
+			"choose_file": "Choose Photo",
+			"no_file": "No file selected"
 		},
 		"mfa": {
 			"title": "Two-Factor Authentication (TOTP)",

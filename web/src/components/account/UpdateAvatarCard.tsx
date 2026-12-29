@@ -17,7 +17,6 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card.tsx";
-import { Input } from "@/components/ui/input.tsx";
 import { useImageCropper } from "@/hooks/use-image-cropper";
 import { useUpdateAvatarMutation } from "@/lib/api/query/auth.ts";
 
@@ -61,31 +60,46 @@ export function UpdateAvatarCard({
 
 	return (
 		<>
-			<Card>
+			<Card className="pb-0">
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
 						<User className="h-5 w-5" /> {t("account.avatar.title")}
 					</CardTitle>
 					<CardDescription>{t("account.avatar.description")}</CardDescription>
 				</CardHeader>
-				<CardContent className="flex flex-col items-center gap-6">
-					<Avatar className="h-32 w-32 border-4 border-muted">
-						<AvatarImage
-							src={preview || currentAvatar || "https://github.com/shadcn.png"}
-						/>
-						<AvatarFallback className="text-4xl">
+				<CardContent className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+					<Avatar className="size-24 shrink-0 border border-hairline">
+						{(preview || currentAvatar) && (
+							<AvatarImage
+								src={preview || currentAvatar}
+								alt={username ?? ""}
+							/>
+						)}
+						<AvatarFallback className="bg-panel font-mono text-2xl font-medium text-foreground">
 							{username?.slice(0, 2).toUpperCase() ?? "US"}
 						</AvatarFallback>
 					</Avatar>
 
-					<div className="flex w-full max-w-sm items-center gap-2">
-						<Input
+					<div className="flex flex-col items-center gap-2 sm:items-start">
+						<input
 							ref={fileInputRef}
 							type="file"
 							accept="image/*"
 							onChange={cropper.onFileChange}
-							className="cursor-pointer"
+							className="sr-only"
 						/>
+						<Button
+							type="button"
+							variant="outline"
+							className="h-11 rounded-none"
+							onClick={() => fileInputRef.current?.click()}
+						>
+							<Upload className="mr-2 h-4 w-4" />
+							{t("account.avatar.choose_file")}
+						</Button>
+						<span className="max-w-xs truncate text-xs text-muted-foreground">
+							{selectedFile ? selectedFile.name : t("account.avatar.no_file")}
+						</span>
 					</div>
 
 					{message &&
@@ -106,8 +120,9 @@ export function UpdateAvatarCard({
 							</Alert>
 						) as ReactNode)}
 				</CardContent>
-				<CardFooter className="justify-end border-t bg-muted/20 px-6 py-4">
+				<CardFooter className="justify-end border-t border-hairline px-6 py-4">
 					<Button
+						className="h-11 rounded-none"
 						onClick={handleSave}
 						disabled={!selectedFile || mutation.isPending}
 					>

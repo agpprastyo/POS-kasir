@@ -178,7 +178,7 @@ export function CartContent({
 																	);
 																}}
 															>
-																<Trash2 className="h-3.5 w-3.5" />
+																<Trash2 className="h-4 w-4" />
 															</Button>
 														</div>
 													</div>
@@ -230,7 +230,9 @@ export function CartContent({
 				<div className="space-y-1.5">
 					<div className="flex justify-between text-sm">
 						<span className="text-muted-foreground">{t("order.subtotal")}</span>
-						<span className="font-mono">{formatRupiah(calculateTotal())}</span>
+						<span className="font-mono tabular-nums">
+							{formatRupiah(calculateTotal())}
+						</span>
 					</div>
 					<div className="flex justify-between text-sm font-bold border-t pt-2 mt-2">
 						<span>{t("order.total")}</span>

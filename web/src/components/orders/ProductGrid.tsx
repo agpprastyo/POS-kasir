@@ -32,7 +32,7 @@ export function ProductGrid({
 						<div
 							key={product.id}
 							onClick={() => onAddToCart(product)}
-							className="relative cursor-pointer transition-transform active:scale-95"
+							className="relative h-full cursor-pointer transition-transform active:scale-[0.98]"
 						>
 							<ProductCard product={product} />
 							{isLoadingDetailsId === product.id && (
@@ -46,7 +46,7 @@ export function ProductGrid({
 
 				{outOfStockProducts.length > 0 && (
 					<Collapsible defaultOpen={false} className="border-t">
-						<CollapsibleTrigger className="group flex min-h-11 w-full items-center justify-between gap-2 py-2 text-sm uppercase text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
+						<CollapsibleTrigger className="group flex min-h-11 w-full items-center justify-between gap-2 py-2 text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
 							<span>
 								{t("order.out_of_stock")} ({outOfStockProducts.length})
 							</span>
@@ -58,7 +58,10 @@ export function ProductGrid({
 						<CollapsibleContent>
 							<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 min-[1440px]:grid-cols-4 min-[1700px]:grid-cols-5 gap-4 pb-4 pt-2 opacity-60 grayscale">
 								{outOfStockProducts.map((product) => (
-									<div key={product.id} className="relative cursor-not-allowed">
+									<div
+										key={product.id}
+										className="relative h-full cursor-not-allowed"
+									>
 										<ProductCard product={product} />
 									</div>
 								))}

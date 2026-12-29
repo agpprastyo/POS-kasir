@@ -52,7 +52,7 @@ export function ActivityLogsFilters({
 	return (
 		<div className="grid grid-cols-1 gap-3 py-4 sm:grid-cols-2 xl:grid-cols-4">
 			<div className="relative sm:col-span-2">
-				<Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+				<Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 				<Input
 					placeholder={t("activity_logs.search_placeholder", "Search logs...")}
 					className="pl-8"

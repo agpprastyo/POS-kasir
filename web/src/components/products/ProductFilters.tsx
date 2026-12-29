@@ -75,7 +75,7 @@ export function ProductFilters({
 			{/* Filters */}
 			<div className="flex flex-col gap-4 md:flex-row md:items-center mb-6">
 				<div className="relative flex-1 md:max-w-sm">
-					<Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+					<Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 					<Input
 						type="search"
 						placeholder={t("products.filters.search_placeholder")}
@@ -89,7 +89,7 @@ export function ProductFilters({
 					value={category ? String(category) : "all"}
 					onValueChange={onCategoryChange}
 				>
-					<SelectTrigger className="w-[180px]">
+					<SelectTrigger className="w-full md:w-[180px]">
 						<Filter className="mr-2 h-4 w-4" />
 						<SelectValue placeholder={t("products.filters.category")} />
 					</SelectTrigger>

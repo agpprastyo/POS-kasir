@@ -105,23 +105,30 @@ export function DashboardMobileNav({
 
 	return (
 		<Sheet open={open} onOpenChange={setOpen}>
-			<header className="flex h-14 shrink-0 items-center gap-3 border-b bg-card px-4 md:hidden">
+			<header className="flex h-14 shrink-0 items-center gap-3 border-b border-hairline bg-card px-4 md:hidden">
 				<SheetTrigger asChild>
 					<Button
 						variant="outline"
 						size="icon"
-						className="size-10 shrink-0 bg-card focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+						className="size-11 shrink-0 bg-card focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
 					>
-						<Menu className="h-5 w-5" />
+						<Menu className="size-[18px]" />
 						<span className="sr-only">{t("dashboard.toggle_nav")}</span>
 					</Button>
 				</SheetTrigger>
 				<Link
 					to="/$locale"
 					params={{ locale }}
-					className="truncate text-base font-bold tracking-tight"
+					className="flex min-w-0 items-center gap-2.5"
 				>
-					{branding?.storeName || "LokaKas"}
+					<img
+						src={branding?.app_logo || "/logo.svg"}
+						alt=""
+						className="size-7 shrink-0 object-contain"
+					/>
+					<span className="truncate font-mono text-base font-semibold">
+						{branding?.app_name || t("dashboard.brand_name")}
+					</span>
 				</Link>
 			</header>
 			<SheetContent

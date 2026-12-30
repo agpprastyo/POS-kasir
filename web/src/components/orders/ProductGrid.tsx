@@ -13,6 +13,7 @@ interface ProductGridProps {
 	outOfStockProducts: Product[];
 	isLoadingDetailsId: string | null;
 	onAddToCart: (product: Product) => void;
+	cartQuantities?: Record<string, number>;
 	// biome-ignore lint/suspicious/noExplicitAny: legacy any
 	t: any;
 }
@@ -22,26 +23,38 @@ export function ProductGrid({
 	outOfStockProducts,
 	isLoadingDetailsId,
 	onAddToCart,
+	cartQuantities,
 	t,
 }: ProductGridProps) {
 	return (
 		<div className="lg:h-full lg:overflow-y-auto pb-24 lg:pb-0">
 			<div className="p-4">
 				<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 min-[1440px]:grid-cols-4 min-[1700px]:grid-cols-5 gap-4 pb-4">
-					{inStockProducts.map((product) => (
-						<div
-							key={product.id}
-							onClick={() => onAddToCart(product)}
-							className="relative h-full cursor-pointer transition-transform active:scale-[0.98]"
-						>
-							<ProductCard product={product} />
-							{isLoadingDetailsId === product.id && (
-								<div className="absolute inset-0 bg-background/50 flex items-center justify-center rounded-none z-10">
-									<Loader2 className="h-8 w-8 animate-spin text-primary" />
-								</div>
-							)}
-						</div>
-					))}
+					{inStockProducts.map((product) => {
+						const qty = product.id ? (cartQuantities?.[product.id] ?? 0) : 0;
+						return (
+							<div
+								key={product.id}
+								onClick={() => onAddToCart(product)}
+								className={`relative h-full cursor-pointer transition-transform active:scale-[0.98] ${qty > 0 ? "ring-1 ring-brand" : ""}`}
+							>
+								<ProductCard product={product} />
+								{qty > 0 && (
+									<span
+										data-testid="product-cart-qty"
+										className="absolute top-2 right-2 z-10 min-w-6 h-6 px-1.5 flex items-center justify-center rounded-sharp bg-brand text-brand-foreground font-mono text-xs font-bold tabular-nums"
+									>
+										{qty}
+									</span>
+								)}
+								{isLoadingDetailsId === product.id && (
+									<div className="absolute inset-0 bg-background/50 flex items-center justify-center rounded-none z-10">
+										<Loader2 className="h-8 w-8 animate-spin text-primary" />
+									</div>
+								)}
+							</div>
+						);
+					})}
 				</div>
 
 				{outOfStockProducts.length > 0 && (

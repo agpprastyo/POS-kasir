@@ -1,4 +1,4 @@
-import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { Check, Minus, Plus, ShoppingCart, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { CustomerPicker } from "@/components/orders/CustomerPicker";
 import { Button } from "@/components/ui/button";
@@ -186,22 +186,70 @@ export function CartContent({
 											</div>
 											{updateNote &&
 												(showNote ? (
-													<input
-														type="text"
-														maxLength={200}
-														data-testid="cart-note-input"
-														value={item.note ?? ""}
-														placeholder={t("order.note_placeholder")}
-														onChange={(e) => {
-															if (!item.product.id) return;
-															updateNote(
-																item.product.id,
-																e.target.value,
-																item.variant?.id,
-															);
-														}}
-														className="h-9 w-full rounded-none border border-input bg-background px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring"
-													/>
+													<div className="flex items-center gap-1.5">
+														<input
+															type="text"
+															maxLength={200}
+															enterKeyHint="done"
+															data-testid="cart-note-input"
+															value={item.note ?? ""}
+															placeholder={t("order.note_placeholder")}
+															onChange={(e) => {
+																if (!item.product.id) return;
+																updateNote(
+																	item.product.id,
+																	e.target.value,
+																	item.variant?.id,
+																);
+															}}
+															onKeyDown={(e) => {
+																if (e.key === "Enter" || e.key === "Escape") {
+																	e.currentTarget.blur();
+																	setOpenNotes((prev) => ({
+																		...prev,
+																		[lineKey]: false,
+																	}));
+																}
+															}}
+															className="h-11 flex-1 rounded-none border border-input bg-background px-2.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring"
+														/>
+														<Button
+															type="button"
+															variant="outline"
+															size="icon"
+															className="h-11 w-11 shrink-0 rounded-none"
+															aria-label={t("common.clear") || "Hapus"}
+															onClick={() => {
+																if (item.product.id) {
+																	updateNote(
+																		item.product.id,
+																		"",
+																		item.variant?.id,
+																	);
+																}
+																setOpenNotes((prev) => ({
+																	...prev,
+																	[lineKey]: false,
+																}));
+															}}
+														>
+															<X className="h-4 w-4" />
+														</Button>
+														<Button
+															type="button"
+															size="icon"
+															className="h-11 w-11 shrink-0 rounded-none"
+															aria-label={t("common.done") || "Selesai"}
+															onClick={() =>
+																setOpenNotes((prev) => ({
+																	...prev,
+																	[lineKey]: false,
+																}))
+															}
+														>
+															<Check className="h-4 w-4" />
+														</Button>
+													</div>
 												) : (
 													<button
 														type="button"

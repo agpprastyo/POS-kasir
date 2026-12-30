@@ -317,6 +317,13 @@ function OrderPage() {
 						outOfStockProducts={outOfStockProducts}
 						isLoadingDetailsId={isLoadingDetailsId}
 						onAddToCart={addToCart}
+						cartQuantities={cart.reduce<Record<string, number>>((acc, item) => {
+							if (item.product.id) {
+								acc[item.product.id] =
+									(acc[item.product.id] ?? 0) + item.quantity;
+							}
+							return acc;
+						}, {})}
 						t={t}
 					/>
 				</div>

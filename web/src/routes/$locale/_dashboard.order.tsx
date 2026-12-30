@@ -360,6 +360,7 @@ function OrderPage() {
 							updateQuantity={updateQuantity}
 							updateNote={updateNote}
 							removeFromCart={removeFromCart}
+							onClearCart={() => setCart([])}
 							calculateTotal={calculateTotal}
 							handleCheckout={handleCheckout}
 							canCheckout={canCreateOrder && !createOrderMutation.isPending}
@@ -380,6 +381,7 @@ function OrderPage() {
 					updateQuantity={updateQuantity}
 					updateNote={updateNote}
 					removeFromCart={removeFromCart}
+					onClearCart={() => setCart([])}
 					calculateTotal={calculateTotal}
 					handleCheckout={handleCheckout}
 					canCheckout={canCreateOrder && !createOrderMutation.isPending}

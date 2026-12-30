@@ -146,7 +146,7 @@ export function ProductFormDialog({
 									stock:
 										variant.stock !== undefined && variant.stock !== null
 											? Number(variant.stock)
-											: null,
+											: undefined,
 								},
 							});
 						}

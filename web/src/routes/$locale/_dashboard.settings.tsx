@@ -78,21 +78,25 @@ function SettingsPage() {
 				}
 				className="min-w-0 space-y-4"
 			>
-				<TabsList ref={tabsListRef}>
+				<TabsList ref={tabsListRef} className="w-full md:w-fit">
 					{canViewCancellations && (
 						<TabsTrigger
 							value="cancellation"
 							className="flex items-center gap-2"
 						>
 							<Ban className="h-4 w-4" />
-							{t("settings.tabs.cancellation")}
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("settings.tabs.cancellation")}
+							</span>
 						</TabsTrigger>
 					)}
 
 					{canViewCategories && (
 						<TabsTrigger value="category" className="flex items-center gap-2">
 							<Tag className="h-4 w-4" />
-							{t("settings.tabs.category")}
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("settings.tabs.category")}
+							</span>
 						</TabsTrigger>
 					)}
 
@@ -102,28 +106,36 @@ function SettingsPage() {
 							className="flex items-center gap-2"
 						>
 							<CreditCard className="h-4 w-4" />
-							{t("settings.tabs.payment_methods")}
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("settings.tabs.payment_methods")}
+							</span>
 						</TabsTrigger>
 					)}
 
 					{canViewBranding && (
 						<TabsTrigger value="branding" className="flex items-center gap-2">
 							<Palette className="h-4 w-4" />
-							{t("settings.tabs.branding")}
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("settings.tabs.branding")}
+							</span>
 						</TabsTrigger>
 					)}
 
 					{canViewPrinter && (
 						<TabsTrigger value="printer" className="flex items-center gap-2">
 							<Printer className="h-4 w-4" />
-							{t("settings.tabs.printer")}
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("settings.tabs.printer")}
+							</span>
 						</TabsTrigger>
 					)}
 
 					{canViewBackup && (
 						<TabsTrigger value="backup" className="flex items-center gap-2">
 							<DatabaseBackup className="h-4 w-4" />
-							{t("settings.tabs.backup")}
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("settings.tabs.backup")}
+							</span>
 						</TabsTrigger>
 					)}
 				</TabsList>

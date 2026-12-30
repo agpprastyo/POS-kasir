@@ -39,14 +39,18 @@ function AccountPage() {
 				}
 				className="space-y-4"
 			>
-				<TabsList>
+				<TabsList className="w-full md:w-fit">
 					<TabsTrigger value="account" className="flex items-center gap-2">
 						<User className="h-4 w-4" />
-						{t("account.tabs.profile")}
+						<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+							{t("account.tabs.profile")}
+						</span>
 					</TabsTrigger>
 					<TabsTrigger value="security" className="flex items-center gap-2">
 						<ShieldCheck className="h-4 w-4" />
-						{t("account.tabs.security")}
+						<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+							{t("account.tabs.security")}
+						</span>
 					</TabsTrigger>
 				</TabsList>
 

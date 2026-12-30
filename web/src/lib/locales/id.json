@@ -1168,6 +1168,7 @@
 	"pagination": {
 		"previous": "Sebelumnya",
 		"next": "Selanjutnya",
+		"load_more": "Muat lebih banyak",
 		"page_info": "Halaman {{current}} dari {{total}}"
 	},
 	"roles": {

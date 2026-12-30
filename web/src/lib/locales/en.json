@@ -719,7 +719,8 @@
 	"pagination": {
 		"page_info": "Page {{current}} of {{total}}",
 		"previous": "Previous",
-		"next": "Next"
+		"next": "Next",
+		"load_more": "Load more"
 	},
 	"products": {
 		"title": "Products",

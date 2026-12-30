@@ -1,4 +1,11 @@
-import { Filter, LayoutGrid, LayoutList, Search } from "lucide-react";
+import {
+	Filter,
+	LayoutGrid,
+	LayoutList,
+	Package,
+	Search,
+	Trash2,
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
 	Select,
@@ -38,12 +45,20 @@ export function ProductFilters({
 }: ProductFiltersProps) {
 	return (
 		<div className="w-full">
-			<div className="flex items-center justify-between mb-4">
-				<TabsList>
-					<TabsTrigger value="active">{t("products.tabs.active")}</TabsTrigger>
+			<div className="flex items-center justify-between gap-2 mb-4">
+				<TabsList className="flex-1 md:flex-none md:w-fit">
+					<TabsTrigger value="active">
+						<Package />
+						<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+							{t("products.tabs.active")}
+						</span>
+					</TabsTrigger>
 					{canReadTrash && (
 						<TabsTrigger value="trash">
-							{t("products.tabs.trash", { count: trashCount })}
+							<Trash2 />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("products.tabs.trash", { count: trashCount })}
+							</span>
 						</TabsTrigger>
 					)}
 				</TabsList>

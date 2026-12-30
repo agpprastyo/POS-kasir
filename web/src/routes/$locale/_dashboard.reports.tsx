@@ -1,4 +1,17 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+	AlertTriangle,
+	BarChart3,
+	Clock,
+	Gauge,
+	Package,
+	PackageSearch,
+	Percent,
+	TrendingUp,
+	Users,
+	Wallet,
+	XCircle,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CancellationReport } from "@/components/reports/CancellationReport";
@@ -195,51 +208,94 @@ function ReportsPage() {
 				}
 				className="space-y-4"
 			>
-				<TabsList>
+				<TabsList className="w-full md:w-fit">
 					{canViewSales && (
-						<TabsTrigger value="sales">{t("reports.tabs.sales")}</TabsTrigger>
+						<TabsTrigger value="sales">
+							<TrendingUp />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("reports.tabs.sales")}
+							</span>
+						</TabsTrigger>
 					)}
 					{canViewProfit && (
-						<TabsTrigger value="profit">{t("reports.tabs.profit")}</TabsTrigger>
+						<TabsTrigger value="profit">
+							<Wallet />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("reports.tabs.profit")}
+							</span>
+						</TabsTrigger>
 					)}
 					{canViewProducts && (
 						<TabsTrigger value="products">
-							{t("reports.tabs.products")}
+							<Package />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("reports.tabs.products")}
+							</span>
 						</TabsTrigger>
 					)}
 					{canViewPerformance && (
 						<TabsTrigger value="performance">
-							{t("reports.tabs.performance")}
+							<Gauge />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("reports.tabs.performance")}
+							</span>
 						</TabsTrigger>
 					)}
 					{canViewCancellation && (
 						<TabsTrigger value="cancellations">
-							{t("reports.tabs.cancellations")}
+							<XCircle />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("reports.tabs.cancellations")}
+							</span>
 						</TabsTrigger>
 					)}
 					{canViewLowStock && (
 						<TabsTrigger value="low-stock">
-							{t("reports.tabs.low_stock") || "Low Stock"}
+							<AlertTriangle />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("reports.tabs.low_stock") || "Low Stock"}
+							</span>
 						</TabsTrigger>
 					)}
 					{canViewPromotions && (
 						<TabsTrigger value="promotions">
-							{t("reports.tabs.promotions") || "Promotions"}
+							<Percent />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("reports.tabs.promotions") || "Promotions"}
+							</span>
 						</TabsTrigger>
 					)}
 					{canViewShift && (
 						<TabsTrigger value="shifts">
-							{t("reports.tabs.shifts") || "Shifts"}
+							<Clock />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("reports.tabs.shifts") || "Shifts"}
+							</span>
 						</TabsTrigger>
 					)}
 					{canViewEmployees && (
-						<TabsTrigger value="employees">Karyawan</TabsTrigger>
+						<TabsTrigger value="employees">
+							<Users />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								Karyawan
+							</span>
+						</TabsTrigger>
 					)}
 					{canViewForecast && (
-						<TabsTrigger value="stock-forecast">Prediksi Stok</TabsTrigger>
+						<TabsTrigger value="stock-forecast">
+							<PackageSearch />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								Prediksi Stok
+							</span>
+						</TabsTrigger>
 					)}
 					{canViewMargin && (
-						<TabsTrigger value="margin-analysis">Analisis Margin</TabsTrigger>
+						<TabsTrigger value="margin-analysis">
+							<BarChart3 />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								Analisis Margin
+							</span>
+						</TabsTrigger>
 					)}
 				</TabsList>
 

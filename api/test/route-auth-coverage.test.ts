@@ -174,6 +174,7 @@ const EXPECTED: Record<string, string> = {
 	"DELETE /api/v1/expenses/:id": "settings.manage",
 	"GET /api/v1/reports/promotions": "report.view",
 	"GET /api/v1/reports/shift-summary": "report.view",
+	"GET /api/v1/reports/employees": "report.view",
 	"GET /api/v1/reports/export": "report.view",
 	"GET /api/v1/reports/tax-summary": "report.view",
 

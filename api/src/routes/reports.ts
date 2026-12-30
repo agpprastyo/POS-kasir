@@ -29,9 +29,15 @@ import {
 	sum,
 } from "drizzle-orm";
 import { Hono } from "hono";
+import { z } from "zod";
 import { schema } from "../db";
 import { buildCsv } from "../lib/csv";
 import { byRowid, createWorkspaceDb } from "../lib/db";
+import {
+	calculateCommission,
+	calculateTargetAchievement,
+	summarizeAttendance,
+} from "../lib/employeeMetrics";
 import { fail, ok } from "../lib/response";
 import {
 	hasPermission,
@@ -670,6 +676,88 @@ reportRoutes.get("/shift-summary", async (c) => {
 		orderCount: r.orderCount,
 		totalSales: Number(r.totalSales ?? 0),
 	}));
+	return ok(c, report);
+});
+
+const employeeMetricsQuery = reportDateRange.extend({
+	commissionRate: z.coerce.number().min(0).max(100).default(0),
+	salesTarget: z.coerce.number().min(0).default(0),
+});
+
+reportRoutes.get("/employees", async (c) => {
+	const parsed = employeeMetricsQuery.safeParse(c.req.query());
+	if (!parsed.success)
+		return fail(c, "Invalid query", 400, parsed.error.issues);
+	const { start, end } = jakartaRange(
+		parsed.data.startDate,
+		parsed.data.endDate,
+	);
+	const { commissionRate, salesTarget } = parsed.data;
+	const db = createWorkspaceDb(c);
+	const s = schema.shifts;
+	const rows = await db
+		.select({
+			userId: s.userId,
+			cashierName: schema.user.name,
+			shiftId: s.id,
+			startTime: s.startTime,
+			endTime: s.endTime,
+			orderCount: count(schema.orders.id),
+			totalSales: sum(schema.orders.netTotal),
+		})
+		.from(s)
+		.leftJoin(schema.user, eq(schema.user.id, s.userId))
+		.leftJoin(
+			schema.orders,
+			and(eq(schema.orders.shiftId, s.id), eq(schema.orders.status, "paid")),
+		)
+		.where(and(gte(s.startTime, start), lt(s.startTime, end)))
+		.groupBy(s.id);
+
+	const byUser = new Map<
+		string,
+		{
+			userId: string;
+			cashierName: string;
+			shifts: { openedAt: string; closedAt: string | null }[];
+			orderCount: number;
+			totalSales: number;
+		}
+	>();
+	for (const r of rows) {
+		const key = r.userId ?? "unknown";
+		const existing = byUser.get(key) ?? {
+			userId: key,
+			cashierName: r.cashierName ?? "Tidak tercatat",
+			shifts: [],
+			orderCount: 0,
+			totalSales: 0,
+		};
+		existing.shifts.push({ openedAt: r.startTime, closedAt: r.endTime });
+		existing.orderCount += r.orderCount;
+		existing.totalSales += Number(r.totalSales ?? 0);
+		byUser.set(key, existing);
+	}
+
+	const report = Array.from(byUser.values())
+		.map((entry) => {
+			const attendance = summarizeAttendance(entry.shifts);
+			return {
+				userId: entry.userId,
+				cashierName: entry.cashierName,
+				shiftCount: attendance.shiftCount,
+				totalMinutes: attendance.totalMinutes,
+				orderCount: entry.orderCount,
+				totalSales: entry.totalSales,
+				commission: calculateCommission(entry.totalSales, commissionRate),
+				targetAchievement: calculateTargetAchievement(
+					entry.totalSales,
+					salesTarget,
+				),
+			};
+		})
+		.sort((a, b) => b.totalSales - a.totalSales);
+
 	return ok(c, report);
 });
 

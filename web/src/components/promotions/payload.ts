@@ -20,7 +20,7 @@ export type PromotionForm = {
 export const toPromotionPayload = (v: PromotionForm): PromotionCreate => {
 	const max = Number(v.maxDiscountAmount) || 0;
 	const limit = Number(v.usageLimit) || 0;
-	return {
+	const base: PromotionCreate = {
 		name: v.name,
 		description: v.description?.trim() || undefined,
 		discountType: v.discountType,
@@ -28,13 +28,14 @@ export const toPromotionPayload = (v: PromotionForm): PromotionCreate => {
 		maxDiscountAmount:
 			v.discountType === "percentage" && max > 0 ? max : undefined,
 		minOrderAmount: Number(v.minOrderAmount) || 0,
-		startDate: v.startDate?.trim() || null,
-		endDate: v.endDate?.trim() || null,
-		startTime: v.startTime?.trim() || null,
-		endTime: v.endTime?.trim() || null,
-		usageLimit: limit > 0 ? Math.round(limit) : null,
 		isActive: v.isActive,
 	};
+	if (v.startDate?.trim()) base.startDate = v.startDate.trim();
+	if (v.endDate?.trim()) base.endDate = v.endDate.trim();
+	if (v.startTime?.trim()) base.startTime = v.startTime.trim();
+	if (v.endTime?.trim()) base.endTime = v.endTime.trim();
+	if (limit > 0) base.usageLimit = Math.round(limit);
+	return base;
 };
 
 /** `PUT /promotions/:id` body: only the fields that differ from `initial`. A cleared cap/limit is `null`. */

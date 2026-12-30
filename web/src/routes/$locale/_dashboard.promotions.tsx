@@ -19,13 +19,16 @@ import {
 } from "@/lib/api/query/promotions";
 import { useCreateVoucherMutation } from "@/lib/api/query/vouchers";
 import { guardRoute } from "@/lib/auth/route-guard";
-import { numSearch } from "@/lib/searchParams";
+import { numSearch, optEnumSearch } from "@/lib/searchParams";
+
+const TABS = ["promotions", "vouchers"] as const;
 
 export const Route = createFileRoute("/$locale/_dashboard/promotions")({
 	beforeLoad: guardRoute("/$locale/promotions"),
 	validateSearch: (search) => ({
 		page: numSearch(search.page, 1),
 		limit: numSearch(search.limit, 10, 1),
+		tab: optEnumSearch(search.tab, TABS),
 	}),
 	loaderDeps: ({ search }) => ({
 		page: search.page,
@@ -62,7 +65,7 @@ function PromotionsPage() {
 	const createMutation = useCreatePromotionMutation();
 	const createVoucherMutation = useCreateVoucherMutation();
 
-	const [activeTab, setActiveTab] = useState("promotions");
+	const activeTab = searchParams.tab ?? "promotions";
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
 	const [voucherDialogOpen, setVoucherDialogOpen] = useState(false);
 	const [editing, setEditing] = useState<Promotion | null>(null);
@@ -126,7 +129,19 @@ function PromotionsPage() {
 				actionLabel={actionLabel}
 			/>
 
-			<Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+			<Tabs
+				value={activeTab}
+				onValueChange={(val) =>
+					navigate({
+						search: (prev) => ({
+							...prev,
+							tab: val === "vouchers" ? "vouchers" : undefined,
+						}),
+						replace: true,
+					})
+				}
+				className="w-full"
+			>
 				<TabsList>
 					<TabsTrigger value="promotions">{t("promotions.title")}</TabsTrigger>
 					<TabsTrigger value="vouchers">{t("vouchers.title")}</TabsTrigger>

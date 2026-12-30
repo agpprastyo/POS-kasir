@@ -1111,3 +1111,53 @@ orderRoutes.get("/:id/print-data", async (c) => {
 	const escpos = buildEscPosReceipt(printable);
 	return ok(c, { ...printable, ...escpos }, "Print data ready");
 });
+
+const kitchenStatusSchema = z.object({
+	kitchenStatus: z.enum(["pending", "preparing", "ready", "served"]),
+});
+
+orderRoutes.patch("/:id/items/:itemId/kitchen-status", async (c) => {
+	const orderId = c.req.param("id");
+	const itemId = c.req.param("itemId");
+	const parsed = kitchenStatusSchema.safeParse(
+		await c.req.json().catch(() => null),
+	);
+	if (!parsed.success) {
+		return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+	}
+
+	const db = createWorkspaceDb(c);
+	const [existing] = await db
+		.select()
+		.from(schema.orderItems)
+		.where(
+			and(
+				eq(schema.orderItems.id, itemId),
+				eq(schema.orderItems.orderId, orderId),
+			),
+		)
+		.limit(1);
+	if (!existing) return fail(c, "Order item not found", 404);
+
+	const [updated] = await db
+		.update(schema.orderItems)
+		.set({ kitchenStatus: parsed.data.kitchenStatus })
+		.where(
+			and(
+				eq(schema.orderItems.id, itemId),
+				eq(schema.orderItems.orderId, orderId),
+			),
+		)
+		.returning();
+
+	logActivity(c, {
+		action: "UPDATE",
+		entity: "ORDER",
+		entityId: orderId,
+		details: {
+			itemId,
+			kitchenStatus: parsed.data.kitchenStatus,
+		},
+	});
+	return ok(c, updated, "Kitchen status updated");
+});

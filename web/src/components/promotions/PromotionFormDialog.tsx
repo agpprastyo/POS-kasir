@@ -56,6 +56,7 @@ export const createPromotionSchema = (t: TFunction) =>
 			endDate: z.string().optional(),
 			startTime: z.string().optional(),
 			endTime: z.string().optional(),
+			daysOfWeek: z.string().optional(),
 			usageLimit: z.number().int().nonnegative().optional(),
 			targetProductIds: z.string().optional(),
 			targetCategoryIds: z.string().optional(),
@@ -84,6 +85,7 @@ const EMPTY: PromotionFormValues = {
 	endDate: "",
 	startTime: "",
 	endTime: "",
+	daysOfWeek: "",
 	usageLimit: 0,
 	targetProductIds: "",
 	targetCategoryIds: "",
@@ -105,6 +107,7 @@ const fromPromotion = (p: Promotion): PromotionFormValues => ({
 	endDate: p.endDate ?? "",
 	startTime: p.startTime ?? "",
 	endTime: p.endTime ?? "",
+	daysOfWeek: p.daysOfWeek ?? "",
 	usageLimit: p.usageLimit ?? 0,
 	targetProductIds: p.targetProductIds ?? "",
 	targetCategoryIds: p.targetCategoryIds ?? "",
@@ -495,6 +498,58 @@ export function PromotionFormDialog({
 						)}
 					/>
 				</div>
+
+				<form.Field
+					name="daysOfWeek"
+					children={(field) => {
+						const weekdays = [
+							{ day: 1, label: "Sen" },
+							{ day: 2, label: "Sel" },
+							{ day: 3, label: "Rab" },
+							{ day: 4, label: "Kam" },
+							{ day: 5, label: "Jum" },
+							{ day: 6, label: "Sab" },
+							{ day: 0, label: "Min" },
+						];
+						const selected = new Set(parseIdList(field.state.value));
+						return (
+							<div className="space-y-2">
+								<Label>Hari Aktif (Kosong = Setiap Hari)</Label>
+								<div className="flex flex-wrap gap-2">
+									{weekdays.map(({ day, label }) => {
+										const key = String(day);
+										const inputId = `promo-weekday-${key}`;
+										return (
+											<label
+												key={key}
+												htmlFor={inputId}
+												className="flex min-h-9 cursor-pointer items-center gap-1.5 border border-hairline bg-card px-2.5 text-xs"
+											>
+												<Checkbox
+													id={inputId}
+													checked={selected.has(key)}
+													onCheckedChange={() => {
+														const next = new Set(selected);
+														if (next.has(key)) next.delete(key);
+														else next.add(key);
+														field.handleChange(
+															next.size > 0
+																? JSON.stringify(
+																		Array.from(next).map(Number).sort(),
+																	)
+																: "",
+														);
+													}}
+												/>
+												<span>{label}</span>
+											</label>
+										);
+									})}
+								</div>
+							</div>
+						);
+					}}
+				/>
 
 				<form.Field
 					name="usageLimit"

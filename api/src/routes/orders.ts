@@ -286,17 +286,17 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 						400,
 					);
 				}
-				if (opt.stock !== null && opt.stock !== undefined && opt.stock < item.quantity) {
+				if (
+					opt.stock !== null &&
+					opt.stock !== undefined &&
+					opt.stock < item.quantity
+				) {
 					return fail(c, `Insufficient stock for option ${opt.name}`, 409);
 				}
 				const group = opt.groupName || "default";
 				const nextCount = (groupCounts.get(group) ?? 0) + 1;
 				if (opt.maxSelect && nextCount > opt.maxSelect) {
-					return fail(
-						c,
-						`Too many options selected for group ${group}`,
-						400,
-					);
+					return fail(c, `Too many options selected for group ${group}`, 400);
 				}
 				groupCounts.set(group, nextCount);
 				optionsPrice += opt.additionalPrice;

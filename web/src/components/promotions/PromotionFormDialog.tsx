@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { FormSheet } from "@/components/common/FormSheet";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -18,6 +19,8 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useCategoriesListQuery } from "@/lib/api/query/categories";
+import { useProductsListQuery } from "@/lib/api/query/products";
 import {
 	type Promotion,
 	useCreatePromotionMutation,
@@ -134,6 +137,26 @@ interface PromotionFormDialogProps {
 	promotion?: Promotion | null;
 }
 
+function parseIdList(raw?: string | null): string[] {
+	if (!raw) return [];
+	try {
+		const parsed = JSON.parse(raw);
+		return Array.isArray(parsed) ? parsed.map(String) : [];
+	} catch {
+		return [];
+	}
+}
+
+function toggleIdInList(raw: string | undefined, id: string): string {
+	const current = new Set(parseIdList(raw));
+	if (current.has(id)) {
+		current.delete(id);
+	} else {
+		current.add(id);
+	}
+	return current.size > 0 ? JSON.stringify(Array.from(current)) : "";
+}
+
 export function PromotionFormDialog({
 	open,
 	onOpenChange,
@@ -142,6 +165,10 @@ export function PromotionFormDialog({
 	const { t } = useTranslation();
 	const createMutation = useCreatePromotionMutation();
 	const updateMutation = useUpdatePromotionMutation();
+	const { data: productsData } = useProductsListQuery({ limit: 100 });
+	const { data: categoriesData } = useCategoriesListQuery();
+	const products = productsData?.products ?? [];
+	const categories = categoriesData ?? [];
 	const initial = promotion ? fromPromotion(promotion) : EMPTY;
 	const isEdit = !!promotion;
 	const mutation = isEdit ? updateMutation : createMutation;
@@ -504,37 +531,85 @@ export function PromotionFormDialog({
 					</p>
 					<form.Field
 						name="targetProductIds"
-						children={(field) => (
-							<div className="space-y-1.5">
-								<Label htmlFor={field.name}>ID Produk Target</Label>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value ?? ""}
-									placeholder='["id-produk-1","id-produk-2"]'
-									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.value)}
-									className="font-mono text-xs"
-								/>
-							</div>
-						)}
+						children={(field) => {
+							const selected = new Set(parseIdList(field.state.value));
+							return (
+								<div className="space-y-1.5">
+									<Label>Produk Target ({selected.size})</Label>
+									<div className="max-h-36 space-y-1 overflow-y-auto border border-hairline bg-card p-2">
+										{products.length === 0 ? (
+											<p className="text-xs text-muted-foreground">
+												Belum ada produk.
+											</p>
+										) : (
+											products.map((product) => {
+												const id = String(product.id);
+												const inputId = `promo-target-product-${id}`;
+												return (
+													<label
+														key={id}
+														htmlFor={inputId}
+														className="flex min-h-9 cursor-pointer items-center gap-2 px-1 text-sm"
+													>
+														<Checkbox
+															id={inputId}
+															checked={selected.has(id)}
+															onCheckedChange={() =>
+																field.handleChange(
+																	toggleIdInList(field.state.value, id),
+																)
+															}
+														/>
+														<span className="truncate">{product.name}</span>
+													</label>
+												);
+											})
+										)}
+									</div>
+								</div>
+							);
+						}}
 					/>
 					<form.Field
 						name="targetCategoryIds"
-						children={(field) => (
-							<div className="space-y-1.5">
-								<Label htmlFor={field.name}>ID Kategori Target</Label>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value ?? ""}
-									placeholder='["id-kategori-1"]'
-									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.value)}
-									className="font-mono text-xs"
-								/>
-							</div>
-						)}
+						children={(field) => {
+							const selected = new Set(parseIdList(field.state.value));
+							return (
+								<div className="space-y-1.5">
+									<Label>Kategori Target ({selected.size})</Label>
+									<div className="max-h-36 space-y-1 overflow-y-auto border border-hairline bg-card p-2">
+										{categories.length === 0 ? (
+											<p className="text-xs text-muted-foreground">
+												Belum ada kategori.
+											</p>
+										) : (
+											categories.map((category) => {
+												const id = String(category.id);
+												const inputId = `promo-target-category-${id}`;
+												return (
+													<label
+														key={id}
+														htmlFor={inputId}
+														className="flex min-h-9 cursor-pointer items-center gap-2 px-1 text-sm"
+													>
+														<Checkbox
+															id={inputId}
+															checked={selected.has(id)}
+															onCheckedChange={() =>
+																field.handleChange(
+																	toggleIdInList(field.state.value, id),
+																)
+															}
+														/>
+														<span className="truncate">{category.name}</span>
+													</label>
+												);
+											})
+										)}
+									</div>
+								</div>
+							);
+						}}
 					/>
 				</div>
 
@@ -547,16 +622,25 @@ export function PromotionFormDialog({
 							name="buyProductId"
 							children={(field) => (
 								<div className="space-y-1.5">
-									<Label htmlFor={field.name}>ID Produk Beli</Label>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value ?? ""}
-										placeholder="id-produk-a"
-										onBlur={field.handleBlur}
-										onChange={(e) => field.handleChange(e.target.value)}
-										className="font-mono text-xs"
-									/>
+									<Label htmlFor={field.name}>Produk Beli</Label>
+									<Select
+										value={field.state.value || "__none__"}
+										onValueChange={(val) =>
+											field.handleChange(val === "__none__" ? "" : val)
+										}
+									>
+										<SelectTrigger id={field.name}>
+											<SelectValue placeholder="Pilih produk" />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value="__none__">—</SelectItem>
+											{products.map((product) => (
+												<SelectItem key={product.id} value={String(product.id)}>
+													{product.name}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
 								</div>
 							)}
 						/>
@@ -594,16 +678,25 @@ export function PromotionFormDialog({
 							name="freeProductId"
 							children={(field) => (
 								<div className="space-y-1.5">
-									<Label htmlFor={field.name}>ID Produk Gratis</Label>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value ?? ""}
-										placeholder="id-produk-b"
-										onBlur={field.handleBlur}
-										onChange={(e) => field.handleChange(e.target.value)}
-										className="font-mono text-xs"
-									/>
+									<Label htmlFor={field.name}>Produk Gratis</Label>
+									<Select
+										value={field.state.value || "__none__"}
+										onValueChange={(val) =>
+											field.handleChange(val === "__none__" ? "" : val)
+										}
+									>
+										<SelectTrigger id={field.name}>
+											<SelectValue placeholder="Pilih produk" />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value="__none__">—</SelectItem>
+											{products.map((product) => (
+												<SelectItem key={product.id} value={String(product.id)}>
+													{product.name}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
 								</div>
 							)}
 						/>

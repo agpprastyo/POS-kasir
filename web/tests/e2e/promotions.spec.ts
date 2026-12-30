@@ -88,7 +88,7 @@ test.describe("Promotions", () => {
 		// fixed type hides the cap field and never sends it
 		await page.getByRole("button", { name: "Tambah Promosi" }).click();
 		await dialog.locator("#name").fill("Fixed");
-		await dialog.getByRole("combobox").click();
+		await dialog.getByRole("combobox", { name: "Tipe Diskon" }).click();
 		await page.getByRole("option", { name: "Nominal Tetap" }).click();
 		await expect(dialog.locator("#maxDiscountAmount")).toHaveCount(0);
 		await dialog.locator("#discountValue").fill("5000");
@@ -255,7 +255,7 @@ test.describe("Promotions", () => {
 		// fixed amounts may exceed 100
 		await dialog.locator("#minOrderAmount").fill("0");
 		await dialog.locator("#discountValue").fill("101");
-		await dialog.getByRole("combobox").click();
+		await dialog.getByRole("combobox", { name: "Tipe Diskon" }).click();
 		await page.getByRole("option", { name: "Nominal Tetap" }).click();
 		await expect(save).toBeEnabled();
 		expect(api.promotionBodies).toEqual([]);

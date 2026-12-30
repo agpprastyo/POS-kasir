@@ -59,6 +59,13 @@ if [ "${1:-}" = "--self-test" ]; then
 	printf '%s\n' '<Input' '  type="number"' '  min={0}' '/>' | chk_tsx 1 "number-input-no-inputmode not caught"
 	echo '<div className="divide-y border border-hairline md:hidden">' | chk_tsx 1 "divide-y-mobile-card-list not caught"
 	echo '<CardFooter className="border-t bg-muted/20">' | chk_tsx 1 "cramped-card-footer not caught"
+	rm -f "$t/web/src/components/Sample.tsx"
+	mkdir -p "$t/web/src/routes"
+	echo '<TabsList className="grid grid-cols-2">' >"$t/web/src/routes/SampleRoute.tsx"
+	run_strict && { echo "self-test failed (tabs-list-mobile-full-width not caught)" >&2; exit 1; }
+	echo '<TabsList className="w-full md:w-fit">' >"$t/web/src/routes/SampleRoute.tsx"
+	run_strict || { echo "self-test failed (valid TabsList w-full rejected)" >&2; exit 1; }
+	rm -f "$t/web/src/routes/SampleRoute.tsx"
 
 	# Inline allowlist must pass
 	printf '%s\n' '// ui-guard-ignore: transition-all (Radix animated progress bar)' 'const a = "transition-all";' | chk_tsx 0 "ui-guard-ignore rejected"
@@ -241,6 +248,16 @@ for dir in "$@"; do
 
 					if (is_tsx && code ~ /<CardFooter/ && code ~ /border-t/ && code ~ /bg-muted\/20/)
 						emit(i, "cramped-card-footer", code)
+
+					if (is_tsx && f ~ /\/routes\// && code ~ /<TabsList([^A-Za-z0-9_]|$)/) {
+						has_wfull = 0
+						stop = i + 4; if (stop > NR) stop = NR
+						for (j = i; j <= stop; j++) {
+							if (line[j] ~ /(^|[^A-Za-z0-9_-])w-full([^A-Za-z0-9_-]|$)/) { has_wfull = 1; break }
+							if (line[j] ~ />/) break
+						}
+						if (!has_wfull) emit(i, "tabs-list-mobile-full-width", code)
+					}
 				}
 			}
 		' "$f" >>"$tmp/raw"

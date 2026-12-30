@@ -384,3 +384,50 @@ export const useShiftSummaryReportQuery = (
 	});
 	return { ...query, isAllowed };
 };
+
+export interface EmployeeMetricsRow {
+	userId: string;
+	cashierName: string;
+	shiftCount: number;
+	totalMinutes: number;
+	orderCount: number;
+	totalSales: number;
+	commission: number;
+	targetAchievement: number;
+}
+
+export const useEmployeeMetricsReportQuery = (
+	startDate: string,
+	endDate: string,
+	commissionRate: number,
+	salesTarget: number,
+) => {
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("GET", "/reports/employees");
+	const query = useQuery({
+		queryKey: [
+			"reports",
+			"employees",
+			startDate,
+			endDate,
+			commissionRate,
+			salesTarget,
+		],
+		queryFn: async () => {
+			const qs = new URLSearchParams({
+				startDate,
+				endDate,
+				commissionRate: String(commissionRate),
+				salesTarget: String(salesTarget),
+			});
+			const res = await fetch(`/api/v1/reports/employees?${qs.toString()}`, {
+				credentials: "include",
+			});
+			if (!res.ok) throw new Error("Failed to load employee report");
+			const body = (await res.json()) as { data?: EmployeeMetricsRow[] };
+			return body.data ?? [];
+		},
+		enabled: !!startDate && !!endDate && isAllowed,
+	});
+	return { ...query, isAllowed };
+};

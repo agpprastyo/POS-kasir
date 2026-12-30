@@ -7,12 +7,14 @@ interface CustomersHeaderProps {
 	t: any;
 	onCreateClick: () => void;
 	canCreate?: boolean;
+	actionLabel?: string;
 }
 
 export function CustomersHeader({
 	t,
 	onCreateClick,
 	canCreate = true,
+	actionLabel,
 }: CustomersHeaderProps) {
 	return (
 		<PageHeader
@@ -20,9 +22,9 @@ export function CustomersHeader({
 			subtitle={t("customers.description", "Manage your customers directory.")}
 			actions={
 				canCreate && (
-					<Button onClick={onCreateClick}>
+					<Button onClick={onCreateClick} className="hidden md:inline-flex">
 						<Plus className="mr-2 h-4 w-4" />{" "}
-						{t("customers.add_button", "Add Customer")}
+						{actionLabel ?? t("customers.add_button", "Add Customer")}
 					</Button>
 				)
 			}

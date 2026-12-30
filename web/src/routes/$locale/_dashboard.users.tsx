@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ListArea, prefetchList } from "@/components/ListArea";
 import { NewPagination } from "@/components/pagination.tsx";
 import { RolesTabContent } from "@/components/roles/RolesTabContent";
+import { FloatingActionButton } from "@/components/ui/fab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserActions } from "@/components/users/UserActions";
 import { UserFormDialog } from "@/components/users/UserFormDialog";
@@ -92,6 +93,7 @@ function UsersPage() {
 	const { isAllowed: canToggle } = useToggleUserStatusMutation();
 
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
+	const [roleDialogOpen, setRoleDialogOpen] = useState(false);
 	const [selectedUser, setSelectedUser] = useState<User | null>(null);
 
 	// Handlers
@@ -127,13 +129,26 @@ function UsersPage() {
 	};
 
 	const activeTab = searchParams.tab ?? "users";
+	const isRolesTab = activeTab === "roles";
+	const canCreateCurrent = isRolesTab ? true : canCreate;
+	const actionLabel = isRolesTab
+		? t("roles.add_button")
+		: t("users.add_button");
+	const handleCreateClick = () => {
+		if (isRolesTab) {
+			setRoleDialogOpen(true);
+		} else {
+			openCreateModal();
+		}
+	};
 
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="flex flex-col gap-6 pb-20 md:pb-0">
 			<UsersHeader
 				t={t}
-				onCreateClick={openCreateModal}
-				canCreate={canCreate && activeTab === "users"}
+				onCreateClick={handleCreateClick}
+				canCreate={canCreateCurrent}
+				actionLabel={actionLabel}
 			/>
 
 			<Tabs
@@ -195,9 +210,19 @@ function UsersPage() {
 				</TabsContent>
 
 				<TabsContent value="roles">
-					<RolesTabContent />
+					<RolesTabContent
+						createOpen={roleDialogOpen}
+						onCreateOpenChange={setRoleDialogOpen}
+					/>
 				</TabsContent>
 			</Tabs>
+
+			{canCreateCurrent && (
+				<FloatingActionButton
+					label={actionLabel}
+					onClick={handleCreateClick}
+				/>
+			)}
 
 			<UserFormDialog
 				open={isDialogOpen}

@@ -7,6 +7,7 @@ import { PromotionFormDialog } from "@/components/promotions/PromotionFormDialog
 import { PromotionsActionDialogs } from "@/components/promotions/PromotionsActionDialogs";
 import { PromotionsHeader } from "@/components/promotions/PromotionsHeader";
 import { PromotionsTable } from "@/components/promotions/PromotionsTable";
+import { FloatingActionButton } from "@/components/ui/fab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VouchersTabContent } from "@/components/vouchers/VouchersTabContent";
 import {
@@ -16,6 +17,7 @@ import {
 	useDeletePromotionMutation,
 	useUpdatePromotionMutation,
 } from "@/lib/api/query/promotions";
+import { useCreateVoucherMutation } from "@/lib/api/query/vouchers";
 import { guardRoute } from "@/lib/auth/route-guard";
 import { numSearch } from "@/lib/searchParams";
 
@@ -58,8 +60,11 @@ function PromotionsPage() {
 	const deleteMutation = useDeletePromotionMutation();
 	const updateMutation = useUpdatePromotionMutation();
 	const createMutation = useCreatePromotionMutation();
+	const createVoucherMutation = useCreateVoucherMutation();
 
+	const [activeTab, setActiveTab] = useState("promotions");
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
+	const [voucherDialogOpen, setVoucherDialogOpen] = useState(false);
 	const [editing, setEditing] = useState<Promotion | null>(null);
 	const [deleteId, setDeleteId] = useState<string | null>(null);
 
@@ -96,18 +101,36 @@ function PromotionsPage() {
 		}
 	};
 
+	const isVouchersTab = activeTab === "vouchers";
+	const canCreateCurrent = isVouchersTab
+		? createVoucherMutation.isAllowed
+		: createMutation.isAllowed;
+	const actionLabel = isVouchersTab
+		? t("vouchers.add_button")
+		: t("promotions.add_button");
+	const handleCreateClick = () => {
+		if (isVouchersTab) {
+			setVoucherDialogOpen(true);
+		} else {
+			setEditing(null);
+			setIsDialogOpen(true);
+		}
+	};
+
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="flex flex-col gap-6 pb-20 md:pb-0">
 			<PromotionsHeader
 				t={t}
-				onCreateClick={() => {
-					setEditing(null);
-					setIsDialogOpen(true);
-				}}
-				canCreate={createMutation.isAllowed}
+				onCreateClick={handleCreateClick}
+				canCreate={canCreateCurrent}
+				actionLabel={actionLabel}
 			/>
 
-			<Tabs defaultValue="promotions" className="w-full">
+			<Tabs
+				value={activeTab}
+				onValueChange={setActiveTab}
+				className="w-full"
+			>
 				<TabsList>
 					<TabsTrigger value="promotions">{t("promotions.title")}</TabsTrigger>
 					<TabsTrigger value="vouchers">{t("vouchers.title")}</TabsTrigger>
@@ -144,9 +167,19 @@ function PromotionsPage() {
 				</TabsContent>
 
 				<TabsContent value="vouchers" className="pt-4">
-					<VouchersTabContent />
+					<VouchersTabContent
+						createOpen={voucherDialogOpen}
+						onCreateOpenChange={setVoucherDialogOpen}
+					/>
 				</TabsContent>
 			</Tabs>
+
+			{canCreateCurrent && (
+				<FloatingActionButton
+					label={actionLabel}
+					onClick={handleCreateClick}
+				/>
+			)}
 
 			<PromotionFormDialog
 				open={isDialogOpen}

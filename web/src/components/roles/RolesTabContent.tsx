@@ -27,12 +27,23 @@ import {
 import { roleLabel } from "@/lib/api/query/role-options";
 import { rolesListQueryOptions, useRoleMutation } from "@/lib/api/query/roles";
 
-export function RolesTabContent() {
+interface RolesTabContentProps {
+	createOpen?: boolean;
+	onCreateOpenChange?: (open: boolean) => void;
+}
+
+export function RolesTabContent({
+	createOpen,
+	onCreateOpenChange,
+}: RolesTabContentProps = {}) {
 	const { t } = useTranslation();
 	const query = useQuery(rolesListQueryOptions());
 	const mutation = useRoleMutation();
 	const [editing, setEditing] = useState<RoleRow | null>(null);
-	const [formOpen, setFormOpen] = useState(false);
+	const [internalFormOpen, setInternalFormOpen] = useState(false);
+	const isControlled = createOpen !== undefined && onCreateOpenChange !== undefined;
+	const formOpen = isControlled ? createOpen : internalFormOpen;
+	const setFormOpen = isControlled ? onCreateOpenChange : setInternalFormOpen;
 	const [deleting, setDeleting] = useState<RoleRow | null>(null);
 	const openForm = (r: RoleRow | null) => {
 		setEditing(r);
@@ -41,11 +52,13 @@ export function RolesTabContent() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex justify-end">
-				<Button onClick={() => openForm(null)}>
-					<Plus className="mr-2 h-4 w-4" /> {t("roles.add_button")}
-				</Button>
-			</div>
+			{!isControlled && (
+				<div className="flex justify-end">
+					<Button onClick={() => openForm(null)}>
+						<Plus className="mr-2 h-4 w-4" /> {t("roles.add_button")}
+					</Button>
+				</div>
+			)}
 			<ListArea query={query}>
 				<div className="overflow-x-auto rounded-sharp border bg-card">
 					<Table>

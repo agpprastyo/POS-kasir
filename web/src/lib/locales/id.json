@@ -776,6 +776,8 @@
 			"add_variant": "Tambah Varian",
 			"variant_name": "Nama Varian (misal. Ukuran XL)",
 			"additional_price": "Harga Tambahan",
+			"variant_group": "Grup (mis. Ukuran)",
+			"variant_stock": "Stok varian",
 			"no_variants": "Belum ada varian ditambahkan.",
 			"save": "Simpan Produk",
 			"saving": "Menyimpan...",

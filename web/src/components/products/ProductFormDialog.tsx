@@ -30,6 +30,8 @@ interface VariantItem {
 	id?: string;
 	name: string;
 	additional_price: number;
+	group_name?: string;
+	stock?: number | null;
 	isNew?: boolean;
 }
 
@@ -140,6 +142,11 @@ export function ProductFormDialog({
 								body: {
 									name: variant.name,
 									additionalPrice: Number(variant.additional_price),
+									groupName: variant.group_name?.trim() || undefined,
+									stock:
+										variant.stock !== undefined && variant.stock !== null
+											? Number(variant.stock)
+											: undefined,
 								},
 							});
 						}
@@ -656,6 +663,43 @@ export function ProductFormDialog({
 															Number(val),
 														);
 													}}
+												/>
+											</div>
+											<div className="space-y-1">
+												<Input
+													placeholder={t("products.form.variant_group", {
+														defaultValue: "Grup (mis. Ukuran)",
+													})}
+													value={variant.group_name || ""}
+													disabled={!variant.isNew}
+													onChange={(e) =>
+														handleVariantChange(
+															index,
+															"group_name",
+															e.target.value,
+														)
+													}
+												/>
+											</div>
+											<div className="space-y-1">
+												<Input
+													type="number"
+													inputMode="numeric"
+													min={0}
+													placeholder={t("products.form.variant_stock", {
+														defaultValue: "Stok varian",
+													})}
+													value={variant.stock ?? ""}
+													disabled={!variant.isNew}
+													onChange={(e) =>
+														handleVariantChange(
+															index,
+															"stock",
+															e.target.value === ""
+																? null
+																: Number(e.target.value),
+														)
+													}
 												/>
 											</div>
 										</div>

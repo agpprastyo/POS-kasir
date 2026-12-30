@@ -41,11 +41,16 @@ test.describe("Promotions", () => {
 				isActive: true,
 			},
 		]);
-		await expect(page.getByText("E2E-Promo 1207")).toBeVisible();
-		await expect(page.getByText("10%")).toBeVisible();
+		await expect(
+			page.locator("table").getByText("E2E-Promo 1207"),
+		).toBeVisible();
+		await expect(page.locator("table").getByText("10%")).toBeVisible();
 
 		// row menu: edit and delete, and delete hits DELETE /promotions/:id
-		await page.getByRole("button", { name: "Buka menu" }).click();
+		await page
+			.locator("table")
+			.getByRole("button", { name: "Buka menu" })
+			.click();
 		await expect(page.getByRole("menuitem")).toHaveText([/Ubah/, /Hapus/]);
 		await page.getByRole("menuitem", { name: "Hapus" }).click();
 		await page.getByRole("button", { name: "Hapus" }).click();
@@ -76,7 +81,9 @@ test.describe("Promotions", () => {
 				isActive: true,
 			},
 		]);
-		await expect(page.getByText("Maks: Rp 15.000")).toBeVisible();
+		await expect(
+			page.locator("table").getByText("Maks: Rp 15.000"),
+		).toBeVisible();
 
 		// fixed type hides the cap field and never sends it
 		await page.getByRole("button", { name: "Tambah Promosi" }).click();
@@ -99,7 +106,9 @@ test.describe("Promotions", () => {
 	test("table has no Cakupan or Periode column", async ({ page }) => {
 		await mockApi(page, { signedInAs: "manager", promotions: [PROMO] });
 		await page.goto("/id/promotions");
-		await expect(page.getByText("Diskon Akhir Tahun")).toBeVisible();
+		await expect(
+			page.locator("table").getByText("Diskon Akhir Tahun"),
+		).toBeVisible();
 		await expect(
 			page.getByRole("columnheader").allTextContents(),
 		).resolves.toEqual(["Nama Promosi", "Diskon", "Status", "Aksi"]);
@@ -114,7 +123,10 @@ test.describe("Promotions", () => {
 			promotions: [PROMO],
 		});
 		await page.goto("/id/promotions");
-		await page.getByRole("button", { name: "Buka menu" }).click();
+		await page
+			.locator("table")
+			.getByRole("button", { name: "Buka menu" })
+			.click();
 		await page.getByRole("menuitem", { name: "Ubah" }).click();
 
 		const dialog = page.getByRole("dialog", { name: "Edit Promosi" });

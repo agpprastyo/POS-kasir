@@ -42,7 +42,9 @@ describe("UsersTable role badge", () => {
 				renderActions={() => null}
 			/>,
 		);
-		expect(screen.getAllByText("$t(users.table.role)").length).toBeGreaterThan(0);
+		expect(screen.getAllByText("$t(users.table.role)").length).toBeGreaterThan(
+			0,
+		);
 		expect(screen.getAllByText("{{x}}").length).toBeGreaterThan(0);
 	});
 });

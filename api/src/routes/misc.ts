@@ -206,6 +206,82 @@ miscRoutes.get(
 	},
 );
 
+const csvCell = (value: unknown): string => {
+	const raw = value === null || value === undefined ? "" : String(value);
+	const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+	return `"${safe.replaceAll('"', '""')}"`;
+};
+
+miscRoutes.get(
+	"/api/v1/activity-logs/export",
+	requireAuth,
+	requirePermission("activity_log.export"),
+	async (c) => {
+		const parsed = activityLogsQuery.safeParse(c.req.query());
+		if (!parsed.success)
+			return fail(c, "Validation error", 400, z.flattenError(parsed.error));
+		const { actionType, entityType, userId, search, from, to } = parsed.data;
+		const logs = schema.activityLogs;
+		const like = search ? `%${search.replace(/[\\%_]/g, "\\$&")}%` : "";
+		const where = and(
+			actionType ? eq(logs.actionType, actionType) : undefined,
+			entityType ? eq(logs.entityType, entityType) : undefined,
+			userId ? eq(logs.userId, userId) : undefined,
+			search
+				? or(
+						...[
+							logs.entityId,
+							logs.actionType,
+							logs.entityType,
+							logs.details,
+							schema.user.name,
+						].map((col) => sql`${col} like ${like} escape '\\'`),
+					)
+				: undefined,
+			from ? gte(logs.createdAt, from) : undefined,
+			to ? lte(logs.createdAt, to) : undefined,
+		);
+		const db = createWorkspaceDb(c);
+		const rows = await db
+			.select({ ...getTableColumns(logs), userName: schema.user.name })
+			.from(logs)
+			.leftJoin(schema.user, eq(logs.userId, schema.user.id))
+			.where(where)
+			.orderBy(desc(logs.createdAt), desc(logs.id))
+			.limit(5000);
+		const header = [
+			"id",
+			"created_at",
+			"user_name",
+			"action_type",
+			"entity_type",
+			"entity_id",
+			"details",
+		].join(",");
+		const lines = rows.map((r) =>
+			[
+				r.id,
+				r.createdAt,
+				r.userName ?? r.userId ?? "",
+				r.actionType,
+				r.entityType,
+				r.entityId ?? "",
+				r.details ?? "",
+			]
+				.map(csvCell)
+				.join(","),
+		);
+		const csv = [header, ...lines].join("\r\n");
+		return new Response(csv, {
+			status: 200,
+			headers: {
+				"content-type": "text/csv; charset=utf-8",
+				"content-disposition": 'attachment; filename="activity-logs.csv"',
+			},
+		});
+	},
+);
+
 // User picker for the activity-log filter: `activity_log.view` holders may lack `user.read`,
 // so this returns only id, name, email (no role, status or other columns).
 miscRoutes.get(

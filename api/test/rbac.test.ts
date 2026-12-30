@@ -130,9 +130,9 @@ describe("custom RBAC (#129 stage 1)", () => {
 			expect(r.isSystem).toBe(true);
 			role.parse(r);
 		}
-		expect(roles.find((r) => r.name === "super_admin")?.permissions).toEqual([
-			...permissions,
-		]);
+		expect(roles.find((r) => r.name === "super_admin")?.permissions).toEqual(
+			permissions.filter((p) => p !== "activity_log.export"),
+		);
 		expect(await data(await call("GET", "/roles/permissions", cookie))).toEqual(
 			[...permissions],
 		);

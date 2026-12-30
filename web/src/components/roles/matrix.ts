@@ -19,6 +19,7 @@ export const SINGLE_PERMISSIONS = [
 	"role.manage",
 	"settings.manage",
 	"activity_log.view",
+	"activity_log.export",
 ] as const satisfies readonly Permission[];
 
 export const cellOf = (

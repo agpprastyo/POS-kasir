@@ -29,6 +29,7 @@ export const permissions = [
 	"role.manage",
 	"settings.manage",
 	"activity_log.view",
+	"activity_log.export",
 ] as const;
 
 export type Permission = (typeof permissions)[number];
@@ -89,6 +90,7 @@ export const builtinRolePermissions: Record<string, readonly Permission[]> = {
 		"report.view",
 		"settings.manage",
 		"activity_log.view",
+		"activity_log.export",
 	],
 	manager: [
 		"product.read",

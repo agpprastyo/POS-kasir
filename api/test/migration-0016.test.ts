@@ -111,11 +111,16 @@ describe("AUTH-P58 migration 0016 customer delete (#646)", () => {
 	});
 
 	it("built-ins equal the new presets; super_admin keeps the full list", () => {
-		expect(got("role-super-admin")).toEqual([...permissions]);
+		// activity_log.export joined later (#899); this test stops at 0016
+		expect(got("role-super-admin")).toEqual(
+			permissions.filter((p) => p !== "activity_log.export"),
+		);
 		for (const n of ["admin", "manager", "cashier"])
-			expect(got(`role-${n}`), n).toEqual([
-				...(builtinRolePermissions[n] as string[]),
-			]);
+			expect(got(`role-${n}`), n).toEqual(
+				(builtinRolePermissions[n] as string[]).filter(
+					(p) => p !== "activity_log.export",
+				),
+			);
 	});
 
 	it("re-running changes nothing", async () => {

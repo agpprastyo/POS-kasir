@@ -191,7 +191,9 @@ describe("AUTH-P52 migration 0015 granular permissions (#639)", () => {
 
 	it("keeps every role row; super_admin holds the full list; built-ins keep their names", async () => {
 		expect([...after.keys()].sort()).toEqual([...before.keys()].sort());
-		expect(after.get("role-super-admin")).toEqual([...permissions]);
+		expect(after.get("role-super-admin")).toEqual(
+			permissions.filter((p) => p !== "activity_log.export"),
+		);
 		const names = await db()
 			.prepare(
 				"SELECT name FROM roles WHERE id LIKE 'role-%' AND is_system = 1",
@@ -206,11 +208,11 @@ describe("AUTH-P52 migration 0015 granular permissions (#639)", () => {
 	});
 
 	it("built-in roles end up equal to the new presets", () => {
-		// customer.delete joined the presets with 0016 (#646); this test stops at 0015
+		// customer.delete joined the presets with 0016 (#646); activity_log.export joined with #899; this test stops at 0015
 		for (const n of ["admin", "manager", "cashier"])
 			expect(after.get(`role-${n}`), n).toEqual(
 				(builtinRolePermissions[n] as Permission[]).filter(
-					(p) => p !== "customer.delete",
+					(p) => p !== "customer.delete" && p !== "activity_log.export",
 				),
 			);
 	});

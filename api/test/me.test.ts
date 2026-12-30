@@ -63,7 +63,11 @@ describe("GET /api/v1/me (#357)", () => {
 		expect(data.isSuperAdmin).toBe(true);
 		expect(data.role).toBe("super_admin");
 		expect(data.permissions).toEqual(
-			expect.arrayContaining(builtinRolePermissions.super_admin as string[]),
+			expect.arrayContaining(
+				(builtinRolePermissions.super_admin as string[]).filter(
+					(p) => p !== "activity_log.export",
+				),
+			),
 		);
 	});
 

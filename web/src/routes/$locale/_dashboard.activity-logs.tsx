@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityLogsFilters } from "@/components/activity-logs/ActivityLogsFilters";
 import { ActivityLogsHeader } from "@/components/activity-logs/ActivityLogsHeader";
@@ -11,7 +12,9 @@ import {
 	ACTIVITY_ENTITIES,
 	type ActivityLogsSearch,
 	activityLogsListQueryOptions,
+	exportActivityLogsCsv,
 } from "@/lib/api/query/activity-logs";
+import { useRBAC } from "@/lib/auth/rbac";
 import { guardRoute } from "@/lib/auth/route-guard";
 import { numSearch, optEnumSearch, strSearch } from "@/lib/searchParams";
 
@@ -54,10 +57,23 @@ export const Route = createFileRoute("/$locale/_dashboard/activity-logs")({
 
 function ActivityLogsPage() {
 	const { t } = useTranslation();
+	const { canAccessApi } = useRBAC();
+	const canExport = canAccessApi("GET", "/activity-logs/export");
+	const [isExporting, setIsExporting] = useState(false);
 	const search: ActivityLogsSearch = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
 	const query = useQuery(activityLogsListQueryOptions(search));
 	const data = query.data;
+
+	const handleExport = async () => {
+		if (!canExport || isExporting) return;
+		setIsExporting(true);
+		try {
+			await exportActivityLogsCsv(search);
+		} finally {
+			setIsExporting(false);
+		}
+	};
 
 	const handleSearch = (term: string) => {
 		navigate({
@@ -79,7 +95,12 @@ function ActivityLogsPage() {
 
 	return (
 		<div className="space-y-6">
-			<ActivityLogsHeader t={t} />
+			<ActivityLogsHeader
+				t={t}
+				canExport={canExport}
+				isExporting={isExporting}
+				onExportClick={handleExport}
+			/>
 
 			<Card className="border-0">
 				<CardHeader>

@@ -67,6 +67,7 @@ const EXPECTED: Record<string, string> = {
 	"POST /api/v1/payment-methods": "settings.manage",
 	"PUT /api/v1/payment-methods/:id": "settings.manage",
 	"GET /api/v1/activity-logs": "activity_log.view",
+	"GET /api/v1/activity-logs/export": "activity_log.export",
 	"GET /api/v1/activity-logs/users": "activity_log.view",
 
 	"GET /api/v1/users": "user.read",

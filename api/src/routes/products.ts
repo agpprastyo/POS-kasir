@@ -669,6 +669,10 @@ productRoutes.post(
 				productId,
 				name: body.name,
 				additionalPrice: body.additionalPrice ?? 0,
+				groupName: body.groupName ?? "default",
+				isRequired: body.isRequired ? 1 : 0,
+				maxSelect: body.maxSelect ?? 1,
+				stock: body.stock ?? null,
 			})
 			.returning();
 		logActivity(c, {

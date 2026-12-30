@@ -24,6 +24,7 @@ import {
 	unwrap,
 } from "../adapters";
 import type { HttpError } from "../http";
+import { http } from "../http";
 import type {
 	CancelOrderRequest,
 	MidtransPaymentResponse,
@@ -349,6 +350,46 @@ export const useRefundOrderMutation = () => {
 			const msg =
 				error.response?.data?.message || "Gagal melakukan refund order";
 			toast.error(msg);
+		},
+	});
+
+	return { ...mutation, isAllowed };
+};
+
+export type KitchenItemStatus = "pending" | "preparing" | "ready" | "served";
+
+export const useUpdateKitchenStatusMutation = () => {
+	const qc = useQueryClient();
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi(
+		"PATCH",
+		"/orders/{id}/items/{itemId}/kitchen-status",
+	);
+
+	const mutation = useMutation<
+		// biome-ignore lint/suspicious/noExplicitAny: legacy any
+		any,
+		HttpError<ErrorEnvelope>,
+		{ orderId: string; itemId: string; kitchenStatus: KitchenItemStatus }
+	>({
+		mutationKey: ["orders", "kitchen-status"],
+		mutationFn: async ({ orderId, itemId, kitchenStatus }) => {
+			const res = await http.patch(
+				`/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(itemId)}/kitchen-status`,
+				{ kitchenStatus },
+			);
+			return unwrap(res);
+		},
+		onSuccess: (_, variables) => {
+			qc.invalidateQueries({ queryKey: ["orders", "list"] });
+			qc.invalidateQueries({
+				queryKey: ["orders", "detail", variables.orderId],
+			});
+		},
+		onError: (error) => {
+			toast.error(
+				error.response?.data?.message || "Gagal memperbarui status item dapur",
+			);
 		},
 	});
 

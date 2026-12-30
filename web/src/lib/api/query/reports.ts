@@ -431,3 +431,40 @@ export const useEmployeeMetricsReportQuery = (
 	});
 	return { ...query, isAllowed };
 };
+
+export interface StockForecastRow {
+	productId: string;
+	name: string;
+	stock: number;
+	soldQty: number;
+	dailySalesRate: number;
+	daysOfStockLeft: number | null;
+	suggestedRestockQty: number;
+	isDeadStock: boolean;
+}
+
+export const useStockForecastReportQuery = (
+	windowDays: number,
+	targetDays: number,
+) => {
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("GET", "/reports/stock-forecast");
+	const query = useQuery({
+		queryKey: ["reports", "stock-forecast", windowDays, targetDays],
+		queryFn: async () => {
+			const qs = new URLSearchParams({
+				windowDays: String(windowDays),
+				targetDays: String(targetDays),
+			});
+			const res = await fetch(
+				`/api/v1/reports/stock-forecast?${qs.toString()}`,
+				{ credentials: "include" },
+			);
+			if (!res.ok) throw new Error("Failed to load stock forecast");
+			const body = (await res.json()) as { data?: StockForecastRow[] };
+			return body.data ?? [];
+		},
+		enabled: isAllowed,
+	});
+	return { ...query, isAllowed };
+};

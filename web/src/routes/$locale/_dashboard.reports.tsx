@@ -10,6 +10,7 @@ import { PromotionsReport } from "@/components/reports/PromotionsReport";
 import { ReportsHeader } from "@/components/reports/ReportsHeader";
 import { SalesReport } from "@/components/reports/SalesReport";
 import { ShiftReport } from "@/components/reports/ShiftReport";
+import { StockForecastReport } from "@/components/reports/StockForecastReport";
 import { StockReport } from "@/components/reports/StockReport";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDateRange } from "@/context/DateRangeContext";
@@ -25,6 +26,7 @@ import {
 	usePromotionsReportQuery,
 	useSalesReportQuery,
 	useShiftSummaryReportQuery,
+	useStockForecastReportQuery,
 } from "@/lib/api/query/reports";
 import { guardRoute } from "@/lib/auth/route-guard";
 import { formatDate, formatRupiah } from "@/lib/utils";
@@ -99,6 +101,13 @@ function ReportsPage() {
 		commissionRate,
 		salesTarget,
 	);
+	const [windowDays, setWindowDays] = useState(30);
+	const [targetDays, setTargetDays] = useState(14);
+	const {
+		data: forecastData,
+		isLoading: isLoadingForecast,
+		isAllowed: canViewForecast,
+	} = useStockForecastReportQuery(windowDays, targetDays);
 
 	const canViewPerformance = canViewPayments || canViewCashier;
 
@@ -183,6 +192,9 @@ function ReportsPage() {
 					)}
 					{canViewEmployees && (
 						<TabsTrigger value="employees">Karyawan</TabsTrigger>
+					)}
+					{canViewForecast && (
+						<TabsTrigger value="stock-forecast">Prediksi Stok</TabsTrigger>
 					)}
 				</TabsList>
 
@@ -312,6 +324,19 @@ function ReportsPage() {
 							onCommissionRateChange={setCommissionRate}
 							onSalesTargetChange={setSalesTarget}
 							formatCurrency={formatRupiah}
+						/>
+					</TabsContent>
+				)}
+
+				{canViewForecast && (
+					<TabsContent value="stock-forecast" className="space-y-4">
+						<StockForecastReport
+							data={forecastData || []}
+							isLoading={isLoadingForecast}
+							windowDays={windowDays}
+							targetDays={targetDays}
+							onWindowDaysChange={setWindowDays}
+							onTargetDaysChange={setTargetDays}
 						/>
 					</TabsContent>
 				)}

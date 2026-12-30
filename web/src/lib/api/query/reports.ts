@@ -468,3 +468,46 @@ export const useStockForecastReportQuery = (
 	});
 	return { ...query, isAllowed };
 };
+
+export interface MarginAnalysisRow {
+	productId: string;
+	name: string;
+	categoryName: string;
+	price: number;
+	costPrice: number;
+	grossProfit: number;
+	marginPercent: number;
+	isLowMargin: boolean;
+	recommendedPrice: number;
+}
+
+export const useMarginAnalysisReportQuery = (
+	minMarginPercent: number,
+	targetMarginPercent: number,
+) => {
+	const { canAccessApi } = useRBAC();
+	const isAllowed = canAccessApi("GET", "/reports/margin-analysis");
+	const query = useQuery({
+		queryKey: [
+			"reports",
+			"margin-analysis",
+			minMarginPercent,
+			targetMarginPercent,
+		],
+		queryFn: async () => {
+			const qs = new URLSearchParams({
+				minMarginPercent: String(minMarginPercent),
+				targetMarginPercent: String(targetMarginPercent),
+			});
+			const res = await fetch(
+				`/api/v1/reports/margin-analysis?${qs.toString()}`,
+				{ credentials: "include" },
+			);
+			if (!res.ok) throw new Error("Failed to load margin analysis");
+			const body = (await res.json()) as { data?: MarginAnalysisRow[] };
+			return body.data ?? [];
+		},
+		enabled: isAllowed,
+	});
+	return { ...query, isAllowed };
+};

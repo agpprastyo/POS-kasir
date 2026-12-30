@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CancellationReport } from "@/components/reports/CancellationReport";
 import { EmployeeMetricsReport } from "@/components/reports/EmployeeMetricsReport";
+import { MarginAnalysisReport } from "@/components/reports/MarginAnalysisReport";
 import { PerformanceReport } from "@/components/reports/PerformanceReport";
 import { ProductsReport } from "@/components/reports/ProductsReport";
 import { ProfitReport } from "@/components/reports/ProfitReport";
@@ -19,6 +20,7 @@ import {
 	useCashierPerformanceQuery,
 	useEmployeeMetricsReportQuery,
 	useLowStockReportQuery,
+	useMarginAnalysisReportQuery,
 	usePaymentMethodPerformanceQuery,
 	useProductPerformanceQuery,
 	useProductProfitReportsQuery,
@@ -108,6 +110,13 @@ function ReportsPage() {
 		isLoading: isLoadingForecast,
 		isAllowed: canViewForecast,
 	} = useStockForecastReportQuery(windowDays, targetDays);
+	const [minMarginPercent, setMinMarginPercent] = useState(20);
+	const [targetMarginPercent, setTargetMarginPercent] = useState(30);
+	const {
+		data: marginData,
+		isLoading: isLoadingMargin,
+		isAllowed: canViewMargin,
+	} = useMarginAnalysisReportQuery(minMarginPercent, targetMarginPercent);
 
 	const canViewPerformance = canViewPayments || canViewCashier;
 
@@ -195,6 +204,9 @@ function ReportsPage() {
 					)}
 					{canViewForecast && (
 						<TabsTrigger value="stock-forecast">Prediksi Stok</TabsTrigger>
+					)}
+					{canViewMargin && (
+						<TabsTrigger value="margin-analysis">Analisis Margin</TabsTrigger>
 					)}
 				</TabsList>
 
@@ -337,6 +349,20 @@ function ReportsPage() {
 							targetDays={targetDays}
 							onWindowDaysChange={setWindowDays}
 							onTargetDaysChange={setTargetDays}
+						/>
+					</TabsContent>
+				)}
+
+				{canViewMargin && (
+					<TabsContent value="margin-analysis" className="space-y-4">
+						<MarginAnalysisReport
+							data={marginData || []}
+							isLoading={isLoadingMargin}
+							minMarginPercent={minMarginPercent}
+							targetMarginPercent={targetMarginPercent}
+							onMinMarginChange={setMinMarginPercent}
+							onTargetMarginChange={setTargetMarginPercent}
+							formatCurrency={formatRupiah}
 						/>
 					</TabsContent>
 				)}

@@ -24,6 +24,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { roleLabel } from "@/lib/api/query/role-options";
 import { rolesListQueryOptions, useRoleMutation } from "@/lib/api/query/roles";
 
 export function RolesTabContent() {
@@ -61,7 +62,7 @@ export function RolesTabContent() {
 							{(query.data ?? []).map((r) => (
 								<TableRow key={r.id}>
 									<TableCell className="whitespace-nowrap font-medium">
-										{r.name}
+										{roleLabel(t, r.name)}
 										{r.isSystem && (
 											<Badge variant="outline" className="ml-2">
 												{t("roles.system")}

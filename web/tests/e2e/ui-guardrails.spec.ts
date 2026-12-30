@@ -101,7 +101,6 @@ const OPERATIONAL_PATHS = [
 // mobile even inside an `overflow-x: auto` wrapper. Remove each route once its
 // mobile card view lands (#843, #848).
 const MOBILE_WIDE_TABLE_BASELINE = new Set<string>([
-	"/id/product/p-1",
 	"/id/activity-logs",
 	"/id/settings",
 ]);

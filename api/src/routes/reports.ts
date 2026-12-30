@@ -38,6 +38,11 @@ import {
 	calculateTargetAchievement,
 	summarizeAttendance,
 } from "../lib/employeeMetrics";
+import {
+	calculateGrossMargin,
+	isLowMargin,
+	recommendPriceForMargin,
+} from "../lib/marginAnalysis";
 import { fail, ok } from "../lib/response";
 import {
 	calculateDailySalesRate,
@@ -827,6 +832,60 @@ reportRoutes.get("/stock-forecast", async (c) => {
 			if (b.daysOfStockLeft === null) return -1;
 			return a.daysOfStockLeft - b.daysOfStockLeft;
 		});
+
+	return ok(c, report);
+});
+
+const marginAnalysisQuery = z.object({
+	minMarginPercent: z.coerce.number().min(0).max(99).default(20),
+	targetMarginPercent: z.coerce.number().min(0).max(99).default(30),
+});
+
+reportRoutes.get("/margin-analysis", async (c) => {
+	const parsed = marginAnalysisQuery.safeParse(c.req.query());
+	if (!parsed.success)
+		return fail(c, "Invalid query", 400, parsed.error.issues);
+	const { minMarginPercent, targetMarginPercent } = parsed.data;
+	const db = createWorkspaceDb(c);
+	const rows = await db
+		.select({
+			productId: schema.products.id,
+			name: schema.products.name,
+			categoryName: schema.categories.name,
+			price: schema.products.price,
+			costPrice: schema.products.costPrice,
+		})
+		.from(schema.products)
+		.leftJoin(
+			schema.categories,
+			eq(schema.categories.id, schema.products.categoryId),
+		)
+		.orderBy(schema.products.name);
+
+	const report = rows
+		.map((r) => {
+			const price = Number(r.price ?? 0);
+			const costPrice = Number(r.costPrice ?? 0);
+			const { grossProfit, marginPercent } = calculateGrossMargin(
+				price,
+				costPrice,
+			);
+			return {
+				productId: r.productId,
+				name: r.name,
+				categoryName: r.categoryName ?? "-",
+				price,
+				costPrice,
+				grossProfit,
+				marginPercent,
+				isLowMargin: isLowMargin(price, costPrice, minMarginPercent),
+				recommendedPrice: recommendPriceForMargin(
+					costPrice,
+					targetMarginPercent,
+				),
+			};
+		})
+		.sort((a, b) => a.marginPercent - b.marginPercent);
 
 	return ok(c, report);
 });

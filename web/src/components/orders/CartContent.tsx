@@ -60,7 +60,7 @@ export function CartContent({
 	const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({});
 	return (
 		<div className="flex flex-col h-full overflow-hidden">
-			<div className="p-4 pr-14 md:pr-4 border-b bg-muted/40 flex items-center gap-2 shrink-0">
+			<div className="flex h-16 items-center gap-2 border-b bg-muted/40 px-4 pr-14 md:pr-4 shrink-0">
 				<ShoppingCart className="h-5 w-5 shrink-0" />
 				<h2 className="font-semibold truncate min-w-0">
 					{t("order.current_order")}
@@ -89,8 +89,10 @@ export function CartContent({
 									Semua item di pesanan saat ini akan dihapus.
 								</AlertDialogDescription>
 							</AlertDialogHeader>
-							<AlertDialogFooter>
-								<AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+							<AlertDialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
+								<AlertDialogCancel className="mt-0">
+									{t("common.cancel")}
+								</AlertDialogCancel>
 								<AlertDialogAction variant="destructive" onClick={onClearCart}>
 									Kosongkan
 								</AlertDialogAction>
@@ -232,6 +234,9 @@ export function CartContent({
 													<div className="flex items-center gap-1.5">
 														<input
 															type="text"
+															ref={(el) => {
+																if (el && openNotes[lineKey]) el.focus();
+															}}
 															maxLength={200}
 															enterKeyHint="done"
 															data-testid="cart-note-input"

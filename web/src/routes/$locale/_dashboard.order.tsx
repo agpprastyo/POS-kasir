@@ -345,7 +345,7 @@ function OrderPage() {
 					<SheetContent
 						side="right"
 						aria-describedby={undefined}
-						className="p-0 data-[side=right]:w-full sm:max-w-md border-l"
+						className="p-0 data-[side=right]:w-full sm:max-w-md border-l [&>button]:top-2.5 [&>button]:right-2.5 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center"
 					>
 						<SheetTitle className="sr-only">
 							{t("order.current_order")}

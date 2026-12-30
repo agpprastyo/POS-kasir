@@ -8,15 +8,21 @@ import { cn, formatRupiah } from "@/lib/utils";
 interface ProductCardProps {
 	product: Product;
 	onRestore?: (product: Product) => void;
+	className?: string;
 }
 
-export function ProductCard({ product, onRestore }: ProductCardProps) {
+export function ProductCard({
+	product,
+	onRestore,
+	className,
+}: ProductCardProps) {
 	const { t } = useTranslation();
 	return (
 		<div
 			className={cn(
 				"group relative flex h-full flex-col overflow-hidden rounded-sharp border border-hairline bg-card text-card-foreground transition-colors duration-150 hover:border-foreground/40",
 				onRestore && "border-dashed bg-muted/30 opacity-75",
+				className,
 			)}
 		>
 			<div className="relative aspect-square w-full overflow-hidden bg-panel">

@@ -36,9 +36,14 @@ export function ProductGrid({
 							<div
 								key={product.id}
 								onClick={() => onAddToCart(product)}
-								className={`relative h-full cursor-pointer transition-transform active:scale-[0.98] ${qty > 0 ? "ring-1 ring-brand" : ""}`}
+								className="relative h-full cursor-pointer transition-transform active:scale-[0.98]"
 							>
-								<ProductCard product={product} />
+								<ProductCard
+									product={product}
+									className={
+										qty > 0 ? "border-brand hover:border-brand" : undefined
+									}
+								/>
 								{qty > 0 && (
 									<span
 										data-testid="product-cart-qty"

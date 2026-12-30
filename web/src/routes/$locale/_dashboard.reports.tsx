@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CancellationReport } from "@/components/reports/CancellationReport";
@@ -31,15 +31,36 @@ import {
 	useStockForecastReportQuery,
 } from "@/lib/api/query/reports";
 import { guardRoute } from "@/lib/auth/route-guard";
+import { optEnumSearch } from "@/lib/searchParams";
 import { formatDate, formatRupiah } from "@/lib/utils";
+
+const TABS = [
+	"sales",
+	"profit",
+	"products",
+	"performance",
+	"cancellations",
+	"low-stock",
+	"promotions",
+	"shifts",
+	"employees",
+	"stock-forecast",
+	"margin-analysis",
+] as const;
 
 export const Route = createFileRoute("/$locale/_dashboard/reports")({
 	beforeLoad: guardRoute("/$locale/reports"),
+	validateSearch: (search): { tab?: (typeof TABS)[number] } => ({
+		tab: optEnumSearch(search.tab, TABS),
+	}),
 	component: ReportsPage,
 });
 
 function ReportsPage() {
 	const { t } = useTranslation();
+	const navigate = useNavigate({ from: Route.fullPath });
+	const { tab } = Route.useSearch();
+	const activeTab = tab ?? "sales";
 
 	const { dateRange, setDateRange } = useDateRange();
 
@@ -161,7 +182,19 @@ function ReportsPage() {
 				t={t}
 			/>
 
-			<Tabs defaultValue="sales" className="space-y-4">
+			<Tabs
+				value={activeTab}
+				onValueChange={(val) =>
+					navigate({
+						search: (prev) => ({
+							...prev,
+							tab: val === "sales" ? undefined : (val as (typeof TABS)[number]),
+						}),
+						replace: true,
+					})
+				}
+				className="space-y-4"
+			>
 				<TabsList>
 					{canViewSales && (
 						<TabsTrigger value="sales">{t("reports.tabs.sales")}</TabsTrigger>

@@ -23,7 +23,9 @@ import {
 	useUpdateCustomerMutation,
 } from "@/lib/api/query/customers";
 import { guardRoute } from "@/lib/auth/route-guard";
-import { numSearch, strSearch } from "@/lib/searchParams";
+import { numSearch, optEnumSearch, strSearch } from "@/lib/searchParams";
+
+const TABS = ["customers", "receivables", "groups"] as const;
 
 export const Route = createFileRoute("/$locale/_dashboard/customers")({
 	beforeLoad: guardRoute("/$locale/customers"),
@@ -31,6 +33,7 @@ export const Route = createFileRoute("/$locale/_dashboard/customers")({
 		page: numSearch(search.page, 1),
 		limit: numSearch(search.limit, 10),
 		search: strSearch(search.search),
+		tab: optEnumSearch(search.tab, TABS),
 	}),
 
 	loaderDeps: ({ search }) => ({
@@ -59,9 +62,15 @@ export const Route = createFileRoute("/$locale/_dashboard/customers")({
 function CustomersPage() {
 	const { t } = useTranslation();
 	const navigate = useNavigate({ from: Route.fullPath });
-	const searchParams = Route.useSearch() as CustomersListParams;
+	const searchParams = Route.useSearch();
 
-	const customersQuery = useQuery(customersListQueryOptions(searchParams));
+	const customersQuery = useQuery(
+		customersListQueryOptions({
+			page: searchParams.page,
+			limit: searchParams.limit,
+			search: searchParams.search,
+		}),
+	);
 
 	const customers = customersQuery.data?.customers || [];
 	const pagination = customersQuery.data?.pagination;
@@ -71,7 +80,7 @@ function CustomersPage() {
 	const { isAllowed: canEdit } = useUpdateCustomerMutation();
 	const { isAllowed: canDelete } = useDeleteCustomerMutation();
 
-	const [activeTab, setActiveTab] = useState("customers");
+	const activeTab = searchParams.tab ?? "customers";
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
 	const [groupDialogOpen, setGroupDialogOpen] = useState(false);
 	const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
@@ -126,7 +135,22 @@ function CustomersPage() {
 				actionLabel={actionLabel}
 			/>
 
-			<Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+			<Tabs
+				value={activeTab}
+				onValueChange={(val) =>
+					navigate({
+						search: (prev) => ({
+							...prev,
+							tab:
+								val === "customers"
+									? undefined
+									: (val as (typeof TABS)[number]),
+						}),
+						replace: true,
+					})
+				}
+				className="w-full"
+			>
 				<TabsList>
 					<TabsTrigger value="customers">{t("customers.title")}</TabsTrigger>
 					<TabsTrigger value="receivables">

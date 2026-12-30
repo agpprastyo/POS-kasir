@@ -781,6 +781,8 @@
 			"add_variant": "Add Variant",
 			"variant_name": "Variant Name (e.g. Size XL)",
 			"additional_price": "Additional Price",
+			"variant_group": "Group (e.g. Size)",
+			"variant_stock": "Variant stock",
 			"no_variants": "No variants added.",
 			"save": "Save Product",
 			"saving": "Saving...",

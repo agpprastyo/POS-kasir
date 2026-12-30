@@ -165,9 +165,7 @@ test("product category filter is a 44px tap target (#124 retest)", async ({
 	await page.setViewportSize({ width: 375, height: 800 });
 	await mockApi(page, { signedInAs: "admin" });
 	await page.goto("/id/product");
-	const filter = page
-		.getByRole("combobox")
-		.filter({ hasText: "Semua Kategori" });
+	const filter = page.getByRole("button", { name: /Kategori/i });
 	await expect(filter).toBeVisible();
 	const box = await filter.boundingBox();
 	expect(box?.height).toBeGreaterThanOrEqual(44);

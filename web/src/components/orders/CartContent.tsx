@@ -102,32 +102,32 @@ export function CartContent({
 				)}
 			</div>
 
-			<div className="mx-4 mt-4 space-y-3 shrink-0">
-				<CustomerPicker
-					t={t}
-					selectedCustomerId={selectedCustomerId}
-					onSelect={setSelectedCustomerId}
-				/>
-
-				<Tabs
-					value={selectedOrderType}
-					onValueChange={(v) => setSelectedOrderType(v as UiOrderType)}
-					className="w-full"
-				>
-					<TabsList className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto">
-						<TabsTrigger className="h-11" value={"dine_in"}>
-							{t("order.order_type.dine_in")}
-						</TabsTrigger>
-						<TabsTrigger className="h-11" value={"takeaway"}>
-							{t("order.order_type.take_away")}
-						</TabsTrigger>
-					</TabsList>
-				</Tabs>
-			</div>
-
 			<div className="flex-1 min-h-0">
 				<div className="h-full overflow-y-auto">
-					<div className="p-4">
+					<div className="p-4 space-y-3">
+						<div className="space-y-3">
+							<CustomerPicker
+								t={t}
+								selectedCustomerId={selectedCustomerId}
+								onSelect={setSelectedCustomerId}
+							/>
+
+							<Tabs
+								value={selectedOrderType}
+								onValueChange={(v) => setSelectedOrderType(v as UiOrderType)}
+								className="w-full"
+							>
+								<TabsList className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto">
+									<TabsTrigger className="h-11" value={"dine_in"}>
+										{t("order.order_type.dine_in")}
+									</TabsTrigger>
+									<TabsTrigger className="h-11" value={"takeaway"}>
+										{t("order.order_type.take_away")}
+									</TabsTrigger>
+								</TabsList>
+							</Tabs>
+						</div>
+
 						<div className="flex flex-col gap-3">
 							{cart.length === 0 ? (
 								<div className="h-32 flex flex-col items-center justify-center text-muted-foreground text-sm">
@@ -322,20 +322,12 @@ export function CartContent({
 				</div>
 			</div>
 
-			<div className="p-4 border-t bg-muted/20 space-y-4 shrink-0 mt-auto">
-				<div className="space-y-1.5">
-					<div className="flex justify-between text-sm">
-						<span className="text-muted-foreground">{t("order.subtotal")}</span>
-						<span className="font-mono tabular-nums">
-							{formatRupiah(calculateTotal())}
-						</span>
-					</div>
-					<div className="flex justify-between text-sm font-bold border-t pt-2 mt-2">
-						<span>{t("order.total")}</span>
-						<span className="text-primary font-mono">
-							{formatRupiah(calculateTotal())}
-						</span>
-					</div>
+			<div className="p-4 border-t bg-muted/20 space-y-3 shrink-0 mt-auto">
+				<div className="flex justify-between text-sm font-bold">
+					<span>{t("order.total")}</span>
+					<span className="text-primary font-mono tabular-nums">
+						{formatRupiah(calculateTotal())}
+					</span>
 				</div>
 				<Button
 					className="w-full h-12 text-sm font-mono"

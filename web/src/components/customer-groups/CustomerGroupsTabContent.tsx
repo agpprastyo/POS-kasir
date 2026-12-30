@@ -41,7 +41,8 @@ export function CustomerGroupsTabContent({
 	const deleteMutation = useDeleteCustomerGroupMutation();
 
 	const [internalOpen, setInternalOpen] = useState(false);
-	const isControlled = createOpen !== undefined && onCreateOpenChange !== undefined;
+	const isControlled =
+		createOpen !== undefined && onCreateOpenChange !== undefined;
 	const open = isControlled ? createOpen : internalOpen;
 	const setOpen = isControlled ? onCreateOpenChange : setInternalOpen;
 	const [name, setName] = useState("");

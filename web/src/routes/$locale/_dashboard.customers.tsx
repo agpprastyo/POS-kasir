@@ -126,11 +126,7 @@ function CustomersPage() {
 				actionLabel={actionLabel}
 			/>
 
-			<Tabs
-				value={activeTab}
-				onValueChange={setActiveTab}
-				className="w-full"
-			>
+			<Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
 				<TabsList>
 					<TabsTrigger value="customers">{t("customers.title")}</TabsTrigger>
 					<TabsTrigger value="receivables">
@@ -189,10 +185,7 @@ function CustomersPage() {
 			</Tabs>
 
 			{canCreateCurrent && (
-				<FloatingActionButton
-					label={actionLabel}
-					onClick={handleCreateClick}
-				/>
+				<FloatingActionButton label={actionLabel} onClick={handleCreateClick} />
 			)}
 
 			<CustomerFormDialog

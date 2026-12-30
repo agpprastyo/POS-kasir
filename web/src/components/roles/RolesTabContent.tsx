@@ -41,7 +41,8 @@ export function RolesTabContent({
 	const mutation = useRoleMutation();
 	const [editing, setEditing] = useState<RoleRow | null>(null);
 	const [internalFormOpen, setInternalFormOpen] = useState(false);
-	const isControlled = createOpen !== undefined && onCreateOpenChange !== undefined;
+	const isControlled =
+		createOpen !== undefined && onCreateOpenChange !== undefined;
 	const formOpen = isControlled ? createOpen : internalFormOpen;
 	const setFormOpen = isControlled ? onCreateOpenChange : setInternalFormOpen;
 	const [deleting, setDeleting] = useState<RoleRow | null>(null);

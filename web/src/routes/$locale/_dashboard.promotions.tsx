@@ -126,11 +126,7 @@ function PromotionsPage() {
 				actionLabel={actionLabel}
 			/>
 
-			<Tabs
-				value={activeTab}
-				onValueChange={setActiveTab}
-				className="w-full"
-			>
+			<Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
 				<TabsList>
 					<TabsTrigger value="promotions">{t("promotions.title")}</TabsTrigger>
 					<TabsTrigger value="vouchers">{t("vouchers.title")}</TabsTrigger>
@@ -175,10 +171,7 @@ function PromotionsPage() {
 			</Tabs>
 
 			{canCreateCurrent && (
-				<FloatingActionButton
-					label={actionLabel}
-					onClick={handleCreateClick}
-				/>
+				<FloatingActionButton label={actionLabel} onClick={handleCreateClick} />
 			)}
 
 			<PromotionFormDialog

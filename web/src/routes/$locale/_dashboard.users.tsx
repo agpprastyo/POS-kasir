@@ -218,10 +218,7 @@ function UsersPage() {
 			</Tabs>
 
 			{canCreateCurrent && (
-				<FloatingActionButton
-					label={actionLabel}
-					onClick={handleCreateClick}
-				/>
+				<FloatingActionButton label={actionLabel} onClick={handleCreateClick} />
 			)}
 
 			<UserFormDialog

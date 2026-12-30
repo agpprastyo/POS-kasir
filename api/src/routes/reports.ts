@@ -40,6 +40,12 @@ import {
 } from "../lib/employeeMetrics";
 import { fail, ok } from "../lib/response";
 import {
+	calculateDailySalesRate,
+	estimateDaysOfStockLeft,
+	isDeadStock,
+	suggestRestockQty,
+} from "../lib/stockForecast";
+import {
 	hasPermission,
 	requireAuth,
 	requirePermission,
@@ -757,6 +763,70 @@ reportRoutes.get("/employees", async (c) => {
 			};
 		})
 		.sort((a, b) => b.totalSales - a.totalSales);
+
+	return ok(c, report);
+});
+
+const stockForecastQuery = z.object({
+	windowDays: z.coerce.number().int().min(1).max(365).default(30),
+	targetDays: z.coerce.number().int().min(1).max(365).default(14),
+});
+
+reportRoutes.get("/stock-forecast", async (c) => {
+	const parsed = stockForecastQuery.safeParse(c.req.query());
+	if (!parsed.success)
+		return fail(c, "Invalid query", 400, parsed.error.issues);
+	const { windowDays, targetDays } = parsed.data;
+	const cutoff = new Date(Date.now() - windowDays * 86_400_000)
+		.toISOString()
+		.slice(0, 19)
+		.replace("T", " ");
+	const db = createWorkspaceDb(c);
+	const rows = await db
+		.select({
+			productId: schema.products.id,
+			name: schema.products.name,
+			stock: schema.products.stock,
+			soldQty: sql<number>`coalesce(sum(case when ${schema.orders.status} = 'paid' and ${schema.orders.createdAt} >= ${cutoff} then ${schema.orderItems.quantity} else 0 end), 0)`,
+		})
+		.from(schema.products)
+		.leftJoin(
+			schema.orderItems,
+			eq(schema.orderItems.productId, schema.products.id),
+		)
+		.leftJoin(schema.orders, eq(schema.orders.id, schema.orderItems.orderId))
+		.groupBy(schema.products.id);
+
+	const report = rows
+		.map((r) => {
+			const currentStock = Number(r.stock ?? 0);
+			const soldQty = Number(r.soldQty ?? 0);
+			return {
+				productId: r.productId,
+				name: r.name,
+				stock: currentStock,
+				soldQty,
+				dailySalesRate: calculateDailySalesRate(soldQty, windowDays),
+				daysOfStockLeft: estimateDaysOfStockLeft(
+					currentStock,
+					soldQty,
+					windowDays,
+				),
+				suggestedRestockQty: suggestRestockQty(
+					currentStock,
+					soldQty,
+					windowDays,
+					targetDays,
+				),
+				isDeadStock: isDeadStock(currentStock, soldQty),
+			};
+		})
+		.sort((a, b) => {
+			if (a.daysOfStockLeft === null && b.daysOfStockLeft === null) return 0;
+			if (a.daysOfStockLeft === null) return 1;
+			if (b.daysOfStockLeft === null) return -1;
+			return a.daysOfStockLeft - b.daysOfStockLeft;
+		});
 
 	return ok(c, report);
 });

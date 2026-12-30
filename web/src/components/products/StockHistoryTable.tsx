@@ -59,12 +59,10 @@ export const StockHistoryTable = ({ productId }: StockHistoryTableProps) => {
 			damage: t("products.stock_history.type_damage", "Rusak/Hilang"),
 		};
 
-		let variant: "default" | "secondary" | "destructive" | "outline" =
-			"outline";
-		if (type === "sale") variant = "default";
-		if (type === "restock") variant = "secondary";
-		if (type === "return") variant = "secondary";
-		if (type === "correction") variant = "outline";
+		let variant: "secondary" | "destructive" | "outline" = "outline";
+		if (type === "sale" || type === "restock" || type === "return") {
+			variant = "secondary";
+		}
 		if (type === "damage") variant = "destructive";
 
 		return (
@@ -74,9 +72,52 @@ export const StockHistoryTable = ({ productId }: StockHistoryTableProps) => {
 		);
 	};
 
+	const renderDelta = (amount?: number) => (
+		<span
+			className={cn(
+				"font-mono font-medium tabular-nums",
+				(amount || 0) > 0 ? "text-success" : "text-destructive",
+			)}
+		>
+			{(amount || 0) > 0 ? `+${amount}` : amount}
+		</span>
+	);
+
 	return (
 		<div className="space-y-4">
-			<div className="rounded-sharp border">
+			{/* Mobile card list (< md) */}
+			<div className="divide-y divide-hairline border border-hairline bg-card md:hidden">
+				{history.map((item: StockHistoryItem) => (
+					<div key={item.id} className="flex flex-col gap-1.5 p-4">
+						<div className="flex items-center justify-between gap-2">
+							<span className="font-mono text-xs text-muted-foreground tabular-nums">
+								{item.created_at ? formatDateTime(item.created_at) : "-"}
+							</span>
+							{getChangeTypeBadge(item.change_type)}
+						</div>
+						<div className="flex items-center justify-between gap-2 text-sm">
+							<div className="flex items-center gap-2">
+								{renderDelta(item.change_amount)}
+								<span className="font-mono text-xs text-muted-foreground tabular-nums">
+									({item.previous_stock} →{" "}
+									<span className="font-medium text-foreground">
+										{item.current_stock}
+									</span>
+									)
+								</span>
+							</div>
+						</div>
+						{item.note && (
+							<p className="line-clamp-2 text-xs text-muted-foreground">
+								{item.note}
+							</p>
+						)}
+					</div>
+				))}
+			</div>
+
+			{/* Desktop table (>= md) */}
+			<div className="hidden rounded-sharp border md:block">
 				<Table>
 					<TableHeader>
 						<TableRow>
@@ -99,25 +140,15 @@ export const StockHistoryTable = ({ productId }: StockHistoryTableProps) => {
 					<TableBody>
 						{history.map((item: StockHistoryItem) => (
 							<TableRow key={item.id}>
-								<TableCell>
+								<TableCell className="font-mono text-xs tabular-nums">
 									{item.created_at ? formatDateTime(item.created_at) : "-"}
 								</TableCell>
 								<TableCell>{getChangeTypeBadge(item.change_type)}</TableCell>
-								<TableCell>
-									<span
-										className={cn(
-											(item.change_amount || 0) > 0
-												? "text-primary"
-												: "text-destructive",
-										)}
-									>
-										{(item.change_amount || 0) > 0
-											? `+${item.change_amount}`
-											: item.change_amount}
-									</span>
+								<TableCell>{renderDelta(item.change_amount)}</TableCell>
+								<TableCell className="font-mono tabular-nums">
+									{item.previous_stock}
 								</TableCell>
-								<TableCell>{item.previous_stock}</TableCell>
-								<TableCell className="font-bold">
+								<TableCell className="font-mono font-medium tabular-nums">
 									{item.current_stock}
 								</TableCell>
 								<TableCell

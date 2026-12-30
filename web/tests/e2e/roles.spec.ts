@@ -58,7 +58,7 @@ test.describe("Custom roles (web)", () => {
 			sessionUser: { role: "super_admin" },
 		});
 		await page.goto("/id/roles");
-		await expect(page.getByRole("cell", { name: "super_admin" })).toBeVisible();
+		await expect(page.getByRole("cell", { name: "Super Admin" })).toBeVisible();
 		await expect(page.getByRole("button", { name: /super_admin/ })).toHaveCount(
 			0,
 		);

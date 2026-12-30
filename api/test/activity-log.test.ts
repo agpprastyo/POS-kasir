@@ -972,3 +972,38 @@ describe("GET /activity-logs/users", () => {
 		expect((await get(`?q=${"a".repeat(101)}`, admin)).status).toBe(400);
 	});
 });
+
+describe("GET /activity-logs/export", () => {
+	// PNTC: LOG-P18
+	it("LOG-P18 returns CSV for activity_log.export holder and 403 without permission", async () => {
+		const exporterId = "exp-user";
+		const viewerOnlyId = "exp-view-only";
+		await env.DB.batch([
+			env.DB.prepare(
+				"INSERT OR IGNORE INTO roles (id, name, permissions, is_system, created_at, updated_at) VALUES ('role-log-export', 'log-exporter', '[\"activity_log.export\"]', 0, 0, 0)",
+			),
+			env.DB.prepare(
+				"INSERT OR IGNORE INTO roles (id, name, permissions, is_system, created_at, updated_at) VALUES ('role-log-view', 'log-viewer', '[\"activity_log.view\"]', 0, 0, 0)",
+			),
+		]);
+		const exporter = await seedAndSignIn(exporterId, "log-exporter", {
+			roleId: "role-log-export",
+		});
+		const viewerOnly = await seedAndSignIn(viewerOnlyId, "log-viewer", {
+			roleId: "role-log-view",
+		});
+
+		expect((await fetchApp(`${API}/activity-logs/export`)).status).toBe(401);
+		expect(
+			(await call("GET", "/activity-logs/export", viewerOnly)).status,
+		).toBe(403);
+
+		const res = await call("GET", "/activity-logs/export", exporter);
+		expect(res.status).toBe(200);
+		expect(res.headers.get("content-type")).toContain("text/csv");
+		const text = await res.text();
+		expect(text.split("\r\n")[0]).toBe(
+			"id,created_at,user_name,action_type,entity_type,entity_id,details",
+		);
+	});
+});

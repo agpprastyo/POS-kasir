@@ -16,7 +16,7 @@ import { apiErrorCode, isNetworkError } from "@/lib/api/errors";
 import { useRBAC } from "@/lib/auth/rbac";
 import i18n from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { ordersApi, printerApi } from "../../api/client";
+import { http, ordersApi, printerApi } from "../../api/client";
 import {
 	type OrderDetail,
 	toOrderDetail,
@@ -24,7 +24,6 @@ import {
 	unwrap,
 } from "../adapters";
 import type { HttpError } from "../http";
-import { http } from "../http";
 import type {
 	CancelOrderRequest,
 	MidtransPaymentResponse,

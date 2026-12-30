@@ -23,7 +23,7 @@ const STATUS_LABEL: Record<KitchenItemStatus, string> = {
 
 export function KitchenDisplayView() {
 	const { data, isLoading } = useOrdersListQuery({
-		status: "open,in_progress,ready",
+		statuses: ["open", "in_progress", "ready"],
 		limit: 50,
 	});
 	const updateStatus = useUpdateKitchenStatusMutation();
@@ -49,7 +49,8 @@ export function KitchenDisplayView() {
 
 	return (
 		<div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-			{orders.map((order) => (
+			{/* biome-ignore lint/suspicious/noExplicitAny: legacy order shape */}
+			{orders.map((order: any) => (
 				<div
 					key={order.id}
 					className="flex flex-col border border-hairline bg-card"

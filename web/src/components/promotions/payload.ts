@@ -12,6 +12,7 @@ export type PromotionForm = {
 	endDate?: string;
 	startTime?: string;
 	endTime?: string;
+	daysOfWeek?: string;
 	usageLimit?: number;
 	targetProductIds?: string;
 	targetCategoryIds?: string;
@@ -42,6 +43,7 @@ export const toPromotionPayload = (v: PromotionForm): PromotionCreate => {
 	if (v.endDate?.trim()) base.endDate = v.endDate.trim();
 	if (v.startTime?.trim()) base.startTime = v.startTime.trim();
 	if (v.endTime?.trim()) base.endTime = v.endTime.trim();
+	if (v.daysOfWeek?.trim()) base.daysOfWeek = v.daysOfWeek.trim();
 	if (limit > 0) base.usageLimit = Math.round(limit);
 	if (v.targetProductIds?.trim())
 		base.targetProductIds = v.targetProductIds.trim();
@@ -69,6 +71,7 @@ export const toPromotionUpdatePayload = (
 			endDate: p.endDate ?? null,
 			startTime: p.startTime ?? null,
 			endTime: p.endTime ?? null,
+			daysOfWeek: p.daysOfWeek ?? null,
 			usageLimit: p.usageLimit ?? null,
 			targetProductIds: p.targetProductIds ?? null,
 			targetCategoryIds: p.targetCategoryIds ?? null,

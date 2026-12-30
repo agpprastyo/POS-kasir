@@ -53,9 +53,10 @@ test.describe("POS checkout", () => {
 		await expect(cart.getByText(/38\.000/).first()).toBeVisible();
 
 		await cart
+			.getByTestId("cart-line")
+			.first()
 			.getByRole("button")
 			.filter({ has: page.locator("svg.lucide-trash-2") })
-			.first()
 			.click();
 		await expect(cart.getByText("1 item")).toBeVisible();
 	});

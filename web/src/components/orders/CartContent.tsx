@@ -1,6 +1,17 @@
 import { Check, Minus, Plus, ShoppingCart, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { CustomerPicker } from "@/components/orders/CustomerPicker";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+	AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Product, ProductOptionView } from "@/lib/api/query/products";
@@ -25,6 +36,7 @@ interface CartContentProps {
 	updateQuantity: (id: string, delta: number, variantId?: string) => void;
 	updateNote?: (id: string, note: string, variantId?: string) => void;
 	removeFromCart: (id: string, variantId?: string) => void;
+	onClearCart?: () => void;
 	calculateTotal: () => number;
 	handleCheckout: () => void;
 	canCheckout: boolean;
@@ -40,6 +52,7 @@ export function CartContent({
 	updateQuantity,
 	updateNote,
 	removeFromCart,
+	onClearCart,
 	calculateTotal,
 	handleCheckout,
 	canCheckout,
@@ -52,9 +65,39 @@ export function CartContent({
 				<h2 className="font-semibold truncate min-w-0">
 					{t("order.current_order")}
 				</h2>
-				<span className="ml-auto shrink-0 whitespace-nowrap text-sm font-medium bg-pressed text-ink px-2 py-0.5 rounded-sm font-mono">
+				<span className="ml-auto shrink-0 whitespace-nowrap text-sm font-medium bg-pressed text-ink px-2 py-0.5 rounded-sm font-mono tabular-nums">
 					{cart.length} {t("order.items")}
 				</span>
+				{onClearCart && cart.length > 0 && (
+					<AlertDialog>
+						<AlertDialogTrigger asChild>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								data-testid="clear-cart-button"
+								aria-label="Kosongkan keranjang"
+								className="h-11 w-11 shrink-0 rounded-none text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+							>
+								<Trash2 className="h-4 w-4" />
+							</Button>
+						</AlertDialogTrigger>
+						<AlertDialogContent>
+							<AlertDialogHeader>
+								<AlertDialogTitle>Kosongkan keranjang?</AlertDialogTitle>
+								<AlertDialogDescription>
+									Semua item di pesanan saat ini akan dihapus.
+								</AlertDialogDescription>
+							</AlertDialogHeader>
+							<AlertDialogFooter>
+								<AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+								<AlertDialogAction variant="destructive" onClick={onClearCart}>
+									Kosongkan
+								</AlertDialogAction>
+							</AlertDialogFooter>
+						</AlertDialogContent>
+					</AlertDialog>
+				)}
 			</div>
 
 			<div className="mx-4 mt-4 space-y-3 shrink-0">

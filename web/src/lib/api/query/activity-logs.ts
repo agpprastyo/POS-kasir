@@ -135,18 +135,21 @@ export const useActivityLogUsers = (q: string) => {
 
 export const exportActivityLogsCsv = async (search: ActivityLogsSearch) => {
 	const params = toParams(search);
-	const res = await http.get<Blob>("/activity-logs/export", {
-		params: {
-			actionType: params.actionType,
-			entityType: params.entityType,
-			userId: params.userId,
-			search: params.search,
-			from: params.from,
-			to: params.to,
-		},
-		responseType: "blob",
-	});
-	const url = URL.createObjectURL(res.data);
+	const qs = new URLSearchParams();
+	if (params.actionType) qs.set("actionType", params.actionType);
+	if (params.entityType) qs.set("entityType", params.entityType);
+	if (params.userId) qs.set("userId", params.userId);
+	if (params.search) qs.set("search", params.search);
+	if (params.from) qs.set("from", params.from);
+	if (params.to) qs.set("to", params.to);
+	const query = qs.toString();
+	const res = await fetch(
+		`/api/v1/activity-logs/export${query ? `?${query}` : ""}`,
+		{ credentials: "include" },
+	);
+	if (!res.ok) throw new Error(`Export failed (${res.status})`);
+	const blob = await res.blob();
+	const url = URL.createObjectURL(blob);
 	const link = document.createElement("a");
 	link.href = url;
 	link.download = "activity-logs.csv";

@@ -976,22 +976,24 @@ describe("GET /activity-logs/users", () => {
 describe("GET /activity-logs/export", () => {
 	// PNTC: LOG-P18
 	it("LOG-P18 returns CSV for activity_log.export holder and 403 without permission", async () => {
-		const exporterId = "exp-user";
-		const viewerOnlyId = "exp-view-only";
-		await env.DB.batch([
-			env.DB.prepare(
+		await seedUser("exp-user", "cashier", { name: "exp-user" });
+		await seedUser("exp-view-only", "cashier", { name: "exp-view-only" });
+		await db().batch([
+			db().prepare(
 				"INSERT OR IGNORE INTO roles (id, name, permissions, is_system, created_at, updated_at) VALUES ('role-log-export', 'log-exporter', '[\"activity_log.export\"]', 0, 0, 0)",
 			),
-			env.DB.prepare(
+			db().prepare(
 				"INSERT OR IGNORE INTO roles (id, name, permissions, is_system, created_at, updated_at) VALUES ('role-log-view', 'log-viewer', '[\"activity_log.view\"]', 0, 0, 0)",
 			),
+			db().prepare(
+				"UPDATE user SET role_id = 'role-log-export' WHERE id = 'exp-user'",
+			),
+			db().prepare(
+				"UPDATE user SET role_id = 'role-log-view' WHERE id = 'exp-view-only'",
+			),
 		]);
-		const exporter = await seedAndSignIn(exporterId, "log-exporter", {
-			roleId: "role-log-export",
-		});
-		const viewerOnly = await seedAndSignIn(viewerOnlyId, "log-viewer", {
-			roleId: "role-log-view",
-		});
+		const exporter = await signIn("exp-user");
+		const viewerOnly = await signIn("exp-view-only");
 
 		expect((await fetchApp(`${API}/activity-logs/export`)).status).toBe(401);
 		expect(

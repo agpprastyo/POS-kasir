@@ -16,7 +16,6 @@ web/src/components/ui/menubar.tsx micro-text 1
 web/src/components/ui/menubar.tsx tracked-uppercase 1
 web/src/components/ui/slider.tsx raw-palette-color 1
 web/src/components/ui/toggle.tsx micro-text 1
-web/src/components/vouchers/VouchersTabContent.tsx number-input-no-inputmode 2
 web/src/lib/locales/en.json external-demo-asset 1
 web/src/lib/locales/en.json locale-exclamation 10
 web/src/lib/locales/id.json external-demo-asset 1

@@ -45,32 +45,60 @@ export function VouchersTabContent({
 	const open = isControlled ? createOpen : internalOpen;
 	const setOpen = isControlled ? onCreateOpenChange : setInternalOpen;
 	const [code, setCode] = useState("");
+	const [description, setDescription] = useState("");
 	const [discountType, setDiscountType] = useState<"percentage" | "fixed">(
 		"fixed",
 	);
 	const [discountValue, setDiscountValue] = useState("");
+	const [maxDiscountAmount, setMaxDiscountAmount] = useState("");
+	const [minOrderAmount, setMinOrderAmount] = useState("");
 	const [usageLimit, setUsageLimit] = useState("");
+	const [perCustomerLimit, setPerCustomerLimit] = useState("");
+	const [startDate, setStartDate] = useState("");
+	const [endDate, setEndDate] = useState("");
 
 	const rows = listQuery.data ?? [];
+
+	const toPositiveInt = (raw: string): number | undefined => {
+		const trimmed = raw.trim();
+		if (!trimmed) return undefined;
+		const num = Number(trimmed);
+		return Number.isFinite(num) && num > 0 ? Math.round(num) : undefined;
+	};
+
+	const resetForm = () => {
+		setCode("");
+		setDescription("");
+		setDiscountValue("");
+		setMaxDiscountAmount("");
+		setMinOrderAmount("");
+		setUsageLimit("");
+		setPerCustomerLimit("");
+		setStartDate("");
+		setEndDate("");
+	};
 
 	const handleCreate = async () => {
 		const trimmedCode = code.trim().toUpperCase();
 		const value = Number(discountValue);
 		if (!trimmedCode || !Number.isFinite(value) || value <= 0) return;
-		const limitNum = usageLimit.trim() ? Number(usageLimit) : undefined;
 		await createMutation.mutateAsync({
 			code: trimmedCode,
+			description: description.trim() || undefined,
 			discountType,
 			discountValue: Math.round(value),
-			usageLimit:
-				limitNum && Number.isFinite(limitNum) && limitNum > 0
-					? Math.round(limitNum)
+			maxDiscountAmount:
+				discountType === "percentage"
+					? toPositiveInt(maxDiscountAmount)
 					: undefined,
+			minOrderAmount: toPositiveInt(minOrderAmount),
+			usageLimit: toPositiveInt(usageLimit),
+			perCustomerLimit: toPositiveInt(perCustomerLimit),
+			startDate: startDate || undefined,
+			endDate: endDate || undefined,
 		});
 		setOpen(false);
-		setCode("");
-		setDiscountValue("");
-		setUsageLimit("");
+		resetForm();
 	};
 
 	return (
@@ -109,15 +137,35 @@ export function VouchersTabContent({
 						) : (
 							rows.map((row) => (
 								<TableRow key={row.id}>
-									<TableCell className="font-mono font-semibold">
-										{row.code}
+									<TableCell>
+										<div className="font-mono font-semibold">{row.code}</div>
+										{row.description && (
+											<div className="text-xs text-muted-foreground">
+												{row.description}
+											</div>
+										)}
 									</TableCell>
-									<TableCell className="font-mono">
-										{row.discountType === "percentage"
-											? `${row.discountValue}%`
-											: formatRupiah(row.discountValue)}
+									<TableCell>
+										<div className="font-mono tabular-nums">
+											{row.discountType === "percentage"
+												? `${row.discountValue}%`
+												: formatRupiah(row.discountValue)}
+										</div>
+										{(row.maxDiscountAmount || row.minOrderAmount > 0) && (
+											<div className="text-xs text-muted-foreground font-mono tabular-nums">
+												{row.maxDiscountAmount
+													? `Maks: ${formatRupiah(row.maxDiscountAmount)}`
+													: null}
+												{row.maxDiscountAmount && row.minOrderAmount > 0
+													? " · "
+													: null}
+												{row.minOrderAmount > 0
+													? `Min: ${formatRupiah(row.minOrderAmount)}`
+													: null}
+											</div>
+										)}
 									</TableCell>
-									<TableCell className="text-right font-mono">
+									<TableCell className="text-right font-mono tabular-nums">
 										{row.usageLimit !== null
 											? `${row.usedCount} / ${row.usageLimit}`
 											: `${row.usedCount}`}
@@ -141,7 +189,7 @@ export function VouchersTabContent({
 					<DialogHeader>
 						<DialogTitle>{t("vouchers.create_title")}</DialogTitle>
 					</DialogHeader>
-					<div className="flex flex-col gap-3 py-2">
+					<div className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto py-2 pr-1">
 						<div className="flex flex-col gap-1.5">
 							<Label htmlFor="voucher-code">{t("vouchers.form.code")}</Label>
 							<Input
@@ -152,10 +200,19 @@ export function VouchersTabContent({
 							/>
 						</div>
 						<div className="flex flex-col gap-1.5">
+							<Label htmlFor="voucher-desc">Deskripsi</Label>
+							<Input
+								id="voucher-desc"
+								value={description}
+								onChange={(e) => setDescription(e.target.value)}
+								placeholder="Keterangan singkat voucher"
+							/>
+						</div>
+						<div className="flex flex-col gap-1.5">
 							<Label htmlFor="voucher-type">{t("vouchers.form.type")}</Label>
 							<select
 								id="voucher-type"
-								className="h-10 rounded-sm border bg-background px-3 text-sm"
+								className="h-11 rounded-sharp border bg-background px-3 text-sm"
 								value={discountType}
 								onChange={(e) =>
 									setDiscountType(
@@ -170,33 +227,115 @@ export function VouchersTabContent({
 							</select>
 						</div>
 						<div className="flex flex-col gap-1.5">
-							<Label htmlFor="voucher-value">{t("vouchers.form.value")}</Label>
+							<Label htmlFor="voucher-value">
+								{t("vouchers.form.value")} (
+								{discountType === "percentage" ? "%" : "Rp"})
+							</Label>
 							<Input
 								id="voucher-value"
 								type="number"
+								inputMode="numeric"
 								min={1}
+								placeholder="0"
+								className="font-mono tabular-nums"
 								value={discountValue}
 								onChange={(e) => setDiscountValue(e.target.value)}
 							/>
 						</div>
+						{discountType === "percentage" && (
+							<div className="flex flex-col gap-1.5">
+								<Label htmlFor="voucher-max-discount">
+									Maksimal Diskon (Rp)
+								</Label>
+								<Input
+									id="voucher-max-discount"
+									type="number"
+									inputMode="numeric"
+									min={1}
+									placeholder="0"
+									className="font-mono tabular-nums"
+									value={maxDiscountAmount}
+									onChange={(e) => setMaxDiscountAmount(e.target.value)}
+								/>
+							</div>
+						)}
 						<div className="flex flex-col gap-1.5">
-							<Label htmlFor="voucher-limit">
-								{t("vouchers.form.usage_limit")}
-							</Label>
+							<Label htmlFor="voucher-min-order">Minimal Pesanan (Rp)</Label>
 							<Input
-								id="voucher-limit"
+								id="voucher-min-order"
 								type="number"
+								inputMode="numeric"
 								min={1}
-								value={usageLimit}
-								onChange={(e) => setUsageLimit(e.target.value)}
+								placeholder="0"
+								className="font-mono tabular-nums"
+								value={minOrderAmount}
+								onChange={(e) => setMinOrderAmount(e.target.value)}
 							/>
 						</div>
+						<div className="grid grid-cols-2 gap-3">
+							<div className="flex flex-col gap-1.5">
+								<Label htmlFor="voucher-limit">
+									{t("vouchers.form.usage_limit")}
+								</Label>
+								<Input
+									id="voucher-limit"
+									type="number"
+									inputMode="numeric"
+									min={1}
+									placeholder="0"
+									className="font-mono tabular-nums"
+									value={usageLimit}
+									onChange={(e) => setUsageLimit(e.target.value)}
+								/>
+							</div>
+							<div className="flex flex-col gap-1.5">
+								<Label htmlFor="voucher-per-customer">Batas / Pelanggan</Label>
+								<Input
+									id="voucher-per-customer"
+									type="number"
+									inputMode="numeric"
+									min={1}
+									placeholder="0"
+									className="font-mono tabular-nums"
+									value={perCustomerLimit}
+									onChange={(e) => setPerCustomerLimit(e.target.value)}
+								/>
+							</div>
+						</div>
+						<div className="grid grid-cols-2 gap-3">
+							<div className="flex flex-col gap-1.5">
+								<Label htmlFor="voucher-start">Mulai</Label>
+								<Input
+									id="voucher-start"
+									type="date"
+									value={startDate}
+									onChange={(e) => setStartDate(e.target.value)}
+								/>
+							</div>
+							<div className="flex flex-col gap-1.5">
+								<Label htmlFor="voucher-end">Berakhir</Label>
+								<Input
+									id="voucher-end"
+									type="date"
+									value={endDate}
+									onChange={(e) => setEndDate(e.target.value)}
+								/>
+							</div>
+						</div>
 					</div>
-					<DialogFooter>
-						<Button variant="outline" onClick={() => setOpen(false)}>
+					<DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
+						<Button
+							variant="outline"
+							className="h-11 w-full"
+							onClick={() => setOpen(false)}
+						>
 							{t("vouchers.cancel")}
 						</Button>
-						<Button disabled={createMutation.isPending} onClick={handleCreate}>
+						<Button
+							className="h-11 w-full"
+							disabled={createMutation.isPending}
+							onClick={handleCreate}
+						>
 							{t("vouchers.save")}
 						</Button>
 					</DialogFooter>

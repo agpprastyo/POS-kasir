@@ -218,6 +218,13 @@
       "when": 1798538233472,
       "tag": "0030_greedy_blue_shield",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1798594967179,
+      "tag": "0031_perpetual_legion",
+      "breakpoints": true
     }
   ]
 }

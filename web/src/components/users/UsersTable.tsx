@@ -31,14 +31,17 @@ export function UsersTable({ users, t, renderActions }: UsersTableProps) {
 	return (
 		<>
 			{/* Mobile card list (< md) */}
-			<div className="divide-y divide-hairline border border-hairline bg-card md:hidden">
+			<div className="flex flex-col gap-3 md:hidden">
 				{users.length === 0 ? (
-					<div className="flex h-24 items-center justify-center px-4 text-center text-sm text-muted-foreground">
+					<div className="flex h-24 items-center justify-center border border-hairline bg-card px-4 text-center text-sm text-muted-foreground">
 						{t("users.table.empty")}
 					</div>
 				) : (
 					users.map((user) => (
-						<div key={user.id} className="flex flex-col gap-2.5 p-4">
+						<div
+							key={user.id}
+							className="flex flex-col gap-2.5 border border-hairline bg-card p-4"
+						>
 							<div className="flex items-center justify-between gap-2">
 								<div className="flex min-w-0 items-center gap-2.5">
 									<Avatar className="size-8 shrink-0">

@@ -23,14 +23,17 @@ export function CustomersTable({
 	return (
 		<>
 			{/* Mobile card list (< md) */}
-			<div className="divide-y divide-hairline border border-hairline bg-card md:hidden">
+			<div className="flex flex-col gap-3 md:hidden">
 				{customers.length === 0 ? (
-					<div className="flex h-24 items-center justify-center px-4 text-center text-sm text-muted-foreground">
+					<div className="flex h-24 items-center justify-center border border-hairline bg-card px-4 text-center text-sm text-muted-foreground">
 						{t("customers.table.empty", "No customers found.")}
 					</div>
 				) : (
 					customers.map((customer) => (
-						<div key={customer.id} className="flex flex-col gap-1.5 p-4">
+						<div
+							key={customer.id}
+							className="flex flex-col gap-1.5 border border-hairline bg-card p-4"
+						>
 							<div className="flex items-center justify-between gap-2">
 								<span className="min-w-0 truncate text-sm font-medium text-foreground">
 									{customer.name}

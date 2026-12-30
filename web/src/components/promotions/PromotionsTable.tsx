@@ -112,14 +112,17 @@ export function PromotionsTable({
 	return (
 		<>
 			{/* Mobile card list (< md) */}
-			<div className="divide-y divide-hairline border border-hairline bg-card md:hidden">
+			<div className="flex flex-col gap-3 md:hidden">
 				{promotions.length === 0 ? (
-					<div className="flex h-24 items-center justify-center px-4 text-center text-sm text-muted-foreground">
+					<div className="flex h-24 items-center justify-center border border-hairline bg-card px-4 text-center text-sm text-muted-foreground">
 						{t("promotions.table.empty")}
 					</div>
 				) : (
 					promotions.map((promo: Promotion) => (
-						<div key={promo.id} className="flex flex-col gap-2.5 p-4">
+						<div
+							key={promo.id}
+							className="flex flex-col gap-2.5 border border-hairline bg-card p-4"
+						>
 							<div className="flex items-start justify-between gap-3">
 								<div className="min-w-0">
 									<div className="text-sm font-medium text-foreground">

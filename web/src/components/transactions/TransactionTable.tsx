@@ -140,14 +140,17 @@ export function TransactionTable({
 	return (
 		<>
 			{/* Mobile card list (< md) */}
-			<div className="divide-y divide-hairline border border-hairline bg-card md:hidden">
+			<div className="flex flex-col gap-3 md:hidden">
 				{orders.length === 0 ? (
-					<div className="flex h-32 items-center justify-center px-4 text-center text-sm text-muted-foreground">
+					<div className="flex h-32 items-center justify-center border border-hairline bg-card px-4 text-center text-sm text-muted-foreground">
 						{t("transactions.table.no_data")}
 					</div>
 				) : (
 					orders.map((order) => (
-						<div key={order.id} className="flex flex-col gap-3 p-4">
+						<div
+							key={order.id}
+							className="flex flex-col gap-3 border border-hairline bg-card p-4"
+						>
 							<div className="flex items-center justify-between gap-2">
 								<div className="flex min-w-0 items-center gap-2">
 									<span className="inline-flex shrink-0 items-center bg-panel px-2 py-0.5 font-mono text-sm font-medium text-foreground">

@@ -315,7 +315,7 @@ test.describe("Permission-driven entry points (#651)", () => {
 		).toHaveCount(0);
 		await page.goto("/id/promotions");
 		await expect(page).toHaveURL(/\/id\/promotions/);
-		await expect(page.getByText(PROMO.name).first()).toBeVisible();
+		await expect(page.locator("table").getByText(PROMO.name)).toBeVisible();
 		for (const name of [/Tambah/, /Ubah/, /Hapus/])
 			await expect(page.getByRole("button", { name })).toHaveCount(0);
 		await page.goto("/id/settings?tab=category");

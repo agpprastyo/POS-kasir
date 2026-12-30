@@ -141,7 +141,7 @@ test.describe("Promotions", () => {
 		expect(api.promotionPuts).toEqual([
 			{ id: "pr-1", body: { discountValue: 15 } },
 		]);
-		await expect(page.getByText("15%")).toBeVisible();
+		await expect(page.locator("table").getByText("15%")).toBeVisible();
 		await expect(
 			page.getByText("Promosi berhasil diperbarui", { exact: true }),
 		).toHaveCount(1);
@@ -330,7 +330,7 @@ test.describe("Promotions", () => {
 			);
 			expect(hit, `${dx},${dy}`).toContain('role="switch"');
 		}
-		await expect(page.getByText("Diskon Akhir Tahun")).toBeVisible();
+		await expect(page.getByText("Diskon Akhir Tahun").first()).toBeVisible();
 	});
 
 	test("edit drawer at 375px fills the screen and does not overflow", async ({

@@ -132,3 +132,26 @@ export const useActivityLogUsers = (q: string) => {
 		enabled: canAccessApi("GET", "/activity-logs/users"),
 	});
 };
+
+export const exportActivityLogsCsv = async (search: ActivityLogsSearch) => {
+	const params = toParams(search);
+	const res = await http.get<Blob>("/activity-logs/export", {
+		params: {
+			actionType: params.actionType,
+			entityType: params.entityType,
+			userId: params.userId,
+			search: params.search,
+			from: params.from,
+			to: params.to,
+		},
+		responseType: "blob",
+	});
+	const url = URL.createObjectURL(res.data);
+	const link = document.createElement("a");
+	link.href = url;
+	link.download = "activity-logs.csv";
+	document.body.appendChild(link);
+	link.click();
+	link.remove();
+	URL.revokeObjectURL(url);
+};

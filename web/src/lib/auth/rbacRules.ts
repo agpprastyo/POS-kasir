@@ -5,6 +5,7 @@ import type { Need } from "./access";
 
 export const RBAC_RULES: Record<string, Need> = {
 	"GET /activity-logs": "activity_log.view",
+	"GET /activity-logs/export": "activity_log.export",
 	"GET /activity-logs/users": "activity_log.view",
 	// Backups use the `settings.manage` permission (built-in `admin` + super admin).
 	"GET /backups": "settings.manage",

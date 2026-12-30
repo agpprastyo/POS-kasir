@@ -1026,6 +1026,7 @@
 		"title": "Activity Logs",
 		"description": "View and filter system activity logs.",
 		"list_title": "System Activities",
+		"export_csv": "Export CSV",
 		"search_placeholder": "Search details or entity ID...",
 		"filters": {
 			"all_actions": "All Actions",
@@ -1226,7 +1227,8 @@
 			"report.view": "View reports",
 			"role.manage": "Manage roles",
 			"settings.manage": "Manage settings and backups",
-			"activity_log.view": "View activity logs"
+			"activity_log.view": "View activity logs",
+			"activity_log.export": "Export activity logs"
 		},
 		"actions": {
 			"read": "View",

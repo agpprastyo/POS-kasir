@@ -1021,6 +1021,7 @@
 		"title": "Log Aktivitas",
 		"description": "Lihat dan filter log aktivitas sistem.",
 		"list_title": "Aktivitas Sistem",
+		"export_csv": "Ekspor CSV",
 		"search_placeholder": "Cari detail atau ID entitas...",
 		"filters": {
 			"all_actions": "Semua Aksi",
@@ -1226,7 +1227,8 @@
 			"report.view": "Lihat laporan",
 			"role.manage": "Kelola peran",
 			"settings.manage": "Kelola pengaturan dan cadangan",
-			"activity_log.view": "Lihat log aktivitas"
+			"activity_log.view": "Lihat log aktivitas",
+			"activity_log.export": "Ekspor log aktivitas"
 		},
 		"actions": {
 			"read": "Lihat",

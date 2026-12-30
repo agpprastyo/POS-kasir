@@ -202,12 +202,13 @@ export function UpdatePasswordCard() {
 						)}
 					/>
 				</CardContent>
-				<CardFooter className="justify-end border-t bg-muted/20 px-6 py-4">
+				<CardFooter className="justify-end pt-4">
 					<form.Subscribe
 						selector={(state) => [state.canSubmit, state.isSubmitting]}
 						children={([canSubmit, isSubmitting]) => (
 							<Button
 								type="submit"
+								className="h-11 w-full md:w-auto"
 								disabled={!canSubmit || isSubmitting || mutation.isPending}
 							>
 								{isSubmitting || mutation.isPending

@@ -20,7 +20,9 @@ test.describe("pagination is hidden on a single page (#229)", () => {
 			stockHistory: { "p-1": history(3) },
 		});
 		await page.goto("/id/product/p-1");
-		await expect(page.getByText("Restock 1", { exact: true })).toBeVisible();
+		await expect(
+			page.locator("table").getByText("Restock 1", { exact: true }),
+		).toBeVisible();
 		await expect(page.getByText(/Halaman \d+ dari \d+/)).toHaveCount(0);
 		await expect(page.getByRole("button", { name: /Selanjutnya/ })).toHaveCount(
 			0,

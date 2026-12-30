@@ -292,7 +292,9 @@ test.describe("Products", () => {
 			},
 		});
 		await page.goto("/id/product/p-1");
-		await expect(page.getByText("Restock mingguan")).toBeVisible();
+		await expect(
+			page.locator("table").getByText("Restock mingguan"),
+		).toBeVisible();
 	});
 
 	// PNTC: STK-P04

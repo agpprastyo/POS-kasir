@@ -21,11 +21,15 @@ import { logActivity } from "../lib/activity";
 import { getCachedJson } from "../lib/cache";
 import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { buildEscPosReceipt } from "../lib/escpos";
-import { hasRemainingQuota } from "../lib/promotionCategoryQuota";
+import {
+	calculateCategoryPromotionDiscount,
+	hasRemainingQuota,
+} from "../lib/promotionCategoryQuota";
 import {
 	calculateBogoDiscount,
 	calculateProductPromotionDiscount,
 } from "../lib/promotionRules";
+import { isPromotionActiveNow } from "../lib/promotionSchedule";
 import { created, fail, ok } from "../lib/response";
 import { calculateTaxAndServiceCharge } from "../lib/tax";
 import { findOrderWorkspaces } from "../lib/workspace";
@@ -559,6 +563,31 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 		) {
 			return fail(c, "Promotion usage limit reached", 400);
 		}
+		if (promo.daysOfWeek || promo.startTime || promo.endTime) {
+			let daysOfWeek: number[] | undefined;
+			if (promo.daysOfWeek) {
+				try {
+					const rawDays = JSON.parse(promo.daysOfWeek);
+					if (Array.isArray(rawDays)) {
+						daysOfWeek = rawDays.map(Number).filter(Number.isFinite);
+					}
+				} catch {
+					daysOfWeek = undefined;
+				}
+			}
+			if (
+				!isPromotionActiveNow(
+					{
+						daysOfWeek,
+						startTime: promo.startTime ?? undefined,
+						endTime: promo.endTime ?? undefined,
+					},
+					new Date(now),
+				)
+			) {
+				return fail(c, "Promotion is not active right now", 400);
+			}
+		}
 		if (order.grossTotal < promo.minOrderAmount) {
 			return fail(
 				c,
@@ -586,6 +615,17 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 				parsedProductIds = null;
 			}
 		}
+		let parsedCategoryIds: string[] | null = null;
+		if (promo.targetCategoryIds) {
+			try {
+				const raw = JSON.parse(promo.targetCategoryIds);
+				if (Array.isArray(raw)) {
+					parsedCategoryIds = raw.map(String);
+				}
+			} catch {
+				parsedCategoryIds = null;
+			}
+		}
 
 		if (
 			promo.buyProductId &&
@@ -608,6 +648,32 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 				minOrderAmount: promo.minOrderAmount,
 				targetProductIds: parsedProductIds,
 			});
+		} else if (parsedCategoryIds && parsedCategoryIds.length > 0) {
+			const productIds = Array.from(new Set(items.map((i) => i.productId)));
+			const productRows =
+				productIds.length > 0
+					? await db
+							.select({
+								id: schema.products.id,
+								categoryId: schema.products.categoryId,
+							})
+							.from(schema.products)
+							.where(inArray(schema.products.id, productIds))
+					: [];
+			const categoryByProduct = new Map(
+				productRows.map((p) => [p.id, p.categoryId]),
+			);
+			discount = calculateCategoryPromotionDiscount(
+				items.map((i) => ({
+					categoryId: categoryByProduct.get(i.productId) ?? null,
+					unitPrice: i.priceAtSale,
+					quantity: i.quantity,
+				})),
+				parsedCategoryIds,
+				promo.discountType,
+				promo.discountValue,
+				promo.maxDiscountAmount,
+			);
 		} else {
 			discount = computeDiscount(promo, order.grossTotal);
 		}

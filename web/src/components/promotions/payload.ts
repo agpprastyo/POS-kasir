@@ -13,6 +13,12 @@ export type PromotionForm = {
 	startTime?: string;
 	endTime?: string;
 	usageLimit?: number;
+	targetProductIds?: string;
+	targetCategoryIds?: string;
+	buyProductId?: string;
+	buyQuantity?: number;
+	freeProductId?: string;
+	freeQuantity?: number;
 	isActive: boolean;
 };
 
@@ -20,6 +26,8 @@ export type PromotionForm = {
 export const toPromotionPayload = (v: PromotionForm): PromotionCreate => {
 	const max = Number(v.maxDiscountAmount) || 0;
 	const limit = Number(v.usageLimit) || 0;
+	const buyQty = Number(v.buyQuantity) || 0;
+	const freeQty = Number(v.freeQuantity) || 0;
 	const base: PromotionCreate = {
 		name: v.name,
 		description: v.description?.trim() || undefined,
@@ -35,6 +43,14 @@ export const toPromotionPayload = (v: PromotionForm): PromotionCreate => {
 	if (v.startTime?.trim()) base.startTime = v.startTime.trim();
 	if (v.endTime?.trim()) base.endTime = v.endTime.trim();
 	if (limit > 0) base.usageLimit = Math.round(limit);
+	if (v.targetProductIds?.trim())
+		base.targetProductIds = v.targetProductIds.trim();
+	if (v.targetCategoryIds?.trim())
+		base.targetCategoryIds = v.targetCategoryIds.trim();
+	if (v.buyProductId?.trim()) base.buyProductId = v.buyProductId.trim();
+	if (buyQty > 0) base.buyQuantity = Math.round(buyQty);
+	if (v.freeProductId?.trim()) base.freeProductId = v.freeProductId.trim();
+	if (freeQty > 0) base.freeQuantity = Math.round(freeQty);
 	return base;
 };
 
@@ -54,6 +70,12 @@ export const toPromotionUpdatePayload = (
 			startTime: p.startTime ?? null,
 			endTime: p.endTime ?? null,
 			usageLimit: p.usageLimit ?? null,
+			targetProductIds: p.targetProductIds ?? null,
+			targetCategoryIds: p.targetCategoryIds ?? null,
+			buyProductId: p.buyProductId ?? null,
+			buyQuantity: p.buyQuantity ?? null,
+			freeProductId: p.freeProductId ?? null,
+			freeQuantity: p.freeQuantity ?? null,
 		};
 	};
 	const next = norm(v);

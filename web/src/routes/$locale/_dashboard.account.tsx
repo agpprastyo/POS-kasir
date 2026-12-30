@@ -50,7 +50,11 @@ function AccountPage() {
 					</TabsTrigger>
 				</TabsList>
 
-				<TabsContent value="account">
+				<TabsContent
+					value="account"
+					forceMount
+					className="data-[state=inactive]:hidden"
+				>
 					<div className="grid max-w-xl gap-6">
 						<UpdateAvatarCard
 							currentAvatar={profile?.avatar}
@@ -58,7 +62,11 @@ function AccountPage() {
 						/>
 					</div>
 				</TabsContent>
-				<TabsContent value="security">
+				<TabsContent
+					value="security"
+					forceMount
+					className="data-[state=inactive]:hidden"
+				>
 					<div className="grid max-w-xl gap-6">
 						<UpdatePasswordCard />
 						<TwoFactorCard enabled={Boolean(profile?.twoFactorEnabled)} />

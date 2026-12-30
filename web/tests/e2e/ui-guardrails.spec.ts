@@ -131,11 +131,8 @@ const MOBILE_CHROME_BASELINE = new Set<string>([
 const EXTERNAL_DEMO_IMAGE_BASELINE = new Set<string>(["/id/account"]);
 
 // Guard 4 ratchet: routes currently overflowing a mobile [role="tablist"] on
-// 375px width. Remove each route once its TabsList fits without overflow.
-const MOBILE_TAB_OVERFLOW_BASELINE = new Set<string>([
-	"/id/reports",
-	"/id/settings",
-]);
+// 375px width. /id/reports has 11 tabs and intentionally scrolls horizontally.
+const MOBILE_TAB_OVERFLOW_BASELINE = new Set<string>(["/id/reports"]);
 
 const findWideTables = (page: Page) =>
 	page.evaluate(() => {

@@ -3,6 +3,7 @@ import { Menu } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ShiftControl } from "@/components/dashboard/ShiftControl";
 import { SettingsPanel } from "@/components/SettingsPanel.tsx";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
 	Sheet,
@@ -129,6 +130,19 @@ export function DashboardMobileNav({
 					<span className="truncate font-mono text-base font-semibold">
 						{branding?.app_name || t("dashboard.brand_name")}
 					</span>
+				</Link>
+				<Link
+					to="/$locale/account"
+					params={{ locale }}
+					aria-label={t("account.title") || "Akun"}
+					className="ml-auto flex size-11 shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
+				>
+					<Avatar className="size-8 border border-hairline">
+						<AvatarImage src={user?.avatar || undefined} alt={user?.username} />
+						<AvatarFallback className="font-mono text-xs">
+							{(user?.username || "U").slice(0, 2).toUpperCase()}
+						</AvatarFallback>
+					</Avatar>
 				</Link>
 			</header>
 			<SheetContent

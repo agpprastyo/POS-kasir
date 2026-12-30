@@ -1,6 +1,12 @@
-import { Download, Loader2, Plus, Upload } from "lucide-react";
+import { Download, Loader2, MoreVertical, Plus, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { PageHeader } from "@/components/ui/page-header";
 import {
 	exportProductsCsv,
@@ -59,49 +65,93 @@ export function ProductHeader({
 			title={t("products.title")}
 			subtitle={t("products.description")}
 			actions={
-				<div className="flex flex-wrap items-center gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						onClick={handleExport}
-						disabled={exporting}
-						className="rounded-sharp"
-					>
-						{exporting ? (
-							<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-						) : (
-							<Download className="mr-2 h-4 w-4" />
-						)}
-						{t("products.export_csv")}
-					</Button>
+				<div className="flex items-center gap-2">
 					{canCreate && (
-						<>
-							<input
-								ref={fileInputRef}
-								type="file"
-								accept=".csv,text/csv"
-								className="hidden"
-								onChange={handleFileChange}
-							/>
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => fileInputRef.current?.click()}
-								disabled={importMutation.isPending}
-								className="rounded-sharp"
-							>
-								{importMutation.isPending ? (
-									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-								) : (
-									<Upload className="mr-2 h-4 w-4" />
-								)}
-								{t("products.import_csv")}
-							</Button>
-							<Button onClick={openCreateModal} className="rounded-sharp">
-								<Plus className="mr-2 h-4 w-4" /> {t("products.add_button")}
-							</Button>
-						</>
+						<input
+							ref={fileInputRef}
+							type="file"
+							accept=".csv,text/csv"
+							className="hidden"
+							onChange={handleFileChange}
+						/>
 					)}
+
+					<div className="md:hidden">
+						<DropdownMenu>
+							<DropdownMenuTrigger asChild>
+								<Button
+									type="button"
+									variant="outline"
+									size="icon"
+									aria-label="Menu lainnya"
+									className="h-11 w-11 rounded-sharp"
+								>
+									<MoreVertical className="h-4 w-4" />
+								</Button>
+							</DropdownMenuTrigger>
+							<DropdownMenuContent align="end">
+								<DropdownMenuItem onClick={handleExport} disabled={exporting}>
+									{exporting ? (
+										<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+									) : (
+										<Download className="mr-2 h-4 w-4" />
+									)}
+									{t("products.export_csv")}
+								</DropdownMenuItem>
+								{canCreate && (
+									<DropdownMenuItem
+										onClick={() => fileInputRef.current?.click()}
+										disabled={importMutation.isPending}
+									>
+										{importMutation.isPending ? (
+											<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+										) : (
+											<Upload className="mr-2 h-4 w-4" />
+										)}
+										{t("products.import_csv")}
+									</DropdownMenuItem>
+								)}
+							</DropdownMenuContent>
+						</DropdownMenu>
+					</div>
+
+					<div className="hidden items-center gap-2 md:flex">
+						<Button
+							type="button"
+							variant="outline"
+							onClick={handleExport}
+							disabled={exporting}
+							className="rounded-sharp"
+						>
+							{exporting ? (
+								<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+							) : (
+								<Download className="mr-2 h-4 w-4" />
+							)}
+							{t("products.export_csv")}
+						</Button>
+						{canCreate && (
+							<>
+								<Button
+									type="button"
+									variant="outline"
+									onClick={() => fileInputRef.current?.click()}
+									disabled={importMutation.isPending}
+									className="rounded-sharp"
+								>
+									{importMutation.isPending ? (
+										<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+									) : (
+										<Upload className="mr-2 h-4 w-4" />
+									)}
+									{t("products.import_csv")}
+								</Button>
+								<Button onClick={openCreateModal} className="rounded-sharp">
+									<Plus className="mr-2 h-4 w-4" /> {t("products.add_button")}
+								</Button>
+							</>
+						)}
+					</div>
 				</div>
 			}
 		/>

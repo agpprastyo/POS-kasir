@@ -10,6 +10,7 @@ import { ProductGridView } from "@/components/products/ProductGridView";
 import { ProductHeader } from "@/components/products/ProductHeader";
 import { ProductTable } from "@/components/products/ProductTable";
 import { validateProductsSearch } from "@/components/products/searchSchema";
+import { FloatingActionButton } from "@/components/ui/fab";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useCategoriesListQuery } from "@/lib/api/query/categories";
@@ -234,6 +235,13 @@ function ProductsPage() {
 					</TabsContent>
 				)}
 			</Tabs>
+
+			{canCreate && currentTab === "active" && (
+				<FloatingActionButton
+					label={t("products.add_button")}
+					onClick={openCreateModal}
+				/>
+			)}
 
 			<ProductFormDialog
 				open={isDialogOpen}

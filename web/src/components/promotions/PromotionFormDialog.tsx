@@ -54,6 +54,12 @@ export const createPromotionSchema = (t: TFunction) =>
 			startTime: z.string().optional(),
 			endTime: z.string().optional(),
 			usageLimit: z.number().int().nonnegative().optional(),
+			targetProductIds: z.string().optional(),
+			targetCategoryIds: z.string().optional(),
+			buyProductId: z.string().optional(),
+			buyQuantity: z.number().int().nonnegative().optional(),
+			freeProductId: z.string().optional(),
+			freeQuantity: z.number().int().nonnegative().optional(),
 			isActive: z.boolean(),
 		})
 		.refine((v) => v.discountType !== "percentage" || v.discountValue <= 100, {
@@ -76,6 +82,12 @@ const EMPTY: PromotionFormValues = {
 	startTime: "",
 	endTime: "",
 	usageLimit: 0,
+	targetProductIds: "",
+	targetCategoryIds: "",
+	buyProductId: "",
+	buyQuantity: 0,
+	freeProductId: "",
+	freeQuantity: 0,
 	isActive: true,
 };
 
@@ -91,6 +103,12 @@ const fromPromotion = (p: Promotion): PromotionFormValues => ({
 	startTime: p.startTime ?? "",
 	endTime: p.endTime ?? "",
 	usageLimit: p.usageLimit ?? 0,
+	targetProductIds: p.targetProductIds ?? "",
+	targetCategoryIds: p.targetCategoryIds ?? "",
+	buyProductId: p.buyProductId ?? "",
+	buyQuantity: p.buyQuantity ?? 0,
+	freeProductId: p.freeProductId ?? "",
+	freeQuantity: p.freeQuantity ?? 0,
 	isActive: p.isActive,
 });
 
@@ -479,6 +497,146 @@ export function PromotionFormDialog({
 						</div>
 					)}
 				/>
+
+				<div className="space-y-3 border border-hairline bg-muted/20 p-3">
+					<p className="text-xs font-medium text-foreground">
+						Target Produk / Kategori (Opsional)
+					</p>
+					<form.Field
+						name="targetProductIds"
+						children={(field) => (
+							<div className="space-y-1.5">
+								<Label htmlFor={field.name}>ID Produk Target</Label>
+								<Input
+									id={field.name}
+									name={field.name}
+									value={field.state.value ?? ""}
+									placeholder='["id-produk-1","id-produk-2"]'
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(e.target.value)}
+									className="font-mono text-xs"
+								/>
+							</div>
+						)}
+					/>
+					<form.Field
+						name="targetCategoryIds"
+						children={(field) => (
+							<div className="space-y-1.5">
+								<Label htmlFor={field.name}>ID Kategori Target</Label>
+								<Input
+									id={field.name}
+									name={field.name}
+									value={field.state.value ?? ""}
+									placeholder='["id-kategori-1"]'
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(e.target.value)}
+									className="font-mono text-xs"
+								/>
+							</div>
+						)}
+					/>
+				</div>
+
+				<div className="space-y-3 border border-hairline bg-muted/20 p-3">
+					<p className="text-xs font-medium text-foreground">
+						Aturan BOGO / Beli X Gratis Y (Opsional)
+					</p>
+					<div className="grid grid-cols-2 gap-3">
+						<form.Field
+							name="buyProductId"
+							children={(field) => (
+								<div className="space-y-1.5">
+									<Label htmlFor={field.name}>ID Produk Beli</Label>
+									<Input
+										id={field.name}
+										name={field.name}
+										value={field.state.value ?? ""}
+										placeholder="id-produk-a"
+										onBlur={field.handleBlur}
+										onChange={(e) => field.handleChange(e.target.value)}
+										className="font-mono text-xs"
+									/>
+								</div>
+							)}
+						/>
+						<form.Field
+							name="buyQuantity"
+							children={(field) => (
+								<div className="space-y-1.5">
+									<Label htmlFor={field.name}>Qty Beli</Label>
+									<Input
+										id={field.name}
+										name={field.name}
+										type="number"
+										inputMode="numeric"
+										min={0}
+										placeholder="0"
+										value={
+											!field.state.value || field.state.value === 0
+												? ""
+												: field.state.value
+										}
+										onBlur={field.handleBlur}
+										onChange={(e) =>
+											field.handleChange(
+												e.target.value === "" ? 0 : Number(e.target.value),
+											)
+										}
+										className="font-mono tabular-nums"
+									/>
+								</div>
+							)}
+						/>
+					</div>
+					<div className="grid grid-cols-2 gap-3">
+						<form.Field
+							name="freeProductId"
+							children={(field) => (
+								<div className="space-y-1.5">
+									<Label htmlFor={field.name}>ID Produk Gratis</Label>
+									<Input
+										id={field.name}
+										name={field.name}
+										value={field.state.value ?? ""}
+										placeholder="id-produk-b"
+										onBlur={field.handleBlur}
+										onChange={(e) => field.handleChange(e.target.value)}
+										className="font-mono text-xs"
+									/>
+								</div>
+							)}
+						/>
+						<form.Field
+							name="freeQuantity"
+							children={(field) => (
+								<div className="space-y-1.5">
+									<Label htmlFor={field.name}>Qty Gratis</Label>
+									<Input
+										id={field.name}
+										name={field.name}
+										type="number"
+										inputMode="numeric"
+										min={0}
+										placeholder="0"
+										value={
+											!field.state.value || field.state.value === 0
+												? ""
+												: field.state.value
+										}
+										onBlur={field.handleBlur}
+										onChange={(e) =>
+											field.handleChange(
+												e.target.value === "" ? 0 : Number(e.target.value),
+											)
+										}
+										className="font-mono tabular-nums"
+									/>
+								</div>
+							)}
+						/>
+					</div>
+				</div>
 
 				<form.Field
 					name="isActive"

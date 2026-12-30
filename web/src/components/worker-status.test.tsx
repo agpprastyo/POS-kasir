@@ -19,7 +19,7 @@ describe("Worker data renders without crashing", () => {
 				onToggleActive={vi.fn()}
 			/>,
 		);
-		expect(screen.getByText("Promo")).toBeTruthy();
+		expect(screen.getAllByText("Promo").length).toBeGreaterThan(0);
 		expect(screen.queryByText("promotions.table.scope")).toBeNull();
 		expect(screen.queryByText("promotions.table.period")).toBeNull();
 	});

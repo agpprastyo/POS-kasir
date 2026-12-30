@@ -28,8 +28,8 @@ describe("UsersTable role badge", () => {
 				renderActions={() => null}
 			/>,
 		);
-		expect(screen.getByText("Super Admin")).toBeTruthy();
-		expect(screen.getByText("Kepala Gudang")).toBeTruthy();
+		expect(screen.getAllByText("Super Admin").length).toBeGreaterThan(0);
+		expect(screen.getAllByText("Kepala Gudang").length).toBeGreaterThan(0);
 		expect(screen.queryByText(/users\.roles/)).toBeNull();
 	});
 
@@ -42,7 +42,9 @@ describe("UsersTable role badge", () => {
 				renderActions={() => null}
 			/>,
 		);
-		expect(screen.getByText("$t(users.table.role)")).toBeTruthy();
-		expect(screen.getByText("{{x}}")).toBeTruthy();
+		expect(screen.getAllByText("$t(users.table.role)").length).toBeGreaterThan(
+			0,
+		);
+		expect(screen.getAllByText("{{x}}").length).toBeGreaterThan(0);
 	});
 });

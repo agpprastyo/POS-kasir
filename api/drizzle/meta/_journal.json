@@ -232,6 +232,13 @@
       "when": 1798599498328,
       "tag": "0032_white_the_hand",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1798648354590,
+      "tag": "0033_absurd_cerebro",
+      "breakpoints": true
     }
   ]
 }

@@ -21,7 +21,9 @@ test.describe("Worker list data", () => {
 			],
 		});
 		await page.goto("/id/promotions");
-		await expect(page.getByText("Diskon Tanpa Tanggal")).toBeVisible();
+		await expect(
+			page.locator("table").getByText("Diskon Tanpa Tanggal"),
+		).toBeVisible();
 	});
 
 	test("refunded order has a label and no pay button", async ({ page }) => {

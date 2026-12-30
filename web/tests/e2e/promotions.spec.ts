@@ -340,7 +340,7 @@ test.describe("Promotions", () => {
 		await mockApi(page, { signedInAs: "admin", promotions: [PROMO] });
 		await page.goto("/id/promotions");
 		await page
-			.locator("tbody")
+			.locator(".md\\:hidden")
 			.getByRole("button", { name: "Buka menu" })
 			.click();
 		await page.getByRole("menuitem", { name: "Ubah" }).click();

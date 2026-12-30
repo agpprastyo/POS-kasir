@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { ShieldCheck, Users } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ListArea, prefetchList } from "@/components/ListArea";
@@ -164,9 +165,19 @@ function UsersPage() {
 				}
 				className="space-y-4"
 			>
-				<TabsList>
-					<TabsTrigger value="users">{t("users.title")}</TabsTrigger>
-					<TabsTrigger value="roles">{t("roles.title")}</TabsTrigger>
+				<TabsList className="w-full md:w-fit">
+					<TabsTrigger value="users">
+						<Users />
+						<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+							{t("users.title")}
+						</span>
+					</TabsTrigger>
+					<TabsTrigger value="roles">
+						<ShieldCheck />
+						<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+							{t("roles.title")}
+						</span>
+					</TabsTrigger>
 				</TabsList>
 
 				<TabsContent value="users" className="space-y-6">

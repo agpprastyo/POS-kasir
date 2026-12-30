@@ -1,6 +1,7 @@
 import type { OrderStatus } from "@lokakas/shared";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { CheckCircle2, ChefHat, Clock, List, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { KitchenDisplayView } from "@/components/kitchen/KitchenDisplayView";
@@ -266,21 +267,36 @@ function TransactionsPage() {
 					onValueChange={handleTabChange}
 					className="w-full"
 				>
-					<TabsList className="flex w-full overflow-x-auto justify-start h-auto p-1 gap-2 bg-muted/20">
+					<TabsList className="flex w-full overflow-x-auto justify-start h-auto p-1 gap-1 bg-muted/20">
 						<TabsTrigger value="active" className="shrink-0">
-							{t("transactions.tabs.active")}
+							<Clock />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("transactions.tabs.active")}
+							</span>
 						</TabsTrigger>
 						<TabsTrigger value="kitchen" className="shrink-0">
-							{t("transactions.tabs.kitchen", "Dapur")}
+							<ChefHat />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("transactions.tabs.kitchen", "Dapur")}
+							</span>
 						</TabsTrigger>
 						<TabsTrigger value="paid" className="shrink-0">
-							{t("transactions.tabs.history")}
+							<CheckCircle2 />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("transactions.tabs.history")}
+							</span>
 						</TabsTrigger>
 						<TabsTrigger value="cancelled" className="shrink-0">
-							{t("transactions.tabs.cancelled")}
+							<XCircle />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("transactions.tabs.cancelled")}
+							</span>
 						</TabsTrigger>
 						<TabsTrigger value="all" className="shrink-0">
-							{t("transactions.status.all")}
+							<List />
+							<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+								{t("transactions.status.all")}
+							</span>
 						</TabsTrigger>
 					</TabsList>
 				</Tabs>

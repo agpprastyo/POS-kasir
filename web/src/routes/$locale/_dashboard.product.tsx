@@ -14,6 +14,7 @@ import { validateProductsSearch } from "@/components/products/searchSchema";
 import { FloatingActionButton } from "@/components/ui/fab";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useDebounce } from "@/hooks/use-debounce";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useCategoriesListQuery } from "@/lib/api/query/categories";
 import {
 	type Product,
@@ -100,8 +101,10 @@ function ProductsPage() {
 		});
 	}, [currentPage, productsQuery.data?.products]);
 
+	const isMobile = useIsMobile();
 	const mobileProducts =
 		accumulatedProducts.length > 0 ? accumulatedProducts : products;
+	const displayedProducts = isMobile ? mobileProducts : products;
 
 	const trashProductsQuery = useTrashProductsListQuery({
 		limit: searchParams.limit,
@@ -207,44 +210,28 @@ function ProductsPage() {
 				<TabsContent value="active">
 					<ListArea query={productsQuery}>
 						<div className="space-y-4">
-							<div className="md:hidden">
-								{viewMode === "list" ? (
-									<ProductTable
-										products={mobileProducts}
-										emptyMessage={t("products.table.empty")}
-										t={t}
-									/>
-								) : (
-									<ProductGridView
-										products={mobileProducts}
-										emptyMessage={t("products.table.empty")}
-										t={t}
-									/>
-								)}
+							{viewMode === "list" ? (
+								<ProductTable
+									products={displayedProducts}
+									emptyMessage={t("products.table.empty")}
+									t={t}
+								/>
+							) : (
+								<ProductGridView
+									products={displayedProducts}
+									emptyMessage={t("products.table.empty")}
+									t={t}
+								/>
+							)}
 
+							{isMobile ? (
 								<InfiniteScrollSentinel
 									hasMore={currentPage < totalPage}
 									isLoading={productsQuery.isFetching}
 									onLoadMore={handleLoadMore}
 								/>
-							</div>
-
-							<div className="hidden md:block space-y-4">
-								{viewMode === "list" ? (
-									<ProductTable
-										products={products}
-										emptyMessage={t("products.table.empty")}
-										t={t}
-									/>
-								) : (
-									<ProductGridView
-										products={products}
-										emptyMessage={t("products.table.empty")}
-										t={t}
-									/>
-								)}
-
-								{products.length > 0 && (
+							) : (
+								products.length > 0 && (
 									<NewPagination
 										pagination={pagination}
 										onClickPrev={() =>
@@ -254,8 +241,8 @@ function ProductsPage() {
 											handlePageChange((pagination.current_page || 1) + 1)
 										}
 									/>
-								)}
-							</div>
+								)
+							)}
 						</div>
 					</ListArea>
 				</TabsContent>

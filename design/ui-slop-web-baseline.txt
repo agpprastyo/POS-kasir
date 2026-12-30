@@ -1,7 +1,6 @@
 web/src/components/customer-groups/CustomerGroupsTabContent.tsx number-input-no-inputmode 1
 web/src/components/modals/CloseShiftModal.tsx number-input-no-inputmode 1
 web/src/components/orders/CustomerPicker.tsx translucent-focus-ring 1
-web/src/components/promotions/PromotionFormDialog.tsx number-input-no-inputmode 3
 web/src/components/receivables/ReceivablesTabContent.tsx number-input-no-inputmode 1
 web/src/components/settings/NotificationSettingsCard.tsx number-input-no-inputmode 1
 web/src/components/settings/PaymentMethodsCard.tsx number-input-no-inputmode 1

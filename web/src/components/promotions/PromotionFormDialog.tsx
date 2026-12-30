@@ -244,24 +244,48 @@ export function PromotionFormDialog({
 							</div>
 						)}
 					/>
-					<form.Field
-						name="discountValue"
-						children={(field) => (
-							<div className="space-y-2">
-								<Label htmlFor={field.name}>
-									{t("promotions.form.discount_value")}
-								</Label>
-								<Input
-									id={field.name}
-									name={field.name}
-									type="number"
-									min={0}
-									value={field.state.value}
-									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(Number(e.target.value))}
-								/>
-								<FieldErrors errors={field.state.meta.errors} />
-							</div>
+					<form.Subscribe
+						selector={(state) => state.values.discountType}
+						children={(type) => (
+							<form.Field
+								name="discountValue"
+								children={(field) => (
+									<div className="space-y-2">
+										<Label htmlFor={field.name}>
+											{t("promotions.form.discount_value")}
+										</Label>
+										<div className="relative">
+											{type === "fixed" && (
+												<span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted-foreground">
+													Rp
+												</span>
+											)}
+											<Input
+												id={field.name}
+												name={field.name}
+												type="number"
+												inputMode="numeric"
+												min={0}
+												placeholder="0"
+												value={field.state.value === 0 ? "" : field.state.value}
+												onBlur={field.handleBlur}
+												onChange={(e) =>
+													field.handleChange(
+														e.target.value === "" ? 0 : Number(e.target.value),
+													)
+												}
+												className={`font-mono tabular-nums ${type === "fixed" ? "pl-9" : "pr-8"}`}
+											/>
+											{type === "percentage" && (
+												<span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted-foreground">
+													%
+												</span>
+											)}
+										</div>
+										<FieldErrors errors={field.state.meta.errors} />
+									</div>
+								)}
+							/>
 						)}
 					/>
 				</div>
@@ -277,17 +301,27 @@ export function PromotionFormDialog({
 										<Label htmlFor={field.name}>
 											{t("promotions.form.max_discount")}
 										</Label>
-										<Input
-											id={field.name}
-											name={field.name}
-											type="number"
-											min={0}
-											value={field.state.value}
-											onBlur={field.handleBlur}
-											onChange={(e) =>
-												field.handleChange(Number(e.target.value))
-											}
-										/>
+										<div className="relative">
+											<span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted-foreground">
+												Rp
+											</span>
+											<Input
+												id={field.name}
+												name={field.name}
+												type="number"
+												inputMode="numeric"
+												min={0}
+												placeholder="0"
+												value={field.state.value === 0 ? "" : field.state.value}
+												onBlur={field.handleBlur}
+												onChange={(e) =>
+													field.handleChange(
+														e.target.value === "" ? 0 : Number(e.target.value),
+													)
+												}
+												className="pl-9 font-mono tabular-nums"
+											/>
+										</div>
 										<p className="text-sm text-muted-foreground">
 											{t("promotions.form.max_discount_hint")}
 										</p>
@@ -306,15 +340,27 @@ export function PromotionFormDialog({
 							<Label htmlFor={field.name}>
 								{t("promotions.form.min_order")}
 							</Label>
-							<Input
-								id={field.name}
-								name={field.name}
-								type="number"
-								min={0}
-								value={field.state.value}
-								onBlur={field.handleBlur}
-								onChange={(e) => field.handleChange(Number(e.target.value))}
-							/>
+							<div className="relative">
+								<span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-muted-foreground">
+									Rp
+								</span>
+								<Input
+									id={field.name}
+									name={field.name}
+									type="number"
+									inputMode="numeric"
+									min={0}
+									placeholder="0"
+									value={field.state.value === 0 ? "" : field.state.value}
+									onBlur={field.handleBlur}
+									onChange={(e) =>
+										field.handleChange(
+											e.target.value === "" ? 0 : Number(e.target.value),
+										)
+									}
+									className="pl-9 font-mono tabular-nums"
+								/>
+							</div>
 							<FieldErrors errors={field.state.meta.errors} />
 						</div>
 					)}

@@ -225,6 +225,13 @@
       "when": 1798594967179,
       "tag": "0031_perpetual_legion",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1798599498328,
+      "tag": "0032_white_the_hand",
+      "breakpoints": true
     }
   ]
 }

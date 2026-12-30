@@ -169,6 +169,7 @@ const orderItem = z.strictObject({
 	discountAmount: int.min(0),
 	netSubtotal: int.min(0),
 	note: opt(text),
+	kitchenStatus: text.default("pending"),
 });
 const orderItemOption = z.strictObject({
 	id,

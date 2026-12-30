@@ -1,0 +1,1 @@
+ALTER TABLE `order_items` ADD `kitchen_status` text DEFAULT 'pending' NOT NULL;

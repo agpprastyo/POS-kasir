@@ -21,6 +21,11 @@ import { logActivity } from "../lib/activity";
 import { getCachedJson } from "../lib/cache";
 import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { buildEscPosReceipt } from "../lib/escpos";
+import { hasRemainingQuota } from "../lib/promotionCategoryQuota";
+import {
+	calculateBogoDiscount,
+	calculateProductPromotionDiscount,
+} from "../lib/promotionRules";
 import { created, fail, ok } from "../lib/response";
 import { calculateTaxAndServiceCharge } from "../lib/tax";
 import { findOrderWorkspaces } from "../lib/workspace";
@@ -546,6 +551,14 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 		if (promo.startDate && now < Date.parse(promo.startDate))
 			return fail(c, "Promotion has not started", 400);
 		if (endMs && now >= endMs) return fail(c, "Promotion has expired", 400);
+		if (
+			!hasRemainingQuota({
+				usageLimit: promo.usageLimit,
+				usedCount: promo.usedCount,
+			})
+		) {
+			return fail(c, "Promotion usage limit reached", 400);
+		}
 		if (order.grossTotal < promo.minOrderAmount) {
 			return fail(
 				c,
@@ -555,7 +568,50 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 		}
 	}
 
-	const discount = promo ? computeDiscount(promo, order.grossTotal) : 0;
+	let discount = 0;
+	if (promo) {
+		const cartLines = items.map((i) => ({
+			productId: i.productId,
+			unitPrice: i.priceAtSale,
+			quantity: i.quantity,
+		}));
+		let parsedProductIds: string[] | null = null;
+		if (promo.targetProductIds) {
+			try {
+				const raw = JSON.parse(promo.targetProductIds);
+				if (Array.isArray(raw)) {
+					parsedProductIds = raw.map(String);
+				}
+			} catch {
+				parsedProductIds = null;
+			}
+		}
+
+		if (
+			promo.buyProductId &&
+			promo.buyQuantity &&
+			promo.freeProductId &&
+			promo.freeQuantity
+		) {
+			discount = calculateBogoDiscount(cartLines, {
+				buyProductId: promo.buyProductId,
+				buyQuantity: promo.buyQuantity,
+				freeProductId: promo.freeProductId,
+				freeQuantity: promo.freeQuantity,
+				maxDiscountAmount: promo.maxDiscountAmount,
+			});
+		} else if (parsedProductIds && parsedProductIds.length > 0) {
+			discount = calculateProductPromotionDiscount(cartLines, {
+				discountType: promo.discountType,
+				discountValue: promo.discountValue,
+				maxDiscountAmount: promo.maxDiscountAmount,
+				minOrderAmount: promo.minOrderAmount,
+				targetProductIds: parsedProductIds,
+			});
+		} else {
+			discount = computeDiscount(promo, order.grossTotal);
+		}
+	}
 	const tax = calculateTaxAndServiceCharge(
 		Math.max(0, order.grossTotal - discount),
 		await loadTaxSettings(db),

@@ -34,6 +34,10 @@ export const productUpdate = productFields.partial();
 export const productOptionCreate = z.object({
 	name: z.string().min(1),
 	additionalPrice: z.number().int().nonnegative().optional(),
+	groupName: z.string().trim().min(1).max(60).optional(),
+	isRequired: z.boolean().optional(),
+	maxSelect: z.number().int().min(1).max(20).optional(),
+	stock: z.number().int().nonnegative().nullable().optional(),
 });
 
 /** Query `GET /products`. Tanpa `page`/`limit`: semua produk aktif (respons lama). `barcode`: cocok persis. `search`: nama/barcode/SKU (LIKE, tanpa beda huruf). `category_id`: kategori. */
@@ -77,6 +81,10 @@ export const productOption = z.object({
 	productId: z.string(),
 	name: z.string(),
 	additionalPrice: z.number().int(),
+	groupName: z.string(),
+	isRequired: z.number().int(),
+	maxSelect: z.number().int(),
+	stock: z.number().int().nullable(),
 	imageUrl: z.string().nullable(),
 	deletedAt: z.string().nullable(),
 	createdAt: z.string(),

@@ -64,13 +64,13 @@ test.describe("List pages refetch in place (#332)", () => {
 		await page.goto("/id/customers");
 		const heading = page.getByRole("heading", { level: 1 });
 		const search = page.getByRole("searchbox");
-		await expect(page.getByText("Budi")).toBeVisible();
+		await expect(page.locator("table").getByText("Budi")).toBeVisible();
 		await heading.evaluate((el) => el.setAttribute("data-mark", "same"));
 		await search.evaluate((el) => el.setAttribute("data-mark", "same"));
 		await search.fill("Sari");
 		await expect(page).toHaveURL(/search=Sari/);
 		await expect(page.getByText("Budi")).toHaveCount(0);
-		await expect(page.getByText("Sari").first()).toBeVisible();
+		await expect(page.locator("table").getByText("Sari")).toBeVisible();
 		await expect(heading).toHaveAttribute("data-mark", "same");
 		await expect(search).toHaveAttribute("data-mark", "same");
 	});

@@ -21,41 +21,79 @@ export function CustomersTable({
 	renderActions,
 }: CustomersTableProps) {
 	return (
-		<div className="rounded-sharp border bg-card">
-			<Table>
-				<TableHeader>
-					<TableRow>
-						<TableHead>{t("customers.table.name", "Name")}</TableHead>
-						<TableHead>{t("customers.table.phone", "Phone")}</TableHead>
-						<TableHead>{t("customers.table.email", "Email")}</TableHead>
-						<TableHead>{t("customers.table.address", "Address")}</TableHead>
-						<TableHead className="text-right">
-							{t("customers.table.actions", "Actions")}
-						</TableHead>
-					</TableRow>
-				</TableHeader>
-				<TableBody>
-					{customers.length === 0 ? (
+		<>
+			{/* Mobile card list (< md) */}
+			<div className="divide-y divide-hairline border border-hairline bg-card md:hidden">
+				{customers.length === 0 ? (
+					<div className="flex h-24 items-center justify-center px-4 text-center text-sm text-muted-foreground">
+						{t("customers.table.empty", "No customers found.")}
+					</div>
+				) : (
+					customers.map((customer) => (
+						<div key={customer.id} className="flex flex-col gap-1.5 p-4">
+							<div className="flex items-center justify-between gap-2">
+								<span className="min-w-0 truncate text-sm font-medium text-foreground">
+									{customer.name}
+								</span>
+								<div className="shrink-0">{renderActions(customer)}</div>
+							</div>
+							<div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+								<span className="font-mono tabular-nums">
+									{customer.phone || "-"}
+								</span>
+								{customer.email && (
+									<span className="truncate">{customer.email}</span>
+								)}
+							</div>
+							{customer.address && (
+								<p className="line-clamp-2 text-xs text-muted-foreground">
+									{customer.address}
+								</p>
+							)}
+						</div>
+					))
+				)}
+			</div>
+
+			{/* Desktop table (>= md) */}
+			<div className="hidden rounded-sharp border bg-card md:block">
+				<Table>
+					<TableHeader>
 						<TableRow>
-							<TableCell colSpan={5} className="h-24 text-center">
-								{t("customers.table.empty", "No customers found.")}
-							</TableCell>
+							<TableHead>{t("customers.table.name", "Name")}</TableHead>
+							<TableHead>{t("customers.table.phone", "Phone")}</TableHead>
+							<TableHead>{t("customers.table.email", "Email")}</TableHead>
+							<TableHead>{t("customers.table.address", "Address")}</TableHead>
+							<TableHead className="text-right">
+								{t("customers.table.actions", "Actions")}
+							</TableHead>
 						</TableRow>
-					) : (
-						customers.map((customer) => (
-							<TableRow key={customer.id}>
-								<TableCell className="font-medium">{customer.name}</TableCell>
-								<TableCell>{customer.phone || "-"}</TableCell>
-								<TableCell>{customer.email || "-"}</TableCell>
-								<TableCell>{customer.address || "-"}</TableCell>
-								<TableCell className="text-right">
-									{renderActions(customer)}
+					</TableHeader>
+					<TableBody>
+						{customers.length === 0 ? (
+							<TableRow>
+								<TableCell colSpan={5} className="h-24 text-center">
+									{t("customers.table.empty", "No customers found.")}
 								</TableCell>
 							</TableRow>
-						))
-					)}
-				</TableBody>
-			</Table>
-		</div>
+						) : (
+							customers.map((customer) => (
+								<TableRow key={customer.id}>
+									<TableCell className="font-medium">{customer.name}</TableCell>
+									<TableCell className="font-mono tabular-nums">
+										{customer.phone || "-"}
+									</TableCell>
+									<TableCell>{customer.email || "-"}</TableCell>
+									<TableCell>{customer.address || "-"}</TableCell>
+									<TableCell className="text-right">
+										{renderActions(customer)}
+									</TableCell>
+								</TableRow>
+							))
+						)}
+					</TableBody>
+				</Table>
+			</div>
+		</>
 	);
 }

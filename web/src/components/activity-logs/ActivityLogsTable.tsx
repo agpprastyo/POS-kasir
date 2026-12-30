@@ -91,7 +91,7 @@ export function ActivityLogsTable({
 								)}
 								{cols.isVisible("action") && (
 									<TableCell>
-										<span className="inline-flex items-center rounded-sharp border px-2.5 py-0.5 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-primary text-primary-foreground hover:bg-primary/80">
+										<span className="inline-flex items-center bg-panel px-2 py-0.5 font-mono text-xs text-foreground">
 											{t(`activity_logs.actions.${log.actionType}`, {
 												defaultValue: log.actionType,
 											})}
@@ -124,8 +124,15 @@ export function ActivityLogsTable({
 													{t("activity_logs.table.view")}
 												</span>
 											</Button>
-											<span className="text-sm text-muted-foreground truncate max-w-[200px]">
-												{JSON.stringify(log.details)}
+											<span className="max-w-[200px] truncate text-sm text-muted-foreground">
+												{log.details && typeof log.details === "object"
+													? Object.entries(
+															log.details as Record<string, unknown>,
+														)
+															.slice(0, 2)
+															.map(([k, v]) => `${k}: ${String(v ?? "-")}`)
+															.join(" · ")
+													: String(log.details ?? "-")}
 											</span>
 										</div>
 									</TableCell>

@@ -102,7 +102,6 @@ const OPERATIONAL_PATHS = [
 // mobile card view lands (#843, #848).
 const MOBILE_WIDE_TABLE_BASELINE = new Set<string>([
 	"/id/product/p-1",
-	"/id/customers",
 	"/id/users",
 	"/id/promotions",
 	"/id/activity-logs",

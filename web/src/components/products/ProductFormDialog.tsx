@@ -626,10 +626,34 @@ export function ProductFormDialog({
 								{variants.map((variant, index) => (
 									<div
 										key={index}
-										className="flex items-start gap-3 p-3 border rounded-sharp"
+										className="space-y-3 rounded-sharp border border-hairline bg-panel/40 p-3"
 									>
-										<div className="grid grid-cols-2 gap-2 flex-1">
-											<div className="space-y-1">
+										<div className="flex items-center justify-between gap-2 border-b border-hairline pb-2">
+											<span className="font-mono text-xs font-medium text-foreground">
+												Varian #{index + 1}
+											</span>
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon"
+												className="size-8 text-destructive"
+												onClick={() => handleRemoveVariant(index)}
+												disabled={!variant.isNew}
+												title={
+													!variant.isNew
+														? t("products.form.error_delete_variant")
+														: t("products.actions.delete")
+												}
+											>
+												<Trash className="h-4 w-4" />
+											</Button>
+										</div>
+
+										<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+											<div className="space-y-1 sm:col-span-2">
+												<Label className="text-xs font-medium text-muted-foreground">
+													{t("products.form.variant_name")}
+												</Label>
 												<Input
 													placeholder={t("products.form.variant_name")}
 													value={variant.name}
@@ -640,32 +664,70 @@ export function ProductFormDialog({
 													required
 												/>
 											</div>
-											<div className="space-y-1 relative">
-												<span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-													Rp
-												</span>
+
+											<div className="space-y-1">
+												<Label className="text-xs font-medium text-muted-foreground">
+													{t("products.form.additional_price")}
+												</Label>
+												<div className="relative">
+													<span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+														Rp
+													</span>
+													<Input
+														type="text"
+														inputMode="numeric"
+														placeholder={t("products.form.additional_price")}
+														className="pl-9 font-mono tabular-nums"
+														disabled={!variant.isNew}
+														value={
+															variant.additional_price
+																? formatNumber(variant.additional_price)
+																: ""
+														}
+														onChange={(e) => {
+															const val = e.target.value.replace(/\D/g, "");
+															handleVariantChange(
+																index,
+																"additional_price",
+																Number(val),
+															);
+														}}
+													/>
+												</div>
+											</div>
+
+											<div className="space-y-1">
+												<Label className="text-xs font-medium text-muted-foreground">
+													{t("products.form.variant_stock", {
+														defaultValue: "Stok varian",
+													})}
+												</Label>
 												<Input
-													type="text"
+													type="number"
 													inputMode="numeric"
-													placeholder={t("products.form.additional_price")}
-													className="pl-8"
+													min={0}
+													placeholder="Opsional"
+													className="font-mono tabular-nums"
+													value={variant.stock ?? ""}
 													disabled={!variant.isNew}
-													value={
-														variant.additional_price
-															? formatNumber(variant.additional_price)
-															: ""
-													}
-													onChange={(e) => {
-														const val = e.target.value.replace(/\D/g, "");
+													onChange={(e) =>
 														handleVariantChange(
 															index,
-															"additional_price",
-															Number(val),
-														);
-													}}
+															"stock",
+															e.target.value === ""
+																? null
+																: Number(e.target.value),
+														)
+													}
 												/>
 											</div>
-											<div className="space-y-1">
+
+											<div className="space-y-1 sm:col-span-2">
+												<Label className="text-xs font-medium text-muted-foreground">
+													{t("products.form.variant_group", {
+														defaultValue: "Grup (mis. Ukuran)",
+													})}
+												</Label>
 												<Input
 													placeholder={t("products.form.variant_group", {
 														defaultValue: "Grup (mis. Ukuran)",
@@ -681,44 +743,7 @@ export function ProductFormDialog({
 													}
 												/>
 											</div>
-											<div className="space-y-1">
-												<Input
-													type="number"
-													inputMode="numeric"
-													min={0}
-													placeholder={t("products.form.variant_stock", {
-														defaultValue: "Stok varian",
-													})}
-													value={variant.stock ?? ""}
-													disabled={!variant.isNew}
-													onChange={(e) =>
-														handleVariantChange(
-															index,
-															"stock",
-															e.target.value === ""
-																? null
-																: Number(e.target.value),
-														)
-													}
-												/>
-											</div>
 										</div>
-
-										<Button
-											type="button"
-											variant="ghost"
-											size="icon"
-											className="text-destructive"
-											onClick={() => handleRemoveVariant(index)}
-											disabled={!variant.isNew}
-											title={
-												!variant.isNew
-													? t("products.form.error_delete_variant")
-													: t("products.actions.delete")
-											}
-										>
-											<Trash className="h-4 w-4" />
-										</Button>
 									</div>
 								))}
 								{variants.some((v) => !v.isNew) && (

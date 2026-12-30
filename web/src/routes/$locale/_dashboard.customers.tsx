@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Layers, Users, Wallet } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CustomerGroupsTabContent } from "@/components/customer-groups/CustomerGroupsTabContent";
@@ -151,12 +152,25 @@ function CustomersPage() {
 				}
 				className="w-full"
 			>
-				<TabsList>
-					<TabsTrigger value="customers">{t("customers.title")}</TabsTrigger>
-					<TabsTrigger value="receivables">
-						{t("receivables.title")}
+				<TabsList className="w-full md:w-fit">
+					<TabsTrigger value="customers">
+						<Users />
+						<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+							{t("customers.title")}
+						</span>
 					</TabsTrigger>
-					<TabsTrigger value="groups">{t("customer_groups.title")}</TabsTrigger>
+					<TabsTrigger value="receivables">
+						<Wallet />
+						<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+							{t("receivables.title")}
+						</span>
+					</TabsTrigger>
+					<TabsTrigger value="groups">
+						<Layers />
+						<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+							{t("customer_groups.title")}
+						</span>
+					</TabsTrigger>
 				</TabsList>
 
 				<TabsContent value="customers" className="flex flex-col gap-6 pt-4">

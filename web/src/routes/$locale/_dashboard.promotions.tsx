@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Percent, Ticket } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NewPagination } from "@/components/pagination";
@@ -142,9 +143,19 @@ function PromotionsPage() {
 				}
 				className="w-full"
 			>
-				<TabsList>
-					<TabsTrigger value="promotions">{t("promotions.title")}</TabsTrigger>
-					<TabsTrigger value="vouchers">{t("vouchers.title")}</TabsTrigger>
+				<TabsList className="w-full md:w-fit">
+					<TabsTrigger value="promotions">
+						<Percent />
+						<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+							{t("promotions.title")}
+						</span>
+					</TabsTrigger>
+					<TabsTrigger value="vouchers">
+						<Ticket />
+						<span className="sr-only group-data-active/tab:not-sr-only md:not-sr-only">
+							{t("vouchers.title")}
+						</span>
+					</TabsTrigger>
 				</TabsList>
 
 				<TabsContent value="promotions" className="flex flex-col gap-6 pt-4">

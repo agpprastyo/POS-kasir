@@ -126,6 +126,7 @@ export const RBAC_RULES: Record<string, Need> = {
 	"DELETE /suppliers/{id}": "product.delete",
 	"GET /expenses": "report.view",
 	"GET /reports/export": "report.view",
+	"GET /reports/employees": "report.view",
 	"GET /reports/tax-summary": "report.view",
 	"POST /expenses": "settings.manage",
 	"DELETE /expenses/{id}": "settings.manage",

@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CancellationReport } from "@/components/reports/CancellationReport";
+import { EmployeeMetricsReport } from "@/components/reports/EmployeeMetricsReport";
 import { PerformanceReport } from "@/components/reports/PerformanceReport";
 import { ProductsReport } from "@/components/reports/ProductsReport";
 import { ProfitReport } from "@/components/reports/ProfitReport";
@@ -14,6 +16,7 @@ import { useDateRange } from "@/context/DateRangeContext";
 import {
 	useCancellationReportsQuery,
 	useCashierPerformanceQuery,
+	useEmployeeMetricsReportQuery,
 	useLowStockReportQuery,
 	usePaymentMethodPerformanceQuery,
 	useProductPerformanceQuery,
@@ -84,6 +87,18 @@ function ReportsPage() {
 		isLoading: isLoadingShift,
 		isAllowed: canViewShift,
 	} = useShiftSummaryReportQuery(dateRange.start, dateRange.end);
+	const [commissionRate, setCommissionRate] = useState(0);
+	const [salesTarget, setSalesTarget] = useState(0);
+	const {
+		data: employeeData,
+		isLoading: isLoadingEmployees,
+		isAllowed: canViewEmployees,
+	} = useEmployeeMetricsReportQuery(
+		dateRange.start,
+		dateRange.end,
+		commissionRate,
+		salesTarget,
+	);
 
 	const canViewPerformance = canViewPayments || canViewCashier;
 
@@ -165,6 +180,9 @@ function ReportsPage() {
 						<TabsTrigger value="shifts">
 							{t("reports.tabs.shifts") || "Shifts"}
 						</TabsTrigger>
+					)}
+					{canViewEmployees && (
+						<TabsTrigger value="employees">Karyawan</TabsTrigger>
 					)}
 				</TabsList>
 
@@ -280,6 +298,20 @@ function ReportsPage() {
 							}
 							formatCurrency={formatRupiah}
 							t={t}
+						/>
+					</TabsContent>
+				)}
+
+				{canViewEmployees && (
+					<TabsContent value="employees" className="space-y-4">
+						<EmployeeMetricsReport
+							data={employeeData || []}
+							isLoading={isLoadingEmployees}
+							commissionRate={commissionRate}
+							salesTarget={salesTarget}
+							onCommissionRateChange={setCommissionRate}
+							onSalesTargetChange={setSalesTarget}
+							formatCurrency={formatRupiah}
 						/>
 					</TabsContent>
 				)}

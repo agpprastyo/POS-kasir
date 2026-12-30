@@ -178,6 +178,34 @@ const findHeavyHeadingOrBlur = (page: Page) =>
 		return issues;
 	});
 
+const findTabIssues = (page: Page) =>
+	page.evaluate(() => {
+		const issues: string[] = [];
+		for (const list of document.querySelectorAll('main [role="tablist"]')) {
+			const rect = list.getBoundingClientRect();
+			if (rect.width === 0 || rect.height === 0) continue;
+			if (list.scrollWidth > list.clientWidth + 2) {
+				issues.push(
+					`tablist overflow: ${Math.round(list.scrollWidth)}px > ${Math.round(list.clientWidth)}px`,
+				);
+			}
+			const active = list.querySelector('[role="tab"][aria-selected="true"]');
+			if (!active) continue;
+			for (const span of active.querySelectorAll("span")) {
+				const sRect = span.getBoundingClientRect();
+				if (sRect.width === 0 || sRect.height === 0) continue;
+				const range = document.createRange();
+				range.selectNodeContents(span);
+				if (range.getClientRects().length > 1) {
+					issues.push(
+						`active tab wrapped: "${(span.textContent ?? "").trim().slice(0, 24)}"`,
+					);
+				}
+			}
+		}
+		return issues;
+	});
+
 test.describe("UI slop & mobile-first runtime guardrails (375x812)", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.setViewportSize(MOBILE);
@@ -210,6 +238,10 @@ test.describe("UI slop & mobile-first runtime guardrails (375x812)", () => {
 				expect(await findExternalDemoImages(page)).toEqual([]);
 			}
 			expect(await findHeavyHeadingOrBlur(page)).toEqual([]);
+			expect(
+				await findTabIssues(page),
+				`Mobile tabs issue on ${path}: TabsList must fit 375px and active tab text stay single-line`,
+			).toEqual([]);
 		});
 	}
 

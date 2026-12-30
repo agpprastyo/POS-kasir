@@ -57,6 +57,8 @@ if [ "${1:-}" = "--self-test" ]; then
 	echo 'const a = "https://github.com/shadcn.png";' | chk_tsx 1 "external-demo-asset not caught"
 	echo '<Search className="absolute left-2.5 top-2.5 h-4 w-4" />' | chk_tsx 1 "misaligned-input-icon not caught"
 	printf '%s\n' '<Input' '  type="number"' '  min={0}' '/>' | chk_tsx 1 "number-input-no-inputmode not caught"
+	echo '<div className="divide-y border border-hairline md:hidden">' | chk_tsx 1 "divide-y-mobile-card-list not caught"
+	echo '<CardFooter className="border-t bg-muted/20">' | chk_tsx 1 "cramped-card-footer not caught"
 
 	# Inline allowlist must pass
 	printf '%s\n' '// ui-guard-ignore: transition-all (Radix animated progress bar)' 'const a = "transition-all";' | chk_tsx 0 "ui-guard-ignore rejected"
@@ -233,6 +235,12 @@ for dir in "$@"; do
 						}
 						if (!has_im) emit(i, "number-input-no-inputmode", code)
 					}
+
+					if (is_tsx && ((code ~ /(^|[^A-Za-z0-9_-])divide-y([^A-Za-z0-9_-]|$)/ && code ~ /(^|[^A-Za-z0-9_-])md:hidden([^A-Za-z0-9_-]|$)/) || (code ~ /(^|[^A-Za-z0-9_-])md:hidden([^A-Za-z0-9_-]|$)/ && code ~ /(^|[^A-Za-z0-9_-])divide-y([^A-Za-z0-9_-]|$)/)))
+						emit(i, "divide-y-mobile-card-list", code)
+
+					if (is_tsx && code ~ /<CardFooter/ && code ~ /border-t/ && code ~ /bg-muted\/20/)
+						emit(i, "cramped-card-footer", code)
 				}
 			}
 		' "$f" >>"$tmp/raw"

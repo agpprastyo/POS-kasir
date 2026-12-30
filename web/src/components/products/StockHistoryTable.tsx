@@ -86,9 +86,12 @@ export const StockHistoryTable = ({ productId }: StockHistoryTableProps) => {
 	return (
 		<div className="space-y-4">
 			{/* Mobile card list (< md) */}
-			<div className="divide-y divide-hairline border border-hairline bg-card md:hidden">
+			<div className="flex flex-col gap-3 md:hidden">
 				{history.map((item: StockHistoryItem) => (
-					<div key={item.id} className="flex flex-col gap-1.5 p-4">
+					<div
+						key={item.id}
+						className="flex flex-col gap-1.5 border border-hairline bg-card p-4"
+					>
 						<div className="flex items-center justify-between gap-2">
 							<span className="font-mono text-xs text-muted-foreground tabular-nums">
 								{item.created_at ? formatDateTime(item.created_at) : "-"}

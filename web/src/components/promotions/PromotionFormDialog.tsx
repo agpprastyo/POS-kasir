@@ -49,6 +49,11 @@ export const createPromotionSchema = (t: TFunction) =>
 				.number()
 				.int(t("promotions.form.errors.min_order_invalid"))
 				.nonnegative(t("promotions.form.errors.min_order_invalid")),
+			startDate: z.string().optional(),
+			endDate: z.string().optional(),
+			startTime: z.string().optional(),
+			endTime: z.string().optional(),
+			usageLimit: z.number().int().nonnegative().optional(),
 			isActive: z.boolean(),
 		})
 		.refine((v) => v.discountType !== "percentage" || v.discountValue <= 100, {
@@ -66,6 +71,11 @@ const EMPTY: PromotionFormValues = {
 	discountValue: 0,
 	maxDiscountAmount: 0,
 	minOrderAmount: 0,
+	startDate: "",
+	endDate: "",
+	startTime: "",
+	endTime: "",
+	usageLimit: 0,
 	isActive: true,
 };
 
@@ -76,6 +86,11 @@ const fromPromotion = (p: Promotion): PromotionFormValues => ({
 	discountValue: p.discountValue,
 	maxDiscountAmount: p.maxDiscountAmount ?? 0,
 	minOrderAmount: p.minOrderAmount,
+	startDate: p.startDate ?? "",
+	endDate: p.endDate ?? "",
+	startTime: p.startTime ?? "",
+	endTime: p.endTime ?? "",
+	usageLimit: p.usageLimit ?? 0,
 	isActive: p.isActive,
 });
 
@@ -362,6 +377,105 @@ export function PromotionFormDialog({
 								/>
 							</div>
 							<FieldErrors errors={field.state.meta.errors} />
+						</div>
+					)}
+				/>
+
+				<div className="grid grid-cols-2 gap-4">
+					<form.Field
+						name="startDate"
+						children={(field) => (
+							<div className="space-y-2">
+								<Label htmlFor={field.name}>Mulai Tanggal</Label>
+								<Input
+									id={field.name}
+									name={field.name}
+									type="date"
+									value={field.state.value ?? ""}
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(e.target.value)}
+								/>
+							</div>
+						)}
+					/>
+					<form.Field
+						name="endDate"
+						children={(field) => (
+							<div className="space-y-2">
+								<Label htmlFor={field.name}>Sampai Tanggal</Label>
+								<Input
+									id={field.name}
+									name={field.name}
+									type="date"
+									value={field.state.value ?? ""}
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(e.target.value)}
+								/>
+							</div>
+						)}
+					/>
+				</div>
+
+				<div className="grid grid-cols-2 gap-4">
+					<form.Field
+						name="startTime"
+						children={(field) => (
+							<div className="space-y-2">
+								<Label htmlFor={field.name}>Jam Mulai</Label>
+								<Input
+									id={field.name}
+									name={field.name}
+									type="time"
+									value={field.state.value ?? ""}
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(e.target.value)}
+								/>
+							</div>
+						)}
+					/>
+					<form.Field
+						name="endTime"
+						children={(field) => (
+							<div className="space-y-2">
+								<Label htmlFor={field.name}>Jam Selesai</Label>
+								<Input
+									id={field.name}
+									name={field.name}
+									type="time"
+									value={field.state.value ?? ""}
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(e.target.value)}
+								/>
+							</div>
+						)}
+					/>
+				</div>
+
+				<form.Field
+					name="usageLimit"
+					children={(field) => (
+						<div className="space-y-2">
+							<Label htmlFor={field.name}>Batas Kuota Penggunaan</Label>
+							<Input
+								id={field.name}
+								name={field.name}
+								type="number"
+								inputMode="numeric"
+								min={0}
+								placeholder="0"
+								value={
+									!field.state.value || field.state.value === 0
+										? ""
+										: field.state.value
+								}
+								onBlur={field.handleBlur}
+								onChange={(e) =>
+									field.handleChange(
+										e.target.value === "" ? 0 : Number(e.target.value),
+									)
+								}
+								className="font-mono tabular-nums"
+							/>
 						</div>
 					)}
 				/>

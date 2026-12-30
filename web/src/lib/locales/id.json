@@ -134,6 +134,7 @@
 		"filter_user": "Semua Kasir",
 		"tabs": {
 			"active": "Aktif",
+			"kitchen": "Dapur",
 			"history": "Riwayat",
 			"cancelled": "Dibatalkan"
 		},

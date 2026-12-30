@@ -134,6 +134,7 @@
 		"filter_user": "All Cashiers",
 		"tabs": {
 			"active": "Active",
+			"kitchen": "Kitchen",
 			"history": "History",
 			"cancelled": "Cancelled"
 		},

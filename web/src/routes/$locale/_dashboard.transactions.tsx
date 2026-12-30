@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { KitchenDisplayView } from "@/components/kitchen/KitchenDisplayView";
 import { NewPagination } from "@/components/pagination.tsx";
 import { PaymentDialog } from "@/components/payment/PaymentDialog";
 import { CancellationDialog } from "@/components/transactions/CancellationDialog";
@@ -24,7 +25,7 @@ import { guardRoute } from "@/lib/auth/route-guard";
 import { enumSearch, numSearch, strSearch } from "@/lib/searchParams";
 import { toast } from "@/lib/toast";
 
-const STATUSES = ["active", "paid", "cancelled", "all"] as const;
+const STATUSES = ["active", "kitchen", "paid", "cancelled", "all"] as const;
 
 export const Route = createFileRoute("/$locale/_dashboard/transactions")({
 	beforeLoad: guardRoute("/$locale/transactions"),
@@ -269,6 +270,9 @@ function TransactionsPage() {
 						<TabsTrigger value="active" className="shrink-0">
 							{t("transactions.tabs.active")}
 						</TabsTrigger>
+						<TabsTrigger value="kitchen" className="shrink-0">
+							{t("transactions.tabs.kitchen", "Dapur")}
+						</TabsTrigger>
 						<TabsTrigger value="paid" className="shrink-0">
 							{t("transactions.tabs.history")}
 						</TabsTrigger>
@@ -281,34 +285,40 @@ function TransactionsPage() {
 					</TabsList>
 				</Tabs>
 
-				<div className="rounded-sharp border-0 bg-card overflow-hidden">
-					<TransactionTable
-						orders={orders}
-						isLoading={isLoading}
-						userMap={userMap}
-						mutatingOrderId={mutatingOrderId}
-						handleStatusUpdate={handleStatusUpdate}
-						handleOpenPayment={handleOpenPayment}
-						handleOpenCancel={handleOpenCancel}
-						handleOpenRefund={handleOpenRefund}
-						canUpdateStatus={canUpdateStatus}
-						canCancel={canCancel}
-						canRefund={canRefund}
-						canPay={canPay}
-						t={t}
-					/>
-				</div>
+				{selectedTab === "kitchen" ? (
+					<KitchenDisplayView />
+				) : (
+					<>
+						<div className="rounded-sharp border-0 bg-card overflow-hidden">
+							<TransactionTable
+								orders={orders}
+								isLoading={isLoading}
+								userMap={userMap}
+								mutatingOrderId={mutatingOrderId}
+								handleStatusUpdate={handleStatusUpdate}
+								handleOpenPayment={handleOpenPayment}
+								handleOpenCancel={handleOpenCancel}
+								handleOpenRefund={handleOpenRefund}
+								canUpdateStatus={canUpdateStatus}
+								canCancel={canCancel}
+								canRefund={canRefund}
+								canPay={canPay}
+								t={t}
+							/>
+						</div>
 
-				{pagination && (
-					<NewPagination
-						pagination={pagination}
-						onClickPrev={() =>
-							handlePageChange((pagination.current_page || 1) - 1)
-						}
-						onClickNext={() =>
-							handlePageChange((pagination.current_page || 1) + 1)
-						}
-					/>
+						{pagination && (
+							<NewPagination
+								pagination={pagination}
+								onClickPrev={() =>
+									handlePageChange((pagination.current_page || 1) - 1)
+								}
+								onClickNext={() =>
+									handlePageChange((pagination.current_page || 1) + 1)
+								}
+							/>
+						)}
+					</>
 				)}
 			</div>
 

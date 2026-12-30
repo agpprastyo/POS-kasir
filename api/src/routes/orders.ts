@@ -276,6 +276,7 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 		const orderItemId = crypto.randomUUID();
 
 		if (item.optionIds?.length) {
+			const groupCounts = new Map<string, number>();
 			for (const optId of item.optionIds) {
 				const opt = optionById.get(optId);
 				if (!opt || opt.productId !== product.id || opt.deletedAt) {
@@ -285,6 +286,19 @@ orderRoutes.post("/", requireIdempotency, async (c) => {
 						400,
 					);
 				}
+				if (
+					opt.stock !== null &&
+					opt.stock !== undefined &&
+					opt.stock < item.quantity
+				) {
+					return fail(c, `Insufficient stock for option ${opt.name}`, 409);
+				}
+				const group = opt.groupName || "default";
+				const nextCount = (groupCounts.get(group) ?? 0) + 1;
+				if (opt.maxSelect && nextCount > opt.maxSelect) {
+					return fail(c, `Too many options selected for group ${group}`, 400);
+				}
+				groupCounts.set(group, nextCount);
 				optionsPrice += opt.additionalPrice;
 				optionRows.push({
 					id: crypto.randomUUID(),

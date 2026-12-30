@@ -341,7 +341,7 @@ test.describe("Promotions", () => {
 		await page.goto("/id/promotions");
 		await page
 			.locator(".md\\:hidden")
-			.getByRole("button", { name: "Buka menu" })
+			.getByRole("button", { name: "Buka menu", exact: true })
 			.click();
 		await page.getByRole("menuitem", { name: "Ubah" }).click();
 		const sheet = page.getByRole("dialog");

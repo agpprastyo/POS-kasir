@@ -6,10 +6,6 @@
 		outline: 2px solid var(--ring);
 		outline-offset: 2px;
 	}
-
-	.on-dark :focus-visible {
-		outline-color: var(--accent);
-	}
 }
 
 .receipt-zigzag {
@@ -17,4 +13,89 @@
 		linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat,
 		conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)
 		bottom / 12px 6px repeat-x;
+}
+
+.acc summary {
+	list-style: none;
+}
+
+.acc summary::-webkit-details-marker {
+	display: none;
+}
+
+.acc[open] > summary .chev {
+	transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	@keyframes line-in {
+		from {
+			opacity: 0;
+			translate: 0 -4px;
+		}
+	}
+
+	@keyframes paper-feed {
+		50% {
+			translate: 0 10px;
+		}
+	}
+
+	.receipt-line {
+		animation: line-in 180ms var(--ds-ease-out);
+	}
+
+	.receipt-feed {
+		animation: paper-feed 340ms var(--ds-ease-out);
+	}
+
+	.panel-enter {
+		transition:
+			opacity 200ms var(--ds-ease-out),
+			translate 200ms var(--ds-ease-out);
+	}
+
+	@starting-style {
+		.panel-enter {
+			opacity: 0;
+			translate: 0 6px;
+		}
+	}
+
+	@supports (interpolate-size: allow-keywords) {
+		.acc {
+			interpolate-size: allow-keywords;
+		}
+
+		.acc::details-content {
+			height: 0;
+			opacity: 0;
+			overflow: clip;
+			transition:
+				height 200ms var(--ds-ease-out),
+				opacity 180ms var(--ds-ease-out),
+				content-visibility 200ms;
+			transition-behavior: allow-discrete;
+		}
+
+		.acc[open]::details-content {
+			height: auto;
+			opacity: 1;
+		}
+	}
+
+	@supports ((animation-timeline: view()) and (animation-range: entry)) {
+		@keyframes reveal-up {
+			from {
+				opacity: 0;
+				translate: 0 10px;
+			}
+		}
+
+		.reveal {
+			animation: reveal-up linear both;
+			animation-timeline: view();
+			animation-range: entry 0% entry 22%;
+		}
+	}
 }

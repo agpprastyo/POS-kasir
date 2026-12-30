@@ -11,17 +11,19 @@ export interface Dict {
 	meta: { title: string; description: string };
 	nav: {
 		tagline: string;
+		preview: string;
+		selfHost: string;
+		pricing: string;
 		faq: string;
 		repo: string;
 		demo: string;
 		themeToDark: string;
 		themeToLight: string;
 		langLabel: string;
-		pricing: string;
 		menu: string;
 		closeMenu: string;
 	};
-	hero: { title: string; lead: string; demo: string; repo: string };
+	hero: { title: string; lead: string; demo: string; selfHost: string };
 	workbench: {
 		title: string;
 		sample: string;
@@ -30,6 +32,8 @@ export interface Dict {
 		reduce: string;
 		count: string;
 		empty: string;
+		payLabel: string;
+		methods: string[];
 		total: string;
 		thanks: string;
 		print: string;
@@ -37,11 +41,32 @@ export interface Dict {
 		printEmpty: string;
 		shop: string;
 		cashier: string;
-		items: { name: string; price: number }[];
+		items: { name: string; cat: string; price: number }[];
+	};
+	showcase: {
+		title: string;
+		lead: string;
+		tablistLabel: string;
+		screens: {
+			id: string;
+			tab: string;
+			caption: string;
+			src: string;
+		}[];
 	};
 	benefits: { title: string; lead: string; demo: string; items: Titled[] };
-	specs: Titled[];
-	tech: { name: string; body: string }[];
+	cloudflare: Titled[];
+	pricing: {
+		title: string;
+		name: string;
+		price: string;
+		body: string;
+		items: string[];
+		note: string;
+		demo: string;
+		selfHost: string;
+	};
+	faq: { title: string; items: { q: string; a: string }[] };
 	demo: {
 		title: string;
 		tablistLabel: string;
@@ -54,31 +79,26 @@ export interface Dict {
 	};
 	selfHost: {
 		title: string;
+		lead: string;
+		steps: string[];
+		button: string;
+		guide: string;
+		cliToggle: string;
+		stackToggle: string;
 		copyAll: string;
 		commands: string;
 		setupTitle: string;
 		deployTitle: string;
 		setup: string[];
 		deploy: string[];
-		button: string;
+		stack: { name: string; body: string }[];
 	};
-	faq: { title: string; items: { q: string; a: string }[] };
 	cta: {
 		title: string;
 		body: string;
 		demo: string;
+		deploy: string;
 		repo: string;
-		selfHost: string;
-	};
-	pricing: {
-		title: string;
-		name: string;
-		price: string;
-		body: string;
-		items: string[];
-		note: string;
-		repo: string;
-		selfHost: string;
 	};
 	notFound: { title: string; body: string; home: string };
 	footer: {
@@ -94,199 +114,255 @@ export interface Dict {
 	legal: Legal;
 }
 
+const ITEMS_ID = [
+	{ name: "Kopi Susu", cat: "Minuman", price: 18000 },
+	{ name: "Americano", cat: "Minuman", price: 15000 },
+	{ name: "Roti Bakar", cat: "Makanan", price: 22000 },
+	{ name: "Croissant", cat: "Makanan", price: 20000 },
+	{ name: "Nasi Goreng", cat: "Makanan", price: 28000 },
+	{ name: "Teh Tarik", cat: "Minuman", price: 12000 },
+];
+
+const ITEMS_EN = ITEMS_ID.map((x) => ({
+	...x,
+	cat: x.cat === "Minuman" ? "Drinks" : "Food",
+}));
+
+const SETUP_CLI = [
+	"git clone https://github.com/agpprastyo/lokakas.git",
+	"cd lokakas && bun install",
+	"cd api && npx wrangler login",
+	"npx wrangler d1 create pos_kasir_db",
+	"npx wrangler kv namespace create KV",
+	"npx wrangler r2 bucket create pos-kasir-assets",
+];
+
+const DEPLOY_CLI = [
+	"npx wrangler secret put BETTER_AUTH_SECRET",
+	"bun run db:migrate:remote",
+	"bun run db:seed:remote",
+	"bun run deploy",
+	"node scripts/create-admin.mjs --email EMAIL --password PASSWORD --remote",
+];
+
+const STACK_NAMES = [
+	"Workers + Hono",
+	"Cloudflare D1",
+	"Cloudflare R2",
+	"Better Auth",
+	"Midtrans",
+	"Web Bluetooth",
+];
+
+const mkStack = (bodies: string[]) =>
+	STACK_NAMES.map((name, i) => ({ name, body: bodies[i] }));
+
+const SCREEN_IDS = ["pos", "dashboard", "products"] as const;
+const mkScreens = (rows: [string, string][]) =>
+	SCREEN_IDS.map((id, i) => ({
+		id,
+		tab: rows[i][0],
+		caption: rows[i][1],
+		src: `/preview-${id}.webp`,
+	}));
+
 const id: Dict = {
 	htmlLang: "id",
 	meta: {
-		title: "LokaKas — Kasir untuk UMKM di Cloudflare Workers",
+		title: "LokaKas — Kasir UMKM, Gratis & Self-Host di Cloudflare",
 		description:
-			"LokaKas: sistem kasir untuk UMKM. Hono di Cloudflare Workers, D1, Better Auth, R2, dan Midtrans.",
+			"Kasir harian untuk UMKM, mudah dipasang sendiri di Cloudflare Free Tier. Pesanan, stok otomatis, QRIS, laporan, dan struk Bluetooth.",
 	},
 	nav: {
-		tagline: "Cloudflare Workers · D1 · Web Bluetooth",
+		tagline: "Kasir UMKM · Gratis & Self-Host di Cloudflare",
+		preview: "Tampilan",
+		selfHost: "Self-host",
+		pricing: "Harga",
 		faq: "FAQ",
 		repo: "GitHub",
 		demo: "Demo",
 		themeToDark: "Gelap",
 		themeToLight: "Terang",
 		langLabel: "Bahasa",
-		pricing: "Harga",
 		menu: "Menu",
 		closeMenu: "Tutup",
 	},
 	hero: {
-		title: "Kasir yang berjalan di edge, dari pesanan sampai settlement.",
-		lead: "LokaKas menangani checkout, shift, stok, dan pembayaran untuk toko kecil. API berjalan di Cloudflare Workers dengan Hono. Data di D1, foto produk di R2.",
+		title: "Kasir harian untuk UMKM, mudah dipasang sendiri di Cloudflare.",
+		lead: "Catat pesanan, potong stok otomatis, terima Tunai atau QRIS, dan cetak struk Bluetooth dari browser. Gratis tanpa langganan di akun Cloudflare Anda.",
 		demo: "Buka demo",
-		repo: "Lihat kode",
+		selfHost: "Pasang di Cloudflare",
 	},
 	workbench: {
-		title: "Keypad produk",
-		sample: "Data contoh",
+		title: "Coba keypad kasir",
+		sample: "Simulasi kasir",
 		reset: "Reset",
 		add: "Tambah",
 		reduce: "Kurangi",
 		count: "jumlah",
-		empty: "Belum ada item. Pilih produk.",
+		empty: "Belum ada item. Pilih menu.",
+		payLabel: "Metode bayar",
+		methods: ["Tunai", "QRIS"],
 		total: "Total",
 		thanks: "Terima kasih. Simpan struk ini.",
 		print: "Cetak struk 58 mm (simulasi)",
 		printed: "Struk terkirim ke printer 58 mm (simulasi).",
-		printEmpty: "Struk kosong. Tambah item dulu.",
-		shop: "Kedai Contoh",
+		printEmpty: "Struk kosong. Tambah produk dulu.",
+		shop: "Kedai Kopi Nalar",
 		cashier: "Kasir",
-		items: [
-			{ name: "Kopi Susu", price: 18000 },
-			{ name: "Americano", price: 15000 },
-			{ name: "Roti Bakar", price: 22000 },
-			{ name: "Croissant", price: 20000 },
-			{ name: "Nasi Goreng", price: 28000 },
-			{ name: "Teh Tarik", price: 12000 },
-		],
+		items: ITEMS_ID,
+	},
+	showcase: {
+		title: "Tampilan aplikasi web",
+		lead: "Satu aplikasi web ringan untuk laptop, tablet, dan HP kasir.",
+		tablistLabel: "Tampilan aplikasi",
+		screens: mkScreens([
+			[
+				"Kasir Harian",
+				"Pilih kategori, ketuk menu, makan di tempat atau bawa pulang, lalu bayar.",
+			],
+			[
+				"Ringkasan & Laporan",
+				"Pantau omzet harian, grafik tren 7 hari, dan produk terlaris.",
+			],
+			[
+				"Produk & Stok",
+				"Atur harga, kategori, CSV, serta penanda stok menipis otomatis.",
+			],
+		]),
 	},
 	benefits: {
-		title: "Untuk pemilik toko dan kasir",
-		lead: "Yang bisa dikerjakan LokaKas di toko Anda sehari-hari.",
+		title: "Untuk operasional toko harian",
+		lead: "Kasir cepat melayani, pemilik pegang kendali stok dan laba.",
 		demo: "Coba demo",
 		items: [
 			{
-				title: "Catat penjualan",
-				body: "Pilih produk, tentukan pesanan makan di tempat atau bawa pulang, lalu bayar. Pelanggan bisa dicatat di pesanan.",
+				title: "Catat pesanan cepat",
+				body: "Pilih produk, makan di tempat atau bawa pulang, lalu bayar.",
 			},
 			{
-				title: "Stok berkurang sendiri",
-				body: "Setiap penjualan mengurangi stok. Stok tidak bisa jadi minus, dan produk yang hampir habis bisa dilihat.",
+				title: "Stok berkurang otomatis",
+				body: "Tiap transaksi memotong stok, menolak minus, dan menandai stok tipis.",
 			},
 			{
 				title: "Tunai, transfer, debit, QRIS",
-				body: "Terima pembayaran tunai, transfer bank, atau debit. QRIS tersedia bila toko memakai Midtrans. Kembalian tunai dihitung otomatis.",
+				body: "Kembalian tunai otomatis. QRIS aktif bila terhubung ke Midtrans.",
 			},
 			{
-				title: "Laporan penjualan",
-				body: "Pemilik dan manager melihat pendapatan, produk terlaris, dan laba. Laporan penjualan bisa diunduh sebagai CSV.",
+				title: "Laporan omzet & laba",
+				body: "Pantau pendapatan, menu terlaris, dan laba harian dengan ekspor CSV.",
 			},
 			{
-				title: "Kasir dengan peran berbeda",
-				body: "Admin, manager, dan kasir punya akses sendiri. Kasir tidak bisa membuka laporan atau mengubah produk.",
+				title: "Akses sesuai peran",
+				body: "Admin, manager, dan kasir terpisah. Kasir tidak bisa ubah harga atau laporan.",
 			},
 			{
-				title: "Cetak struk",
-				body: "Struk dicetak ke printer thermal Bluetooth 58 mm lewat browser Chrome atau Edge.",
+				title: "Cetak struk Bluetooth",
+				body: "Cetak ke printer thermal 58 mm langsung dari Chrome atau Edge.",
 			},
 		],
 	},
-	specs: [
+	cloudflare: [
 		{
-			title: "Printer Web Bluetooth",
-			body: "Struk dicetak lewat Web Bluetooth (ESC/POS, 58 mm) di browser yang mendukungnya, misalnya Chrome atau Edge.",
+			title: "Gratis di Cloudflare",
+			body: "Tanpa sewa VPS atau langganan. Cukup akun Cloudflare Free Tier.",
 		},
 		{
-			title: "Sinkronisasi antar kasir",
-			body: "Daftar dan detail pesanan disegarkan berkala lewat polling HTTP saat tab aktif dan daring.",
+			title: "Pasang dalam menit",
+			body: "Tersedia tombol 1-klik Deploy to Cloudflare dan panduan singkat.",
 		},
 		{
-			title: "Data di D1, foto di R2",
-			body: "Pesanan, item, dan riwayat stok ditulis dalam satu batch D1; trigger menolak stok negatif. Foto produk disimpan di R2.",
+			title: "Data milik toko",
+			body: "Pesanan, stok, dan foto tersimpan di akun Anda dan bisa ekspor CSV.",
 		},
 		{
-			title: "Tiga peran",
-			body: "Admin, manager, dan cashier dengan hak akses bertingkat. Laporan penjualan dengan ekspor CSV ada di sisi pemilik (manager, admin).",
+			title: "Jalan di browser",
+			body: "Buka di laptop, tablet, atau HP; antar kasir tersinkron otomatis.",
 		},
 	],
-	tech: [
-		{ name: "Hono / Workers", body: "API dan routing" },
-		{ name: "D1", body: "Data dalam SQLite" },
-		{ name: "Better Auth", body: "Sesi dan peran" },
-		{ name: "R2", body: "Foto produk" },
-		{ name: "HTTP Polling", body: "Sinkronisasi pesanan" },
-		{ name: "Midtrans", body: "Pembayaran daring, webhook SHA-512" },
-		{ name: "Web Bluetooth", body: "Printer thermal 58 mm" },
-	],
+	pricing: {
+		title: "Harga",
+		name: "LokaKas Community Edition",
+		price: "Gratis",
+		body: "Open-source (MIT) dan mudah dipasang sendiri di akun Cloudflare Anda.",
+		items: [
+			"Semua fitur kasir: pesanan, stok, shift, laporan, dan cetak struk",
+			"Jalan di Cloudflare Free Tier tanpa kelola server",
+			"Kode terbuka di GitHub, data tetap milik toko Anda",
+			"QRIS opsional lewat akun Midtrans sendiri",
+		],
+		note: "Biaya pemakaian di atas kuota gratis Cloudflare atau Midtrans ditagih penyedia masing-masing.",
+		demo: "Buka demo",
+		selfHost: "Pasang di Cloudflare",
+	},
+	faq: {
+		title: "Pertanyaan umum",
+		items: [
+			{
+				q: "Apakah benar-benar gratis?",
+				a: "Ya, lisensi MIT tanpa biaya langganan. Kuota Cloudflare Free Tier umumnya cukup untuk operasional toko kecil.",
+			},
+			{
+				q: "Apakah perlu sewa server sendiri?",
+				a: "Tidak. Semua berjalan di stack Cloudflare (Workers, D1, KV, R2) lewat tombol Deploy to Cloudflare.",
+			},
+			{
+				q: "Printer apa yang didukung?",
+				a: "Printer thermal Bluetooth 58 mm (ESC/POS) langsung dari Chrome atau Edge.",
+			},
+			{
+				q: "Apakah wajib pakai Midtrans?",
+				a: "Tidak. Tunai, transfer, dan debit langsung siap. Midtrans hanya untuk QRIS otomatis.",
+			},
+			{
+				q: "Apakah stok aman saat ramai?",
+				a: "Aman. Pesanan dan stok diproses atomik agar stok tidak minus dan pesanan ganda dicegah.",
+			},
+		],
+	},
 	demo: {
-		title: "Akun demo",
+		title: "Coba akun demo",
 		tablistLabel: "Peran akun demo",
 		email: "Email",
 		password: "Kata sandi",
 		copy: "Salin",
 		copied: "Disalin",
 		copyFailed: "Gagal menyalin",
-		open: "Buka aplikasi",
+		open: "Buka aplikasi demo",
 	},
 	selfHost: {
-		title: "Self-host",
-		copyAll: "Salin semua perintah",
-		commands: "Perintah",
-		setupTitle: "Setup",
-		deployTitle: "Deploy",
-		setup: [
-			"git clone https://github.com/agpprastyo/lokakas.git",
-			"cd lokakas && bun install",
-			"cd api && npx wrangler login",
-			"npx wrangler d1 create pos_kasir_db",
-			"npx wrangler kv namespace create KV",
-			"npx wrangler r2 bucket create pos-kasir-assets",
-			"# salin database_id (D1) dan id (KV) ke api/wrangler.jsonc",
-		],
-		deploy: [
-			"npx wrangler secret put BETTER_AUTH_SECRET",
-			"# opsional, untuk Midtrans Snap:",
-			"npx wrangler secret put MIDTRANS_SERVER_KEY",
-			"bun run db:migrate:remote",
-			"bun run db:seed:remote",
-			"bun run deploy",
-			"node scripts/create-admin.mjs --email EMAIL --password PASSWORD --remote",
+		title: "Pasang sendiri di Cloudflare",
+		lead: "Mudah di-self-host di stack Cloudflare tanpa sewa VPS.",
+		steps: [
+			"Siapkan akun Cloudflare gratis dan GitHub.",
+			"Klik Deploy to Cloudflare atau jalankan CLI.",
+			"Buat akun admin toko, lalu mulai jualan.",
 		],
 		button: "Deploy to Cloudflare",
-	},
-	faq: {
-		title: "FAQ arsitektur",
-		items: [
-			{
-				q: "Apa stack-nya?",
-				a: "Hono di Cloudflare Workers, D1 (SQLite) untuk data, Better Auth untuk sesi, R2 untuk foto produk, dan Midtrans untuk pembayaran daring.",
-			},
-			{
-				q: "Bagaimana mencegah oversell saat checkout bersamaan?",
-				a: "Batch D1 berjalan sebagai satu transaksi. Trigger pada kolom stok menolak nilai negatif dan membatalkan seluruh batch. Idempotency-Key mencegah pesanan ganda: kunci diklaim di D1 dengan claim token dan hash body, jadi kirim ulang dengan kunci dan body yang sama mengembalikan respons tersimpan. Kunci sama dengan body berbeda ditolak 422. Keduanya diuji.",
-			},
-			{
-				q: "Bagaimana webhook Midtrans diamankan?",
-				a: "Signature SHA-512 dihitung dari order_id, status_code, gross_amount, dan server key, lalu dibandingkan dengan perbandingan waktu-konstan. Jumlah harus cocok dengan total pesanan.",
-			},
-			{
-				q: "Perlu server sendiri?",
-				a: "Tidak. API berjalan di Cloudflare Workers. Kode ada di GitHub dan dapat dipasang di akun Cloudflare sendiri.",
-			},
-			{
-				q: "Printer apa yang didukung?",
-				a: "Printer thermal Bluetooth lewat Web Bluetooth. Fitur ini butuh browser yang mendukungnya, misalnya Chrome atau Edge. Struk dibuat dengan perintah ESC/POS untuk kertas 58 mm.",
-			},
-			{
-				q: "Seberapa matang?",
-				a: "Sudah dipakai untuk alur kasir harian. Anggaran performa dan benchmark ada di repositori GitHub.",
-			},
-		],
+		guide: "Panduan lengkap",
+		cliToggle: "Pasang lewat terminal (CLI)",
+		stackToggle: "Spesifikasi Cloudflare Stack",
+		copyAll: "Salin perintah",
+		commands: "Perintah",
+		setupTitle: "1. Siapkan resource",
+		deployTitle: "2. Migrasi & deploy",
+		setup: SETUP_CLI,
+		deploy: DEPLOY_CLI,
+		stack: mkStack([
+			"API serverless tanpa VPS",
+			"Database SQLite transaksional",
+			"Penyimpanan foto produk",
+			"Login & 3 peran akses",
+			"QRIS opsional",
+			"Cetak struk 58 mm",
+		]),
 	},
 	cta: {
-		title: "Coba sekarang",
-		body: "Buka demo atau baca kodenya.",
+		title: "Siap dicoba untuk toko Anda",
+		body: "Coba demo publik atau pasang gratis di akun Cloudflare Anda.",
 		demo: "Buka demo",
+		deploy: "Deploy to Cloudflare",
 		repo: "Lihat di GitHub",
-		selfHost: "Self-host",
-	},
-	pricing: {
-		title: "Harga",
-		name: "LokaKas Community Edition",
-		price: "Gratis",
-		body: "Open-source (lisensi MIT) dan bisa dipasang sendiri (self-host) di akun Cloudflare Anda. Tidak ada biaya lisensi atau langganan dari LokaKas.",
-		items: [
-			"Semua fitur kasir: pesanan, stok, shift, laporan, dan cetak struk",
-			"Kode sumber terbuka di GitHub",
-			"Berjalan di Cloudflare Free Tier (batas dan biaya Cloudflare berlaku)",
-			"QRIS dan pembayaran daring lewat Midtrans bila Anda mendaftar sendiri",
-		],
-		note: "Saat ini hanya edisi ini yang tersedia. Biaya Cloudflare dan Midtrans ditagih langsung oleh masing-masing penyedia.",
-		repo: "Lihat kode",
-		selfHost: "Panduan self-host",
 	},
 	notFound: {
 		title: "Halaman tidak ditemukan",
@@ -309,196 +385,201 @@ const id: Dict = {
 const en: Dict = {
 	htmlLang: "en",
 	meta: {
-		title: "LokaKas — Point of sale for small shops on Cloudflare Workers",
+		title: "LokaKas — Free Small-Shop POS, Self-Host on Cloudflare",
 		description:
-			"LokaKas: a point of sale for small shops. Hono on Cloudflare Workers, D1, Better Auth, R2, and Midtrans.",
+			"Daily POS for small shops, easy to self-host on Cloudflare Free Tier. Orders, stock, QRIS, reports, and Bluetooth receipts.",
 	},
 	nav: {
-		tagline: "Cloudflare Workers · D1 · Web Bluetooth",
+		tagline: "Small Shop POS · Free & Self-Host on Cloudflare",
+		preview: "Preview",
+		selfHost: "Self-host",
+		pricing: "Pricing",
 		faq: "FAQ",
 		repo: "GitHub",
 		demo: "Demo",
 		themeToDark: "Dark",
 		themeToLight: "Light",
 		langLabel: "Language",
-		pricing: "Pricing",
 		menu: "Menu",
 		closeMenu: "Close",
 	},
 	hero: {
-		title: "A point of sale that runs at the edge, from order to settlement.",
-		lead: "LokaKas handles checkout, shifts, stock, and payments for small shops. The API runs on Cloudflare Workers with Hono. Data lives in D1, product photos in R2.",
+		title:
+			"Daily point of sale for small shops, easy to self-host on Cloudflare.",
+		lead: "Record orders, update stock automatically, accept Cash or QRIS, and print Bluetooth receipts in the browser. Free on your own Cloudflare account.",
 		demo: "Open demo",
-		repo: "View code",
+		selfHost: "Self-host on Cloudflare",
 	},
 	workbench: {
-		title: "Product keypad",
-		sample: "Sample data",
+		title: "Try the cashier keypad",
+		sample: "Cashier sample",
 		reset: "Reset",
 		add: "Add",
 		reduce: "Remove",
 		count: "quantity",
-		empty: "No items yet. Pick a product.",
+		empty: "No items yet. Pick a menu item.",
+		payLabel: "Payment method",
+		methods: ["Cash", "QRIS"],
 		total: "Total",
 		thanks: "Thank you. Keep this receipt.",
 		print: "Print 58 mm receipt (simulated)",
 		printed: "Receipt sent to the 58 mm printer (simulated).",
-		printEmpty: "Receipt is empty. Add an item first.",
-		shop: "Sample Shop",
+		printEmpty: "Receipt is empty. Add a product first.",
+		shop: "Kopi Nalar Cafe",
 		cashier: "Cashier",
-		items: [
-			{ name: "Kopi Susu", price: 18000 },
-			{ name: "Americano", price: 15000 },
-			{ name: "Roti Bakar", price: 22000 },
-			{ name: "Croissant", price: 20000 },
-			{ name: "Nasi Goreng", price: 28000 },
-			{ name: "Teh Tarik", price: 12000 },
-		],
+		items: ITEMS_EN,
+	},
+	showcase: {
+		title: "Inside the web app",
+		lead: "One lightweight web app for laptops, tablets, and phones.",
+		tablistLabel: "App preview",
+		screens: mkScreens([
+			[
+				"Daily Cashier",
+				"Filter categories, tap items, dine-in or take-away, and take payment.",
+			],
+			[
+				"Summary & Reports",
+				"Track daily revenue, 7-day sales trends, and top-selling items.",
+			],
+			[
+				"Products & Stock",
+				"Manage prices, categories, CSV, and low-stock indicators.",
+			],
+		]),
 	},
 	benefits: {
-		title: "For shop owners and cashiers",
-		lead: "What LokaKas does in your shop every day.",
+		title: "Built for daily shop operations",
+		lead: "Fast for cashiers, clear stock and profit control for owners.",
 		demo: "Try the demo",
 		items: [
 			{
-				title: "Record sales",
-				body: "Pick products, choose dine in or take away, then take payment. A customer can be added to the order.",
+				title: "Fast order entry",
+				body: "Pick items, dine-in or take-away, then complete payment.",
 			},
 			{
-				title: "Stock goes down by itself",
-				body: "Every sale lowers the stock. Stock cannot go below zero, and products running low can be listed.",
+				title: "Automatic stock tracking",
+				body: "Sales deduct stock, block negatives, and flag low items.",
 			},
 			{
 				title: "Cash, transfer, debit, QRIS",
-				body: "Accept cash, bank transfer, or debit. QRIS is available when the shop uses Midtrans. Change for cash is worked out for you.",
+				body: "Auto cash change. Enable dynamic QRIS with Midtrans.",
 			},
 			{
-				title: "Sales reports",
-				body: "Owners and managers see revenue, best-selling products, and profit. The sales report can be downloaded as CSV.",
+				title: "Sales & profit reports",
+				body: "Track revenue, best-sellers, and daily profit with CSV export.",
 			},
 			{
-				title: "Cashiers with different roles",
-				body: "Admin, manager, and cashier each get their own access. A cashier cannot open reports or change products.",
+				title: "Role-based access",
+				body: "Admin, manager, and cashier roles keep prices and reports protected.",
 			},
 			{
-				title: "Print receipts",
-				body: "Receipts print on a 58 mm Bluetooth thermal printer from Chrome or Edge.",
+				title: "Bluetooth receipts",
+				body: "Print to 58 mm thermal printers straight from Chrome or Edge.",
 			},
 		],
 	},
-	specs: [
+	cloudflare: [
 		{
-			title: "Web Bluetooth printer",
-			body: "Receipts print over Web Bluetooth (ESC/POS, 58 mm) in a browser that supports it, such as Chrome or Edge.",
+			title: "Free on Cloudflare",
+			body: "No VPS or monthly fee. Runs on Cloudflare Free Tier.",
 		},
 		{
-			title: "Sync between cashiers",
-			body: "Order lists and details refresh periodically over HTTP polling while the tab is active and online.",
+			title: "Deploy in minutes",
+			body: "One-click Deploy to Cloudflare plus a short setup guide.",
 		},
 		{
-			title: "Data in D1, photos in R2",
-			body: "The order, its items, and the stock history are written in one D1 batch; a trigger rejects negative stock. Product photos are stored in R2.",
+			title: "You own your data",
+			body: "Orders, stock, and photos stay in your account with CSV export.",
 		},
 		{
-			title: "Three roles",
-			body: "Admin, manager, and cashier with tiered access. Sales reports with CSV export are on the owner side (manager, admin).",
+			title: "Runs in any browser",
+			body: "Use laptops, tablets, or phones; cashiers sync automatically.",
 		},
 	],
-	tech: [
-		{ name: "Hono / Workers", body: "API and routing" },
-		{ name: "D1", body: "Data in SQLite" },
-		{ name: "Better Auth", body: "Sessions and roles" },
-		{ name: "R2", body: "Product photos" },
-		{ name: "HTTP Polling", body: "Order synchronization" },
-		{ name: "Midtrans", body: "Online payment, SHA-512 webhook" },
-		{ name: "Web Bluetooth", body: "58 mm thermal printer" },
-	],
+	pricing: {
+		title: "Pricing",
+		name: "LokaKas Community Edition",
+		price: "Free",
+		body: "Open-source (MIT) and easy to self-host on your own Cloudflare account.",
+		items: [
+			"All POS features: orders, stock, shifts, reports, and receipt printing",
+			"Runs on Cloudflare Free Tier with no servers to manage",
+			"Open-source on GitHub; shop data stays in your account",
+			"Optional QRIS through your own Midtrans account",
+		],
+		note: "Usage above Cloudflare free limits or Midtrans fees are billed by each provider.",
+		demo: "Open demo",
+		selfHost: "Self-host on Cloudflare",
+	},
+	faq: {
+		title: "Frequently asked questions",
+		items: [
+			{
+				q: "Is it really free?",
+				a: "Yes, MIT open-source with no subscription. Cloudflare Free Tier usually covers small-shop traffic.",
+			},
+			{
+				q: "Do I need my own server?",
+				a: "No. Everything runs on Cloudflare (Workers, D1, KV, R2) via Deploy to Cloudflare.",
+			},
+			{
+				q: "Which printers are supported?",
+				a: "58 mm Bluetooth thermal printers (ESC/POS) directly from Chrome or Edge.",
+			},
+			{
+				q: "Is Midtrans required?",
+				a: "No. Cash, bank transfer, and debit work immediately. Midtrans is only for QRIS.",
+			},
+			{
+				q: "Is stock safe during rush hours?",
+				a: "Yes. Orders and stock update atomically so stock never goes negative and duplicates are blocked.",
+			},
+		],
+	},
 	demo: {
-		title: "Demo accounts",
+		title: "Try demo accounts",
 		tablistLabel: "Demo account role",
 		email: "Email",
 		password: "Password",
 		copy: "Copy",
 		copied: "Copied",
 		copyFailed: "Copy failed",
-		open: "Open app",
+		open: "Open demo app",
 	},
 	selfHost: {
-		title: "Self-host",
-		copyAll: "Copy all commands",
-		commands: "Commands",
-		setupTitle: "Setup",
-		deployTitle: "Deploy",
-		setup: [
-			"git clone https://github.com/agpprastyo/lokakas.git",
-			"cd lokakas && bun install",
-			"cd api && npx wrangler login",
-			"npx wrangler d1 create pos_kasir_db",
-			"npx wrangler kv namespace create KV",
-			"npx wrangler r2 bucket create pos-kasir-assets",
-			"# copy database_id (D1) and id (KV) into api/wrangler.jsonc",
-		],
-		deploy: [
-			"npx wrangler secret put BETTER_AUTH_SECRET",
-			"# optional, for Midtrans Snap:",
-			"npx wrangler secret put MIDTRANS_SERVER_KEY",
-			"bun run db:migrate:remote",
-			"bun run db:seed:remote",
-			"bun run deploy",
-			"node scripts/create-admin.mjs --email EMAIL --password PASSWORD --remote",
+		title: "Self-host on Cloudflare",
+		lead: "Built to self-host cleanly on Cloudflare with zero VPS.",
+		steps: [
+			"Prepare a free Cloudflare account and GitHub.",
+			"Click Deploy to Cloudflare or run the CLI.",
+			"Create your shop admin user and start selling.",
 		],
 		button: "Deploy to Cloudflare",
-	},
-	faq: {
-		title: "Architecture FAQ",
-		items: [
-			{
-				q: "What is the stack?",
-				a: "Hono on Cloudflare Workers, D1 (SQLite) for data, Better Auth for sessions, R2 for product photos, and Midtrans for online payment.",
-			},
-			{
-				q: "How is overselling prevented on concurrent checkout?",
-				a: "The D1 batch runs as one transaction. A trigger on the stock column rejects negative values and rolls back the whole batch. Idempotency-Key prevents duplicate orders: the key is claimed in D1 with a claim token and a hash of the body, so a retry with the same key and body returns the stored response. The same key with a different body is rejected with 422. Both are tested.",
-			},
-			{
-				q: "How is the Midtrans webhook secured?",
-				a: "A SHA-512 signature is computed from order_id, status_code, gross_amount, and the server key, then compared in constant time. The amount must match the order total.",
-			},
-			{
-				q: "Do I need my own server?",
-				a: "No. The API runs on Cloudflare Workers. The code is on GitHub and can be deployed to your own Cloudflare account.",
-			},
-			{
-				q: "Which printers are supported?",
-				a: "Bluetooth thermal printers through Web Bluetooth. This needs a browser that supports it, such as Chrome or Edge. Receipts are built with ESC/POS commands for 58 mm paper.",
-			},
-			{
-				q: "How mature is it?",
-				a: "It covers the daily checkout flow. The performance budget and benchmarks are in the GitHub repository.",
-			},
-		],
+		guide: "Full guide",
+		cliToggle: "Deploy via terminal (CLI)",
+		stackToggle: "Cloudflare Stack specs",
+		copyAll: "Copy commands",
+		commands: "Commands",
+		setupTitle: "1. Create resources",
+		deployTitle: "2. Migrate & deploy",
+		setup: SETUP_CLI,
+		deploy: DEPLOY_CLI,
+		stack: mkStack([
+			"Serverless API, zero VPS",
+			"Transactional SQLite DB",
+			"Product photo storage",
+			"Login & 3 access roles",
+			"Optional QRIS",
+			"58 mm thermal receipts",
+		]),
 	},
 	cta: {
-		title: "Try it now",
-		body: "Open the demo or read the code.",
+		title: "Ready for your shop",
+		body: "Try the public demo or deploy free on your Cloudflare account.",
 		demo: "Open demo",
+		deploy: "Deploy to Cloudflare",
 		repo: "View on GitHub",
-		selfHost: "Self-host",
-	},
-	pricing: {
-		title: "Pricing",
-		name: "LokaKas Community Edition",
-		price: "Free",
-		body: "Open-source (MIT license) and self-hostable on your own Cloudflare account. LokaKas charges no license or subscription fee.",
-		items: [
-			"All point of sale features: orders, stock, shifts, reports, and receipt printing",
-			"Source code is open on GitHub",
-			"Runs on the Cloudflare Free Tier (Cloudflare limits and fees apply)",
-			"QRIS and online payment through Midtrans if you register with them yourself",
-		],
-		note: "This is the only edition available today. Cloudflare and Midtrans fees are billed directly by each provider.",
-		repo: "View code",
-		selfHost: "Self-host guide",
 	},
 	notFound: {
 		title: "Page not found",

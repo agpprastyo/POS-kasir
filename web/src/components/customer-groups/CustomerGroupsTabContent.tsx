@@ -26,13 +26,25 @@ import {
 } from "@/lib/api/query/customerGroups";
 import { formatRupiah } from "@/lib/utils";
 
-export function CustomerGroupsTabContent() {
+interface CustomerGroupsTabContentProps {
+	createOpen?: boolean;
+	onCreateOpenChange?: (open: boolean) => void;
+}
+
+export function CustomerGroupsTabContent({
+	createOpen,
+	onCreateOpenChange,
+}: CustomerGroupsTabContentProps = {}) {
 	const { t } = useTranslation();
 	const listQuery = useCustomerGroupsQuery();
 	const createMutation = useCreateCustomerGroupMutation();
 	const deleteMutation = useDeleteCustomerGroupMutation();
 
-	const [open, setOpen] = useState(false);
+	const [internalOpen, setInternalOpen] = useState(false);
+	const isControlled =
+		createOpen !== undefined && onCreateOpenChange !== undefined;
+	const open = isControlled ? createOpen : internalOpen;
+	const setOpen = isControlled ? onCreateOpenChange : setInternalOpen;
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
 	const [discountType, setDiscountType] = useState<"percentage" | "fixed">(
@@ -60,7 +72,7 @@ export function CustomerGroupsTabContent() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			{createMutation.isAllowed && (
+			{!isControlled && createMutation.isAllowed && (
 				<div className="flex justify-end">
 					<Button onClick={() => setOpen(true)}>
 						<Plus className="mr-2 h-4 w-4" />

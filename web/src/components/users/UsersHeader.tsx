@@ -7,12 +7,14 @@ interface UsersHeaderProps {
 	t: any;
 	onCreateClick: () => void;
 	canCreate?: boolean;
+	actionLabel?: string;
 }
 
 export function UsersHeader({
 	t,
 	onCreateClick,
 	canCreate = true,
+	actionLabel,
 }: UsersHeaderProps) {
 	return (
 		<PageHeader
@@ -20,8 +22,9 @@ export function UsersHeader({
 			subtitle={t("users.description")}
 			actions={
 				canCreate && (
-					<Button onClick={onCreateClick}>
-						<Plus className="mr-2 h-4 w-4" /> {t("users.add_button")}
+					<Button onClick={onCreateClick} className="hidden md:inline-flex">
+						<Plus className="mr-2 h-4 w-4" />{" "}
+						{actionLabel ?? t("users.add_button")}
 					</Button>
 				)
 			}

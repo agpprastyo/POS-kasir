@@ -122,7 +122,6 @@ const MOBILE_CHROME_BASELINE = new Set<string>([
 	"/id/transactions?status=all",
 	"/id/customers",
 	"/id/users",
-	"/id/promotions",
 	"/id/activity-logs",
 ]);
 

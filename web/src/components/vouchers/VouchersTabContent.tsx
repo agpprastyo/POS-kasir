@@ -26,12 +26,24 @@ import {
 } from "@/lib/api/query/vouchers";
 import { formatRupiah } from "@/lib/utils";
 
-export function VouchersTabContent() {
+interface VouchersTabContentProps {
+	createOpen?: boolean;
+	onCreateOpenChange?: (open: boolean) => void;
+}
+
+export function VouchersTabContent({
+	createOpen,
+	onCreateOpenChange,
+}: VouchersTabContentProps = {}) {
 	const { t } = useTranslation();
 	const listQuery = useVouchersQuery();
 	const createMutation = useCreateVoucherMutation();
 
-	const [open, setOpen] = useState(false);
+	const [internalOpen, setInternalOpen] = useState(false);
+	const isControlled =
+		createOpen !== undefined && onCreateOpenChange !== undefined;
+	const open = isControlled ? createOpen : internalOpen;
+	const setOpen = isControlled ? onCreateOpenChange : setInternalOpen;
 	const [code, setCode] = useState("");
 	const [discountType, setDiscountType] = useState<"percentage" | "fixed">(
 		"fixed",
@@ -63,7 +75,7 @@ export function VouchersTabContent() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			{createMutation.isAllowed && (
+			{!isControlled && createMutation.isAllowed && (
 				<div className="flex justify-end">
 					<Button onClick={() => setOpen(true)}>
 						<Plus className="mr-2 h-4 w-4" />

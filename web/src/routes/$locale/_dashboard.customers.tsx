@@ -11,7 +11,9 @@ import { CustomersTable } from "@/components/customers/CustomersTable";
 import { ListArea, prefetchList } from "@/components/ListArea";
 import { NewPagination } from "@/components/pagination.tsx";
 import { ReceivablesTabContent } from "@/components/receivables/ReceivablesTabContent";
+import { FloatingActionButton } from "@/components/ui/fab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useCreateCustomerGroupMutation } from "@/lib/api/query/customerGroups";
 import type { Customer } from "@/lib/api/query/customers";
 import {
 	type CustomersListParams,
@@ -65,10 +67,13 @@ function CustomersPage() {
 	const pagination = customersQuery.data?.pagination;
 
 	const { isAllowed: canCreate } = useCreateCustomerMutation();
+	const { isAllowed: canCreateGroup } = useCreateCustomerGroupMutation();
 	const { isAllowed: canEdit } = useUpdateCustomerMutation();
 	const { isAllowed: canDelete } = useDeleteCustomerMutation();
 
+	const [activeTab, setActiveTab] = useState("customers");
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
+	const [groupDialogOpen, setGroupDialogOpen] = useState(false);
 	const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
 		null,
 	);
@@ -94,15 +99,34 @@ function CustomersPage() {
 		setIsDialogOpen(true);
 	};
 
+	const isGroupsTab = activeTab === "groups";
+	const isCustomersTab = activeTab === "customers";
+	const canCreateCurrent = isCustomersTab
+		? canCreate
+		: isGroupsTab
+			? canCreateGroup
+			: false;
+	const actionLabel = isGroupsTab
+		? t("customer_groups.add_button")
+		: t("customers.add_button", "Add Customer");
+	const handleCreateClick = () => {
+		if (isGroupsTab) {
+			setGroupDialogOpen(true);
+		} else {
+			openCreateModal();
+		}
+	};
+
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="flex flex-col gap-6 pb-20 md:pb-0">
 			<CustomersHeader
 				t={t}
-				onCreateClick={openCreateModal}
-				canCreate={canCreate}
+				onCreateClick={handleCreateClick}
+				canCreate={canCreateCurrent}
+				actionLabel={actionLabel}
 			/>
 
-			<Tabs defaultValue="customers" className="w-full">
+			<Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
 				<TabsList>
 					<TabsTrigger value="customers">{t("customers.title")}</TabsTrigger>
 					<TabsTrigger value="receivables">
@@ -153,9 +177,16 @@ function CustomersPage() {
 				</TabsContent>
 
 				<TabsContent value="groups" className="pt-4">
-					<CustomerGroupsTabContent />
+					<CustomerGroupsTabContent
+						createOpen={groupDialogOpen}
+						onCreateOpenChange={setGroupDialogOpen}
+					/>
 				</TabsContent>
 			</Tabs>
+
+			{canCreateCurrent && (
+				<FloatingActionButton label={actionLabel} onClick={handleCreateClick} />
+			)}
 
 			<CustomerFormDialog
 				open={isDialogOpen}

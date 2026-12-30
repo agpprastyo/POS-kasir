@@ -7,12 +7,14 @@ interface PromotionsHeaderProps {
 	t: any;
 	onCreateClick: () => void;
 	canCreate: boolean;
+	actionLabel?: string;
 }
 
 export function PromotionsHeader({
 	t,
 	onCreateClick,
 	canCreate,
+	actionLabel,
 }: PromotionsHeaderProps) {
 	return (
 		<PageHeader
@@ -20,8 +22,9 @@ export function PromotionsHeader({
 			subtitle={t("promotions.description")}
 			actions={
 				canCreate && (
-					<Button onClick={onCreateClick}>
-						<Plus className="mr-2 h-4 w-4" /> {t("promotions.add_button")}
+					<Button onClick={onCreateClick} className="hidden md:inline-flex">
+						<Plus className="mr-2 h-4 w-4" />{" "}
+						{actionLabel ?? t("promotions.add_button")}
 					</Button>
 				)
 			}

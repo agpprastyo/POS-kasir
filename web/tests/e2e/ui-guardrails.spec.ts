@@ -130,6 +130,13 @@ const MOBILE_CHROME_BASELINE = new Set<string>([
 // skips only tracked routes so online/offline runners stay deterministic.
 const EXTERNAL_DEMO_IMAGE_BASELINE = new Set<string>(["/id/account"]);
 
+// Guard 4 ratchet: routes currently overflowing a mobile [role="tablist"] on
+// 375px width. Remove each route once its TabsList fits without overflow.
+const MOBILE_TAB_OVERFLOW_BASELINE = new Set<string>([
+	"/id/reports",
+	"/id/settings",
+]);
+
 const findWideTables = (page: Page) =>
 	page.evaluate(() => {
 		const wide: string[] = [];
@@ -178,6 +185,34 @@ const findHeavyHeadingOrBlur = (page: Page) =>
 		return issues;
 	});
 
+const findTabIssues = (page: Page) =>
+	page.evaluate(() => {
+		const issues: string[] = [];
+		for (const list of document.querySelectorAll('main [role="tablist"]')) {
+			const rect = list.getBoundingClientRect();
+			if (rect.width === 0 || rect.height === 0) continue;
+			if (list.scrollWidth > list.clientWidth + 2) {
+				issues.push(
+					`tablist overflow: ${Math.round(list.scrollWidth)}px > ${Math.round(list.clientWidth)}px`,
+				);
+			}
+			const active = list.querySelector('[role="tab"][aria-selected="true"]');
+			if (!active) continue;
+			for (const span of active.querySelectorAll("span")) {
+				const sRect = span.getBoundingClientRect();
+				if (sRect.width === 0 || sRect.height === 0) continue;
+				const range = document.createRange();
+				range.selectNodeContents(span);
+				if (range.getClientRects().length > 1) {
+					issues.push(
+						`active tab wrapped: "${(span.textContent ?? "").trim().slice(0, 24)}"`,
+					);
+				}
+			}
+		}
+		return issues;
+	});
+
 test.describe("UI slop & mobile-first runtime guardrails (375x812)", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.setViewportSize(MOBILE);
@@ -210,6 +245,18 @@ test.describe("UI slop & mobile-first runtime guardrails (375x812)", () => {
 				expect(await findExternalDemoImages(page)).toEqual([]);
 			}
 			expect(await findHeavyHeadingOrBlur(page)).toEqual([]);
+			const tabIssues = await findTabIssues(page);
+			if (MOBILE_TAB_OVERFLOW_BASELINE.has(path)) {
+				expect(
+					tabIssues.length,
+					`${path} no longer has mobile tab issues — remove it from MOBILE_TAB_OVERFLOW_BASELINE in ui-guardrails.spec.ts`,
+				).toBeGreaterThan(0);
+			} else {
+				expect(
+					tabIssues,
+					`Mobile tabs issue on ${path}: TabsList must fit 375px and active tab text stay single-line`,
+				).toEqual([]);
+			}
 		});
 	}
 

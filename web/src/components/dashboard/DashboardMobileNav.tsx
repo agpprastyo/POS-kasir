@@ -134,6 +134,7 @@ export function DashboardMobileNav({
 				<Link
 					to="/$locale/account"
 					params={{ locale }}
+					search={{ tab: "account" }}
 					aria-label={t("account.title") || "Akun"}
 					className="ml-auto flex size-11 shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
 				>

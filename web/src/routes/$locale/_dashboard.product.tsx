@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
 import { ListArea, prefetchList } from "@/components/ListArea";
 import { NewPagination } from "@/components/pagination.tsx";
 import { ProductFilters } from "@/components/products/ProductFilters";
@@ -13,6 +14,7 @@ import { validateProductsSearch } from "@/components/products/searchSchema";
 import { FloatingActionButton } from "@/components/ui/fab";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useDebounce } from "@/hooks/use-debounce";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useCategoriesListQuery } from "@/lib/api/query/categories";
 import {
 	type Product,
@@ -76,6 +78,33 @@ function ProductsPage() {
 
 	const products = productsQuery.data?.products || [];
 	const pagination = productsQuery.data?.pagination || {};
+	const currentPage = pagination.current_page || searchParams.page || 1;
+	const totalPage = pagination.total_page || 1;
+
+	const [accumulatedProducts, setAccumulatedProducts] = useState<Product[]>([]);
+
+	useEffect(() => {
+		if (!productsQuery.data?.products) return;
+		if (currentPage <= 1) {
+			setAccumulatedProducts(productsQuery.data.products);
+			return;
+		}
+		setAccumulatedProducts((prev) => {
+			const seen = new Set(prev.map((p) => p.id));
+			const next = [...prev];
+			for (const p of productsQuery.data.products) {
+				if (!p.id || !seen.has(p.id)) {
+					next.push(p);
+				}
+			}
+			return next;
+		});
+	}, [currentPage, productsQuery.data?.products]);
+
+	const isMobile = useIsMobile();
+	const mobileProducts =
+		accumulatedProducts.length > 0 ? accumulatedProducts : products;
+	const displayedProducts = isMobile ? mobileProducts : products;
 
 	const trashProductsQuery = useTrashProductsListQuery({
 		limit: searchParams.limit,
@@ -122,9 +151,18 @@ function ProductsPage() {
 		});
 	};
 
-	const handlePageChange = (newPage: number) => {
-		navigate({ to: ".", search: (prev) => ({ ...prev, page: newPage }) });
-	};
+	const handlePageChange = useCallback(
+		(newPage: number) => {
+			navigate({ to: ".", search: (prev) => ({ ...prev, page: newPage }) });
+		},
+		[navigate],
+	);
+
+	const handleLoadMore = useCallback(() => {
+		if (currentPage < totalPage) {
+			handlePageChange(currentPage + 1);
+		}
+	}, [currentPage, totalPage, handlePageChange]);
 
 	const openCreateModal = () => setIsDialogOpen(true);
 
@@ -136,7 +174,7 @@ function ProductsPage() {
 		: undefined;
 
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="flex flex-col gap-6 pb-20 md:pb-0">
 			<ProductHeader
 				canCreate={canCreate}
 				openCreateModal={openCreateModal}
@@ -174,28 +212,36 @@ function ProductsPage() {
 						<div className="space-y-4">
 							{viewMode === "list" ? (
 								<ProductTable
-									products={products}
+									products={displayedProducts}
 									emptyMessage={t("products.table.empty")}
 									t={t}
 								/>
 							) : (
 								<ProductGridView
-									products={products}
+									products={displayedProducts}
 									emptyMessage={t("products.table.empty")}
 									t={t}
 								/>
 							)}
 
-							{products.length > 0 && (
-								<NewPagination
-									pagination={pagination}
-									onClickPrev={() =>
-										handlePageChange((pagination.current_page || 1) - 1)
-									}
-									onClickNext={() =>
-										handlePageChange((pagination.current_page || 1) + 1)
-									}
+							{isMobile ? (
+								<InfiniteScrollSentinel
+									hasMore={currentPage < totalPage}
+									isLoading={productsQuery.isFetching}
+									onLoadMore={handleLoadMore}
 								/>
+							) : (
+								products.length > 0 && (
+									<NewPagination
+										pagination={pagination}
+										onClickPrev={() =>
+											handlePageChange((pagination.current_page || 1) - 1)
+										}
+										onClickNext={() =>
+											handlePageChange((pagination.current_page || 1) + 1)
+										}
+									/>
+								)
 							)}
 						</div>
 					</ListArea>

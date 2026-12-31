@@ -13,6 +13,7 @@
 		"typecheck": "tsc --noEmit",
 		"lint": "biome lint .",
 		"test": "vitest run && node scripts/setup.selfcheck.mjs",
+		"test:coverage": "vitest run --coverage && node scripts/setup.selfcheck.mjs",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate:local": "wrangler d1 migrations apply pos_kasir_db --local",
 		"db:migrate:remote": "wrangler d1 migrations apply pos_kasir_db --remote",
@@ -33,6 +34,7 @@
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.10",
 		"@cloudflare/vitest-pool-workers": "^0.8.40",
+		"@vitest/coverage-istanbul": "3.2.4",
 		"drizzle-kit": "^0.31.1",
 		"typescript": "^5.8.3",
 		"vitest": "^3.1.4",

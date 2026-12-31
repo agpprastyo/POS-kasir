@@ -9,7 +9,6 @@ api/src/lib/emailTemplates.ts
 api/src/lib/escpos.ts
 api/src/lib/features.ts
 api/src/lib/playIntegrity.ts
-api/src/lib/promotionCustomerTargeting.ts
 api/src/lib/promotionSchedule.ts
 api/src/lib/response.ts
 api/src/lib/storage.ts

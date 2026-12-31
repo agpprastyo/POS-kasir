@@ -691,6 +691,8 @@ export const vouchers = sqliteTable(
 		perCustomerLimit: integer("per_customer_limit"),
 		targetCustomerIds: text("target_customer_ids"),
 		targetCustomerGroupIds: text("target_customer_group_ids"),
+		targetProductIds: text("target_product_ids"),
+		targetCategoryIds: text("target_category_ids"),
 		startDate: text("start_date"),
 		endDate: text("end_date"),
 		isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),

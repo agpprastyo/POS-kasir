@@ -53,8 +53,8 @@ export function buildEscPosReceipt(order: PrintableOrder): {
 
 	const pushBytes = (...b: number[]) => bytes.push(...b);
 	const pushText = (text: string) => {
-		const encoded = encoder.encode(text + "\n");
-		for (let i = 0; i < encoded.length; i++) bytes.push(encoded[i]!);
+		const encoded = encoder.encode(`${text}\n`);
+		for (const byte of encoded) bytes.push(byte);
 	};
 
 	// Initialize printer
@@ -136,8 +136,8 @@ export function buildEscPosReceipt(order: PrintableOrder): {
 	pushBytes(GS, 0x56, 0x42, 0x00);
 
 	let binary = "";
-	for (let i = 0; i < bytes.length; i++) {
-		binary += String.fromCharCode(bytes[i]!);
+	for (const byte of bytes) {
+		binary += String.fromCharCode(byte);
 	}
 
 	const previewLines = [

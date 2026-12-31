@@ -149,7 +149,7 @@ voucherRoutes.post("/validate", requirePermission("pos.use"), async (c) => {
 		)
 		.limit(1);
 
-	if (!voucher || !voucher.isActive) {
+	if (!voucher?.isActive) {
 		return fail(c, "Voucher not found or inactive", 404);
 	}
 	const nowMs = Date.now();

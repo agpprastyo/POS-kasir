@@ -21,8 +21,15 @@
 				"noUnusedVariables": "error",
 				"noUnusedImports": "error"
 			},
+			"complexity": {
+				"useOptionalChain": "error"
+			},
+			"style": {
+				"noNonNullAssertion": "error"
+			},
 			"suspicious": {
-				"noExplicitAny": "error"
+				"noExplicitAny": "error",
+				"noCatchAssign": "error"
 			}
 		}
 	},

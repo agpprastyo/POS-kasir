@@ -15,10 +15,6 @@ function routeFiles(): Array<{ name: string; lines: string[] }> {
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-// Known violations tracked for follow-up fixes (ratchet: only shrink).
-const UNGUARDED_JSON_PARSE_BASELINE = ["settings.ts:90", "settings.ts:196"];
-const DATE_ONLY_END_DATE_BASELINE = ["vouchers.ts:159"];
-
 describe("API source invariants", () => {
 	it("wraps every JSON.parse in api/src/routes/ inside a try block", () => {
 		const violations: string[] = [];
@@ -33,9 +29,7 @@ describe("API source invariants", () => {
 				}
 			});
 		}
-		expect(violations.sort()).toEqual(
-			[...UNGUARDED_JSON_PARSE_BASELINE].sort(),
-		);
+		expect(violations).toEqual([]);
 	});
 
 	it("handles date-only endDate through the end of day (86_400_000)", () => {
@@ -51,6 +45,6 @@ describe("API source invariants", () => {
 				}
 			});
 		}
-		expect(violations.sort()).toEqual([...DATE_ONLY_END_DATE_BASELINE].sort());
+		expect(violations).toEqual([]);
 	});
 });

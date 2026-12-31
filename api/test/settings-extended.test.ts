@@ -94,4 +94,62 @@ describe("settings extended routes (/backup, /general, /tax)", () => {
 		expect(got.data.enabled).toBe(true);
 		expect(got.data.taxRatePercent).toBe(11);
 	});
+
+	it("enforces RBAC (403) and handles GET/PUT for /midtrans, /smtp, and /notifications", async () => {
+		expect((await call("GET", "/midtrans", cashier)).status).toBe(403);
+		expect((await call("PUT", "/midtrans", cashier, {})).status).toBe(403);
+		expect((await call("GET", "/smtp", cashier)).status).toBe(403);
+		expect((await call("PUT", "/smtp", cashier, {})).status).toBe(403);
+		expect((await call("GET", "/notifications", cashier)).status).toBe(403);
+		expect((await call("PUT", "/notifications", cashier, {})).status).toBe(403);
+
+		// /midtrans
+		expect((await call("GET", "/midtrans", admin)).status).toBe(200);
+		expect(
+			(await call("PUT", "/midtrans", admin, { isProduction: "yes" })).status,
+		).toBe(400);
+		const midPut = await call("PUT", "/midtrans", admin, {
+			isProduction: false,
+			serverKey: "SB-Mid-server-test-key",
+		});
+		expect(midPut.status).toBe(200);
+		const midGet = (await (await call("GET", "/midtrans", admin)).json()) as {
+			data: { serverKeySet: boolean; source: string };
+		};
+		expect(midGet.data.serverKeySet).toBe(true);
+		expect(midGet.data.source).toBe("db");
+
+		// /smtp
+		expect((await call("GET", "/smtp", admin)).status).toBe(200);
+		expect((await call("PUT", "/smtp", admin, { port: "bad" })).status).toBe(
+			400,
+		);
+		const smtpPut = await call("PUT", "/smtp", admin, {
+			host: "smtp.example.com",
+			port: 587,
+			secure: false,
+			username: "user@example.com",
+			password: "secret-password",
+			fromEmail: "noreply@example.com",
+			fromName: "LokaKas",
+		});
+		expect(smtpPut.status).toBe(200);
+
+		// /notifications
+		expect((await call("GET", "/notifications", admin)).status).toBe(200);
+		expect(
+			(await call("PUT", "/notifications", admin, { sendHour: 99 })).status,
+		).toBe(400);
+		const notifPut = await call("PUT", "/notifications", admin, {
+			enabled: true,
+			sendHour: 8,
+			emailEnabled: true,
+			emailRecipients: ["owner@example.com"],
+			telegramEnabled: false,
+			includeSales: true,
+			includeLowStock: true,
+			includeShifts: true,
+		});
+		expect(notifPut.status).toBe(200);
+	});
 });

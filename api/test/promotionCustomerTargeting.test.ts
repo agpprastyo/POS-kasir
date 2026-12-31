@@ -35,12 +35,12 @@ describe("isCustomerEligible", () => {
 	});
 
 	it("fails closed on malformed or non-array JSON targeting values", () => {
-		expect(
-			isCustomerEligible({ targetCustomerIds: '["c1"' }, "c2", null),
-		).toBe(false);
-		expect(
-			isCustomerEligible({ targetCustomerIds: '"c1"' }, "c1", null),
-		).toBe(false);
+		expect(isCustomerEligible({ targetCustomerIds: '["c1"' }, "c2", null)).toBe(
+			false,
+		);
+		expect(isCustomerEligible({ targetCustomerIds: '"c1"' }, "c1", null)).toBe(
+			false,
+		);
 		expect(
 			isCustomerEligible({ targetCustomerIds: '{"id":"c1"}' }, "c1", null),
 		).toBe(false);

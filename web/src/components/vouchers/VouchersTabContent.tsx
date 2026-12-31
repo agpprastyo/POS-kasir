@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -20,6 +21,8 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { useCategoriesListQuery } from "@/lib/api/query/categories";
+import { useProductsListQuery } from "@/lib/api/query/products";
 import {
 	useCreateVoucherMutation,
 	useVouchersQuery,
@@ -56,6 +59,13 @@ export function VouchersTabContent({
 	const [perCustomerLimit, setPerCustomerLimit] = useState("");
 	const [startDate, setStartDate] = useState("");
 	const [endDate, setEndDate] = useState("");
+	const [targetProductIds, setTargetProductIds] = useState<string[]>([]);
+	const [targetCategoryIds, setTargetCategoryIds] = useState<string[]>([]);
+
+	const { data: productsData } = useProductsListQuery({ limit: 100 });
+	const { data: categoriesData } = useCategoriesListQuery();
+	const products = productsData?.products ?? [];
+	const categories = categoriesData ?? [];
 
 	const rows = listQuery.data ?? [];
 
@@ -76,6 +86,8 @@ export function VouchersTabContent({
 		setPerCustomerLimit("");
 		setStartDate("");
 		setEndDate("");
+		setTargetProductIds([]);
+		setTargetCategoryIds([]);
 	};
 
 	const handleCreate = async () => {
@@ -94,6 +106,14 @@ export function VouchersTabContent({
 			minOrderAmount: toPositiveInt(minOrderAmount),
 			usageLimit: toPositiveInt(usageLimit),
 			perCustomerLimit: toPositiveInt(perCustomerLimit),
+			targetProductIds:
+				targetProductIds.length > 0
+					? JSON.stringify(targetProductIds)
+					: undefined,
+			targetCategoryIds:
+				targetCategoryIds.length > 0
+					? JSON.stringify(targetCategoryIds)
+					: undefined,
 			startDate: startDate || undefined,
 			endDate: endDate || undefined,
 		});
@@ -320,6 +340,78 @@ export function VouchersTabContent({
 									value={endDate}
 									onChange={(e) => setEndDate(e.target.value)}
 								/>
+							</div>
+						</div>
+						<div className="flex flex-col gap-1.5">
+							<Label>Produk Target ({targetProductIds.length})</Label>
+							<div className="max-h-28 space-y-1 overflow-y-auto border border-hairline bg-card p-2">
+								{products.length === 0 ? (
+									<p className="text-xs text-muted-foreground">
+										Belum ada produk.
+									</p>
+								) : (
+									products.map((product) => {
+										const id = String(product.id);
+										const inputId = `voucher-target-product-${id}`;
+										const checked = targetProductIds.includes(id);
+										return (
+											<label
+												key={id}
+												htmlFor={inputId}
+												className="flex min-h-8 cursor-pointer items-center gap-2 px-1 text-xs"
+											>
+												<Checkbox
+													id={inputId}
+													checked={checked}
+													onCheckedChange={() =>
+														setTargetProductIds((prev) =>
+															prev.includes(id)
+																? prev.filter((x) => x !== id)
+																: [...prev, id],
+														)
+													}
+												/>
+												<span className="truncate">{product.name}</span>
+											</label>
+										);
+									})
+								)}
+							</div>
+						</div>
+						<div className="flex flex-col gap-1.5">
+							<Label>Kategori Target ({targetCategoryIds.length})</Label>
+							<div className="max-h-28 space-y-1 overflow-y-auto border border-hairline bg-card p-2">
+								{categories.length === 0 ? (
+									<p className="text-xs text-muted-foreground">
+										Belum ada kategori.
+									</p>
+								) : (
+									categories.map((category) => {
+										const id = String(category.id);
+										const inputId = `voucher-target-category-${id}`;
+										const checked = targetCategoryIds.includes(id);
+										return (
+											<label
+												key={id}
+												htmlFor={inputId}
+												className="flex min-h-8 cursor-pointer items-center gap-2 px-1 text-xs"
+											>
+												<Checkbox
+													id={inputId}
+													checked={checked}
+													onCheckedChange={() =>
+														setTargetCategoryIds((prev) =>
+															prev.includes(id)
+																? prev.filter((x) => x !== id)
+																: [...prev, id],
+														)
+													}
+												/>
+												<span className="truncate">{category.name}</span>
+											</label>
+										);
+									})
+								)}
 							</div>
 						</div>
 					</div>

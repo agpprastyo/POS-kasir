@@ -24,6 +24,10 @@ export interface VoucherRow {
 	usageLimit: number | null;
 	usedCount: number;
 	perCustomerLimit: number | null;
+	targetProductIds?: string | null;
+	targetCategoryIds?: string | null;
+	targetCustomerIds?: string | null;
+	targetCustomerGroupIds?: string | null;
 	startDate: string | null;
 	endDate: string | null;
 	isActive: boolean;
@@ -40,6 +44,10 @@ export interface CreateVoucherInput {
 	minOrderAmount?: number;
 	usageLimit?: number;
 	perCustomerLimit?: number;
+	targetProductIds?: string;
+	targetCategoryIds?: string;
+	targetCustomerIds?: string;
+	targetCustomerGroupIds?: string;
 	startDate?: string;
 	endDate?: string;
 	isActive?: boolean;

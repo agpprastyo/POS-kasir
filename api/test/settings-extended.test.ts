@@ -152,4 +152,23 @@ describe("settings extended routes (/backup, /general, /tax)", () => {
 		});
 		expect(notifPut.status).toBe(200);
 	});
+
+	it("returns 403 for cashier and 400 when no notification channel is configured", async () => {
+		expect(
+			(await call("POST", "/notifications/test", cashier, {})).status,
+		).toBe(403);
+		const putOff = await call("PUT", "/notifications", admin, {
+			enabled: false,
+			sendHour: 8,
+			emailEnabled: false,
+			emailRecipients: [],
+			telegramEnabled: false,
+			includeSales: true,
+			includeLowStock: true,
+			includeShifts: true,
+		});
+		expect(putOff.status).toBe(200);
+		const res = await call("POST", "/notifications/test", admin, {});
+		expect(res.status).toBe(400);
+	});
 });

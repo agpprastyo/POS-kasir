@@ -19,10 +19,10 @@ export default defineWorkersConfig(async () => {
 				reporter: ["text", "json-summary"],
 				include: ["src/lib/**/*.ts", "src/routes/**/*.ts"],
 				thresholds: {
-					lines: 70,
-					statements: 70,
-					functions: 70,
-					branches: 60,
+					lines: 85,
+					statements: 85,
+					functions: 85,
+					branches: 75,
 				},
 			},
 			poolOptions: {

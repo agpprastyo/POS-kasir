@@ -734,6 +734,16 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 				})
 				.where(and(eq(schema.orderItems.id, line.id), stillOpen)),
 		),
+		...(promo && order.appliedPromotionId !== promo.id
+			? [
+					db
+						.update(schema.promotions)
+						.set({
+							usedCount: sql`${schema.promotions.usedCount} + 1`,
+						})
+						.where(and(eq(schema.promotions.id, promo.id), stillOpen)),
+				]
+			: []),
 	];
 	const [[updated]] = (await db.batch(
 		writes as [(typeof writes)[0], ...typeof writes],

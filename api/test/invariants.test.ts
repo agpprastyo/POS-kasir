@@ -69,9 +69,8 @@ describe("API source invariants (all api/src/**/*.ts)", () => {
 	it("updates usedCount whenever usageLimit is enforced in api/src/", () => {
 		const allCode = Object.values(ALL_SRC_SOURCES).join("\n");
 		const checksUsageLimit = /usageLimit/.test(allCode);
-		const incrementsUsedCount = /usedCount\s*\+\s*1|used_count\s*\+\s*1/.test(
-			allCode,
-		);
+		const incrementsUsedCount =
+			/usedCount\}?\s*\+\s*1|used_count\}?\s*\+\s*1/.test(allCode);
 		if (checksUsageLimit) {
 			expect(incrementsUsedCount).toBe(true);
 		}

@@ -36,6 +36,9 @@ jobs:
           sh scripts/check-schema-gates.sh --self-test
           sh scripts/check-schema-gates.sh
 
+      - name: Check API lib unit tests (ratchet)
+        run: sh scripts/check-api-lib-tests.sh
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:

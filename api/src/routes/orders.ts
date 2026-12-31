@@ -25,6 +25,7 @@ import {
 	calculateCategoryPromotionDiscount,
 	hasRemainingQuota,
 } from "../lib/promotionCategoryQuota";
+import { isCustomerEligible } from "../lib/promotionCustomerTargeting";
 import {
 	calculateBogoDiscount,
 	calculateProductPromotionDiscount,
@@ -586,6 +587,20 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 				)
 			) {
 				return fail(c, "Promotion is not active right now", 400);
+			}
+		}
+		if (promo.targetCustomerIds || promo.targetCustomerGroupIds) {
+			if (
+				!isCustomerEligible(
+					{
+						targetCustomerIds: promo.targetCustomerIds,
+						targetCustomerGroupIds: promo.targetCustomerGroupIds,
+					},
+					order.customerId,
+					null,
+				)
+			) {
+				return fail(c, "Promotion is not eligible for this customer", 400);
 			}
 		}
 		if (order.grossTotal < promo.minOrderAmount) {

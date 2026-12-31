@@ -41,7 +41,7 @@ describe("orders print and kitchen status", () => {
 			data: { id: string; items: { id: string }[] };
 		};
 		orderId = body.data.id;
-		itemId = body.data.items[0].id;
+		itemId = body.data.items[0]?.id ?? "";
 	});
 
 	it("returns 404 for missing order print-data and 200 ESC/POS payload for existing order", async () => {
@@ -57,7 +57,7 @@ describe("orders print and kitchen status", () => {
 		const json = (await res.json()) as {
 			data: { storeName: string; items: { name: string }[] };
 		};
-		expect(json.data.items[0].name).toBe("Kopi Susu");
+		expect(json.data.items[0]?.name).toBe("Kopi Susu");
 	});
 
 	it("validates and updates item kitchen status", async () => {

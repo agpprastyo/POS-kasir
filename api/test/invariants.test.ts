@@ -53,11 +53,7 @@ describe("API source invariants (all api/src/**/*.ts)", () => {
 		for (const file of srcFiles()) {
 			file.lines.forEach((line, idx) => {
 				if (!/\bcatch\s*(\([^)]*\))?\s*\{/.test(line)) return;
-				for (
-					let j = idx + 1;
-					j < Math.min(file.lines.length, idx + 4);
-					j++
-				) {
+				for (let j = idx + 1; j < Math.min(file.lines.length, idx + 4); j++) {
 					const inner = file.lines[j] ?? "";
 					if (/=\s*(null|undefined)\s*;/.test(inner)) {
 						violations.push(`${file.name}:${j + 1}: ${inner.trim()}`);

@@ -273,7 +273,7 @@ settingRoutes.get(
 			try {
 				parsed = backupSettings.safeParse(JSON.parse(row.value) as unknown);
 			} catch {
-				parsed = null;
+				return ok(c, { ...DEFAULT_BACKUP_SETTINGS });
 			}
 		}
 		return ok(

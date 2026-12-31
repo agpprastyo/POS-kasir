@@ -573,7 +573,7 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 						daysOfWeek = rawDays.map(Number).filter(Number.isFinite);
 					}
 				} catch {
-					daysOfWeek = undefined;
+					return fail(c, "Promotion schedule is misconfigured", 400);
 				}
 			}
 			if (
@@ -627,7 +627,7 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 					parsedProductIds = raw.map(String);
 				}
 			} catch {
-				parsedProductIds = null;
+				return fail(c, "Promotion product targeting is misconfigured", 400);
 			}
 		}
 		let parsedCategoryIds: string[] | null = null;
@@ -638,7 +638,7 @@ orderRoutes.post("/:id/apply-promotion", async (c) => {
 					parsedCategoryIds = raw.map(String);
 				}
 			} catch {
-				parsedCategoryIds = null;
+				return fail(c, "Promotion category targeting is misconfigured", 400);
 			}
 		}
 

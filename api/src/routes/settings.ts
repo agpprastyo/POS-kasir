@@ -86,9 +86,14 @@ settingRoutes.get(
 			.where(eq(schema.settings.key, "branding"))
 			.limit(1);
 
-		const value: BrandingSettings = row
-			? JSON.parse(row.value)
-			: { storeName: c.env.APP_NAME ?? "LokaKas" };
+		let value: BrandingSettings = { storeName: c.env.APP_NAME ?? "LokaKas" };
+		if (row) {
+			try {
+				value = JSON.parse(row.value) as BrandingSettings;
+			} catch {
+				// fallback to default branding on corrupt JSON
+			}
+		}
 		c.executionCtx.waitUntil(
 			setCachedJson(
 				c.env.KV,
@@ -192,9 +197,14 @@ settingRoutes.get(
 			.where(eq(schema.settings.key, "printer"))
 			.limit(1);
 
-		const value: PrinterSettings = row
-			? JSON.parse(row.value)
-			: { mode: "web_bluetooth", paperWidth: 58 };
+		let value: PrinterSettings = { mode: "web_bluetooth", paperWidth: 58 };
+		if (row) {
+			try {
+				value = JSON.parse(row.value) as PrinterSettings;
+			} catch {
+				// fallback to default printer settings on corrupt JSON
+			}
+		}
 		c.executionCtx.waitUntil(
 			setCachedJson(
 				c.env.KV,
@@ -263,7 +273,7 @@ settingRoutes.get(
 			try {
 				parsed = backupSettings.safeParse(JSON.parse(row.value) as unknown);
 			} catch {
-				parsed = null;
+				return ok(c, { ...DEFAULT_BACKUP_SETTINGS });
 			}
 		}
 		return ok(

@@ -156,7 +156,9 @@ voucherRoutes.post("/validate", requirePermission("pos.use"), async (c) => {
 	if (voucher.startDate && nowMs < Date.parse(voucher.startDate)) {
 		return fail(c, "Voucher is not yet valid", 400);
 	}
-	if (voucher.endDate && nowMs > Date.parse(voucher.endDate)) {
+	const end = voucher.endDate && Date.parse(voucher.endDate);
+	const endMs = end && voucher.endDate?.length === 10 ? end + 86_400_000 : end;
+	if (endMs && nowMs >= endMs) {
 		return fail(c, "Voucher has expired", 400);
 	}
 	if (voucher.usageLimit !== null && voucher.usedCount >= voucher.usageLimit) {

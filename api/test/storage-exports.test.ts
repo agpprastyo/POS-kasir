@@ -74,7 +74,7 @@ describe("storage helpers", () => {
 
 	it("uploads, reads, and deletes assets", async () => {
 		const r2 = createMockR2();
-		const body = new TextEncoder().encode("img").buffer;
+		const body = new TextEncoder().encode("img").buffer as ArrayBuffer;
 		const res = await uploadAsset(
 			r2,
 			"ws-1",

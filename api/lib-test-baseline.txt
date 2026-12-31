@@ -1,0 +1,16 @@
+# api/src/lib/*.ts files currently without a matching api/test/<name>.test.ts
+# Ratchet only: do not add new entries. Remove entries as tests are added.
+api/src/lib/activity.ts
+api/src/lib/backupCrypto.ts
+api/src/lib/betterAuth.ts
+api/src/lib/cache.ts
+api/src/lib/db.ts
+api/src/lib/emailTemplates.ts
+api/src/lib/escpos.ts
+api/src/lib/features.ts
+api/src/lib/playIntegrity.ts
+api/src/lib/promotionCustomerTargeting.ts
+api/src/lib/promotionSchedule.ts
+api/src/lib/response.ts
+api/src/lib/storage.ts
+api/src/lib/workspace.ts

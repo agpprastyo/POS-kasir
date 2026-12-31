@@ -39,6 +39,11 @@ jobs:
       - name: Check API lib unit tests (ratchet)
         run: sh scripts/check-api-lib-tests.sh
 
+      - name: Check API fail-open catch blocks
+        run: |
+          sh scripts/check-api-fail-open.sh --self-test
+          sh scripts/check-api-fail-open.sh api/src
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:

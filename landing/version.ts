@@ -1,17 +1,39 @@
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-// Last v0.* tag (v1.x tags are ignored); falls back to package.json on shallow clones or no git.
+// Tagged builds use their exact v0.* tag; staging builds use the latest available release tag.
+export function resolveAppVersion(
+	exactTag: string | undefined,
+	latestTag: string | undefined,
+	pkgVersion: string,
+): string {
+	if (exactTag) return exactTag;
+	if (latestTag) return latestTag;
+	return `v${pkgVersion}`;
+}
+
 export function appVersion(): string {
+	let exactTag: string | undefined;
+	let latestTag: string | undefined;
 	try {
-		const tag = execSync('git describe --tags --abbrev=0 --match "v0.*"', {
+		exactTag = execSync(
+			'git describe --tags --exact-match --match "v0.*" HEAD',
+			{
+				encoding: "utf8",
+				stdio: ["ignore", "pipe", "ignore"],
+			},
+		).trim();
+	} catch {}
+	try {
+		latestTag = execSync('git tag --list "v0.*" --sort=-version:refname', {
 			encoding: "utf8",
 			stdio: ["ignore", "pipe", "ignore"],
-		}).trim();
-		if (tag) return tag;
+		})
+			.trim()
+			.split("\n")[0];
 	} catch {}
 	const pkg = JSON.parse(
 		readFileSync(new URL("./package.json", import.meta.url), "utf8"),
 	);
-	return `v${pkg.version}`;
+	return resolveAppVersion(exactTag, latestTag, pkg.version);
 }

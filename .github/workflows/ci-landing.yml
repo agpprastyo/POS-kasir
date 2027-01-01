@@ -50,6 +50,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Design guardrail
         run: sh design/check.sh landing/src
@@ -82,6 +84,10 @@ jobs:
       - name: Typecheck Landing
         working-directory: ./landing
         run: bunx tsc --noEmit
+
+      - name: Landing version tests
+        working-directory: ./landing
+        run: bun test version.test.ts
 
       - name: Lint Landing (Biome)
         working-directory: ./landing

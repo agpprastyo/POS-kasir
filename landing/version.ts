@@ -16,10 +16,13 @@ export function appVersion(): string {
 	let exactTag: string | undefined;
 	let latestTag: string | undefined;
 	try {
-		exactTag = execSync('git describe --tags --exact-match --match "v0.*" HEAD', {
-			encoding: "utf8",
-			stdio: ["ignore", "pipe", "ignore"],
-		}).trim();
+		exactTag = execSync(
+			'git describe --tags --exact-match --match "v0.*" HEAD',
+			{
+				encoding: "utf8",
+				stdio: ["ignore", "pipe", "ignore"],
+			},
+		).trim();
 	} catch {}
 	try {
 		latestTag = execSync('git tag --list "v0.*" --sort=-version:refname', {

@@ -1,7 +1,5 @@
-import { useForm } from "@tanstack/react-form";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import * as z from "zod";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,6 +37,9 @@ export function LoginForm({
 	locale,
 }: LoginFormProps) {
 	const [serverError, setServerError] = useState<string | null>(null);
+	const [email, setEmail] = useState("");
+	const [password, setPassword] = useState("");
+	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 	const [resetKey, setResetKey] = useState(0);
 	const [mfaRequired, setMfaRequired] = useState(false);
@@ -46,57 +47,53 @@ export function LoginForm({
 	const [useBackupCode, setUseBackupCode] = useState(false);
 	const verifyTotp = useVerifyTotpMutation();
 	const verifyBackup = useVerifyBackupCodeMutation();
+	const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+	const canSubmit = emailValid && password.length > 0;
 
-	const form = useForm({
-		defaultValues: {
-			email: "",
-			password: "",
-		},
-		validators: {
-			onChange: z.object({
-				email: z.string().email(),
-				password: z.string().min(1),
-			}),
-		},
-		onSubmit: async ({ value }) => {
-			setServerError(null);
-			try {
-				const res = await auth.login(
-					{ email: value.email, password: value.password },
-					TURNSTILE_SITE_KEY ? (turnstileToken ?? undefined) : undefined,
-				);
-				if (res?.twoFactorRedirect) {
-					setMfaRequired(true);
-					return;
-				}
-				onSubmitSuccess();
-				// biome-ignore lint/suspicious/noExplicitAny: legacy any
-			} catch (error: any) {
-				// never log the error object: AxiosError carries the request headers and body (token, password)
-				console.error("Login Failed:", error?.response?.status, error?.message);
-				const status = error?.response?.status;
-				const retryAfter = Math.ceil(
-					Number(error?.response?.headers?.["retry-after"]),
-				);
-				let msg: string;
-				if (status === 403 && TURNSTILE_SITE_KEY) {
-					msg = t("auth.turnstile_failed");
-				} else if (status === 429) {
-					msg =
-						retryAfter > 0
-							? t("auth.too_many_attempts_retry", { seconds: retryAfter })
-							: t("auth.too_many_attempts");
-				} else {
-					msg =
-						error?.response?.data?.message ??
-						error?.message ??
-						t("auth.login_failed");
-				}
-				setServerError(msg);
-				if (TURNSTILE_SITE_KEY) setResetKey((k) => k + 1);
+	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+		e.preventDefault();
+		e.stopPropagation();
+		if (!canSubmit || isSubmitting || auth.isLoading) return;
+		setIsSubmitting(true);
+		setServerError(null);
+		try {
+			const res = await auth.login(
+				{ email, password },
+				TURNSTILE_SITE_KEY ? (turnstileToken ?? undefined) : undefined,
+			);
+			if (res?.twoFactorRedirect) {
+				setMfaRequired(true);
+				return;
 			}
-		},
-	});
+			onSubmitSuccess();
+			// biome-ignore lint/suspicious/noExplicitAny: legacy any
+		} catch (error: any) {
+			// never log the error object: AxiosError carries the request headers and body (token, password)
+			console.error("Login Failed:", error?.response?.status, error?.message);
+			const status = error?.response?.status;
+			const retryAfter = Math.ceil(
+				Number(error?.response?.headers?.["retry-after"]),
+			);
+			let msg: string;
+			if (status === 403 && TURNSTILE_SITE_KEY) {
+				msg = t("auth.turnstile_failed");
+			} else if (status === 429) {
+				msg =
+					retryAfter > 0
+						? t("auth.too_many_attempts_retry", { seconds: retryAfter })
+						: t("auth.too_many_attempts");
+			} else {
+				msg =
+					error?.response?.data?.message ??
+					error?.message ??
+					t("auth.login_failed");
+			}
+			setServerError(msg);
+			if (TURNSTILE_SITE_KEY) setResetKey((k) => k + 1);
+		} finally {
+			setIsSubmitting(false);
+		}
+	};
 
 	const demoAccount = {
 		email: "admin@example.com",
@@ -211,96 +208,55 @@ export function LoginForm({
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="px-8 pb-4">
-				<form
-					onSubmit={(e) => {
-						e.preventDefault();
-						e.stopPropagation();
-						form.handleSubmit();
-					}}
-					className="space-y-5"
-				>
-					<form.Field
-						name="email"
-						children={(field) => (
-							<div className="space-y-2">
-								<Label htmlFor={field.name} className="text-sm font-medium">
-									{t("auth.email")}
-								</Label>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value}
-									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.value)}
-									placeholder={t("auth.email_placeholder")}
-									type="email"
-									className="h-12 rounded-sharp"
-								/>
-								{field.state.meta.errors.length > 0 && (
-									<em
-										role="alert"
-										className="text-sm font-medium text-destructive"
-									>
-										{field.state.meta.errors
-											.map((err) =>
-												typeof err === "object"
-													? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-														((err as any).message ?? JSON.stringify(err))
-													: String(err),
-											)
-											.join(", ")}
-									</em>
-								)}
-							</div>
+				<form onSubmit={handleSubmit} className="space-y-5">
+					<div className="space-y-2">
+						<Label htmlFor="email" className="text-sm font-medium">
+							{t("auth.email")}
+						</Label>
+						<Input
+							id="email"
+							name="email"
+							value={email}
+							onChange={(e) => setEmail(e.target.value)}
+							placeholder={t("auth.email_placeholder")}
+							type="email"
+							autoComplete="email"
+							aria-invalid={email.length > 0 && !emailValid}
+							className="h-12 rounded-sharp"
+						/>
+						{email.length > 0 && !emailValid && (
+							<p role="alert" className="text-sm font-medium text-destructive">
+								{t("users.form.error_email_invalid")}
+							</p>
 						)}
-					/>
+					</div>
 
-					<form.Field
-						name="password"
-						children={(field) => (
-							<div className="space-y-2">
-								<div className="flex items-center justify-between gap-2">
-									<Label htmlFor={field.name} className="text-sm font-medium">
-										{t("auth.password")}
-									</Label>
-									{locale && (
-										<Link
-											to="/$locale/forgot-password"
-											params={{ locale }}
-											className="text-sm font-medium text-primary hover:underline"
-										>
-											{t("auth.forgot_password")}
-										</Link>
-									)}
-								</div>
-								<Input
-									id={field.name}
-									name={field.name}
-									value={field.state.value}
-									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.value)}
-									placeholder={t("auth.password_placeholder")}
-									type="password"
-									className="h-12 rounded-sharp"
-								/>
-								{field.state.meta.errors.length > 0 && (
-									<em
-										role="alert"
-										className="text-sm font-medium text-destructive"
-									>
-										{field.state.meta.errors
-											.map((err) =>
-												typeof err === "object"
-													? // biome-ignore lint/suspicious/noExplicitAny: legacy any
-														((err as any).message ?? JSON.stringify(err))
-													: String(err),
-											)
-											.join(", ")}
-									</em>
-								)}
-							</div>
-						)}
-					/>
+					<div className="space-y-2">
+						<div className="flex items-center justify-between gap-2">
+							<Label htmlFor="password" className="text-sm font-medium">
+								{t("auth.password")}
+							</Label>
+							{locale && (
+								<Link
+									to="/$locale/forgot-password"
+									params={{ locale }}
+									className="text-sm font-medium text-primary hover:underline"
+								>
+									{t("auth.forgot_password")}
+								</Link>
+							)}
+						</div>
+						<Input
+							id="password"
+							name="password"
+							value={password}
+							onChange={(e) => setPassword(e.target.value)}
+							placeholder={t("auth.password_placeholder")}
+							type="password"
+							autoComplete="current-password"
+							className="h-12 rounded-sharp"
+						/>
+					</div>
 
 					{TURNSTILE_SITE_KEY && (
 						<TurnstileWidget
@@ -318,27 +274,22 @@ export function LoginForm({
 							{serverError}
 						</div>
 					)}
-					<form.Subscribe
-						selector={(state) => [state.canSubmit, state.isSubmitting]}
-						children={([canSubmit, isSubmitting]) => (
-							<div className="pt-1">
-								<Button
-									type="submit"
-									className="w-full h-12 rounded-sharp text-sm font-semibold"
-									disabled={
-										!canSubmit ||
-										isSubmitting ||
-										auth.isLoading ||
-										(!!TURNSTILE_SITE_KEY && !turnstileToken)
-									}
-								>
-									{isSubmitting || auth.isLoading
-										? t("auth.signing_in")
-										: t("auth.sign_in")}
-								</Button>
-							</div>
-						)}
-					/>
+					<div className="pt-1">
+						<Button
+							type="submit"
+							className="w-full h-12 rounded-sharp text-sm font-semibold"
+							disabled={
+								!canSubmit ||
+								isSubmitting ||
+								auth.isLoading ||
+								(!!TURNSTILE_SITE_KEY && !turnstileToken)
+							}
+						>
+							{isSubmitting || auth.isLoading
+								? t("auth.signing_in")
+								: t("auth.sign_in")}
+						</Button>
+					</div>
 				</form>
 			</CardContent>
 

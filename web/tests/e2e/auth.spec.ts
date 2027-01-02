@@ -13,6 +13,20 @@ async function signIn(
 }
 
 test.describe("Better Auth login", () => {
+	test("does not load the operational offline queue chunk on the login route", async ({
+		page,
+	}) => {
+		const offlineChunks: string[] = [];
+		page.on("request", (request) => {
+			if (/\/assets\/offline-[^/]+\.js(?:\?|$)/.test(request.url()))
+				offlineChunks.push(request.url());
+		});
+		await mockApi(page);
+		await page.goto("/id/login");
+		await page.waitForLoadState("networkidle");
+		expect(offlineChunks).toEqual([]);
+	});
+
 	for (const [locale, label] of [
 		["id", "Gunakan akun demo:"],
 		["en", "Use demo account:"],

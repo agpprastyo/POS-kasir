@@ -17,9 +17,14 @@ initStaleChunkReload();
 
 const router = createRouter();
 
-// Offline code (service worker registration, indicator) stays out of the initial JS.
-if ("serviceWorker" in navigator) {
-	addEventListener("load", () => import("./offline/mount"), { once: true });
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+	addEventListener(
+		"load",
+		() => {
+			navigator.serviceWorker.register("/sw.js").catch(() => {});
+		},
+		{ once: true },
+	);
 }
 
 loadLocale(i18n.language).then(() =>

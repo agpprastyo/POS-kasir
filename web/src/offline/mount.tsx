@@ -72,8 +72,6 @@ function StatusIndicator() {
 	);
 }
 
-if (import.meta.env.PROD)
-	navigator.serviceWorker.register("/sw.js").catch(() => {});
 const host = document.createElement("div");
 document.body.append(host);
 ReactDOM.createRoot(host).render(<StatusIndicator />);

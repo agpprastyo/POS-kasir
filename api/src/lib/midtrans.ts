@@ -16,16 +16,20 @@ export async function resolveMidtransSettings(
 	let serverKeyEnc: unknown;
 	let storedIsProduction: unknown;
 	if (storedValue) {
+		let parsed: { serverKeyEnc?: unknown; isProduction?: unknown };
 		try {
-			const parsed = JSON.parse(storedValue) as {
+			parsed = JSON.parse(storedValue) as {
 				serverKeyEnc?: unknown;
 				isProduction?: unknown;
 			};
-			serverKeyEnc = parsed.serverKeyEnc;
-			storedIsProduction = parsed.isProduction;
 		} catch {
-			serverKeyEnc = undefined;
+			return {
+				decryptionFailed: true,
+				isProduction: envIsProduction === "true",
+			};
 		}
+		serverKeyEnc = parsed.serverKeyEnc;
+		storedIsProduction = parsed.isProduction;
 	}
 
 	const isProduction =

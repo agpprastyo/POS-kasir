@@ -18,7 +18,9 @@ const LOW_STOCK_THRESHOLD = 5;
 export const BACKUP_UTC_HOUR = 19;
 
 export function shouldRunBackupAt(now: Date): boolean {
-	return now.getUTCHours() === BACKUP_UTC_HOUR;
+	return (
+		Number.isFinite(now.getTime()) && now.getUTCHours() === BACKUP_UTC_HOUR
+	);
 }
 
 export async function handleScheduled(
@@ -26,9 +28,12 @@ export async function handleScheduled(
 	env: Env & { BACKUP_PASSPHRASE?: string },
 	_ctx: ExecutionContext,
 ): Promise<void> {
-	const now = controller.scheduledTime
-		? new Date(controller.scheduledTime)
-		: new Date();
+	const scheduled =
+		typeof controller.scheduledTime === "number" &&
+		Number.isFinite(controller.scheduledTime)
+			? new Date(controller.scheduledTime)
+			: new Date();
+	const now = Number.isFinite(scheduled.getTime()) ? scheduled : new Date();
 	const failures: unknown[] = [];
 	const step = async (event: string, fn: () => Promise<unknown>) => {
 		try {

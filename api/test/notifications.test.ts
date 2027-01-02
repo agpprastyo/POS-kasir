@@ -174,6 +174,34 @@ describe("notifications helper (#133)", () => {
 			{} as ExecutionContext,
 		);
 		expect(put).not.toHaveBeenCalled();
+
+		// Invalid Date never throws or triggers backups.
+		expect(shouldRunBackupAt(new Date(Number.NaN))).toBe(false);
+
+		// At 19:00 UTC (numeric ms scheduledTime), handleScheduled runs backups.
+		await handleScheduled(
+			{
+				scheduledTime: Date.parse("2026-12-27T19:00:00.000Z"),
+			} as ScheduledController,
+			testEnv,
+			{} as ExecutionContext,
+		);
+		expect(put).toHaveBeenCalled();
+
+		// Invalid/NaN scheduledTime falls back cleanly to current time without throwing.
+		put.mockClear();
+		vi.useFakeTimers();
+		try {
+			vi.setSystemTime(new Date("2026-12-27T14:00:00.000Z"));
+			await handleScheduled(
+				{ scheduledTime: Number.NaN } as ScheduledController,
+				testEnv,
+				{} as ExecutionContext,
+			);
+			expect(put).not.toHaveBeenCalled();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 

@@ -13,7 +13,7 @@ Monorepo LokaKas POS (`shared/`, `api/`, `web/`, `landing/`, `design/`). `CLAUDE
   - `sh design/check-ui-slop.sh --baseline design/ui-slop-landing-baseline.txt landing/src`
   - `python3 design/contrast.py` (wajib bila mengubah `design/tokens.css` atau `web/src/styles.css`)
   - `bunx tsc --noEmit`, `bunx biome ci .`, dan unit/E2E test terkait.
-- Ratchet baseline (`design/web-baseline.txt`, `design/ui-slop-*-baseline.txt`, `pntc/unreferenced-baseline.txt`) **hanya boleh turun**, tidak pernah dinaikkan tanpa persetujuan owner.
+- Ratchet baseline (`design/web-baseline.txt`, `design/ui-slop-*-baseline.txt`) **hanya boleh turun**, tidak pernah dinaikkan tanpa persetujuan owner. Skenario PNTC dikelola di Linear PNTC docs (LokaKas CE).
 
 ## Guardrail UI Swiss-Industrial (Anti-Slop)
 

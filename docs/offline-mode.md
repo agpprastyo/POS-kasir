@@ -282,7 +282,7 @@ berat (`charts`, `route-reports`) tetap di luar precache.
 | API (Vitest) | Ulang `POST /orders` dengan `clientOrderId` sama sesudah kunci idempotensi kedaluwarsa mengembalikan order sama; user lain 409; `clientCreatedAt` masa depan/>24 jam 400; stok kurang 409; bayar ulang order `paid` 400. Sebagian sudah ada dari tahap 5 (#320) |
 | E2E (Playwright) | `context.setOffline(true)`: aplikasi sudah online sekali, putus, reload tetap terbuka (OFFL-P01...N03 tahap 1), checkout tunai masuk outbox + struk sementara, non-tunai dan promo ditolak, `setOffline(false)` lalu outbox kosong dan tercipta tepat satu order `paid` per entri. Skenario sinkron ulang dua kali tanpa duplikat |
 | Manual | Matikan Wi-Fi sungguhan di tablet kasir (Android Chrome, iOS Safari), tutup tab di tengah sinkron, dua kasir satu toko, jam perangkat digeser, antrean > 24 jam |
-| PNTC | Skenario `ORD-*` baru di `docs/pntc/orders-checkout.md` pada PR tahap 3/4 yang sama; `sh scripts/pntc-check.sh` tidak boleh naik baseline |
+| PNTC | Skenario `ORD-*` baru di Linear PNTC docs (LokaKas CE) pada PR tahap 3/4 yang sama |
 
 ## Tahap dan estimasi
 

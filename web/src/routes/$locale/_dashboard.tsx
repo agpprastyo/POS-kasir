@@ -51,6 +51,10 @@ function DashboardLayout() {
 	const { data: branding } = useBrandingSettingsQuery();
 
 	useEffect(() => {
+		void import("@/offline/mount");
+	}, []);
+
+	useEffect(() => {
 		if (branding?.app_name) {
 			document.title = branding.app_name;
 		}

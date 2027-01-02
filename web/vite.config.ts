@@ -267,6 +267,8 @@ const config = defineConfig({
 							: undefined;
 					if (eagerSet(api).has(id)) return "main";
 					if (/\/ui\/sonner\.tsx$/.test(id)) return "toast";
+					if (id.endsWith("/src/offline/catalog-cache.ts"))
+						return "catalog-cache";
 					if (id.includes("/src/offline/")) return "offline";
 					if (/\/locales\/en\.json$/.test(id)) return "locale-en";
 					if (loginSet(api).has(id)) return;

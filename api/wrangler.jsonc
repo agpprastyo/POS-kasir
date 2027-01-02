@@ -57,13 +57,13 @@
 		}
 	],
 	"triggers": {
-		"crons": ["0 19 * * *"]
+		"crons": ["0 * * * *"]
 	},
 	"env": {
 		"staging": {
 			"name": "pos-kasir-api-staging",
 			"triggers": {
-				"crons": ["0 19 * * *"]
+				"crons": ["0 * * * *"]
 			},
 			"routes": [
 				{
@@ -112,7 +112,7 @@
 		"production": {
 			"name": "pos-kasir-api",
 			"triggers": {
-				"crons": ["0 19 * * *"]
+				"crons": ["0 * * * *"]
 			},
 			"routes": [
 				{

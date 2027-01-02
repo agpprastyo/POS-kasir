@@ -6,7 +6,7 @@
 #   sh design/check-ui-slop.sh --print-baseline [dir ...]
 #   sh design/check-ui-slop.sh [--baseline <file> | --strict] [dir ...]
 #
-# Ratchet model (same spirit as scripts/pntc-check.sh):
+# Ratchet model (PNTC scenarios live in Linear PNTC docs, LokaKas CE):
 # - Every violation is keyed as "<file> <rule> <count>" in the baseline file.
 # - New violations or higher counts in any file FAIL immediately (exit 1).
 # - Stale entries whose count dropped or hit 0 FAIL with instructions to shrink the baseline.

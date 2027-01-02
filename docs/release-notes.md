@@ -20,7 +20,7 @@ Pending for the next release (move into its Upgrade notes when tagging):
 
 ## Custom RBAC (#129): notes for the v0.9.0 release
 
-Custom RBAC shipped in stages: schema and API in `0007_rbac` (v0.6.1), web menus, `GET /api/v1/me` and the `/roles` page in v0.8.0, and the legacy column drop `0014_drop_user_role` in v0.8.0. This section is the consolidated text for the v0.9.0 release page. Test scenarios: `docs/pntc/auth-rbac.md`.
+Custom RBAC shipped in stages: schema and API in `0007_rbac` (v0.6.1), web menus, `GET /api/v1/me` and the `/roles` page in v0.8.0, and the legacy column drop `0014_drop_user_role` in v0.8.0. This section is the consolidated text for the v0.9.0 release page. Test scenarios: Linear PNTC docs (LokaKas CE).
 
 ```md
 ## Highlights

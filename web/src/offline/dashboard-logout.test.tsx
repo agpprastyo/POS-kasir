@@ -25,7 +25,10 @@ vi.mock("@tanstack/react-router", async (orig) => ({
 	useParams: () => ({ locale: "id" }),
 	useRouter: () => ({ navigate: m.navigate }),
 }));
-vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
+vi.mock("@tanstack/react-query", () => ({
+	useQueryClient: () => ({}),
+	useQuery: () => ({ data: undefined, isLoading: false, refetch: () => {} }),
+}));
 vi.mock("react-i18next", () => ({
 	useTranslation: () => ({ t: (k: string) => k }),
 	initReactI18next: { type: "3rdParty", init: () => {} },

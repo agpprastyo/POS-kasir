@@ -766,3 +766,92 @@ describe("product barcode, sku and pagination (#526)", () => {
 		).toBe(0);
 	});
 });
+
+describe("product stock-history, options, and adjust-stock", () => {
+	let mgr = "";
+	let productId = "";
+	const call = (method: string, path: string, body?: unknown) =>
+		SELF.fetch(`${API}/products${path}`, {
+			method,
+			headers: { Cookie: mgr, "Content-Type": "application/json" },
+			body: body === undefined ? undefined : JSON.stringify(body),
+		});
+
+	beforeAll(async () => {
+		await applyD1Migrations(db(), (env as TestEnv).TEST_MIGRATIONS);
+		mgr = await seedAndSignIn("mgr-adj", "manager", { name: "mgr" });
+		const res = await call("POST", "", { name: "Teh", price: 5000, stock: 10 });
+		expect(res.status).toBe(201);
+		productId = ((await res.json()) as { data: { id: string } }).data.id;
+	});
+
+	it("handles POST /:id/adjust-stock validation, 404, restock, opname, and GET stock-history", async () => {
+		expect(
+			(await call("POST", `/${productId}/adjust-stock`, { mode: "bad" }))
+				.status,
+		).toBe(400);
+		expect(
+			(
+				await call("POST", `/${productId}/adjust-stock`, {
+					mode: "restock",
+					quantity: 0,
+				})
+			).status,
+		).toBe(400);
+		expect(
+			(
+				await call("POST", "/missing-id/adjust-stock", {
+					mode: "restock",
+					quantity: 5,
+				})
+			).status,
+		).toBe(404);
+
+		const restock = await call("POST", `/${productId}/adjust-stock`, {
+			mode: "restock",
+			quantity: 5,
+			costPrice: 3000,
+		});
+		expect(restock.status).toBe(200);
+		expect(
+			((await restock.json()) as { data: { newStock: number } }).data.newStock,
+		).toBe(15);
+
+		const opname = await call("POST", `/${productId}/adjust-stock`, {
+			mode: "opname",
+			quantity: 12,
+			reason: "Hitung fisik",
+		});
+		expect(opname.status).toBe(200);
+		expect(
+			((await opname.json()) as { data: { changeAmount: number } }).data
+				.changeAmount,
+		).toBe(-3);
+
+		const hist = await call("GET", `/${productId}/stock-history`);
+		expect(hist.status).toBe(200);
+		const rows = ((await hist.json()) as { data: unknown[] }).data;
+		expect(rows.length).toBeGreaterThanOrEqual(2);
+	});
+
+	it("handles POST /:product_id/options creation, validation, and 404", async () => {
+		expect(
+			(await call("POST", `/${productId}/options`, { name: "" })).status,
+		).toBe(400);
+		expect(
+			(await call("POST", "/missing-id/options", { name: "Large" })).status,
+		).toBe(404);
+
+		const okRes = await call("POST", `/${productId}/options`, {
+			name: "Large",
+			additionalPrice: 2000,
+			groupName: "Ukuran",
+			isRequired: true,
+			maxSelect: 1,
+			stock: 20,
+		});
+		expect(okRes.status).toBe(201);
+		const data = ((await okRes.json()) as { data: { name: string } }).data;
+		expect(data.name).toBe("Large");
+	});
+});

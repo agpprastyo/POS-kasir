@@ -79,6 +79,6 @@ jobs:
         working-directory: ./api
         run: bunx biome ci .
 
-      - name: Run API Tests (Vitest)
+      - name: Run API Tests with Coverage (Vitest)
         working-directory: ./api
-        run: bun run test
+        run: bun run test:coverage

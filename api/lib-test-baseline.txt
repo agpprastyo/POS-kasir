@@ -6,7 +6,6 @@ api/src/lib/betterAuth.ts
 api/src/lib/cache.ts
 api/src/lib/db.ts
 api/src/lib/emailTemplates.ts
-api/src/lib/escpos.ts
 api/src/lib/features.ts
 api/src/lib/playIntegrity.ts
 api/src/lib/promotionSchedule.ts

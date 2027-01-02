@@ -14,6 +14,17 @@ export default defineWorkersConfig(async () => {
 			testTimeout: 15_000,
 			// Cap workers locally and in CI to avoid Miniflare/workerd IPC drops ("Network connection lost.") on heavy suites (#829).
 			maxWorkers: 2,
+			coverage: {
+				provider: "istanbul",
+				reporter: ["text", "json-summary"],
+				include: ["src/lib/**/*.ts", "src/routes/**/*.ts"],
+				thresholds: {
+					lines: 90,
+					statements: 90,
+					functions: 90,
+					branches: 80,
+				},
+			},
 			poolOptions: {
 				workers: {
 					wrangler: { configPath: "./wrangler.jsonc" },

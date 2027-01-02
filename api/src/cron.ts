@@ -36,7 +36,7 @@ export async function handleScheduled(
 	};
 
 	// Backup first and isolated: a failing shift/idempotency step must not skip it, and vice versa.
-	// Harian selalu, mingguan Minggu, bulanan tanggal 1 (UTC, jam cron 19:00 UTC = 02:00 WIB di wrangler.jsonc).
+	// Harian selalu, mingguan Minggu, bulanan tanggal 1 (UTC; cron berjalan per jam `0 * * * *` di wrangler.jsonc agar jadwal notifikasi harian tepat jam).
 	await step("cron_backup", async () => {
 		const { made, failed } = await runScheduledBackups(env);
 		console.log(
@@ -72,6 +72,30 @@ function parseJson(raw: string | undefined): Record<string, unknown> {
 	}
 }
 
+/** Format a Date as `YYYY-MM-DD` in the given IANA timezone, falling back to UTC if invalid. */
+export function formatDateInTimeZone(now: Date, timezone: string): string {
+	try {
+		const parts = new Intl.DateTimeFormat("en-US", {
+			timeZone: timezone,
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+		}).formatToParts(now);
+		const year = parts.find((p) => p.type === "year")?.value;
+		const month = parts.find((p) => p.type === "month")?.value;
+		const day = parts.find((p) => p.type === "day")?.value;
+		if (year && month && day) return `${year}-${month}-${day}`;
+	} catch {
+		// Fall through to UTC date if timezone is invalid.
+	}
+	return now.toISOString().slice(0, 10);
+}
+
+/** Sanitize channel failure message before logging: strips Drizzle params and redacts Telegram bot tokens. */
+export function sanitizeChannelError(err: string): string {
+	return safeErrorMessage(err).replace(/\/bot[^/\s]+/gi, "/bot[REDACTED]");
+}
+
 export async function sendScheduledDailyNotifications(
 	env: Env & { BETTER_AUTH_SECRET?: string },
 	now: Date,
@@ -83,7 +107,6 @@ export async function sendScheduledDailyNotifications(
 		.from(schema.settings)
 		.where(eq(schema.settings.key, "notifications"));
 
-	const date = now.toISOString().slice(0, 10);
 	let sentWorkspaces = 0;
 
 	for (const row of rows) {
@@ -114,6 +137,8 @@ export async function sendScheduledDailyNotifications(
 				: 21;
 
 		if (!shouldRunAtHour(now, timezone, sendHour)) continue;
+
+		const date = formatDateInTimeZone(now, timezone);
 
 		const appName =
 			typeof general.appName === "string" && general.appName.trim()
@@ -261,7 +286,13 @@ export async function sendScheduledDailyNotifications(
 				JSON.stringify({
 					event: "cron_daily_notification",
 					workspaceId: wsId,
-					results: results.map((r) => ({ channel: r.channel, ok: r.ok })),
+					results: results.map((r) => ({
+						channel: r.channel,
+						ok: r.ok,
+						...(r.ok || !r.error
+							? {}
+							: { error: sanitizeChannelError(r.error) }),
+					})),
 					timestamp: new Date().toISOString(),
 				}),
 			);

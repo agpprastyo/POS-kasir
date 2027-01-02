@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { formatDateInTimeZone, sanitizeChannelError } from "../src/cron";
 import {
 	dispatchDailyReport,
 	formatDailyReportText,
@@ -71,5 +72,53 @@ describe("notifications helper (#133)", () => {
 			{ channel: "email", ok: false, error: "SMTP down" },
 			{ channel: "telegram", ok: true },
 		]);
+	});
+
+	it("formats report date in workspace timezone across 00:00-06:59 WIB boundary", () => {
+		// 17:00 UTC = 00:00 WIB (next day)
+		const wibMidnight = new Date("2026-12-27T17:00:00.000Z");
+		expect(formatDateInTimeZone(wibMidnight, "Asia/Jakarta")).toBe(
+			"2026-12-28",
+		);
+		expect(formatDateInTimeZone(wibMidnight, "UTC")).toBe("2026-12-27");
+
+		// 23:59 UTC = 06:59 WIB (still next day in WIB)
+		const wibEarlyMorning = new Date("2026-12-27T23:59:00.000Z");
+		expect(formatDateInTimeZone(wibEarlyMorning, "Asia/Jakarta")).toBe(
+			"2026-12-28",
+		);
+		expect(formatDateInTimeZone(wibEarlyMorning, "UTC")).toBe("2026-12-27");
+
+		// 00:00 UTC = 07:00 WIB (same calendar day)
+		const wibMorning = new Date("2026-12-28T00:00:00.000Z");
+		expect(formatDateInTimeZone(wibMorning, "Asia/Jakarta")).toBe("2026-12-28");
+		expect(formatDateInTimeZone(wibMorning, "UTC")).toBe("2026-12-28");
+
+		// Invalid timezone falls back to UTC date
+		expect(formatDateInTimeZone(wibMidnight, "Invalid/Zone")).toBe(
+			"2026-12-27",
+		);
+	});
+
+	it("matches default sendHour 21 in Asia/Jakarta when cron runs hourly", () => {
+		// 14:00 UTC = 21:00 WIB
+		expect(
+			shouldRunAtHour(new Date("2026-12-27T14:00:00.000Z"), "Asia/Jakarta", 21),
+		).toBe(true);
+		// 19:00 UTC = 02:00 WIB (old single daily cron never matched sendHour 21)
+		expect(
+			shouldRunAtHour(new Date("2026-12-27T19:00:00.000Z"), "Asia/Jakarta", 21),
+		).toBe(false);
+	});
+
+	it("sanitizes channel errors without leaking Telegram bot tokens", () => {
+		expect(sanitizeChannelError("Telegram API failed with HTTP 401")).toBe(
+			"Telegram API failed with HTTP 401",
+		);
+		expect(
+			sanitizeChannelError(
+				"fetch failed: https://api.telegram.org/bot123456:SECRET/sendMessage",
+			),
+		).toBe("fetch failed: https://api.telegram.org/bot[REDACTED]/sendMessage");
 	});
 });

@@ -234,11 +234,32 @@ describe("users extra routes and RBAC edge cases", () => {
 		expect(reset.status).toBe(200);
 	});
 
-	it("GET /users/:id/sessions enforces 403 and 404", async () => {
+	it("GET /users/:id/sessions enforces 401, 403, 404, and returns active sessions with isCurrent", async () => {
+		const unauth = await SELF.fetch(`${API}/users/adm-extra/sessions`, {
+			method: "GET",
+			headers: { Origin: "http://localhost:5173" },
+		});
+		expect(unauth.status).toBe(401);
 		expect((await call("GET", "/adm-extra/sessions", cashier)).status).toBe(
 			403,
 		);
 		expect((await call("GET", "/no-such-user/sessions")).status).toBe(404);
+
+		const selfRes = await call("GET", "/adm-extra/sessions", admin);
+		expect(selfRes.status).toBe(200);
+		const selfJson = (await selfRes.json()) as {
+			data: Array<{ id: string; isCurrent: boolean }>;
+		};
+		expect(selfJson.data.length).toBeGreaterThanOrEqual(1);
+		expect(selfJson.data.some((s) => s.isCurrent)).toBe(true);
+
+		const otherRes = await call("GET", "/csh-extra/sessions", admin);
+		expect(otherRes.status).toBe(200);
+		const otherJson = (await otherRes.json()) as {
+			data: Array<{ id: string; isCurrent: boolean }>;
+		};
+		expect(otherJson.data.length).toBeGreaterThanOrEqual(1);
+		expect(otherJson.data.every((s) => !s.isCurrent)).toBe(true);
 	});
 
 	it("DELETE /users/:id/sessions/:sessionId enforces 403, 404, and revokes existing session", async () => {

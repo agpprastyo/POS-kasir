@@ -61,6 +61,21 @@ describe("POST /orders item note (#647)", () => {
 		};
 		expect(detailBody.data.items[0]?.note).toBe("no sugar");
 
+		const list = await SELF.fetch(`${API}/orders`, {
+			headers: { Cookie: cashier },
+		});
+		expect(list.status).toBe(200);
+		const listBody = (await list.json()) as {
+			data: Array<{
+				id: string;
+				items: Array<{ note: string | null }>;
+			}>;
+		};
+		const listedOrder = listBody.data.find(
+			(order) => order.id === created.data.id,
+		);
+		expect(listedOrder?.items[0]?.note).toBe("no sugar");
+
 		const replay = await post(
 			[{ productId: "note-p1", quantity: 1, note: "different note" }],
 			{ clientOrderId: "note-off-1" },

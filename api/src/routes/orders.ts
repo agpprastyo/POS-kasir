@@ -5,6 +5,7 @@ import {
 	type Order,
 	type OrderItem,
 	type OrderStatus,
+	type OrderWithItems,
 	orderApplyPromotion,
 	orderCancel,
 	orderCreate,
@@ -437,7 +438,29 @@ orderRoutes.get("/", async (c) => {
 		.from(schema.orders)
 		.orderBy(desc(schema.orders.createdAt))
 		.limit(100);
-	return ok(c, rows);
+	if (rows.length === 0) return ok(c, []);
+
+	const items: OrderItem[] = await db
+		.select()
+		.from(schema.orderItems)
+		.where(
+			inArray(
+				schema.orderItems.orderId,
+				rows.map((order) => order.id),
+			),
+		);
+	const itemsByOrderId = new Map<string, OrderItem[]>();
+	for (const item of items) {
+		const orderItems = itemsByOrderId.get(item.orderId) ?? [];
+		orderItems.push(item);
+		itemsByOrderId.set(item.orderId, orderItems);
+	}
+
+	const orders: OrderWithItems[] = rows.map((order) => ({
+		...order,
+		items: itemsByOrderId.get(order.id) ?? [],
+	}));
+	return ok(c, orders);
 });
 
 orderRoutes.get("/:id", async (c) => {

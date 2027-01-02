@@ -12,6 +12,7 @@ window.turnstile = {
 	render: function (el, o) {
 		window.__ts.renders++; window.__ts.sitekey = o.sitekey; window.__ts.language = o.language; window.__ts.opts = o; cb = o.callback;
 		el.setAttribute("data-fake-widget", "1");
+		el.style.minHeight = "65px";
 		setTimeout(function () { cb("tok-" + ++n); }, 0);
 		return "w1";
 	},

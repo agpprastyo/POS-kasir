@@ -27,9 +27,31 @@ jobs:
     steps:
       - name: Require a milestone
         env:
+          TITLE: ${{ github.event.pull_request.title }}
           MILESTONE: ${{ github.event.pull_request.milestone.title }}
         run: |
           if [[ -z "$MILESTONE" ]]; then
             echo "::error::PR has no milestone. Set one (e.g. the current vX.Y.Z) in the sidebar; this check re-runs automatically."
             exit 1
           fi
+          ship_re='^(feat|fix|perf)(\([a-z0-9,._-]+\))?!?: .+'
+          if [[ "$TITLE" =~ $ship_re && "${MILESTONE,,}" == "backlog" ]]; then
+            echo "::error::PR with feat/fix/perf prefix cannot use the 'Backlog' milestone. Set a release milestone (e.g. vX.Y.Z) in the sidebar; this check re-runs automatically."
+            exit 1
+          fi
+
+  check-clickup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check ClickUp reference (informational)
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          clean_body="$(printf '%s' "$BODY" | perl -0777 -pe 's/<!--.*?-->//gs')"
+          shopt -s nocasematch
+          na_re='clickup:[[:space:]]*n/a'
+          id_re='(^|[^a-z0-9&])(z8q7|#[a-z0-9]*[a-z][a-z0-9]{4,})'
+          if [[ ! "$clean_body" =~ $na_re && ! "$clean_body" =~ $id_re ]]; then
+            echo "::warning::PR body is missing a ClickUp reference (e.g. '#<taskId>[review]' or 'ClickUp: n/a (<reason>)')."
+          fi
+          exit 0

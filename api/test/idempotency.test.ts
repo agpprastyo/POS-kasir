@@ -326,7 +326,9 @@ describe("idempotency middleware", () => {
 		// but the cleanup step still ran (steps are isolated).
 		await expect(
 			handleScheduled(
-				{} as ScheduledController,
+				{
+					scheduledTime: new Date().setUTCHours(19, 0, 0, 0),
+				} as ScheduledController,
 				testEnv,
 				{} as ExecutionContext,
 			),

@@ -1,11 +1,30 @@
-import { describe, expect, it, vi } from "vitest";
-import { formatDateInTimeZone, sanitizeChannelError } from "../src/cron";
+/// <reference types="@cloudflare/vitest-pool-workers" />
+import { applyD1Migrations, env } from "cloudflare:test";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+	formatDateInTimeZone,
+	getUtcDayBoundsForTimeZone,
+	handleScheduled,
+	sanitizeChannelError,
+	sendScheduledDailyNotifications,
+	shouldRunBackupAt,
+} from "../src/cron";
 import {
 	dispatchDailyReport,
 	formatDailyReportText,
 	sendTelegramMessage,
 	shouldRunAtHour,
 } from "../src/lib/notifications";
+import { encryptSecret } from "../src/lib/secrets";
+
+type TestEnv = Env & {
+	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
+};
+
+beforeAll(async () => {
+	const testEnv = env as TestEnv;
+	await applyD1Migrations(testEnv.DB, testEnv.TEST_MIGRATIONS);
+});
 
 describe("notifications helper (#133)", () => {
 	it("formats daily report text with optional sections", () => {
@@ -120,5 +139,164 @@ describe("notifications helper (#133)", () => {
 				"fetch failed: https://api.telegram.org/bot123456:SECRET/sendMessage",
 			),
 		).toBe("fetch failed: https://api.telegram.org/bot[REDACTED]/sendMessage");
+	});
+
+	it("computes UTC bounds for a workspace-local day across UTC midnight", () => {
+		// 2026-12-28 in Asia/Jakarta (UTC+7) = [2026-12-27 17:00:00, 2026-12-28 17:00:00) UTC
+		expect(getUtcDayBoundsForTimeZone("2026-12-28", "Asia/Jakarta")).toEqual({
+			startUtc: "2026-12-27 17:00:00",
+			endUtc: "2026-12-28 17:00:00",
+		});
+		expect(getUtcDayBoundsForTimeZone("2026-12-28", "UTC")).toEqual({
+			startUtc: "2026-12-28 00:00:00",
+			endUtc: "2026-12-29 00:00:00",
+		});
+	});
+
+	it("gates scheduled backups to 19:00 UTC only", async () => {
+		expect(shouldRunBackupAt(new Date("2026-12-27T19:00:00.000Z"))).toBe(true);
+		expect(shouldRunBackupAt(new Date("2026-12-27T14:00:00.000Z"))).toBe(false);
+		expect(shouldRunBackupAt(new Date("2026-12-27T00:00:00.000Z"))).toBe(false);
+
+		const put = vi.fn(async () => ({ size: 1, uploaded: new Date() }));
+		const testEnv = {
+			...(env as unknown as Env),
+			BACKUP_PASSPHRASE: "test-passphrase-for-backup-gate",
+			R2: { put, list: vi.fn(async () => ({ objects: [], truncated: false })) },
+		} as unknown as Env & { BACKUP_PASSPHRASE?: string };
+
+		// At 14:00 UTC (21:00 WIB), handleScheduled must NOT run backups.
+		await handleScheduled(
+			{
+				scheduledTime: Date.parse("2026-12-27T14:00:00.000Z"),
+			} as ScheduledController,
+			testEnv,
+			{} as ExecutionContext,
+		);
+		expect(put).not.toHaveBeenCalled();
+	});
+});
+
+describe("sendScheduledDailyNotifications timezone aggregation (#1005)", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("aggregates sales and closed shifts using workspace-local day bounds at 01:00 WIB", async () => {
+		const secret = "test-secret-for-notifications-1005";
+		const encToken = await encryptSecret("dummy-bot-token", secret);
+		const db = (env as unknown as Env).DB;
+		const wsId = `ws-notif-${crypto.randomUUID()}`;
+		const userId = `u-notif-${crypto.randomUUID()}`;
+
+		await db
+			.prepare("INSERT INTO workspaces (id, name, slug) VALUES (?, ?, ?)")
+			.bind(wsId, "WIB Cafe", wsId)
+			.run();
+		await db
+			.prepare(
+				"INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+			)
+			.bind(
+				userId,
+				"Kasir WIB",
+				`${userId}@example.test`,
+				1700000000000,
+				1700000000000,
+			)
+			.run();
+		await db
+			.prepare(
+				"INSERT INTO settings (workspace_id, key, value) VALUES (?, 'general', ?)",
+			)
+			.bind(
+				wsId,
+				JSON.stringify({ appName: "WIB Cafe", timezone: "Asia/Jakarta" }),
+			)
+			.run();
+		await db
+			.prepare(
+				"INSERT INTO settings (workspace_id, key, value) VALUES (?, 'notifications', ?)",
+			)
+			.bind(
+				wsId,
+				JSON.stringify({
+					enabled: true,
+					sendHour: 1,
+					includeSales: true,
+					includeLowStock: false,
+					includeShifts: true,
+					telegramEnabled: true,
+					telegramBotTokenEnc: encToken,
+					telegramChatId: "12345",
+				}),
+			)
+			.run();
+
+		// 2026-12-27 16:59:59 UTC = 2026-12-27 23:59:59 WIB (previous local day -> excluded)
+		await db
+			.prepare(
+				"INSERT INTO orders (id, workspace_id, order_number, gross_total, discount_amount, net_total, status, created_at) VALUES (?, ?, ?, 50000, 0, 50000, 'paid', ?)",
+			)
+			.bind(
+				crypto.randomUUID(),
+				wsId,
+				`ORD-PREV-${wsId}`,
+				"2026-12-27 16:59:59",
+			)
+			.run();
+		// 2026-12-27 17:30:00 UTC = 2026-12-28 00:30:00 WIB (current local day despite UTC date 27 -> included)
+		await db
+			.prepare(
+				"INSERT INTO orders (id, workspace_id, order_number, gross_total, discount_amount, net_total, status, created_at) VALUES (?, ?, ?, 75000, 0, 75000, 'paid', ?)",
+			)
+			.bind(crypto.randomUUID(), wsId, `ORD-CUR-${wsId}`, "2026-12-27 17:30:00")
+			.run();
+
+		// Closed shift: previous local day (excluded) and current local day in ISO format (included)
+		await db
+			.prepare(
+				"INSERT INTO shifts (id, workspace_id, user_id, status, starting_cash, start_time, end_time) VALUES (?, ?, ?, 'closed', 0, ?, ?)",
+			)
+			.bind(
+				crypto.randomUUID(),
+				wsId,
+				userId,
+				"2026-12-27 10:00:00",
+				"2026-12-27T16:30:00.000Z",
+			)
+			.run();
+		await db
+			.prepare(
+				"INSERT INTO shifts (id, workspace_id, user_id, status, starting_cash, start_time, end_time) VALUES (?, ?, ?, 'closed', 0, ?, ?)",
+			)
+			.bind(
+				crypto.randomUUID(),
+				wsId,
+				userId,
+				"2026-12-27 17:00:00",
+				"2026-12-27T17:45:00.000Z",
+			)
+			.run();
+
+		let sentText = "";
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+			const body = JSON.parse(String(init?.body ?? "{}")) as { text?: string };
+			sentText = body.text ?? "";
+			return new Response("{}", { status: 200 });
+		});
+
+		// 2026-12-27T18:00:00.000Z = 2026-12-28 01:00 WIB
+		await sendScheduledDailyNotifications(
+			{
+				...(env as unknown as Env),
+				BETTER_AUTH_SECRET: secret,
+			},
+			new Date("2026-12-27T18:00:00.000Z"),
+		);
+
+		expect(sentText).toContain("WIB Cafe — Laporan Harian (2026-12-28)");
+		expect(sentText).toContain("Penjualan: Rp 75.000 (1 transaksi)");
+		expect(sentText).toContain("Shift selesai: 1");
 	});
 });

@@ -482,7 +482,9 @@ describe("scheduled D1 backup to R2", () => {
 		});
 		await expect(
 			handleScheduled(
-				{} as ScheduledController,
+				{
+					scheduledTime: new Date().setUTCHours(19, 0, 0, 0),
+				} as ScheduledController,
 				{
 					...(env as unknown as Env),
 					DB: brokenDb,

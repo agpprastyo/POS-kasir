@@ -14,7 +14,7 @@ import {
 	type TaxSettings,
 	taxSettings,
 } from "@lokakas/shared";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
@@ -440,15 +440,16 @@ orderRoutes.get("/", async (c) => {
 		.limit(100);
 	if (rows.length === 0) return ok(c, []);
 
-	const items: OrderItem[] = await db
-		.select()
-		.from(schema.orderItems)
-		.where(
-			inArray(
-				schema.orderItems.orderId,
-				rows.map((order) => order.id),
-			),
-		);
+	const orderIds = rows.map((order) => order.id);
+	const items: OrderItem[] = [];
+	for (let i = 0; i < orderIds.length; i += 50) {
+		const chunk: OrderItem[] = await db
+			.select()
+			.from(schema.orderItems)
+			.where(inArray(schema.orderItems.orderId, orderIds.slice(i, i + 50)))
+			.orderBy(asc(schema.orderItems.id));
+		items.push(...chunk);
+	}
 	const itemsByOrderId = new Map<string, OrderItem[]>();
 	for (const item of items) {
 		const orderItems = itemsByOrderId.get(item.orderId) ?? [];

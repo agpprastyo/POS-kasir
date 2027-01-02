@@ -88,6 +88,74 @@ describe("POST /orders item note (#647)", () => {
 		expect(replayBody.data.items[0]?.note).toBe("no sugar");
 	});
 
+	it("GET /orders returns items and notes across 100 orders", async () => {
+		const orders = Array.from({ length: 100 }, (_, index) => ({
+			id: `note-list-order-${String(index).padStart(3, "0")}`,
+			orderNumber: `NOTE-LIST-${String(index).padStart(3, "0")}`,
+			createdAt: `2099-01-01 00:${String(Math.floor(index / 60)).padStart(2, "0")}:${String(index % 60).padStart(2, "0")}`,
+		}));
+		const statements: D1PreparedStatement[] = [];
+		for (let i = 0; i < orders.length; i += 25) {
+			const chunk = orders.slice(i, i + 25);
+			const values = chunk.map(() => "(?, 'default', ?, ?)").join(", ");
+			statements.push(
+				db()
+					.prepare(
+						`INSERT INTO orders (id, workspace_id, order_number, created_at) VALUES ${values}`,
+					)
+					.bind(
+						...chunk.flatMap((order) => [
+							order.id,
+							order.orderNumber,
+							order.createdAt,
+						]),
+					),
+			);
+		}
+		for (let i = 0; i < orders.length; i += 10) {
+			const chunk = orders.slice(i, i + 10);
+			const values = chunk
+				.map(
+					() =>
+						"(?, 'default', ?, 'note-p1', 'Es Kopi', 1, 15000, 15000, 15000, ?)",
+				)
+				.join(", ");
+			statements.push(
+				db()
+					.prepare(
+						`INSERT INTO order_items (id, workspace_id, order_id, product_id, product_name, quantity, price_at_sale, subtotal, net_subtotal, note) VALUES ${values}`,
+					)
+					.bind(
+						...chunk.flatMap((order, offset) => [
+							`note-list-item-${String(i + offset).padStart(3, "0")}`,
+							order.id,
+							`history note ${i + offset}`,
+						]),
+					),
+			);
+		}
+		await db().batch(statements);
+
+		const res = await SELF.fetch(`${API}/orders`, {
+			headers: { Cookie: cashier },
+		});
+		expect(res.status).toBe(200);
+		const body = (await res.json()) as {
+			data: Array<{
+				id: string;
+				items: Array<{ note: string | null }>;
+			}>;
+		};
+		expect(body.data).toHaveLength(100);
+		for (const index of [0, 49, 50, 99]) {
+			const order = body.data.find(
+				(candidate) => candidate.id === orders[index]?.id,
+			);
+			expect(order?.items).toHaveLength(1);
+			expect(order?.items[0]?.note).toBe(`history note ${index}`);
+		}
+	});
+
 	// PNTC: ORD-N29
 	it("ORD-N29 stores whitespace-only or omitted note as null, rejects > 200 chars with 400", async () => {
 		const wsRes = await post([

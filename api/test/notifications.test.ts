@@ -16,6 +16,7 @@ import {
 	shouldRunAtHour,
 } from "../src/lib/notifications";
 import { encryptSecret } from "../src/lib/secrets";
+import { seedUser } from "./helpers/seed";
 
 type TestEnv = Env & {
 	TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1];
@@ -221,18 +222,10 @@ describe("sendScheduledDailyNotifications timezone aggregation (#1005)", () => {
 			.prepare("INSERT INTO workspaces (id, name, slug) VALUES (?, ?, ?)")
 			.bind(wsId, "WIB Cafe", wsId)
 			.run();
-		await db
-			.prepare(
-				"INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-			)
-			.bind(
-				userId,
-				"Kasir WIB",
-				`${userId}@example.test`,
-				1700000000000,
-				1700000000000,
-			)
-			.run();
+		await seedUser(userId, "cashier", {
+			name: "Kasir WIB",
+			email: `${userId}@example.test`,
+		});
 		await db
 			.prepare(
 				"INSERT INTO settings (workspace_id, key, value) VALUES (?, 'general', ?)",

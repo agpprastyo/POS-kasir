@@ -7,7 +7,7 @@ import {
 
 export type Role = "admin" | "manager" | "cashier";
 
-// Real demo accounts seeded on staging/production (docs/pntc runs). Passwords
+// Real demo accounts seeded on staging/production (Linear PNTC docs runs). Passwords
 // can be overridden with E2E_<ROLE>_PASSWORD secrets if they are rotated.
 export const DEMO_USERS: Record<Role, { email: string; password: string }> = {
 	admin: {

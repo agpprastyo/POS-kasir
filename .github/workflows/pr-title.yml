@@ -40,18 +40,18 @@ jobs:
             exit 1
           fi
 
-  check-clickup:
+  check-linear:
     runs-on: ubuntu-latest
     steps:
-      - name: Check ClickUp reference (informational)
+      - name: Check Linear reference (informational)
         env:
           BODY: ${{ github.event.pull_request.body }}
         run: |
           clean_body="$(printf '%s' "$BODY" | perl -0777 -pe 's/<!--.*?-->//gs')"
           shopt -s nocasematch
-          na_re='clickup:[[:space:]]*n/a'
-          id_re='(^|[^a-z0-9&])(z8q7|#[a-z0-9]*[a-z][a-z0-9]{4,})'
+          na_re='linear:[[:space:]]*n/a'
+          id_re='AGU-[0-9]+'
           if [[ ! "$clean_body" =~ $na_re && ! "$clean_body" =~ $id_re ]]; then
-            echo "::warning::PR body is missing a ClickUp reference (e.g. '#<taskId>[review]' or 'ClickUp: n/a (<reason>)')."
+            echo "::warning::PR body is missing a Linear reference (e.g. 'AGU-123' or 'Linear: n/a (<reason>)')."
           fi
           exit 0

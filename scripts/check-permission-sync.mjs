@@ -1,17 +1,16 @@
 // Usage: bun scripts/check-permission-sync.mjs [--self-test]   (#637 item 7, #641)
-// Fails when the permissions in shared/ drift from the web role-form matrix, the en/id locale labels or
-// the PNTC rows in docs/pntc. Run with bun (or node >= 22.18): it imports TypeScript sources.
+// Fails when shared permissions drift from the web role-form matrix, en/id locale labels or API guards.
+// Run with bun (or node >= 22.18): it imports TypeScript sources.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** Pure check: every list must equal `shared`; every permission needs a PNTC row mentioning it in backticks. */
+/** Pure check: every permission list must match `shared`. */
 export function check({
 	shared,
 	matrix,
 	locales,
-	pntcRows,
 	resources = [],
 	actions = [],
 }) {
@@ -40,9 +39,6 @@ export function check({
 			if (!roles.form?.[k])
 				errors.push(`locale ${lang} roles.form.${k}: missing`);
 	}
-	for (const p of shared)
-		if (!pntcRows.some((r) => r.includes(`\`${p}\``)))
-			errors.push(`docs/pntc: no scenario row mentions \`${p}\``);
 	return errors;
 }
 
@@ -85,10 +81,9 @@ if (process.argv[2] === "--self-test") {
 		resources: ["a"],
 		actions: ["read"],
 		locales: { en: roles, id: roles },
-		pntcRows: ["| X-P01 | `a.read` `pos.use` |"],
 	};
 	assert.deepEqual(check(ok), []);
-	assert.equal(check({ ...ok, shared: [...ok.shared, "b.read"] }).length, 4);
+	assert.equal(check({ ...ok, shared: [...ok.shared, "b.read"] }).length, 3);
 	assert.equal(check({ ...ok, matrix: ["pos.use"] }).length, 1);
 	const bad = (patch) =>
 		check({ ...ok, locales: { ...ok.locales, id: { ...roles, ...patch } } });
@@ -96,7 +91,6 @@ if (process.argv[2] === "--self-test") {
 	assert.equal(bad({ resources: {} }).length, 1);
 	assert.equal(bad({ actions: { read: "R", wipe: "W" } }).length, 1);
 	assert.equal(bad({ form: { own_role_hint: "h" } }).length, 1);
-	assert.equal(check({ ...ok, pntcRows: ["| X-P01 | `a.read` |"] }).length, 1);
 	assert.deepEqual(
 		checkApiGuards({
 			apiGuards: [
@@ -139,12 +133,6 @@ const { RBAC_RULES } = await import(
 const locale = (l) =>
 	JSON.parse(readFileSync(join(root, `web/src/lib/locales/${l}.json`), "utf8"))
 		.roles;
-const dir = join(root, "docs/pntc");
-const pntcRows = readdirSync(dir)
-	.filter((f) => f.endsWith(".md"))
-	.flatMap((f) => readFileSync(join(dir, f), "utf8").split("\n"))
-	.filter((l) => /^\| *[A-Z]{2,6}-[PN]\d+ *\|/.test(l));
-
 const routeFiles = {
 	miscRoutes: "api/src/routes/misc.ts",
 	userRoutes: "api/src/routes/users.ts",
@@ -201,7 +189,6 @@ const errors = [
 		resources: [...MATRIX_RESOURCES],
 		actions: [...MATRIX_ACTIONS],
 		locales: { en: locale("en"), id: locale("id") },
-		pntcRows,
 	}),
 	...checkApiGuards({ apiGuards, rbacRules: RBAC_RULES }),
 ];

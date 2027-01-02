@@ -20,7 +20,7 @@ assignees: ''
 - [ ] ...
 
 ## PNTC Scenarios
-<!-- Positive and negative scenarios for QA. The worker moves them to docs/pntc/ and adds automated tests. -->
+<!-- Positive and negative scenarios for QA. The worker moves them to Linear PNTC docs and adds automated tests. -->
 **Positive**
 - [ ] Given ..., when ..., then ...
 

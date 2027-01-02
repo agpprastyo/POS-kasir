@@ -22,6 +22,7 @@ import { logActivity } from "../lib/activity";
 import { getCachedJson } from "../lib/cache";
 import { createWorkspaceDb, type WorkspaceDb } from "../lib/db";
 import { buildEscPosReceipt } from "../lib/escpos";
+import { resolveMidtransServerKey } from "../lib/midtrans";
 import {
 	calculateCategoryPromotionDiscount,
 	hasRemainingQuota,
@@ -893,7 +894,17 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
  * Cash and static QRIS payments work without any API key via /pay/manual.
  */
 orderRoutes.post("/:id/pay/midtrans", async (c) => {
-	const serverKey = c.env.MIDTRANS_SERVER_KEY;
+	const db = createWorkspaceDb(c);
+	const [midtransSettings] = await db
+		.select({ value: schema.settings.value })
+		.from(schema.settings)
+		.where(eq(schema.settings.key, "midtrans"))
+		.limit(1);
+	const serverKey = await resolveMidtransServerKey(
+		midtransSettings?.value,
+		c.env.MIDTRANS_SERVER_KEY,
+		c.env.BETTER_AUTH_SECRET,
+	);
 	if (!serverKey) {
 		return fail(
 			c,
@@ -903,7 +914,6 @@ orderRoutes.post("/:id/pay/midtrans", async (c) => {
 	}
 
 	const id = c.req.param("id");
-	const db = createWorkspaceDb(c);
 	const [order] = await db
 		.select()
 		.from(schema.orders)

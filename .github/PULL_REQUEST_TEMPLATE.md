@@ -18,7 +18,7 @@ AGU-<!-- issue number -->
 - [ ] Lint (`npm run lint` / linter runs without errors)
 - [ ] Typecheck (`npm run typecheck` / `tsc --noEmit` passes)
 - [ ] Test (`npm test` / unit & integration tests pass)
-- [ ] Skenario PNTC baru/diubah (`docs/pntc`) dirujuk ID-nya di test (nama test atau `// PNTC: ID`); `sh scripts/pntc-check.sh` lolos, baseline `pntc/unreferenced-baseline.txt` hanya turun
+- [ ] Skenario PNTC baru/diubah (Linear PNTC docs) dirujuk ID-nya di test (nama test atau `// PNTC: ID`)
 - [ ] User-facing feature added/removed/changed: `landing/src/i18n.ts` (en + id) updated, or `Landing: n/a` with reason
 - [ ] Writes/exports data to storage: bypass via existing public routes checked
 - [ ] Self-review completed according to `.github/REVIEW_TEMPLATE.md` standards

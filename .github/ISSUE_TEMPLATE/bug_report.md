@@ -21,7 +21,7 @@ assignees: ''
 <!-- Describe what actually happens -->
 
 ## PNTC Scenarios
-<!-- Scenario that would have caught this bug (Positive + Negative). The worker adds it to docs/pntc/ with an automated test. -->
+<!-- Scenario that would have caught this bug (Positive + Negative). The worker adds it to Linear PNTC docs with an automated test. -->
 - [ ] Given ..., when ..., then ...
 
 ## Environment

@@ -18,6 +18,11 @@ import { logActivity } from "../lib/activity";
 import { getCachedJson } from "../lib/cache";
 import { createWorkspaceDb } from "../lib/db";
 import { buildEscPosReceipt } from "../lib/escpos";
+import {
+	midtransNotificationSignature,
+	midtransSnapUrl,
+	resolveMidtransSettings,
+} from "../lib/midtrans";
 import { created, fail, ok } from "../lib/response";
 import { findOrderWorkspaces } from "../lib/workspace";
 import {
@@ -40,14 +45,6 @@ function constantTimeEqual(a: string, b: string): boolean {
 	return diff === 0;
 }
 
-async function sha512Hex(input: string): Promise<string> {
-	const data = new TextEncoder().encode(input);
-	const hashBuffer = await crypto.subtle.digest("SHA-512", data);
-	return Array.from(new Uint8Array(hashBuffer))
-		.map((b) => b.toString(16).padStart(2, "0"))
-		.join("");
-}
-
 // Payment decides the drawer (#429): keep the creation shift only while it is still open.
 const keepOpenShift = sql`(SELECT id FROM shifts WHERE id = orders.shift_id AND status = 'open')`;
 
@@ -55,11 +52,6 @@ const keepOpenShift = sql`(SELECT id FROM shifts WHERE id = orders.shift_id AND 
  * Midtrans payment notification webhook (unauthenticated, verified via SHA-512 signature_key).
  */
 orderRoutes.post("/midtrans-notification", async (c) => {
-	const serverKey = c.env.MIDTRANS_SERVER_KEY;
-	if (!serverKey) {
-		return fail(c, "Midtrans is not configured", 501);
-	}
-
 	const parsed = midtransNotification.safeParse(
 		await c.req.json().catch(() => null),
 	);
@@ -68,21 +60,45 @@ orderRoutes.post("/midtrans-notification", async (c) => {
 	}
 	const body = parsed.data;
 
-	const expectedSig = await sha512Hex(
-		`${body.order_id}${body.status_code}${body.gross_amount}${serverKey}`,
-	);
-	if (!constantTimeEqual(expectedSig, body.signature_key.toLowerCase())) {
-		return fail(c, "Invalid Midtrans signature", 403);
-	}
-
-	// Public route, no session: the workspace is the one holding this order number.
-	// ponytail: order numbers are unique per workspace only; an (unlikely) clash across workspaces is refused, not guessed (same fix as the old hard pin: carry the workspace in the Midtrans order_id).
+	// The notification has no session, so resolve its workspace from the order number.
 	const owners = await findOrderWorkspaces(c.env.DB, body.order_id);
 	const [owner] = owners;
 	if (!owner) return fail(c, "Order not found", 404);
 	if (owners.length > 1) return fail(c, "Order reference is ambiguous", 409);
 	c.set("workspaceId", owner);
 	const db = createWorkspaceDb(c);
+	const [midtransSettings] = await db
+		.select({ value: schema.settings.value })
+		.from(schema.settings)
+		.where(eq(schema.settings.key, "midtrans"))
+		.limit(1);
+	const settings = await resolveMidtransSettings(
+		midtransSettings?.value,
+		c.env.MIDTRANS_SERVER_KEY,
+		c.env.BETTER_AUTH_SECRET,
+		c.env.MIDTRANS_IS_PRODUCTION,
+	);
+	if (settings.decryptionFailed) {
+		return fail(
+			c,
+			"Midtrans server key could not be decrypted. Update it in settings.",
+			500,
+		);
+	}
+	if (!settings.serverKey) {
+		return fail(c, "Midtrans is not configured", 501);
+	}
+
+	const expectedSig = await midtransNotificationSignature(
+		body.order_id,
+		body.status_code,
+		body.gross_amount,
+		settings.serverKey,
+	);
+	if (!constantTimeEqual(expectedSig, body.signature_key.toLowerCase())) {
+		return fail(c, "Invalid Midtrans signature", 403);
+	}
+
 	const [order] = await db
 		.select()
 		.from(schema.orders)
@@ -672,12 +688,30 @@ orderRoutes.post("/:id/pay/manual", requireIdempotency, async (c) => {
 
 /**
  * Optional Midtrans Snap payment initiation.
- * Active only when MIDTRANS_SERVER_KEY secret is configured.
+ * Uses the workspace key, falling back to MIDTRANS_SERVER_KEY.
  * Cash and static QRIS payments work without any API key via /pay/manual.
  */
 orderRoutes.post("/:id/pay/midtrans", async (c) => {
-	const serverKey = c.env.MIDTRANS_SERVER_KEY;
-	if (!serverKey) {
+	const db = createWorkspaceDb(c);
+	const [midtransSettings] = await db
+		.select({ value: schema.settings.value })
+		.from(schema.settings)
+		.where(eq(schema.settings.key, "midtrans"))
+		.limit(1);
+	const settings = await resolveMidtransSettings(
+		midtransSettings?.value,
+		c.env.MIDTRANS_SERVER_KEY,
+		c.env.BETTER_AUTH_SECRET,
+		c.env.MIDTRANS_IS_PRODUCTION,
+	);
+	if (settings.decryptionFailed) {
+		return fail(
+			c,
+			"Midtrans server key could not be decrypted. Update it in settings.",
+			500,
+		);
+	}
+	if (!settings.serverKey) {
 		return fail(
 			c,
 			"Midtrans is not configured (MIDTRANS_SERVER_KEY not set). Use /pay/manual for cash or static QRIS.",
@@ -686,7 +720,6 @@ orderRoutes.post("/:id/pay/midtrans", async (c) => {
 	}
 
 	const id = c.req.param("id");
-	const db = createWorkspaceDb(c);
 	const [order] = await db
 		.select()
 		.from(schema.orders)
@@ -695,12 +728,8 @@ orderRoutes.post("/:id/pay/midtrans", async (c) => {
 	if (!order) return fail(c, "Order not found", 404);
 	if (order.status === "paid") return fail(c, "Order already paid", 400);
 
-	const isProd = c.env.MIDTRANS_IS_PRODUCTION === "true";
-	const snapUrl = isProd
-		? "https://app.midtrans.com/snap/v1/transactions"
-		: "https://app.sandbox.midtrans.com/snap/v1/transactions";
-
-	const authHeader = `Basic ${btoa(`${serverKey}:`)}`;
+	const snapUrl = midtransSnapUrl(settings.isProduction);
+	const authHeader = `Basic ${btoa(`${settings.serverKey}:`)}`;
 	const res = await fetch(snapUrl, {
 		method: "POST",
 		signal: AbortSignal.timeout(10_000),

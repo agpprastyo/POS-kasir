@@ -4,13 +4,14 @@ import {
 	type Order,
 	type OrderItem,
 	type OrderStatus,
+	type OrderWithItems,
 	orderApplyPromotion,
 	orderCancel,
 	orderCreate,
 	orderUpdateStatus,
 	payManual,
 } from "@lokakas/shared";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { schema } from "../db";
@@ -387,7 +388,30 @@ orderRoutes.get("/", async (c) => {
 		.from(schema.orders)
 		.orderBy(desc(schema.orders.createdAt))
 		.limit(100);
-	return ok(c, rows);
+	if (rows.length === 0) return ok(c, []);
+
+	const orderIds = rows.map((order) => order.id);
+	const items: OrderItem[] = [];
+	for (let i = 0; i < orderIds.length; i += 50) {
+		const chunk: OrderItem[] = await db
+			.select()
+			.from(schema.orderItems)
+			.where(inArray(schema.orderItems.orderId, orderIds.slice(i, i + 50)))
+			.orderBy(asc(schema.orderItems.id));
+		items.push(...chunk);
+	}
+	const itemsByOrderId = new Map<string, OrderItem[]>();
+	for (const item of items) {
+		const orderItems = itemsByOrderId.get(item.orderId) ?? [];
+		orderItems.push(item);
+		itemsByOrderId.set(item.orderId, orderItems);
+	}
+
+	const orders: OrderWithItems[] = rows.map((order) => ({
+		...order,
+		items: itemsByOrderId.get(order.id) ?? [],
+	}));
+	return ok(c, orders);
 });
 
 orderRoutes.get("/:id", async (c) => {

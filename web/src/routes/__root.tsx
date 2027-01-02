@@ -4,7 +4,6 @@ import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { ThemeManager } from "@/components/ThemeManager.tsx";
 import { AuthProvider } from "@/context/AuthContext";
-import { ShiftProvider } from "@/context/ShiftContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 
 const Toaster = lazy(() => import("@/components/ui/sonner"));
@@ -25,10 +24,8 @@ function RootComponent() {
 		<>
 			<ThemeProvider>
 				<AuthProvider>
-					<ShiftProvider>
-						<ThemeManager />
-						<Outlet />
-					</ShiftProvider>
+					<ThemeManager />
+					<Outlet />
 				</AuthProvider>
 				{import.meta.env.DEV && DevToolsPanel && (
 					<Suspense fallback={null}>

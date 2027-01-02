@@ -13,6 +13,7 @@ import { CloseShiftModal } from "@/components/modals/CloseShiftModal";
 import { OpenShiftModal } from "@/components/modals/OpenShiftModal";
 import { useAuth } from "@/context/AuthContext";
 import { DateRangeProvider } from "@/context/DateRangeContext";
+import { ShiftProvider } from "@/context/ShiftContext";
 import { useNavigationMenu } from "@/hooks/useNavigationMenu";
 import { useSidebarWidth } from "@/hooks/useSidebarWidth";
 import { meQueryOptions } from "@/lib/api/query/auth";
@@ -123,49 +124,51 @@ function DashboardLayout() {
 	const { filteredMenu } = useNavigationMenu(auth.user);
 
 	return (
-		<div
-			style={isSidebarCollapsed ? undefined : resize.style}
-			className={cn(
-				"grid h-dvh w-full overflow-hidden",
-				!resize.resizing && "transition-colors duration-300",
-				isSidebarCollapsed
-					? "md:grid-cols-[80px_1fr]"
-					: "md:grid-cols-[var(--sidebar-w,220px)_1fr] lg:grid-cols-[var(--sidebar-w,280px)_1fr]",
-			)}
-		>
-			<DashboardSidebar
-				t={t}
-				locale={locale}
-				branding={branding}
-				isSidebarCollapsed={isSidebarCollapsed}
-				setIsSidebarCollapsed={setIsSidebarCollapsed}
-				filteredMenu={filteredMenu}
-				user={auth.user}
-				handleLogout={handleLogout}
-				resize={resize}
-			/>
+		<ShiftProvider>
+			<div
+				style={isSidebarCollapsed ? undefined : resize.style}
+				className={cn(
+					"grid h-dvh w-full overflow-hidden",
+					!resize.resizing && "transition-colors duration-300",
+					isSidebarCollapsed
+						? "md:grid-cols-[80px_1fr]"
+						: "md:grid-cols-[var(--sidebar-w,220px)_1fr] lg:grid-cols-[var(--sidebar-w,280px)_1fr]",
+				)}
+			>
+				<DashboardSidebar
+					t={t}
+					locale={locale}
+					branding={branding}
+					isSidebarCollapsed={isSidebarCollapsed}
+					setIsSidebarCollapsed={setIsSidebarCollapsed}
+					filteredMenu={filteredMenu}
+					user={auth.user}
+					handleLogout={handleLogout}
+					resize={resize}
+				/>
 
-			<div className="min-w-0 overflow-hidden">
-				<div className="flex flex-col bg-card/50 md:backdrop-blur-sm overflow-hidden h-dvh">
-					<DashboardMobileNav
-						t={t}
-						locale={locale}
-						branding={branding}
-						filteredMenu={filteredMenu}
-						user={auth.user}
-						handleLogout={handleLogout}
-					/>
-					<main className="flex flex-1 flex-col gap-4 p-4 sm:p-5 lg:gap-6 lg:p-6 relative overflow-y-auto overflow-x-hidden min-w-0">
-						<div className="flex-1 min-w-0">
-							<DateRangeProvider>
-								<Outlet />
-							</DateRangeProvider>
-						</div>
-					</main>
+				<div className="min-w-0 overflow-hidden">
+					<div className="flex flex-col bg-card/50 md:backdrop-blur-sm overflow-hidden h-dvh">
+						<DashboardMobileNav
+							t={t}
+							locale={locale}
+							branding={branding}
+							filteredMenu={filteredMenu}
+							user={auth.user}
+							handleLogout={handleLogout}
+						/>
+						<main className="flex flex-1 flex-col gap-4 p-4 sm:p-5 lg:gap-6 lg:p-6 relative overflow-y-auto overflow-x-hidden min-w-0">
+							<div className="flex-1 min-w-0">
+								<DateRangeProvider>
+									<Outlet />
+								</DateRangeProvider>
+							</div>
+						</main>
+					</div>
+					<OpenShiftModal />
+					<CloseShiftModal />
 				</div>
-				<OpenShiftModal />
-				<CloseShiftModal />
 			</div>
-		</div>
+		</ShiftProvider>
 	);
 }
